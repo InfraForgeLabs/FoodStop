@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Billing</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header>FoodStop Billing</header>
+
+<div class="container">
+
+<div class="nav">
+  <button onclick="location.href='admin-kot.html'">KOT</button>
+  <button onclick="location.href='admin-reports.html'">Reports</button>
+</div>
+
+<div class="card">
+  <input id="itemName" placeholder="Item Name">
+  <input id="qty" type="number" placeholder="Quantity">
+  <input id="price" type="number" placeholder="Price">
+  <button onclick="addItem()">Add Item</button>
+</div>
+
+<div class="card">
+  <h3>Cart</h3>
+  <div id="cart"></div>
+  <select id="paymentType">
+    <option value="">Select Payment</option>
+    <option value="Cash">Cash</option>
+    <option value="UPI">UPI</option>
+  </select>
+  <button onclick="generateKOT()">Generate KOT</button>
+</div>
+
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/billing.js"></script>
+</body>
+</html>

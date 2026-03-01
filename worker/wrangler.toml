@@ -1,0 +1,11 @@
+name = "foodstop-api"
+main = "index.js"
+compatibility_date = "2024-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "foodstop-db"
+database_id = "YOUR_DB_ID"
+
+[vars]
+JWT_SECRET = "change_this_secret"
