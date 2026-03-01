@@ -14,14 +14,14 @@
 <div class="container">
   <div class="card">
 
-    <!-- FIRST TIME SETUP FIELDS -->
+    <!-- FIRST TIME SETUP -->
     <div id="setupFields">
 
       <input id="locationName" placeholder="Location Name (First Setup Only)">
       <input id="email" type="email" placeholder="Email (First Setup Only)">
 
       <p style="font-size:14px;opacity:0.8;">
-        📍 Location will be detected automatically..choose from cart location
+        📍 Location will be detected automatically
       </p>
 
       <button type="button" onclick="detectLocation()">
@@ -42,19 +42,12 @@
   </div>
 </div>
 
-<script src="js/api.js"></script>
-
 <script>
-let lat = null;
-let lng = null;
+const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 
-// Auto detect on load
-window.onload = function() {
-  detectLocation();
-  checkSetup();
-};
-
-// Detect device location
+// -----------------------------
+// Auto Detect Location
+// -----------------------------
 function detectLocation() {
   if (!navigator.geolocation) {
     alert("Geolocation not supported");
@@ -63,57 +56,87 @@ function detectLocation() {
 
   navigator.geolocation.getCurrentPosition(
     function(position) {
-      lat = position.coords.latitude;
-      lng = position.coords.longitude;
-
-      document.getElementById("latitude").value = lat;
-      document.getElementById("longitude").value = lng;
+      document.getElementById("latitude").value = position.coords.latitude;
+      document.getElementById("longitude").value = position.coords.longitude;
     },
-    function(error) {
+    function() {
       console.log("Location permission denied");
     }
   );
 }
 
-// Hide setup fields if admin already exists
+// -----------------------------
+// Check if first setup
+// -----------------------------
 async function checkSetup() {
   try {
-    const res = await fetch("https://foodstop-api.infraforgelabs.workers.dev/api/check-setup");
+    const res = await fetch(API_BASE + "/api/check-setup");
     const data = await res.json();
 
     if (!data.firstSetup) {
       document.getElementById("setupFields").style.display = "none";
     }
   } catch (e) {
-    console.log("Setup route not available");
+    console.log("Setup check failed");
   }
 }
 
-// Override login to include lat/lng
+// -----------------------------
+// LOGIN FUNCTION
+// -----------------------------
 async function login() {
-  const username = document.getElementById("username").value;
-  const password = document.getElementById("password").value;
+
+  const username = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value.trim();
   const email = document.getElementById("email")?.value;
   const location_name = document.getElementById("locationName")?.value;
   const latitude = document.getElementById("latitude")?.value;
   const longitude = document.getElementById("longitude")?.value;
 
-  const res = await api("/api/login", "POST", {
-    username,
-    password,
-    email,
-    location_name,
-    latitude,
-    longitude
-  });
+  if (!username || !password) {
+    alert("Enter username and password");
+    return;
+  }
 
-  if (res.token) {
-    localStorage.setItem("token", res.token);
-    window.location.href = "admin-billing.html";
-  } else {
-    alert(res.error || "Login failed");
+  try {
+
+    const response = await fetch(API_BASE + "/api/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        username,
+        password,
+        email,
+        location_name,
+        latitude,
+        longitude
+      })
+    });
+
+    const data = await response.json();
+    console.log("LOGIN RESPONSE:", data);
+
+    if (data.token) {
+      localStorage.setItem("token", data.token);
+      console.log("TOKEN SAVED:", localStorage.getItem("token"));
+      window.location.href = "admin-billing.html";
+    } else {
+      alert(data.error || "Login failed");
+    }
+
+  } catch (err) {
+    console.error("LOGIN ERROR:", err);
+    alert("Server error");
   }
 }
+
+// -----------------------------
+window.onload = function() {
+  detectLocation();
+  checkSetup();
+};
 </script>
 
 </body>
