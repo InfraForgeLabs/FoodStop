@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop Menu</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header>
+  <img src="logo.png">
+  <span>FoodStop Menu</span>
+</header>
+
+<div class="container">
+
+  <div class="nav">
+    <button onclick="location.href='admin-billing.html'">Billing</button>
+    <button onclick="location.href='admin-kot.html'">KOT</button>
+  </div>
+
+  <div class="card">
+    <h3>Add Menu Item</h3>
+    <input id="itemName" placeholder="Item Name">
+    <input id="itemPrice" type="number" placeholder="Price">
+    <button onclick="addMenuItem()">Add Item</button>
+  </div>
+
+  <div class="card">
+    <h3>Menu Items</h3>
+    <div id="menuList"></div>
+  </div>
+
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/menu.js"></script>
+</body>
+</html>
