@@ -48,24 +48,6 @@
 <script src="/js/api.js"></script>
 <script src="/js/billing.js"></script>
 
-<script>
-// AUTH CHECK
-(function() {
-  const token = localStorage.getItem("token");
-  if (!token) {
-    window.location.replace("/admin-login");
-  }
-})();
-
-function go(path) {
-  window.location.href = path;
-}
-
-function logout() {
-  localStorage.removeItem("token");
-  window.location.replace("/admin-login");
-}
-</script>
 
 </body>
 </html>
