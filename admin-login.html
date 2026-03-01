@@ -51,28 +51,40 @@
 <script>
 let lat = 18.5204;
 let lng = 73.8567;
-let map, marker;
+let map = null;
+let marker = null;
 
 async function checkSetup(){
-  const res = await fetch("https://foodstop-api.infraforgelabs.workers.dev/api/check-setup");
-  const data = await res.json();
+  try{
+    const res = await fetch("/api/check-setup");
+    if(!res.ok) return;
 
-  if(data.firstSetup){
-    document.getElementById("map").style.display="block";
-    initMap();
-  } else {
-    document.getElementById("setupFields").style.display="none";
+    const data = await res.json();
+
+    if(data.firstSetup){
+      document.getElementById("map").style.display="block";
+      initMap();
+    } else {
+      document.getElementById("setupFields").style.display="none";
+    }
+  } catch(e){
+    console.log("Setup check skipped");
   }
 }
 
 function initMap(){
   map = L.map('map').setView([lat,lng],15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© OpenStreetMap'
+  }).addTo(map);
+
   marker = L.marker([lat,lng]).addTo(map);
 
   map.on('click',function(e){
     lat = e.latlng.lat;
     lng = e.latlng.lng;
+
     marker.setLatLng([lat,lng]);
     document.getElementById("latitude").value = lat;
     document.getElementById("longitude").value = lng;
@@ -84,15 +96,21 @@ function detectLocation(){
     navigator.geolocation.getCurrentPosition((pos)=>{
       lat = pos.coords.latitude;
       lng = pos.coords.longitude;
-      map.setView([lat,lng],16);
-      marker.setLatLng([lat,lng]);
+
       document.getElementById("latitude").value = lat;
       document.getElementById("longitude").value = lng;
+
+      if(map){
+        map.setView([lat,lng],16);
+        marker.setLatLng([lat,lng]);
+      }
     });
   }
 }
 
 async function searchLocation(){
+  if(!map) return;
+
   const place = document.getElementById("searchPlace").value;
   if(!place) return;
 
