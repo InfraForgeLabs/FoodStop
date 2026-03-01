@@ -56,57 +56,54 @@
 <script src="js/api.js"></script>
 
 <script>
+
 // ==========================
 // AUTH CHECK
 // ==========================
-function parseJwt(token){
-  return JSON.parse(atob(token.split('.')[1]));
-}
-
 const token = localStorage.getItem("token");
-if(!token){
+
+if (!token) {
   window.location.href = "admin-login.html";
 }
 
-async function loadLocation(){
-  const res = await api("/api/location/get","GET");
+// ==========================
+// LOAD LOCATION
+// ==========================
+async function loadLocation() {
+  const res = await api("/api/location/get", "GET");
 
-  if(res.success){
-    document.getElementById("branchName").innerText = res.location_name;
-    document.getElementById("savedLat").innerText = res.latitude;
-    document.getElementById("savedLng").innerText = res.longitude;
-    document.getElementById("newLat").value = res.latitude;
-    document.getElementById("newLng").value = res.longitude;
+  if (res.error) {
+    localStorage.removeItem("token");
+    window.location.href = "admin-login.html";
+    return;
   }
+
+  document.getElementById("branchName").innerText = res.location_name;
+  document.getElementById("savedLat").innerText = res.latitude;
+  document.getElementById("savedLng").innerText = res.longitude;
+
+  document.getElementById("newLat").value = res.latitude;
+  document.getElementById("newLng").value = res.longitude;
 }
 
 loadLocation();
-
-// Show saved info
-document.getElementById("branchName").innerText = data.location_name;
-document.getElementById("savedLat").innerText = data.latitude;
-document.getElementById("savedLng").innerText = data.longitude;
-
-// Prefill update inputs
-document.getElementById("newLat").value = data.latitude;
-document.getElementById("newLng").value = data.longitude;
 
 
 // ==========================
 // DETECT DEVICE LOCATION
 // ==========================
-function detectLocation(){
-  if(!navigator.geolocation){
+function detectLocation() {
+  if (!navigator.geolocation) {
     alert("Geolocation not supported");
     return;
   }
 
   navigator.geolocation.getCurrentPosition(
-    function(position){
+    function(position) {
       document.getElementById("newLat").value = position.coords.latitude;
       document.getElementById("newLng").value = position.coords.longitude;
     },
-    function(){
+    function() {
       alert("Location permission denied");
     }
   );
@@ -116,22 +113,25 @@ function detectLocation(){
 // ==========================
 // UPDATE LOCATION
 // ==========================
-async function updateLocation(){
+async function updateLocation() {
 
   const latitude = document.getElementById("newLat").value;
   const longitude = document.getElementById("newLng").value;
 
-  if(!latitude || !longitude){
+  if (!latitude || !longitude) {
     alert("Latitude and longitude required");
     return;
   }
 
-  const res = await api("/api/location/update","POST",{latitude,longitude});
+  const res = await api("/api/location/update", "POST", {
+    latitude,
+    longitude
+  });
 
-  if(res.success){
+  if (res.success) {
     alert("Location updated. Please login again.");
     localStorage.removeItem("token");
-    window.location.href="admin-login.html";
+    window.location.href = "admin-login.html";
   } else {
     alert(res.error || "Update failed");
   }
@@ -141,27 +141,29 @@ async function updateLocation(){
 // ==========================
 // CHANGE PASSWORD
 // ==========================
-async function changePassword(){
+async function changePassword() {
 
   const newPassword = document.getElementById("newPassword").value;
   const confirmPassword = document.getElementById("confirmPassword").value;
 
-  if(!newPassword){
+  if (!newPassword) {
     alert("Password required");
     return;
   }
 
-  if(newPassword !== confirmPassword){
+  if (newPassword !== confirmPassword) {
     alert("Passwords do not match");
     return;
   }
 
-  const res = await api("/api/change-password","POST",{ newPassword });
+  const res = await api("/api/change-password", "POST", {
+    newPassword
+  });
 
-  if(res.success){
+  if (res.success) {
     alert("Password updated. Please login again.");
     localStorage.removeItem("token");
-    window.location.href="admin-login.html";
+    window.location.href = "admin-login.html";
   } else {
     alert(res.error || "Update failed");
   }
