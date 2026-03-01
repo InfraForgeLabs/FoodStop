@@ -11,7 +11,7 @@
   <span>FoodStop Billing</span>
 </header>
 
-<div class="container">
+<div class="container" id="billingContainer" style="display:none;">
 
   <div class="nav">
     <button onclick="location.href='admin-menu.html'">Menu</button>
@@ -46,5 +46,85 @@
 
 <script src="js/api.js"></script>
 <script src="js/billing.js"></script>
+
+<script>
+// -----------------------------
+// JWT Decode
+// -----------------------------
+function parseJwt(token) {
+  return JSON.parse(atob(token.split('.')[1]));
+}
+
+// -----------------------------
+// Distance Calculation (Meters)
+// -----------------------------
+function calculateDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371e3; // meters
+  const φ1 = lat1 * Math.PI/180;
+  const φ2 = lat2 * Math.PI/180;
+  const Δφ = (lat2-lat1) * Math.PI/180;
+  const Δλ = (lon2-lon1) * Math.PI/180;
+
+  const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+            Math.cos(φ1) * Math.cos(φ2) *
+            Math.sin(Δλ/2) * Math.sin(Δλ/2);
+
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+// -----------------------------
+// Geo Radius Check
+// -----------------------------
+async function checkGeoFence() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    alert("Not logged in");
+    window.location.href = "admin-login.html";
+    return;
+  }
+
+  const data = parseJwt(token);
+
+  const savedLat = parseFloat(data.latitude);
+  const savedLng = parseFloat(data.longitude);
+
+  if (!navigator.geolocation) {
+    alert("Geolocation not supported");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    function(position) {
+
+      const currentLat = position.coords.latitude;
+      const currentLng = position.coords.longitude;
+
+      const distance = calculateDistance(
+        savedLat,
+        savedLng,
+        currentLat,
+        currentLng
+      );
+
+      if (distance > 50) {
+        alert("⚠ You are outside 50m radius of registered cart location.");
+        document.body.innerHTML = "<h2 style='color:red;text-align:center;margin-top:100px;'>Access Denied - Outside Location Radius</h2>";
+      } else {
+        document.getElementById("billingContainer").style.display = "block";
+      }
+
+    },
+    function() {
+      alert("Location permission required.");
+    }
+  );
+}
+
+// Run on page load
+window.onload = checkGeoFence;
+
+</script>
+
 </body>
 </html>
