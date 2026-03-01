@@ -127,6 +127,13 @@ async function checkGeoFence() {
 window.onload = checkGeoFence;
 
 </script>
-
+<script>
+function logout() {
+  if (confirm("Are you sure you want to logout?")) {
+    localStorage.removeItem("token");
+    window.location.href = "admin-login.html";
+  }
+}
+</script>
 </body>
 </html>
