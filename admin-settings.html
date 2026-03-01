@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop Settings</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header>
+  <img src="logo.png">
+  <span>Location Settings</span>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h3>Update Cart Location</h3>
+
+    <p>Current Coordinates:</p>
+    <div id="currentLocation"></div>
+
+    <button onclick="detectLocation()">Use Current Device Location</button>
+
+    <input id="newLat" placeholder="Latitude">
+    <input id="newLng" placeholder="Longitude">
+
+    <button onclick="updateLocation()">Save New Location</button>
+  </div>
+
+</div>
+
+<script src="js/api.js"></script>
+<script>
+function parseJwt(token) {
+  return JSON.parse(atob(token.split('.')[1]));
+}
+
+const token = localStorage.getItem("token");
+const data = parseJwt(token);
+document.getElementById("currentLocation").innerText =
+  "Branch: " + data.location_name;
+
+function detectLocation() {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      document.getElementById("newLat").value = pos.coords.latitude;
+      document.getElementById("newLng").value = pos.coords.longitude;
+    });
+  }
+}
+
+async function updateLocation() {
+  const latitude = document.getElementById("newLat").value;
+  const longitude = document.getElementById("newLng").value;
+
+  await api("/api/location/update", "POST", {
+    latitude,
+    longitude
+  });
+
+  alert("Location Updated Successfully");
+}
+</script>
+
+</body>
+</html>
