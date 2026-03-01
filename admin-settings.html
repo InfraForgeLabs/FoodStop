@@ -3,6 +3,18 @@
 <head>
   <title>FoodStop Settings</title>
   <link rel="stylesheet" href="css/styles.css">
+
+  <!-- Leaflet (Free Map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <style>
+    #map {
+      height: 300px;
+      margin-top: 15px;
+      border-radius: 10px;
+    }
+  </style>
 </head>
 <body>
 
@@ -16,10 +28,11 @@
   <div class="card">
     <h3>Update Cart Location</h3>
 
-    <p>Current Coordinates:</p>
-    <div id="currentLocation"></div>
+    <p id="currentLocation"></p>
 
     <button onclick="detectLocation()">Use Current Device Location</button>
+
+    <div id="map"></div>
 
     <input id="newLat" placeholder="Latitude">
     <input id="newLng" placeholder="Longitude">
@@ -30,35 +43,81 @@
 </div>
 
 <script src="js/api.js"></script>
+
 <script>
 function parseJwt(token) {
   return JSON.parse(atob(token.split('.')[1]));
 }
 
 const token = localStorage.getItem("token");
+if (!token) window.location.href = "admin-login.html";
+
 const data = parseJwt(token);
 document.getElementById("currentLocation").innerText =
   "Branch: " + data.location_name;
 
+// Default coordinates (fallback)
+let lat = 18.5204;
+let lng = 73.8567;
+
+// Initialize map
+const map = L.map('map').setView([lat, lng], 15);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap'
+}).addTo(map);
+
+let marker = L.marker([lat, lng]).addTo(map);
+
+// Click on map to select location
+map.on('click', function(e) {
+  lat = e.latlng.lat;
+  lng = e.latlng.lng;
+
+  marker.setLatLng([lat, lng]);
+
+  document.getElementById("newLat").value = lat;
+  document.getElementById("newLng").value = lng;
+});
+
+// Use device GPS
 function detectLocation() {
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition((pos) => {
-      document.getElementById("newLat").value = pos.coords.latitude;
-      document.getElementById("newLng").value = pos.coords.longitude;
+      lat = pos.coords.latitude;
+      lng = pos.coords.longitude;
+
+      map.setView([lat, lng], 16);
+      marker.setLatLng([lat, lng]);
+
+      document.getElementById("newLat").value = lat;
+      document.getElementById("newLng").value = lng;
     });
+  } else {
+    alert("Geolocation not supported");
   }
 }
 
+// Save to backend
 async function updateLocation() {
   const latitude = document.getElementById("newLat").value;
   const longitude = document.getElementById("newLng").value;
 
-  await api("/api/location/update", "POST", {
+  if (!latitude || !longitude) {
+    alert("Please select a location on map or use GPS");
+    return;
+  }
+
+  const res = await api("/api/location/update", "POST", {
     latitude,
     longitude
   });
 
-  alert("Location Updated Successfully");
+  if (res.success) {
+    alert("Location Updated Successfully");
+  } else {
+    alert(res.error || "Update failed");
+  }
 }
 </script>
 
