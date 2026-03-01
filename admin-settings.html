@@ -75,7 +75,7 @@ async function loadLocation() {
   // Only logout if real 401
   if (res.unauthorized) {
     localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    window.location.href = "admin-login";
     return;
   }
 
