@@ -2,12 +2,12 @@
 <html>
 <head>
   <title>FoodStop Admin Login</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
 
 <header>
-  <img src="logo.png" alt="FoodStop Logo">
+  <img src="/logo.png" alt="FoodStop Logo">
   <span>FoodStop Admin Login</span>
 </header>
 
@@ -49,10 +49,7 @@ const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 // Auto Detect Location
 // -----------------------------
 function detectLocation() {
-  if (!navigator.geolocation) {
-    alert("Geolocation not supported");
-    return;
-  }
+  if (!navigator.geolocation) return;
 
   navigator.geolocation.getCurrentPosition(
     function(position) {
@@ -99,12 +96,9 @@ async function login() {
   }
 
   try {
-
     const response = await fetch(API_BASE + "/api/login", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username,
         password,
@@ -120,8 +114,7 @@ async function login() {
 
     if (data.token) {
       localStorage.setItem("token", data.token);
-      console.log("TOKEN SAVED:", localStorage.getItem("token"));
-      window.location.href = "admin-billing";
+      window.location.href = "/admin-billing";   // ✅ absolute path
     } else {
       alert(data.error || "Login failed");
     }
