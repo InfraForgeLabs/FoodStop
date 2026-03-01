@@ -4,9 +4,23 @@ let savedLat = null;
 let savedLng = null;
 
 // ==========================
+// SAFE AUTH CHECK
+// ==========================
+function ensureAuth() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    window.location.replace("/admin-login");
+    return false;
+  }
+  return true;
+}
+
+// ==========================
 // LOAD MENU + CHECK LOCATION
 // ==========================
 async function init() {
+  if (!ensureAuth()) return;
+
   await loadSavedLocation();
   checkRadius();
   loadMenu();
@@ -19,9 +33,8 @@ async function loadSavedLocation() {
   const res = await api("/api/location/get", "GET");
 
   if (res.unauthorized) {
-    localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
-    return;
+    console.log("Unauthorized while loading location");
+    return; // DO NOT delete token here
   }
 
   if (res.success) {
@@ -34,14 +47,10 @@ async function loadSavedLocation() {
 // CHECK 50M RADIUS
 // ==========================
 function checkRadius() {
-
-  if (!navigator.geolocation || !savedLat || !savedLng) {
-    return;
-  }
+  if (!navigator.geolocation || !savedLat || !savedLng) return;
 
   navigator.geolocation.getCurrentPosition(
     function(position) {
-
       const currentLat = position.coords.latitude;
       const currentLng = position.coords.longitude;
 
@@ -54,11 +63,10 @@ function checkRadius() {
 
       if (distance > 50) {
         alert(
-          "⚠️ Warning: Cart is outside 50m radius of saved location.\n\nDistance: " +
+          "⚠️ Warning: Outside 50m radius.\nDistance: " +
           Math.round(distance) + " meters"
         );
       }
-
     },
     function() {
       console.log("Location permission denied");
@@ -67,22 +75,20 @@ function checkRadius() {
 }
 
 // ==========================
-// HAVERSINE DISTANCE
+// HAVERSINE
 // ==========================
 function getDistanceMeters(lat1, lon1, lat2, lon2) {
-  const R = 6371000; // Earth radius in meters
+  const R = 6371000;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
 
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.sin(dLat / 2) ** 2 +
     Math.cos(lat1 * Math.PI / 180) *
     Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLon / 2) *
-    Math.sin(dLon / 2);
+    Math.sin(dLon / 2) ** 2;
 
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
   return R * c;
 }
 
@@ -93,15 +99,11 @@ async function loadMenu() {
   const res = await api("/api/menu", "GET");
 
   if (res.unauthorized) {
-    localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    console.log("Unauthorized menu request");
     return;
   }
 
-  if (!res.items) {
-    console.log("Menu load failed");
-    return;
-  }
+  if (!res.items) return;
 
   const grid = document.getElementById("menuGrid");
   grid.innerHTML = "";
@@ -109,23 +111,20 @@ async function loadMenu() {
   res.items.forEach(item => {
     grid.innerHTML += `
       <div class="menu-card" onclick="addToCart(${item.id}, '${item.item_name}', ${item.price})">
-        ${item.item_name}
-        <br>
-        ₹${item.price}
+        ${item.item_name}<br>₹${item.price}
       </div>
     `;
   });
 }
 
 // ==========================
-// ADD TO CART
+// CART
 // ==========================
 function addToCart(id, name, price) {
-
   const existing = cart.find(i => i.id === id);
 
   if (existing) {
-    existing.qty += 1;
+    existing.qty++;
   } else {
     cart.push({ id, name, price, qty: 1 });
   }
@@ -133,32 +132,21 @@ function addToCart(id, name, price) {
   renderCart();
 }
 
-// ==========================
-// RENDER CART
-// ==========================
 function renderCart() {
   const cartDiv = document.getElementById("cartList");
   cartDiv.innerHTML = "";
 
-  let total = 0;
-
   cart.forEach(item => {
-    total += item.price * item.qty;
-
     cartDiv.innerHTML += `
-      ${item.name} x${item.qty} - ₹${item.price * item.qty}
-      <br>
+      ${item.name} x${item.qty} - ₹${item.price * item.qty}<br>
     `;
   });
-
-  document.getElementById("cartTotal").innerText = total;
 }
 
 // ==========================
 // GENERATE KOT
 // ==========================
 async function generateKOT() {
-
   if (cart.length === 0) {
     alert("Cart empty");
     return;
@@ -167,8 +155,8 @@ async function generateKOT() {
   const res = await api("/api/order/create", "POST", { items: cart });
 
   if (res.unauthorized) {
-    localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    alert("Session expired");
+    window.location.replace("/admin-login");
     return;
   }
 
@@ -181,7 +169,6 @@ async function generateKOT() {
 
   document.getElementById("kotNumber").innerText = res.kot_number;
   document.getElementById("totalAmount").innerText = res.total;
-
   document.getElementById("paymentCard").classList.remove("hidden");
 }
 
@@ -189,7 +176,6 @@ async function generateKOT() {
 // PAY ORDER
 // ==========================
 async function payOrder() {
-
   if (!currentOrderId) {
     alert("No active order");
     return;
@@ -203,8 +189,8 @@ async function payOrder() {
   });
 
   if (res.unauthorized) {
-    localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    alert("Session expired");
+    window.location.replace("/admin-login");
     return;
   }
 
@@ -218,11 +204,8 @@ async function payOrder() {
   cart = [];
   currentOrderId = null;
   renderCart();
-
   document.getElementById("paymentCard").classList.add("hidden");
 }
 
-// ==========================
-// INIT
 // ==========================
 init();
