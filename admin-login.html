@@ -3,27 +3,42 @@
 <head>
   <title>FoodStop Admin Login</title>
   <link rel="stylesheet" href="css/styles.css">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <style>
+    #map { height: 300px; margin-top: 10px; border-radius: 10px; display:none; }
+  </style>
 </head>
 <body>
 
 <header>
-  <img src="logo.png" alt="FoodStop Logo">
+  <img src="logo.png">
   <span>FoodStop Admin Login</span>
 </header>
 
 <div class="container">
   <div class="card">
 
-    <input id="locationName" placeholder="Location Name (First setup only)">
-    
+    <div id="setupFields">
+
+      <input id="locationName" placeholder="Location Name (First Setup Only)">
+      <input id="email" type="email" placeholder="Email (First Setup Only)">
+
+      <input id="searchPlace" placeholder="Search place">
+      <button onclick="searchLocation()">Search</button>
+
+      <button onclick="detectLocation()">Use Current Device Location</button>
+
+      <div id="map"></div>
+
+      <input id="latitude" placeholder="Latitude" readonly>
+      <input id="longitude" placeholder="Longitude" readonly>
+    </div>
+
     <input id="username" placeholder="Admin Username">
-
-    <input id="email" type="email" placeholder="Email (First setup only)">
-
     <input id="password" type="password" placeholder="Password">
-
-    <input id="latitude" placeholder="Latitude (Auto)" readonly>
-    <input id="longitude" placeholder="Longitude (Auto)" readonly>
 
     <button onclick="login()">Register / Login</button>
 
@@ -34,13 +49,73 @@
 <script src="js/auth.js"></script>
 
 <script>
-  // Auto detect location
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition((pos) => {
-      document.getElementById("latitude").value = pos.coords.latitude;
-      document.getElementById("longitude").value = pos.coords.longitude;
+let lat = 18.5204;
+let lng = 73.8567;
+let map, marker;
+
+async function checkSetup(){
+  const res = await fetch("https://foodstop-api.infraforgelabs.workers.dev/api/check-setup");
+  const data = await res.json();
+
+  if(data.firstSetup){
+    document.getElementById("map").style.display="block";
+    initMap();
+  } else {
+    document.getElementById("setupFields").style.display="none";
+  }
+}
+
+function initMap(){
+  map = L.map('map').setView([lat,lng],15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+  marker = L.marker([lat,lng]).addTo(map);
+
+  map.on('click',function(e){
+    lat = e.latlng.lat;
+    lng = e.latlng.lng;
+    marker.setLatLng([lat,lng]);
+    document.getElementById("latitude").value = lat;
+    document.getElementById("longitude").value = lng;
+  });
+}
+
+function detectLocation(){
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition((pos)=>{
+      lat = pos.coords.latitude;
+      lng = pos.coords.longitude;
+      map.setView([lat,lng],16);
+      marker.setLatLng([lat,lng]);
+      document.getElementById("latitude").value = lat;
+      document.getElementById("longitude").value = lng;
     });
   }
+}
+
+async function searchLocation(){
+  const place = document.getElementById("searchPlace").value;
+  if(!place) return;
+
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/search?format=json&q=${place}`
+  );
+  const data = await res.json();
+
+  if(data.length > 0){
+    lat = parseFloat(data[0].lat);
+    lng = parseFloat(data[0].lon);
+
+    map.setView([lat,lng],16);
+    marker.setLatLng([lat,lng]);
+
+    document.getElementById("latitude").value = lat;
+    document.getElementById("longitude").value = lng;
+  } else {
+    alert("Location not found");
+  }
+}
+
+checkSetup();
 </script>
 
 </body>
