@@ -72,9 +72,15 @@ if (!token) {
 async function loadLocation() {
   const res = await api("/api/location/get", "GET");
 
-  if (res.error) {
+  // Only logout if real 401
+  if (res.unauthorized) {
     localStorage.removeItem("token");
     window.location.href = "admin-login.html";
+    return;
+  }
+
+  if (!res.success) {
+    console.log("Failed to load location");
     return;
   }
 
@@ -128,12 +134,18 @@ async function updateLocation() {
     longitude
   });
 
+  if (res.unauthorized) {
+    localStorage.removeItem("token");
+    window.location.href = "admin-login.html";
+    return;
+  }
+
   if (res.success) {
     alert("Location updated. Please login again.");
     localStorage.removeItem("token");
     window.location.href = "admin-login.html";
   } else {
-    alert(res.error || "Update failed");
+    alert("Update failed");
   }
 }
 
@@ -160,12 +172,18 @@ async function changePassword() {
     newPassword
   });
 
+  if (res.unauthorized) {
+    localStorage.removeItem("token");
+    window.location.href = "admin-login.html";
+    return;
+  }
+
   if (res.success) {
     alert("Password updated. Please login again.");
     localStorage.removeItem("token");
     window.location.href = "admin-login.html";
   } else {
-    alert(res.error || "Update failed");
+    alert("Update failed");
   }
 }
 
