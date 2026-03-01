@@ -14,26 +14,14 @@
 <div class="container">
   <div class="card">
 
-    <!-- FIRST TIME SETUP -->
     <div id="setupFields">
-
       <input id="locationName" placeholder="Location Name (First Setup Only)">
       <input id="email" type="email" placeholder="Email (First Setup Only)">
-
-      <p style="font-size:14px;opacity:0.8;">
-        📍 Location will be detected automatically
-      </p>
-
-      <button type="button" onclick="detectLocation()">
-        Use Current Device Location
-      </button>
-
+      <button type="button" onclick="detectLocation()">Use Current Device Location</button>
       <input id="latitude" placeholder="Latitude" readonly>
       <input id="longitude" placeholder="Longitude" readonly>
-
     </div>
 
-    <!-- LOGIN FIELDS -->
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
@@ -45,42 +33,28 @@
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 
-// -----------------------------
-// Auto Detect Location
-// -----------------------------
+// Detect Location
 function detectLocation() {
   if (!navigator.geolocation) return;
 
-  navigator.geolocation.getCurrentPosition(
-    function(position) {
-      document.getElementById("latitude").value = position.coords.latitude;
-      document.getElementById("longitude").value = position.coords.longitude;
-    },
-    function() {
-      console.log("Location permission denied");
-    }
-  );
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById("latitude").value = pos.coords.latitude;
+    document.getElementById("longitude").value = pos.coords.longitude;
+  });
 }
 
-// -----------------------------
-// Check if first setup
-// -----------------------------
+// Check Setup
 async function checkSetup() {
   try {
     const res = await fetch(API_BASE + "/api/check-setup");
     const data = await res.json();
-
     if (!data.firstSetup) {
       document.getElementById("setupFields").style.display = "none";
     }
-  } catch (e) {
-    console.log("Setup check failed");
-  }
+  } catch {}
 }
 
-// -----------------------------
-// LOGIN FUNCTION
-// -----------------------------
+// LOGIN
 async function login() {
 
   const username = document.getElementById("username").value.trim();
@@ -96,7 +70,7 @@ async function login() {
   }
 
   try {
-    const response = await fetch(API_BASE + "/api/login", {
+    const res = await fetch(API_BASE + "/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -109,35 +83,29 @@ async function login() {
       })
     });
 
-    const raw = await response.text();
-    console.log("RAW RESPONSE:", raw);
+    const data = await res.json();
 
-let data;
-try {
-  data = JSON.parse(raw);
-} catch (e) {
-  console.error("JSON PARSE FAILED");
-  alert("Server did not return valid JSON");
-  return;
-}
-
-console.log("PARSED:", data);
-    console.log("LOGIN RESPONSE:", data);
-
-    if (data.token) {
-      localStorage.setItem("token", data.token);
-      window.location.href = "/admin-billing";   // ✅ absolute path
-    } else {
+    if (!data.token) {
       alert(data.error || "Login failed");
+      return;
     }
 
-  } catch (err) {
-    console.error("LOGIN ERROR:", err);
+    // Save token
+    localStorage.setItem("token", data.token);
+
+    // Verify token is saved before redirect
+    const stored = localStorage.getItem("token");
+    if (stored) {
+      window.location.replace("/admin-billing");
+    } else {
+      alert("Token storage failed");
+    }
+
+  } catch (e) {
     alert("Server error");
   }
 }
 
-// -----------------------------
 window.onload = function() {
   detectLocation();
   checkSetup();
