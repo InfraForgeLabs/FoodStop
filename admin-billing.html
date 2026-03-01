@@ -1,40 +1,45 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Billing</title>
+  <title>FoodStop Billing</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
 <header>
-  <img src="logo.png" alt="FoodStop Logo">
+  <img src="logo.png">
   <span>FoodStop Billing</span>
 </header>
 
 <div class="container">
 
-<div class="nav">
-  <button onclick="location.href='admin-kot.html'">KOT</button>
-  <button onclick="location.href='admin-reports.html'">Reports</button>
-</div>
+  <div class="nav">
+    <button onclick="location.href='admin-menu.html'">Menu</button>
+    <button onclick="location.href='admin-kot.html'">KOT</button>
+    <button onclick="location.href='admin-reports.html'">Reports</button>
+  </div>
 
-<div class="card">
-  <input id="itemName" placeholder="Item Name">
-  <input id="qty" type="number" placeholder="Quantity">
-  <input id="price" type="number" placeholder="Price">
-  <button onclick="addItem()">Add Item</button>
-</div>
+  <div class="card">
+    <h3>Menu</h3>
+    <div id="menuGrid" class="grid"></div>
+  </div>
 
-<div class="card">
-  <h3>Cart</h3>
-  <div id="cart"></div>
-  <select id="paymentType">
-    <option value="">Select Payment</option>
-    <option value="Cash">Cash</option>
-    <option value="UPI">UPI</option>
-  </select>
-  <button onclick="generateKOT()">Generate KOT</button>
-</div>
+  <div class="card">
+    <h3>Cart</h3>
+    <div id="cartList"></div>
+    <button onclick="generateKOT()">Generate KOT</button>
+  </div>
+
+  <div class="card hidden" id="paymentCard">
+    <h3>Payment</h3>
+    <p>KOT #: <span id="kotNumber"></span></p>
+    <p>Total: ₹<span id="totalAmount"></span></p>
+    <select id="paymentType">
+      <option value="Cash">Cash</option>
+      <option value="UPI">UPI</option>
+    </select>
+    <button onclick="payOrder()">Pay</button>
+  </div>
 
 </div>
 
