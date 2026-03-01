@@ -68,7 +68,19 @@ if(!token){
   window.location.href = "admin-login.html";
 }
 
-const data = parseJwt(token);
+async function loadLocation(){
+  const res = await api("/api/location/get","GET");
+
+  if(res.success){
+    document.getElementById("branchName").innerText = res.location_name;
+    document.getElementById("savedLat").innerText = res.latitude;
+    document.getElementById("savedLng").innerText = res.longitude;
+    document.getElementById("newLat").value = res.latitude;
+    document.getElementById("newLng").value = res.longitude;
+  }
+}
+
+loadLocation();
 
 // Show saved info
 document.getElementById("branchName").innerText = data.location_name;
