@@ -11,7 +11,7 @@
   <span>FoodStop Billing</span>
 </header>
 
-<div class="container" id="billingContainer" style="display:none;">
+<div class="container" id="billingContainer">
 
   <div class="nav">
     <button onclick="location.href='admin-menu.html'">Menu</button>
@@ -48,6 +48,7 @@
 <script src="js/billing.js"></script>
 
 <script>
+
 // -----------------------------
 // JWT Decode
 // -----------------------------
@@ -74,12 +75,13 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
 }
 
 // -----------------------------
-// Geo Radius Check
+// Non-Blocking Geo Radius Check
 // -----------------------------
 async function checkGeoFence() {
+
   const token = localStorage.getItem("token");
+
   if (!token) {
-    alert("Not logged in");
     window.location.href = "admin-login.html";
     return;
   }
@@ -90,7 +92,6 @@ async function checkGeoFence() {
   const savedLng = parseFloat(data.longitude);
 
   if (!navigator.geolocation) {
-    alert("Geolocation not supported");
     return;
   }
 
@@ -108,15 +109,15 @@ async function checkGeoFence() {
       );
 
       if (distance > 50) {
-        alert("⚠ You are outside 50m radius of registered cart location.");
-        document.body.innerHTML = "<h2 style='color:red;text-align:center;margin-top:100px;'>Access Denied - Outside Location Radius</h2>";
-      } else {
-        document.getElementById("billingContainer").style.display = "block";
+        alert(
+          "⚠ Warning: You are outside 50m radius of registered cart location.\n\nDistance: " 
+          + Math.round(distance) + " meters"
+        );
       }
 
     },
     function() {
-      alert("Location permission required.");
+      console.log("Location permission denied.");
     }
   );
 }
