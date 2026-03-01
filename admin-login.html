@@ -51,27 +51,10 @@
 <script>
 let lat = 18.5204;
 let lng = 73.8567;
-let map = null;
-let marker = null;
+let map;
+let marker;
 
-async function checkSetup(){
-  try{
-    const res = await fetch("/api/check-setup");
-    if(!res.ok) return;
-
-    const data = await res.json();
-
-    if(data.firstSetup){
-      document.getElementById("map").style.display="block";
-      initMap();
-    } else {
-      document.getElementById("setupFields").style.display="none";
-    }
-  } catch(e){
-    console.log("Setup check skipped");
-  }
-}
-
+// ALWAYS INIT MAP
 function initMap(){
   map = L.map('map').setView([lat,lng],15);
 
@@ -91,6 +74,20 @@ function initMap(){
   });
 }
 
+// CHECK SETUP BUT DO NOT BLOCK MAP
+async function checkSetup(){
+  try{
+    const res = await fetch("/api/check-setup");
+    const data = await res.json();
+
+    if(!data.firstSetup){
+      document.getElementById("setupFields").style.display="none";
+    }
+  } catch(e){
+    console.log("Setup route not found — showing setup UI");
+  }
+}
+
 function detectLocation(){
   if(navigator.geolocation){
     navigator.geolocation.getCurrentPosition((pos)=>{
@@ -100,17 +97,13 @@ function detectLocation(){
       document.getElementById("latitude").value = lat;
       document.getElementById("longitude").value = lng;
 
-      if(map){
-        map.setView([lat,lng],16);
-        marker.setLatLng([lat,lng]);
-      }
+      map.setView([lat,lng],16);
+      marker.setLatLng([lat,lng]);
     });
   }
 }
 
 async function searchLocation(){
-  if(!map) return;
-
   const place = document.getElementById("searchPlace").value;
   if(!place) return;
 
@@ -133,7 +126,11 @@ async function searchLocation(){
   }
 }
 
-checkSetup();
+// INIT ON LOAD
+window.onload = function(){
+  initMap();
+  checkSetup();
+};
 </script>
 
 </body>
