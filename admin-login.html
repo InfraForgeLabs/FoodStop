@@ -3,40 +3,37 @@
 <head>
   <title>FoodStop Admin Login</title>
   <link rel="stylesheet" href="css/styles.css">
-
-  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-
-  <style>
-    #map { height: 300px; margin-top: 10px; border-radius: 10px; }
-  </style>
 </head>
 <body>
 
 <header>
-  <img src="logo.png">
+  <img src="logo.png" alt="FoodStop Logo">
   <span>FoodStop Admin Login</span>
 </header>
 
 <div class="container">
   <div class="card">
 
+    <!-- FIRST TIME SETUP FIELDS -->
     <div id="setupFields">
 
       <input id="locationName" placeholder="Location Name (First Setup Only)">
       <input id="email" type="email" placeholder="Email (First Setup Only)">
 
-      <input id="searchPlace" placeholder="Search place">
-      <button onclick="searchLocation()">Search</button>
+      <p style="font-size:14px;opacity:0.8;">
+        📍 Location will be detected automatically
+      </p>
 
-      <button onclick="detectLocation()">Use Current Device Location</button>
-
-      <div id="map" style="height:300px;"></div>
+      <button type="button" onclick="detectLocation()">
+        Use Current Device Location
+      </button>
 
       <input id="latitude" placeholder="Latitude" readonly>
       <input id="longitude" placeholder="Longitude" readonly>
+
     </div>
 
+    <!-- LOGIN FIELDS -->
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
@@ -49,88 +46,75 @@
 <script src="js/auth.js"></script>
 
 <script>
-let lat = 18.5204;
-let lng = 73.8567;
-let map;
-let marker;
+let lat = null;
+let lng = null;
 
-// ALWAYS INIT MAP
-function initMap(){
-  map = L.map('map').setView([lat,lng],15);
+// Auto detect on load
+window.onload = function() {
+  detectLocation();
+  checkSetup();
+};
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-    attribution:'© OpenStreetMap'
-  }).addTo(map);
-
-  marker = L.marker([lat,lng]).addTo(map);
-
-  map.on('click',function(e){
-    lat = e.latlng.lat;
-    lng = e.latlng.lng;
-
-    marker.setLatLng([lat,lng]);
-    document.getElementById("latitude").value = lat;
-    document.getElementById("longitude").value = lng;
-  });
-}
-
-// CHECK SETUP BUT DO NOT BLOCK MAP
-async function checkSetup(){
-  try{
-    const res = await fetch("/api/check-setup");
-    const data = await res.json();
-
-    if(!data.firstSetup){
-      document.getElementById("setupFields").style.display="none";
-    }
-  } catch(e){
-    console.log("Setup route not found — showing setup UI");
+// Detect device location
+function detectLocation() {
+  if (!navigator.geolocation) {
+    alert("Geolocation not supported");
+    return;
   }
-}
 
-function detectLocation(){
-  if(navigator.geolocation){
-    navigator.geolocation.getCurrentPosition((pos)=>{
-      lat = pos.coords.latitude;
-      lng = pos.coords.longitude;
+  navigator.geolocation.getCurrentPosition(
+    function(position) {
+      lat = position.coords.latitude;
+      lng = position.coords.longitude;
 
       document.getElementById("latitude").value = lat;
       document.getElementById("longitude").value = lng;
-
-      map.setView([lat,lng],16);
-      marker.setLatLng([lat,lng]);
-    });
-  }
-}
-
-async function searchLocation(){
-  const place = document.getElementById("searchPlace").value;
-  if(!place) return;
-
-  const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?format=json&q=${place}`
+    },
+    function(error) {
+      console.log("Location permission denied");
+    }
   );
-  const data = await res.json();
+}
 
-  if(data.length > 0){
-    lat = parseFloat(data[0].lat);
-    lng = parseFloat(data[0].lon);
+// Hide setup fields if admin already exists
+async function checkSetup() {
+  try {
+    const res = await fetch("https://foodstop-api.infraforgelabs.workers.dev/api/check-setup");
+    const data = await res.json();
 
-    map.setView([lat,lng],16);
-    marker.setLatLng([lat,lng]);
-
-    document.getElementById("latitude").value = lat;
-    document.getElementById("longitude").value = lng;
-  } else {
-    alert("Location not found");
+    if (!data.firstSetup) {
+      document.getElementById("setupFields").style.display = "none";
+    }
+  } catch (e) {
+    console.log("Setup route not available");
   }
 }
 
-// INIT ON LOAD
-window.onload = function(){
-  initMap();
-  checkSetup();
-};
+// Override login to include lat/lng
+async function login() {
+  const username = document.getElementById("username").value;
+  const password = document.getElementById("password").value;
+  const email = document.getElementById("email")?.value;
+  const location_name = document.getElementById("locationName")?.value;
+  const latitude = document.getElementById("latitude")?.value;
+  const longitude = document.getElementById("longitude")?.value;
+
+  const res = await api("/api/login", "POST", {
+    username,
+    password,
+    email,
+    location_name,
+    latitude,
+    longitude
+  });
+
+  if (res.token) {
+    localStorage.setItem("token", res.token);
+    window.location.href = "admin-billing.html";
+  } else {
+    alert(res.error || "Login failed");
+  }
+}
 </script>
 
 </body>
