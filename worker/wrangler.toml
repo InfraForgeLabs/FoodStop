@@ -5,7 +5,5 @@ compatibility_date = "2024-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "foodstop-db"
-database_id = "YOUR_DB_ID"
+database_id = "2245f564-b02e-4d1b-83d2-1ddac13ce51c"
 
-[vars]
-JWT_SECRET = "change_this_secret"
