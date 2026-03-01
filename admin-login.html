@@ -10,17 +10,38 @@
   <img src="logo.png" alt="FoodStop Logo">
   <span>FoodStop Admin Login</span>
 </header>
-  
+
 <div class="container">
   <div class="card">
+
+    <input id="locationName" placeholder="Location Name (First setup only)">
+    
     <input id="username" placeholder="Admin Username">
-    <input id="email" type="email" placeholder="Email (required first time)">
+
+    <input id="email" type="email" placeholder="Email (First setup only)">
+
     <input id="password" type="password" placeholder="Password">
-    <button onclick="login()">Register/Login</button>
+
+    <input id="latitude" placeholder="Latitude (Auto)" readonly>
+    <input id="longitude" placeholder="Longitude (Auto)" readonly>
+
+    <button onclick="login()">Register / Login</button>
+
   </div>
 </div>
 
 <script src="js/api.js"></script>
 <script src="js/auth.js"></script>
+
+<script>
+  // Auto detect location
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      document.getElementById("latitude").value = pos.coords.latitude;
+      document.getElementById("longitude").value = pos.coords.longitude;
+    });
+  }
+</script>
+
 </body>
 </html>
