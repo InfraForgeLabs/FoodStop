@@ -5,24 +5,32 @@
   <link rel="stylesheet" href="css/styles.css">
 
   <!-- Leaflet -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 
   <style>
-    #map { height: 350px; margin-top: 10px; border-radius: 10px; }
+    #map {
+      height: 350px;
+      margin-top: 10px;
+      border-radius: 10px;
+      width: 100%;
+    }
   </style>
 </head>
 <body>
 
 <header>
   <img src="logo.png">
-  <span>Location Settings</span>
+  <span>FoodStop Settings</span>
 </header>
 
 <div class="container">
-  <div class="card">
 
+  <!-- LOCATION SETTINGS -->
+  <div class="card">
     <h3>Update Cart Location</h3>
+
     <p id="currentLocation"></p>
 
     <input id="searchPlace" placeholder="Search place (e.g. Chiplun Bus Stand)">
@@ -36,64 +44,99 @@
     <input id="newLng" placeholder="Longitude" readonly>
 
     <button onclick="updateLocation()">Save New Location</button>
-
   </div>
+
+  <!-- PASSWORD CHANGE -->
+  <div class="card">
+    <h3>Change Password</h3>
+
+    <input id="currentPassword" type="password" placeholder="Current Password">
+    <input id="newPassword" type="password" placeholder="New Password">
+    <input id="confirmPassword" type="password" placeholder="Confirm New Password">
+
+    <button onclick="changePassword()">Update Password</button>
+  </div>
+
 </div>
 
 <script src="js/api.js"></script>
 
 <script>
+// ===============================
+// AUTH CHECK
+// ===============================
 function parseJwt(token){ return JSON.parse(atob(token.split('.')[1])); }
+
 const token = localStorage.getItem("token");
 if(!token) window.location.href="admin-login.html";
+
 const data = parseJwt(token);
 
 document.getElementById("currentLocation").innerText =
   "Branch: " + data.location_name;
 
-let lat = 18.5204;
-let lng = 73.8567;
+// ===============================
+// MAP INIT WITH SAVED LOCATION
+// ===============================
+let lat = parseFloat(data.latitude) || 18.5204;
+let lng = parseFloat(data.longitude) || 73.8567;
 
 const map = L.map('map').setView([lat, lng], 15);
+
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
   attribution:'© OpenStreetMap'
 }).addTo(map);
 
 let marker = L.marker([lat,lng]).addTo(map);
 
+document.getElementById("newLat").value = lat;
+document.getElementById("newLng").value = lng;
+
+// Fix rendering
+setTimeout(()=>{ map.invalidateSize(); },200);
+
 map.on('click',function(e){
   lat = e.latlng.lat;
   lng = e.latlng.lng;
+
   marker.setLatLng([lat,lng]);
   document.getElementById("newLat").value = lat;
   document.getElementById("newLng").value = lng;
 });
 
+// ===============================
+// DEVICE LOCATION
+// ===============================
 function detectLocation(){
   if(navigator.geolocation){
     navigator.geolocation.getCurrentPosition((pos)=>{
       lat = pos.coords.latitude;
       lng = pos.coords.longitude;
+
       map.setView([lat,lng],16);
       marker.setLatLng([lat,lng]);
+
       document.getElementById("newLat").value = lat;
       document.getElementById("newLng").value = lng;
     });
   }
 }
 
+// ===============================
+// SEARCH LOCATION (Better Query)
+// ===============================
 async function searchLocation(){
   const place = document.getElementById("searchPlace").value;
   if(!place) return;
 
   const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?format=json&q=${place}`
+    `https://nominatim.openstreetmap.org/search?format=json&q=${place}&countrycodes=in&limit=5`
   );
-  const data = await res.json();
+  const results = await res.json();
 
-  if(data.length > 0){
-    lat = parseFloat(data[0].lat);
-    lng = parseFloat(data[0].lon);
+  if(results.length > 0){
+    lat = parseFloat(results[0].lat);
+    lng = parseFloat(results[0].lon);
 
     map.setView([lat,lng],16);
     marker.setLatLng([lat,lng]);
@@ -105,12 +148,53 @@ async function searchLocation(){
   }
 }
 
+// ===============================
+// UPDATE LOCATION
+// ===============================
 async function updateLocation(){
   const latitude = document.getElementById("newLat").value;
   const longitude = document.getElementById("newLng").value;
 
   const res = await api("/api/location/update","POST",{latitude,longitude});
-  if(res.success) alert("Location Updated");
+
+  if(res.success){
+    alert("Location Updated. Please login again.");
+    localStorage.removeItem("token");
+    window.location.href="admin-login.html";
+  }
+}
+
+// ===============================
+// CHANGE PASSWORD
+// ===============================
+async function changePassword(){
+
+  const currentPassword = document.getElementById("currentPassword").value;
+  const newPassword = document.getElementById("newPassword").value;
+  const confirmPassword = document.getElementById("confirmPassword").value;
+
+  if(!currentPassword || !newPassword){
+    alert("All fields required");
+    return;
+  }
+
+  if(newPassword !== confirmPassword){
+    alert("New passwords do not match");
+    return;
+  }
+
+  const res = await api("/api/change-password","POST",{
+    currentPassword,
+    newPassword
+  });
+
+  if(res.success){
+    alert("Password Updated. Please login again.");
+    localStorage.removeItem("token");
+    window.location.href="admin-login.html";
+  } else {
+    alert(res.error || "Update failed");
+  }
 }
 </script>
 
