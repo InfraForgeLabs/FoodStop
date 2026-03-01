@@ -1,12 +1,18 @@
 async function login() {
   const username = document.getElementById("username").value;
-  const email = document.getElementById("email").value;
   const password = document.getElementById("password").value;
+  const email = document.getElementById("email").value;
+  const location_name = document.getElementById("locationName").value;
+  const latitude = document.getElementById("latitude").value;
+  const longitude = document.getElementById("longitude").value;
 
   const res = await api("/api/login", "POST", {
     username,
+    password,
     email,
-    password
+    location_name,
+    latitude,
+    longitude
   });
 
   if (res.token) {
