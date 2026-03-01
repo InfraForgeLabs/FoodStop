@@ -65,3 +65,18 @@ input, select {
   gap: 15px;
   margin-bottom: 20px;
 }
+header {
+  background: #b91c1c;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+header img {
+  height: 40px;
+  width: auto;
+}

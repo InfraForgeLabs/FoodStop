@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header>
+  <img src="logo.png" alt="FoodStop Logo">
+  <span>FoodStop</span>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>Welcome to FoodStop</h2>
+    <p>Select an option below:</p>
+  </div>
+
+  <div class="card">
+    <button onclick="goToLoyalty()">🎁 Loyalty Program</button>
+  </div>
+
+  <div class="card">
+    <button onclick="goToAdmin()">🔐 Admin Login</button>
+  </div>
+
+</div>
+
+<script>
+  function goToLoyalty() {
+    window.location.href = "loyalty.html";
+  }
+
+  function goToAdmin() {
+    window.location.href = "admin-login.html";
+  }
+</script>
+
+</body>
+</html>
