@@ -14,18 +14,10 @@
 <div class="container">
   <div class="card">
 
-    <div id="setupFields">
-      <input id="locationName" placeholder="Location Name (First Setup Only)">
-      <input id="email" type="email" placeholder="Email (First Setup Only)">
-      <button type="button" onclick="detectLocation()">Use Current Device Location</button>
-      <input id="latitude" placeholder="Latitude" readonly>
-      <input id="longitude" placeholder="Longitude" readonly>
-    </div>
-
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
-    <button onclick="login()">Register / Login</button>
+    <button onclick="login()">Login</button>
 
   </div>
 </div>
@@ -33,36 +25,10 @@
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 
-// Detect Location
-function detectLocation() {
-  if (!navigator.geolocation) return;
-
-  navigator.geolocation.getCurrentPosition(pos => {
-    document.getElementById("latitude").value = pos.coords.latitude;
-    document.getElementById("longitude").value = pos.coords.longitude;
-  });
-}
-
-// Check Setup
-async function checkSetup() {
-  try {
-    const res = await fetch(API_BASE + "/api/check-setup");
-    const data = await res.json();
-    if (!data.firstSetup) {
-      document.getElementById("setupFields").style.display = "none";
-    }
-  } catch {}
-}
-
-// LOGIN
 async function login() {
 
   const username = document.getElementById("username").value.trim();
   const password = document.getElementById("password").value.trim();
-  const email = document.getElementById("email")?.value;
-  const location_name = document.getElementById("locationName")?.value;
-  const latitude = document.getElementById("latitude")?.value;
-  const longitude = document.getElementById("longitude")?.value;
 
   if (!username || !password) {
     alert("Enter username and password");
@@ -73,17 +39,11 @@ async function login() {
     const res = await fetch(API_BASE + "/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username,
-        password,
-        email,
-        location_name,
-        latitude,
-        longitude
-      })
+      body: JSON.stringify({ username, password })
     });
 
     const data = await res.json();
+    console.log("SERVER RESPONSE:", data);
 
     if (!data.token) {
       alert(data.error || "Login failed");
@@ -93,23 +53,19 @@ async function login() {
     // Save token
     localStorage.setItem("token", data.token);
 
-    // Verify token is saved before redirect
+    // Verify immediately
     const stored = localStorage.getItem("token");
-    if (stored) {
-      window.location.replace("/admin-billing");
-    } else {
-      alert("Token storage failed");
-    }
 
-  } catch (e) {
+    alert("Stored token: " + stored);
+    console.log("Stored token:", stored);
+
+    // No redirect yet — we are testing
+
+  } catch (err) {
+    console.error(err);
     alert("Server error");
   }
 }
-
-window.onload = function() {
-  detectLocation();
-  checkSetup();
-};
 </script>
 
 </body>
