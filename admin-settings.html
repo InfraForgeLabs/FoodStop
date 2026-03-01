@@ -2,20 +2,18 @@
 <html>
 <head>
   <title>FoodStop Settings</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
 
 <header>
-  <img src="logo.png">
+  <img src="/logo.png">
   <span>FoodStop Settings</span>
 </header>
 
 <div class="container">
 
-  <!-- ========================= -->
   <!-- LOCATION SETTINGS -->
-  <!-- ========================= -->
   <div class="card">
     <h3>Cart Location</h3>
 
@@ -39,9 +37,7 @@
     <button onclick="updateLocation()">Save New Location</button>
   </div>
 
-  <!-- ========================= -->
   <!-- PASSWORD CHANGE -->
-  <!-- ========================= -->
   <div class="card">
     <h3>Change Password</h3>
 
@@ -53,29 +49,29 @@
 
 </div>
 
-<script src="js/api.js"></script>
+<script src="/js/api.js"></script>
 
 <script>
 
-// ==========================
+// -----------------------------
 // AUTH CHECK
-// ==========================
-const token = localStorage.getItem("token");
+// -----------------------------
+(function () {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    window.location.replace("/admin-login");
+  }
+})();
 
-if (!token) {
-  window.location.href = "admin-login.html";
-}
-
-// ==========================
+// -----------------------------
 // LOAD LOCATION
-// ==========================
+// -----------------------------
 async function loadLocation() {
   const res = await api("/api/location/get", "GET");
 
-  // Only logout if real 401
   if (res.unauthorized) {
     localStorage.removeItem("token");
-    window.location.href = "admin-login";
+    window.location.replace("/admin-login");
     return;
   }
 
@@ -94,15 +90,11 @@ async function loadLocation() {
 
 loadLocation();
 
-
-// ==========================
+// -----------------------------
 // DETECT DEVICE LOCATION
-// ==========================
+// -----------------------------
 function detectLocation() {
-  if (!navigator.geolocation) {
-    alert("Geolocation not supported");
-    return;
-  }
+  if (!navigator.geolocation) return;
 
   navigator.geolocation.getCurrentPosition(
     function(position) {
@@ -115,10 +107,9 @@ function detectLocation() {
   );
 }
 
-
-// ==========================
+// -----------------------------
 // UPDATE LOCATION
-// ==========================
+// -----------------------------
 async function updateLocation() {
 
   const latitude = document.getElementById("newLat").value;
@@ -136,23 +127,22 @@ async function updateLocation() {
 
   if (res.unauthorized) {
     localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    window.location.replace("/admin-login");
     return;
   }
 
   if (res.success) {
     alert("Location updated. Please login again.");
     localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    window.location.replace("/admin-login");
   } else {
     alert("Update failed");
   }
 }
 
-
-// ==========================
+// -----------------------------
 // CHANGE PASSWORD
-// ==========================
+// -----------------------------
 async function changePassword() {
 
   const newPassword = document.getElementById("newPassword").value;
@@ -174,14 +164,14 @@ async function changePassword() {
 
   if (res.unauthorized) {
     localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    window.location.replace("/admin-login");
     return;
   }
 
   if (res.success) {
     alert("Password updated. Please login again.");
     localStorage.removeItem("token");
-    window.location.href = "admin-login.html";
+    window.location.replace("/admin-login");
   } else {
     alert("Update failed");
   }
