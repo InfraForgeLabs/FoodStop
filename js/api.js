@@ -6,7 +6,7 @@ async function api(endpoint, method = "GET", body = null) {
   const options = {
     method,
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/json"
     }
   };
 
@@ -20,9 +20,14 @@ async function api(endpoint, method = "GET", body = null) {
 
   const res = await fetch(API_BASE + endpoint, options);
 
+  // Only treat 401 as auth failure
   if (res.status === 401) {
-    return { error: "Unauthorized" };
+    return { unauthorized: true };
   }
 
-  return await res.json();
+  try {
+    return await res.json();
+  } catch {
+    return {};
+  }
 }
