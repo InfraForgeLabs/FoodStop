@@ -76,6 +76,37 @@ header {
   font-weight: bold;
 }
 
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.menu-card {
+  background: #1a1a22;
+  padding: 15px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: center;
+  border: 1px solid #333;
+}
+
+.menu-card:hover {
+  background: #dc2626;
+}
+
+.kot-card {
+  background: #1a1a22;
+  padding: 20px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  border-left: 5px solid #dc2626;
+}
+
+.hidden {
+  display: none;
+}
+
 header img {
   height: 40px;
   width: auto;
