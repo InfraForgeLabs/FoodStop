@@ -1,4 +1,4 @@
-const API_BASE = "https://your-worker-url.workers.dev";
+const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 
 async function api(path, method = "GET", body = null) {
   const token = localStorage.getItem("token");
