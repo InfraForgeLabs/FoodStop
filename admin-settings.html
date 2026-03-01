@@ -12,171 +12,75 @@
 </header>
 
 <div class="container">
-
-  <!-- LOCATION SETTINGS -->
   <div class="card">
     <h3>Cart Location</h3>
-
     <p><strong>Branch:</strong> <span id="branchName"></span></p>
-
     <p>
-      <strong>Saved Coordinates:</strong><br>
       Latitude: <span id="savedLat"></span><br>
       Longitude: <span id="savedLng"></span>
     </p>
 
-    <hr>
-
-    <h4>Update Location</h4>
-
-    <button onclick="detectLocation()">Use Current Device Location</button>
-
     <input id="newLat" placeholder="Latitude">
     <input id="newLng" placeholder="Longitude">
-
     <button onclick="updateLocation()">Save New Location</button>
   </div>
 
-  <!-- PASSWORD CHANGE -->
   <div class="card">
     <h3>Change Password</h3>
-
     <input id="newPassword" type="password" placeholder="New Password">
     <input id="confirmPassword" type="password" placeholder="Confirm New Password">
-
     <button onclick="changePassword()">Update Password</button>
   </div>
-
 </div>
 
 <script src="/js/api.js"></script>
 
 <script>
-
-// -----------------------------
-// AUTH CHECK
-// -----------------------------
-(function () {
+(function() {
   const token = localStorage.getItem("token");
   if (!token) {
     window.location.replace("/admin-login");
   }
 })();
 
-// -----------------------------
-// LOAD LOCATION
-// -----------------------------
 async function loadLocation() {
-  const res = await api("/api/location/get", "GET");
-
-  if (res.unauthorized) {
-    localStorage.removeItem("token");
-    window.location.replace("/admin-login");
-    return;
+  const res = await api("/api/location/get");
+  if (res.success) {
+    branchName.innerText = res.location_name;
+    savedLat.innerText = res.latitude;
+    savedLng.innerText = res.longitude;
   }
-
-  if (!res.success) {
-    console.log("Failed to load location");
-    return;
-  }
-
-  document.getElementById("branchName").innerText = res.location_name;
-  document.getElementById("savedLat").innerText = res.latitude;
-  document.getElementById("savedLng").innerText = res.longitude;
-
-  document.getElementById("newLat").value = res.latitude;
-  document.getElementById("newLng").value = res.longitude;
 }
-
 loadLocation();
 
-// -----------------------------
-// DETECT DEVICE LOCATION
-// -----------------------------
-function detectLocation() {
-  if (!navigator.geolocation) return;
-
-  navigator.geolocation.getCurrentPosition(
-    function(position) {
-      document.getElementById("newLat").value = position.coords.latitude;
-      document.getElementById("newLng").value = position.coords.longitude;
-    },
-    function() {
-      alert("Location permission denied");
-    }
-  );
-}
-
-// -----------------------------
-// UPDATE LOCATION
-// -----------------------------
 async function updateLocation() {
+  const latitude = newLat.value;
+  const longitude = newLng.value;
 
-  const latitude = document.getElementById("newLat").value;
-  const longitude = document.getElementById("newLng").value;
-
-  if (!latitude || !longitude) {
-    alert("Latitude and longitude required");
-    return;
-  }
-
-  const res = await api("/api/location/update", "POST", {
-    latitude,
-    longitude
-  });
-
-  if (res.unauthorized) {
-    localStorage.removeItem("token");
-    window.location.replace("/admin-login");
-    return;
-  }
-
+  const res = await api("/api/location/update", "POST", { latitude, longitude });
   if (res.success) {
     alert("Location updated. Please login again.");
     localStorage.removeItem("token");
     window.location.replace("/admin-login");
-  } else {
-    alert("Update failed");
   }
 }
 
-// -----------------------------
-// CHANGE PASSWORD
-// -----------------------------
 async function changePassword() {
-
-  const newPassword = document.getElementById("newPassword").value;
-  const confirmPassword = document.getElementById("confirmPassword").value;
-
-  if (!newPassword) {
-    alert("Password required");
-    return;
-  }
-
-  if (newPassword !== confirmPassword) {
+  if (newPassword.value !== confirmPassword.value) {
     alert("Passwords do not match");
     return;
   }
 
   const res = await api("/api/change-password", "POST", {
-    newPassword
+    newPassword: newPassword.value
   });
-
-  if (res.unauthorized) {
-    localStorage.removeItem("token");
-    window.location.replace("/admin-login");
-    return;
-  }
 
   if (res.success) {
     alert("Password updated. Please login again.");
     localStorage.removeItem("token");
     window.location.replace("/admin-login");
-  } else {
-    alert("Update failed");
   }
 }
-
 </script>
 
 </body>
