@@ -45,36 +45,25 @@
 
 </div>
 
-<!-- JS FILES -->
 <script src="/js/api.js"></script>
 <script src="/js/billing.js"></script>
 
 <script>
-// -----------------------------
-// AUTH CHECK (Clean + Stable)
-// -----------------------------
-(function () {
+// AUTH CHECK
+(function() {
   const token = localStorage.getItem("token");
   if (!token) {
     window.location.replace("/admin-login");
   }
 })();
 
-// -----------------------------
-// SAFE NAVIGATION
-// -----------------------------
 function go(path) {
   window.location.href = path;
 }
 
-// -----------------------------
-// LOGOUT
-// -----------------------------
 function logout() {
-  if (confirm("Are you sure you want to logout?")) {
-    localStorage.removeItem("token");
-    window.location.replace("/admin-login");
-  }
+  localStorage.removeItem("token");
+  window.location.replace("/admin-login");
 }
 </script>
 
