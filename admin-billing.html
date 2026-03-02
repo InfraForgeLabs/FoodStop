@@ -4,15 +4,27 @@
   <title>FoodStop Billing</title>
   <link rel="stylesheet" href="/css/styles.css">
   <style>
-    .top-bar {
+    .nav-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      font-weight: bold;
     }
 
     .daily-sales {
-      font-weight: bold;
-      font-size: 18px;
+      font-size: 16px;
       color: #ff3b3b;
     }
   </style>
@@ -20,26 +32,36 @@
 <body>
 
 <header>
-  <div class="top-bar">
-    <div>
-      <img src="/logo.png" alt="Logo">
-      <span id="headerTitle">FoodStop Billing</span>
-    </div>
-    <div class="daily-sales">
-      Today: ₹<span id="todaySales">0</span>
-    </div>
-  </div>
+  <img src="/logo.png" alt="Logo">
+  <span id="headerTitle">FoodStop Billing</span>
 </header>
 
 <div class="container">
 
-  <!-- NAVIGATION -->
-  <div class="nav">
-    <button id="btnMenu">Menu</button>
-    <button id="btnKOT">KOT</button>
-    <button id="btnReports">Reports</button>
-    <button id="btnSettings">Settings</button>
-    <button id="btnLogout" style="background:#b30000;color:white;">Logout</button>
+  <!-- NAVIGATION + TODAY SALES -->
+  <div class="nav-bar">
+
+    <div class="nav-buttons">
+      <button id="btnMenu">Menu</button>
+      <button id="btnKOT">KOT</button>
+      <button id="btnReports">Reports</button>
+      <button id="btnSettings">Settings</button>
+      <button id="btnLogout" style="background:#b30000;color:white;">
+        Logout
+      </button>
+    </div>
+
+    <div class="nav-right">
+      <label>
+        <input type="checkbox" id="autoPrintToggle">
+        Auto Print
+      </label>
+
+      <div class="daily-sales">
+        Today: ₹<span id="todaySales">0</span>
+      </div>
+    </div>
+
   </div>
 
   <!-- MENU -->
