@@ -52,7 +52,66 @@
 </div>
 
 <script src="/js/api.js"></script>
-<script src="/js/billing.js"></script>
+
+<script>
+// =====================
+// AUTH GUARD
+// =====================
+document.addEventListener("DOMContentLoaded", async () => {
+
+  const token = localStorage.getItem("token");
+
+  if (!token) {
+    window.location.href = "/admin-login.html";
+    return;
+  }
+
+  document.getElementById("btnLogout").addEventListener("click", logout);
+
+  await loadMenu();
+});
+
+// =====================
+// LOGOUT
+// =====================
+function logout() {
+  localStorage.removeItem("token");
+  window.location.href = "/admin-login.html";
+}
+
+// =====================
+// LOAD MENU
+// =====================
+async function loadMenu() {
+
+  const res = await api("/api/menu");
+
+  if (!res) {
+    // likely 401
+    logout();
+    return;
+  }
+
+  if (!res.items) {
+    alert("Failed to load menu");
+    return;
+  }
+
+  const grid = document.getElementById("menuGrid");
+  grid.innerHTML = "";
+
+  res.items.forEach(item => {
+    const div = document.createElement("div");
+    div.classList.add("menu-item");
+    div.innerHTML = `
+      <strong>${item.item_name}</strong>
+      <br>
+      ₹${item.price}
+    `;
+    grid.appendChild(div);
+  });
+}
+</script>
 
 </body>
 </html>
