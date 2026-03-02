@@ -293,10 +293,12 @@ async function payOrder(orderId, kotNumber) {
   const finalAmount = res.final_amount;
 
   if (localStorage.getItem("autoPrint") === "true") {
-    await printBill(kotNumber, finalAmount, paymentType);
+    await printBill(res.bill_number, finalAmount, paymentType);
   }
 
-  alert("Payment Successful! Final: ₹" + finalAmount);
+  const billNumber = res.bill_number;
+
+  alert(`Bill ${billNumber} | ₹${finalAmount} Paid`);
 
   await loadTodaySales();
   await loadPaymentQueue();
@@ -337,7 +339,7 @@ async function printKOT(kotNumber, items) {
 // =====================
 // PRINT BILL
 // =====================
-async function printBill(kotNumber, total, paymentType) {
+async function printBill(billNumber, total, paymentType) {
 
   const w = window.open("", "", "width=300,height=600");
 
@@ -345,7 +347,7 @@ async function printBill(kotNumber, total, paymentType) {
     <div style="font-family:monospace;font-size:14px;">
       <center><strong>FoodStop</strong></center>
       <hr>
-      BILL - KOT #${kotNumber}
+      BILL #${billNumber}
       <hr>
       Total: ₹${total}
       <br>
