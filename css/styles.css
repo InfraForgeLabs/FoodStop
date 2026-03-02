@@ -119,52 +119,105 @@ header img {
   gap: 15px;
 }
 
-/* BIG MENU BUTTON */
 .menu-item {
-  background: #111;
+  background: linear-gradient(145deg, #141414, #1c1c1c);
+  border: 1px solid #2c2c2c;
+  border-radius: 14px;
   padding: 20px;
-  border-radius: 10px;
-  text-align: center;
   cursor: pointer;
-  transition: 0.2s;
-  border: 1px solid #333;
+  transition: 0.2s ease;
+  text-align: center;
+  min-height: 110px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .menu-item:hover {
-  background: #1f1f1f;
-  transform: scale(1.03);
+  transform: translateY(-5px);
+  border-color: #ff3b3b;
+  box-shadow: 0 8px 20px rgba(255, 59, 59, 0.2);
 }
 
 .menu-name {
-  font-size: 18px;
-  font-weight: bold;
+  font-weight: 600;
+  font-size: 16px;
+  margin-bottom: 8px;
 }
 
 .menu-price {
-  margin-top: 8px;
-  font-size: 16px;
+  font-weight: bold;
+  font-size: 18px;
   color: #ff3b3b;
 }
 
-/* CART */
+/* ================= CART ================= */
+
 .cart-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  background: #111;
-  padding: 10px;
-  border-radius: 6px;
+  margin-bottom: 12px;
+  background: linear-gradient(145deg, #141414, #1c1c1c);
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #2c2c2c;
+  transition: 0.2s ease;
+}
+
+.cart-row:hover {
+  border-color: #ff3b3b;
+  box-shadow: 0 6px 15px rgba(255, 59, 59, 0.15);
+}
+
+/* Cart text side */
+.cart-row > div:first-child {
+  font-size: 14px;
+  color: #ddd;
+}
+
+/* ================= BUTTONS ================= */
+
+.cart-actions {
+  display: flex;
+  gap: 6px;
 }
 
 .cart-actions button {
-  margin-left: 5px;
-  padding: 5px 8px;
+  background: #2a2a2a;
+  color: #fff;
+  border: none;
+  padding: 5px 9px;
+  border-radius: 6px;
   cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s ease;
 }
 
+.cart-actions button:hover {
+  background: #ff3b3b;
+  transform: scale(1.05);
+}
+
+/* Make remove button slightly different */
+.cart-actions button:last-child {
+  background: #3a1a1a;
+}
+
+.cart-actions button:last-child:hover {
+  background: #b30000;
+}
+
+/* ================= TOTAL ================= */
+
 .cart-total {
-  margin-top: 10px;
+  margin-top: 15px;
   font-size: 18px;
+  font-weight: bold;
   color: #ff3b3b;
+  text-align: right;
+  padding: 12px;
+  border-radius: 8px;
+  background: #1a1a1a;
+  border: 1px solid #333;
 }
