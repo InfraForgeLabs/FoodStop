@@ -3,6 +3,25 @@
 <head>
   <title>FoodStop Kitchen</title>
   <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .queue-bar {
+      display: flex;
+      justify-content: space-around;
+      margin-bottom: 20px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .queue-box {
+      padding: 10px 20px;
+      border-radius: 8px;
+      background: #111;
+      border: 1px solid #333;
+    }
+
+    .pending { color: #ff3b3b; }
+    .ready { color: #00ff88; }
+  </style>
 </head>
 <body>
 
@@ -12,7 +31,19 @@
 </header>
 
 <div class="container">
+
+  <!-- LIVE QUEUE COUNTER -->
+  <div class="queue-bar">
+    <div class="queue-box pending">
+      Pending: <span id="pendingCount">0</span>
+    </div>
+    <div class="queue-box ready">
+      Ready: <span id="readyCount">0</span>
+    </div>
+  </div>
+
   <div id="kotList"></div>
+
 </div>
 
 <script src="/js/api.js"></script>
