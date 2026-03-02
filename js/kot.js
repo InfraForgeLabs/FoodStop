@@ -1,3 +1,8 @@
+let printedOrders = new Set();
+
+// =====================
+// LOAD KOT (Pending)
+// =====================
 async function loadKOT() {
 
   const res = await api("/api/orders/pending");
@@ -6,7 +11,7 @@ async function loadKOT() {
   const div = document.getElementById("kotList");
   div.innerHTML = "";
 
-  // Update queue count
+  // Update pending counter
   document.getElementById("pendingCount").innerText =
     res.orders.length;
 
@@ -29,7 +34,7 @@ async function loadKOT() {
       <h3>KOT #${order.kot_number}</h3>
       ${itemsHTML}
       <div style="margin-top:10px;">
-        <button onclick="printKOT(${order.id})">
+        <button onclick="manualPrint(${order.id})">
           🖨 Print
         </button>
         <button onclick="markReady(${order.id})">
@@ -39,11 +44,23 @@ async function loadKOT() {
     `;
 
     div.appendChild(card);
+
+    // 🔥 AUTO PRINT IF ENABLED
+    if (
+      localStorage.getItem("autoPrint") === "true" &&
+      !printedOrders.has(order.id)
+    ) {
+      autoPrint(order);
+      printedOrders.add(order.id);
+    }
   });
 
   loadReadyCount();
 }
 
+// =====================
+// LOAD READY COUNT
+// =====================
 async function loadReadyCount() {
 
   const res = await api("/api/orders/ready");
@@ -53,6 +70,9 @@ async function loadReadyCount() {
     res.orders.length;
 }
 
+// =====================
+// MARK READY
+// =====================
 async function markReady(orderId) {
 
   await api("/api/orders/mark-ready", "POST", {
@@ -61,3 +81,69 @@ async function markReady(orderId) {
 
   loadKOT();
 }
+
+// =====================
+// AUTO PRINT
+// =====================
+function autoPrint(order) {
+
+  try {
+    printKOTContent(order);
+  } catch {
+    console.log("Printer not available.");
+  }
+}
+
+// =====================
+// MANUAL PRINT
+// =====================
+async function manualPrint(orderId) {
+
+  const res = await api("/api/orders/pending");
+  if (!res || !res.orders) return;
+
+  const order = res.orders.find(o => o.id === orderId);
+  if (!order) return;
+
+  printKOTContent(order);
+}
+
+// =====================
+// PRINT CONTENT
+// =====================
+function printKOTContent(order) {
+
+  const w = window.open("", "", "width=300,height=600");
+
+  let content = `
+    <div style="font-family:monospace;font-size:14px;">
+      <center><strong>FoodStop</strong></center>
+      <hr>
+      KOT #${order.kot_number}
+      <hr>
+  `;
+
+  order.items.forEach(item => {
+    content += `
+      <div>
+        ${item.item_name} x ${item.quantity}
+      </div>
+    `;
+  });
+
+  content += `<hr></div>`;
+
+  w.document.write(content);
+  w.document.close();
+
+  setTimeout(() => {
+    w.print();
+    w.close();
+  }, 300);
+}
+
+// =====================
+// AUTO REFRESH EVERY 3s
+// =====================
+setInterval(loadKOT, 3000);
+loadKOT();
