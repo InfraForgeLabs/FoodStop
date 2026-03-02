@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>FoodStop Recipes</title>
+  <title>FoodStop Production Recipes</title>
   <link rel="stylesheet" href="/css/styles.css">
 
   <style>
@@ -27,15 +27,24 @@
     }
 
     input, select {
-      padding: 6px;
+      padding: 8px;
       margin-right: 8px;
+      margin-bottom: 8px;
     }
 
     .danger {
       background: #b30000;
       color: white;
       border: none;
-      padding: 4px 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .primary {
+      background: #00b894;
+      color: white;
+      border: none;
+      padding: 6px 12px;
       cursor: pointer;
     }
   </style>
@@ -45,7 +54,7 @@
 
 <header>
   <img src="/logo.png">
-  <span id="headerTitle">FoodStop Recipes</span>
+  <span id="headerTitle">FoodStop Production Recipes</span>
 </header>
 
 <div class="container">
@@ -62,14 +71,15 @@
   <div class="card">
     <h3>Create Production Recipe</h3>
 
-    <input type="text" id="recipeName" placeholder="Recipe Name (e.g. Garlic Sauce)">
-    <input type="number" id="outputQty" placeholder="Output Quantity (e.g. 1000)">
+    <input type="text" id="recipeName" placeholder="Recipe Name (e.g. Classic Shawarma)">
+    <input type="number" id="outputQty" placeholder="Output Quantity (e.g. 1)">
     <select id="outputUnit">
       <option value="g">Gram (g)</option>
       <option value="ml">Millilitre (ml)</option>
       <option value="pcs">Pieces (pcs)</option>
     </select>
-    <button onclick="createRecipe()">Create</button>
+
+    <button class="primary" onclick="createRecipe()">Create Recipe</button>
   </div>
 
   <!-- SELECT RECIPE -->
@@ -88,8 +98,10 @@
     </select>
 
     <select id="ingredientSelect"></select>
+
     <input type="number" id="ingredientQty" placeholder="Quantity Required">
-    <button onclick="addIngredient()">Add</button>
+
+    <button class="primary" onclick="addIngredient()">Add Ingredient</button>
   </div>
 
   <!-- INGREDIENT TABLE -->
@@ -115,19 +127,13 @@
 
 <script>
 
-// =====================
 // AUTH GUARD
-// =====================
 (function() {
   const token = localStorage.getItem("token");
-  if (!token) {
-    window.location.replace("/admin-login.html");
-  }
+  if (!token) window.location.replace("/admin-login.html");
 })();
 
-// =====================
-// SET LOCATION
-// =====================
+// LOCATION HEADER
 (function setLocation() {
   const token = localStorage.getItem("token");
   if (!token) return;
@@ -136,7 +142,7 @@
     const payload = JSON.parse(atob(token.split(".")[1]));
     if (payload.location_name) {
       document.getElementById("headerTitle").innerText =
-        "FoodStop Recipes - " + payload.location_name;
+        "FoodStop Production Recipes - " + payload.location_name;
     }
   } catch {}
 })();
@@ -150,9 +156,8 @@ function logout() {
 // LOAD RECIPES
 // =====================
 async function loadRecipes() {
-
   const res = await api("/api/production/recipes");
-  if (!res || !res.recipes) return;
+  if (!res?.recipes) return;
 
   const select = document.getElementById("recipeSelect");
   select.innerHTML = "";
@@ -160,7 +165,7 @@ async function loadRecipes() {
   res.recipes.forEach(r => {
     select.innerHTML += `
       <option value="${r.id}">
-        ${r.name}
+        ${r.name} (${r.output_quantity} ${r.output_unit})
       </option>
     `;
   });
@@ -175,13 +180,12 @@ async function loadIngredientOptions() {
 
   const type = document.getElementById("ingredientType").value;
   const select = document.getElementById("ingredientSelect");
-
   select.innerHTML = "";
 
   if (type === "raw") {
 
     const res = await api("/api/inventory/items");
-    if (!res || !res.items) return;
+    if (!res?.items) return;
 
     res.items.forEach(item => {
       select.innerHTML += `
@@ -194,7 +198,7 @@ async function loadIngredientOptions() {
   } else {
 
     const res = await api("/api/production/recipes");
-    if (!res || !res.recipes) return;
+    if (!res?.recipes) return;
 
     res.recipes.forEach(r => {
       select.innerHTML += `
@@ -215,12 +219,12 @@ async function loadIngredients() {
   if (!recipeId) return;
 
   const res = await api(`/api/production/ingredients/${recipeId}`);
-  if (!res) return;
+  if (!res?.ingredients) return;
 
   const table = document.getElementById("ingredientTable");
   table.innerHTML = "";
 
-  res.ingredients?.forEach(i => {
+  res.ingredients.forEach(i => {
     table.innerHTML += `
       <tr>
         <td>${i.name}</td>
@@ -262,7 +266,7 @@ async function createRecipe() {
     return;
   }
 
-  alert("Recipe created");
+  alert("Recipe created successfully");
 
   document.getElementById("recipeName").value = "";
   document.getElementById("outputQty").value = "";
@@ -298,7 +302,6 @@ async function addIngredient() {
   }
 
   document.getElementById("ingredientQty").value = "";
-
   loadIngredients();
 }
 
@@ -306,7 +309,6 @@ async function addIngredient() {
 // DELETE INGREDIENT
 // =====================
 async function deleteIngredient(id) {
-
   if (!confirm("Delete ingredient?")) return;
 
   await api("/api/production/ingredient/delete", "POST", {
@@ -316,9 +318,7 @@ async function deleteIngredient(id) {
   loadIngredients();
 }
 
-// =====================
 // EVENT
-// =====================
 document.getElementById("ingredientType")
   .addEventListener("change", loadIngredientOptions);
 
