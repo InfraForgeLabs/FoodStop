@@ -3,6 +3,16 @@
 <head>
   <title>FoodStop Admin</title>
   <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .mode-buttons {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .mode-buttons button {
+      flex: 1;
+    }
+  </style>
 </head>
 <body>
 
@@ -14,7 +24,14 @@
 <div class="container">
   <div class="card">
 
-    <div id="setupFields">
+    <!-- MODE SELECT -->
+    <div class="mode-buttons">
+      <button id="btnLoginMode">Login</button>
+      <button id="btnRegisterMode">Register</button>
+    </div>
+
+    <!-- REGISTER FIELDS -->
+    <div id="registerFields" style="display:none;">
       <input id="locationName" placeholder="Location Name">
       <input id="email" type="email" placeholder="Email">
       <input id="latitude" placeholder="Latitude">
@@ -22,6 +39,7 @@
       <hr>
     </div>
 
+    <!-- COMMON FIELDS -->
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
@@ -32,28 +50,21 @@
 
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
-let isFirstSetup = false;
+let mode = "login";
 
-const setupFields = document.getElementById("setupFields");
-const btnSubmit = document.getElementById("btnSubmit");
+const registerFields = document.getElementById("registerFields");
 
-document.addEventListener("DOMContentLoaded", checkSetup);
-btnSubmit.addEventListener("click", handleSubmit);
+document.getElementById("btnLoginMode").addEventListener("click", () => {
+  mode = "login";
+  registerFields.style.display = "none";
+});
 
-async function checkSetup() {
-  try {
-    const res = await fetch(API_BASE + "/api/check-setup");
-    const data = await res.json();
+document.getElementById("btnRegisterMode").addEventListener("click", () => {
+  mode = "register";
+  registerFields.style.display = "block";
+});
 
-    isFirstSetup = data.firstSetup;
-
-    if (!isFirstSetup) {
-      setupFields.style.display = "none";
-    }
-  } catch (err) {
-    alert("Server connection failed");
-  }
-}
+document.getElementById("btnSubmit").addEventListener("click", handleSubmit);
 
 async function handleSubmit() {
 
@@ -68,7 +79,7 @@ async function handleSubmit() {
   let endpoint = "/api/login";
   let payload = { username, password };
 
-  if (isFirstSetup) {
+  if (mode === "register") {
 
     const email = document.getElementById("email").value.trim();
     const location_name = document.getElementById("locationName").value.trim();
@@ -76,7 +87,7 @@ async function handleSubmit() {
     const longitude = document.getElementById("longitude").value.trim();
 
     if (!email || !location_name || !latitude || !longitude) {
-      alert("All setup fields required");
+      alert("All registration fields required");
       return;
     }
 
