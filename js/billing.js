@@ -1,3 +1,5 @@
+console.log("🔥 BILLING JS FILE LOADED");
+
 let cart = [];
 let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
@@ -31,36 +33,49 @@ document.addEventListener("DOMContentLoaded", async () => {
   setInterval(loadPaymentQueue, 3000);
 });
 
+
 // =====================
-// LOAD MENU
+// LOAD MENU (FIXED)
 // =====================
 async function loadMenu() {
 
   const res = await api("/api/menu");
   if (!res || !res.items) return;
 
-  const grid = document.getElementById("modalMenuGrid") || 
-               document.getElementById("menuGrid");
-  grid.innerHTML = "";
+  const mainGrid = document.getElementById("menuGrid");
+  const modalGrid = document.getElementById("modalMenuGrid");
+
+  if (mainGrid) mainGrid.innerHTML = "";
+  if (modalGrid) modalGrid.innerHTML = "";
 
   res.items.forEach(item => {
 
-    const div = document.createElement("div");
-    div.classList.add("menu-item");
+    // Create element for modal
+    const modalDiv = document.createElement("div");
+    modalDiv.classList.add("menu-item");
 
-    div.innerHTML = `
+    modalDiv.innerHTML = `
       <div class="menu-name">${item.item_name}</div>
       <div class="menu-price">₹${item.price}</div>
     `;
 
-    div.addEventListener("click", () => {
+    modalDiv.addEventListener("click", () => {
       addToCart(item);
-      openCart(); // 🔥 OPEN MODAL WHEN ITEM CLICKED
+      openCart();
     });
 
-    grid.appendChild(div);
+    // Clone for main grid
+    const mainDiv = modalDiv.cloneNode(true);
+    mainDiv.addEventListener("click", () => {
+      addToCart(item);
+      openCart();
+    });
+
+    if (mainGrid) mainGrid.appendChild(mainDiv);
+    if (modalGrid) modalGrid.appendChild(modalDiv);
   });
 }
+
 
 // =====================
 // MODAL CONTROL
@@ -72,6 +87,7 @@ function openCart() {
 function closeCart() {
   document.getElementById("cartModal").style.display = "none";
 }
+
 
 // =====================
 // CART LOGIC
@@ -158,6 +174,7 @@ function renderCart() {
     totalBox.innerText = "Total: ₹" + total;
 }
 
+
 // =====================
 // GENERATE KOT
 // =====================
@@ -183,9 +200,10 @@ async function generateKOT() {
 
   cart = [];
   renderCart();
-  closeCart(); // 🔥 CLOSE MODAL AFTER ORDER
+  closeCart();
   await loadPaymentQueue();
 }
+
 
 // =====================
 // LOAD PAYMENT QUEUE
@@ -243,6 +261,7 @@ async function loadPaymentQueue() {
   });
 }
 
+
 // =====================
 // PAY ORDER
 // =====================
@@ -283,6 +302,7 @@ async function payOrder(orderId, kotNumber) {
   await loadPaymentQueue();
 }
 
+
 // =====================
 // PRINT KOT
 // =====================
@@ -312,6 +332,7 @@ async function printKOT(kotNumber, items) {
     w.close();
   }, 300);
 }
+
 
 // =====================
 // PRINT BILL
@@ -343,14 +364,17 @@ async function printBill(kotNumber, total, paymentType) {
   }, 300);
 }
 
+
 // =====================
-// SALES
+// SALES (IST SAFE)
 // =====================
 async function loadTodaySales() {
 
-  const today = new Date().toISOString().split("T")[0];
-  const res = await api(`/api/reports?from=${today}&to=${today}`);
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata"
+  });
 
+  const res = await api(`/api/reports?from=${today}&to=${today}`);
   if (!res || !res.summary) return;
 
   document.getElementById("todaySales").innerText =
@@ -359,9 +383,11 @@ async function loadTodaySales() {
 
 async function liveSalesUpdater() {
 
-  const today = new Date().toISOString().split("T")[0];
-  const res = await api(`/api/reports?from=${today}&to=${today}`);
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata"
+  });
 
+  const res = await api(`/api/reports?from=${today}&to=${today}`);
   if (!res || !res.summary) return;
 
   const newTotal = res.summary.total_sales || 0;
