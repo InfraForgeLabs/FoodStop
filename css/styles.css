@@ -111,3 +111,60 @@ header img {
   height: 40px;
   width: auto;
 }
+
+/* MENU GRID */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 15px;
+}
+
+/* BIG MENU BUTTON */
+.menu-item {
+  background: #111;
+  padding: 20px;
+  border-radius: 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: 0.2s;
+  border: 1px solid #333;
+}
+
+.menu-item:hover {
+  background: #1f1f1f;
+  transform: scale(1.03);
+}
+
+.menu-name {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.menu-price {
+  margin-top: 8px;
+  font-size: 16px;
+  color: #ff3b3b;
+}
+
+/* CART */
+.cart-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  background: #111;
+  padding: 10px;
+  border-radius: 6px;
+}
+
+.cart-actions button {
+  margin-left: 5px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.cart-total {
+  margin-top: 10px;
+  font-size: 18px;
+  color: #ff3b3b;
+}
