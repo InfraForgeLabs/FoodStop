@@ -1,16 +1,20 @@
+let finalRecipes = [];
+
 // =====================
-// LOAD RECIPES INTO DROPDOWN
+// LOAD FINAL RECIPES INTO DROPDOWN
 // =====================
 async function loadRecipeOptions() {
 
-  const res = await api("/api/production/recipes");
+  const res = await api("/api/production/recipes?type=final");
   if (!res || !res.recipes) return;
+
+  finalRecipes = res.recipes;
 
   const select = document.getElementById("menuRecipeSelect");
 
   select.innerHTML = `<option value="">-- Select Recipe (Optional) --</option>`;
 
-  res.recipes.forEach(r => {
+  finalRecipes.forEach(r => {
     select.innerHTML += `
       <option value="${r.id}">
         ${r.name}
@@ -18,6 +22,7 @@ async function loadRecipeOptions() {
     `;
   });
 }
+
 
 // =====================
 // LOAD MENU
@@ -32,15 +37,19 @@ async function loadMenu() {
 
   res.items.forEach(item => {
 
+    const recipeName =
+      finalRecipes.find(r => r.id === item.recipe_id)?.name || "Not Linked";
+
     list.innerHTML += `
       <div class="menu-card">
         <strong>${item.item_name}</strong> - ₹${item.price}
         <br>
-        Recipe: ${item.recipe_id ? item.recipe_id : "Not Linked"}
+        Recipe: ${recipeName}
       </div>
     `;
   });
 }
+
 
 // =====================
 // ADD MENU ITEM
@@ -56,11 +65,16 @@ async function addMenuItem() {
     return;
   }
 
-  await api("/api/menu/add", "POST", {
+  const res = await api("/api/menu/add", "POST", {
     name,
     price,
     recipe_id: recipeId || null
   });
+
+  if (!res || !res.success) {
+    alert("Failed to add item");
+    return;
+  }
 
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
@@ -69,6 +83,11 @@ async function addMenuItem() {
   loadMenu();
 }
 
+
+// =====================
 // INIT
-loadRecipeOptions();
-loadMenu();
+// =====================
+(async function() {
+  await loadRecipeOptions();
+  await loadMenu();
+})();
