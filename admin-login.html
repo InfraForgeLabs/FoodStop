@@ -14,32 +14,18 @@
 <div class="container">
   <div class="card">
 
-    <!-- FIRST TIME SETUP -->
     <div id="setupFields">
-
       <input id="locationName" placeholder="Location Name (First Setup Only)">
       <input id="email" type="email" placeholder="Email (First Setup Only)">
-
-      <p style="font-size:14px;opacity:0.8;">
-        📍 Location will be detected automatically
-      </p>
-
-      <button type="button" onclick="detectLocation()">
-        Use Current Device Location
-      </button>
-
-      <input id="latitude" placeholder="Latitude" readonly>
-      <input id="longitude" placeholder="Longitude" readonly>
-
+      <input id="latitude" placeholder="Latitude">
+      <input id="longitude" placeholder="Longitude">
       <hr>
-
     </div>
 
-    <!-- LOGIN FIELDS -->
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
-    <button onclick="login()">Register / Login</button>
+    <button id="btnLogin">Register / Login</button>
 
   </div>
 </div>
@@ -47,106 +33,47 @@
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 
-// ============================
-// AUTO DETECT LOCATION
-// ============================
-function detectLocation() {
-  if (!navigator.geolocation) {
-    alert("Geolocation not supported");
-    return;
-  }
+document.getElementById("btnLogin").addEventListener("click", login);
 
-  navigator.geolocation.getCurrentPosition(
-    function(position) {
-      document.getElementById("latitude").value = position.coords.latitude;
-      document.getElementById("longitude").value = position.coords.longitude;
-    },
-    function() {
-      console.log("Location permission denied");
-    }
-  );
-}
-
-// ============================
-// CHECK IF FIRST SETUP
-// ============================
-async function checkSetup() {
-  try {
-    const res = await fetch(API_BASE + "/api/check-setup");
-    const data = await res.json();
-
-    if (!data.firstSetup) {
-      document.getElementById("setupFields").style.display = "none";
-    }
-  } catch (err) {
-    console.log("Setup check failed");
-  }
-}
-
-// ============================
-// LOGIN FUNCTION
-// ============================
 async function login() {
 
   const username = document.getElementById("username").value.trim();
   const password = document.getElementById("password").value.trim();
-  const email = document.getElementById("email")?.value;
-  const location_name = document.getElementById("locationName")?.value;
-  const latitude = document.getElementById("latitude")?.value;
-  const longitude = document.getElementById("longitude")?.value;
+  const email = document.getElementById("email").value;
+  const location_name = document.getElementById("locationName").value;
+  const latitude = document.getElementById("latitude").value;
+  const longitude = document.getElementById("longitude").value;
 
   if (!username || !password) {
     alert("Enter username and password");
     return;
   }
 
-  try {
+  const response = await fetch(API_BASE + "/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username,
+      password,
+      email,
+      location_name,
+      latitude,
+      longitude
+    })
+  });
 
-    const response = await fetch(API_BASE + "/api/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        username,
-        password,
-        email,
-        location_name,
-        latitude,
-        longitude
-      })
-    });
+  const data = await response.json();
 
-    const data = await response.json();
-    console.log("LOGIN RESPONSE:", data);
-
-    if (!data.token) {
-      alert(data.error || "Login failed");
-      return;
-    }
-
-    // Save token
-    localStorage.setItem("token", data.token);
-
-    // Verify immediately
-    console.log("Stored token:", localStorage.getItem("token"));
-
-    // Redirect
-    window.location.replace("/admin-billing");
-
-  } catch (err) {
-    console.error("Login error:", err);
-    alert("Server error");
+  if (!data.token) {
+    alert(data.error || "Login failed");
+    return;
   }
-}
 
-// ============================
-// INIT
-// ============================
-window.onload = function() {
-  detectLocation();
-  checkSetup();
-};
+  localStorage.setItem("token", data.token);
+
+  // IMPORTANT: must include .html
+  window.location.href = "/admin-billing.html";
+}
 </script>
 
 </body>
