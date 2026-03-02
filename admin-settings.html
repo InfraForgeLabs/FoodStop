@@ -68,6 +68,23 @@
     </button>
   </div>
 
+  <!-- ========================= -->
+  <!-- DELETE ACCOUNT (ADDED) -->
+  <!-- ========================= -->
+  <div class="card" style="border:1px solid #b30000;">
+    <h3 style="color:#b30000;">⚠ Danger Zone</h3>
+
+    <p>This will permanently delete this branch and all data.</p>
+
+    <input id="deleteConfirmText"
+           placeholder="Type DELETE to confirm">
+
+    <button id="btnDeleteAccount"
+            style="background:#b30000;color:white;">
+      Delete Account
+    </button>
+  </div>
+
 </div>
 
 <script src="/js/api.js"></script>
@@ -105,6 +122,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("btnDetectLocation")
     .addEventListener("click", detectLocation);
+
+  document.getElementById("btnDeleteAccount")
+    .addEventListener("click", deleteAccount);
 
   await loadLocation();
 });
@@ -214,6 +234,35 @@ async function changePassword() {
 
   if (res && res.success) {
     alert("Password updated successfully. Please login again.");
+    localStorage.removeItem("token");
+    window.location.href = "/admin-login.html";
+  }
+}
+
+// =====================
+// DELETE ACCOUNT
+// =====================
+async function deleteAccount() {
+
+  const confirmText =
+    document.getElementById("deleteConfirmText").value;
+
+  if (confirmText !== "DELETE") {
+    alert("Type DELETE to confirm.");
+    return;
+  }
+
+  if (!confirm("This will permanently delete everything. Continue?")) {
+    return;
+  }
+
+  const res = await api(
+    "/api/account/delete",
+    "POST"
+  );
+
+  if (res && res.success) {
+    alert("Account deleted permanently.");
     localStorage.removeItem("token");
     window.location.href = "/admin-login.html";
   }
