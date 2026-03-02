@@ -3,12 +3,32 @@
 <head>
   <title>FoodStop Billing</title>
   <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .daily-sales {
+      font-weight: bold;
+      font-size: 18px;
+      color: #ff3b3b;
+    }
+  </style>
 </head>
 <body>
 
 <header>
-  <img src="/logo.png" alt="Logo">
-  <span id="headerTitle">FoodStop Billing</span>
+  <div class="top-bar">
+    <div>
+      <img src="/logo.png" alt="Logo">
+      <span id="headerTitle">FoodStop Billing</span>
+    </div>
+    <div class="daily-sales">
+      Today: ₹<span id="todaySales">0</span>
+    </div>
+  </div>
 </header>
 
 <div class="container">
@@ -55,26 +75,6 @@
 <script src="/js/api.js"></script>
 <script src="/js/navigation.js"></script>
 <script src="/js/billing.js"></script>
-
-<script>
-// =====================
-// Basic Auth Guard
-// =====================
-(function() {
-  const token = localStorage.getItem("token");
-  if (!token) {
-    window.location.replace("/admin-login.html");
-  }
-})();
-
-// =====================
-// Logout
-// =====================
-document.getElementById("btnLogout").addEventListener("click", () => {
-  localStorage.removeItem("token");
-  window.location.replace("/admin-login.html");
-});
-</script>
 
 </body>
 </html>
