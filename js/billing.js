@@ -54,7 +54,6 @@ async function loadMenu() {
     `;
 
     div.addEventListener("click", () => addToCart(item));
-
     grid.appendChild(div);
   });
 }
@@ -151,7 +150,7 @@ async function generateKOT() {
     return;
   }
 
-  // 🔥 AUTO PRINT KOT
+  // AUTO PRINT KOT
   if (localStorage.getItem("autoPrint") === "true") {
     try {
       await printKOT(res.kot_number, cart);
@@ -181,8 +180,6 @@ async function loadPaymentQueue() {
 
   res.orders.forEach(order => {
 
-    const isReady = order.status?.toLowerCase() === "ready";
-
     const card = document.createElement("div");
     card.classList.add("payment-row");
 
@@ -191,30 +188,25 @@ async function loadPaymentQueue() {
         <strong>KOT #${order.kot_number}</strong>
         <div>Total: ₹${order.total_amount}</div>
         <div>Status: 
-          ${isReady
-            ? '<span style="color:#00ff88;">READY</span>'
-            : '<span style="color:orange;">Preparing...</span>'
-          }
+          <span style="color:#00ff88;">READY</span>
         </div>
       </div>
 
-      ${isReady ? `
-        <div class="payment-controls">
+      <div class="payment-controls">
 
-          <input id="loyalty-${order.id}" placeholder="Loyalty Code">
-          <input id="promo-${order.id}" placeholder="Promo Code">
+        <input id="loyalty-${order.id}" placeholder="Loyalty Code">
+        <input id="promo-${order.id}" placeholder="Promo Code">
 
-          <select id="paytype-${order.id}">
-            <option value="Cash">Cash</option>
-            <option value="UPI">UPI</option>
-          </select>
+        <select id="paytype-${order.id}">
+          <option value="Cash">Cash</option>
+          <option value="UPI">UPI</option>
+        </select>
 
-          <button onclick="payOrder(${order.id}, ${order.total_amount}, ${order.kot_number})">
-            Pay
-          </button>
+        <button onclick="payOrder(${order.id}, ${order.kot_number})">
+          Pay
+        </button>
 
-        </div>
-      ` : ''}
+      </div>
     `;
 
     container.appendChild(card);
@@ -222,54 +214,37 @@ async function loadPaymentQueue() {
 }
 
 // =====================
-// PAY ORDER
+// PAY ORDER (SECURE)
 // =====================
-async function payOrder(orderId, originalAmount, kotNumber) {
+async function payOrder(orderId, kotNumber) {
 
   const paymentType =
     document.getElementById(`paytype-${orderId}`).value;
 
   const loyaltyCode =
-    document.getElementById(`loyalty-${orderId}`).value;
+    document.getElementById(`loyalty-${orderId}`).value.trim();
 
   const promoCode =
-    document.getElementById(`promo-${orderId}`).value;
+    document.getElementById(`promo-${orderId}`).value.trim();
 
-  let loyaltyDiscount = 0;
-  let promoDiscount = 0;
-
-  if (loyaltyCode) {
-    const res = await api("/api/loyalty/redeem", "POST", { code: loyaltyCode });
-    if (res?.success) loyaltyDiscount = res.discount;
-    else return alert("Invalid loyalty code");
-  }
-
-  if (promoCode) {
-    const res = await api("/api/promo/apply", "POST", { code: promoCode });
-    if (res?.success) promoDiscount = res.discount;
-    else return alert("Invalid promo code");
-  }
-
-  const finalAmount =
-    originalAmount - loyaltyDiscount - promoDiscount;
-
-  const confirmPay = confirm(`Final Amount: ₹${finalAmount}`);
+  const confirmPay = confirm("Confirm payment?");
   if (!confirmPay) return;
 
   const res = await api("/api/orders/pay", "POST", {
     order_id: orderId,
     payment_type: paymentType,
-    loyalty_used: loyaltyDiscount,
-    promo_used: promoDiscount,
-    final_amount: finalAmount
+    loyalty_code: loyaltyCode || null,
+    promo_code: promoCode || null
   });
 
   if (!res || !res.success) {
-    alert("Payment failed");
+    alert(res?.error || "Payment failed");
     return;
   }
 
-  // 🔥 AUTO PRINT BILL
+  const finalAmount = res.final_amount;
+
+  // AUTO PRINT BILL
   if (localStorage.getItem("autoPrint") === "true") {
     try {
       await printBill(kotNumber, finalAmount, paymentType);
@@ -278,7 +253,7 @@ async function payOrder(orderId, originalAmount, kotNumber) {
     }
   }
 
-  alert("Payment Successful!");
+  alert("Payment Successful! Final: ₹" + finalAmount);
 
   await loadTodaySales();
   await loadPaymentQueue();
