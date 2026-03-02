@@ -66,16 +66,17 @@ function renderOrders(orders) {
 
   orders?.forEach(o => {
 
-const paidTime = new Date(o.paid_at.replace(" ", "T") + "Z")
-  .toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true
-  });
+    const paidTime = new Date(
+      o.paid_at.replace(" ", "T") + "Z"
+    ).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
 
     const row = `
       <tr>
@@ -83,7 +84,6 @@ const paidTime = new Date(o.paid_at.replace(" ", "T") + "Z")
         <td>${o.kot_number}</td>
         <td>₹${o.total_amount}</td>
         <td>${o.payment_type}</td>
-        <td>${o.loyalty_code ? "Yes" : "No"}</td>
         <td>${paidTime}</td>
       </tr>
     `;
