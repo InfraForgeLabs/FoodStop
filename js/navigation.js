@@ -47,7 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Navigation buttons
   document.getElementById("btnMenu")?.addEventListener("click", () => {
-    window.location.href = "/admin-billing.html";
+    window.location.href = "/admin-menu.html";
   });
 
   document.getElementById("btnKOT")?.addEventListener("click", () => {
