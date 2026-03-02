@@ -81,6 +81,17 @@
     </div>
   </div>
 
+  <!-- PRODUCE BATCH -->
+  <div class="card">
+    <h3>Produce Batch (Manufacturing)</h3>
+
+    <div class="form-group">
+      <select id="produceRecipe"></select>
+      <input type="number" id="produceQty" placeholder="Quantity To Produce">
+      <button onclick="produceBatch()">Produce</button>
+    </div>
+  </div>
+
   <!-- INVENTORY TABLE -->
   <div class="card">
     <h3>Current Inventory</h3>
@@ -104,7 +115,9 @@
 
 <script>
 
+// =====================
 // AUTH GUARD
+// =====================
 (function() {
   const token = localStorage.getItem("token");
   if (!token) {
@@ -112,7 +125,9 @@
   }
 })();
 
+// =====================
 // SET LOCATION HEADER
+// =====================
 (function setLocation() {
   const token = localStorage.getItem("token");
   if (!token) return;
@@ -159,6 +174,26 @@ async function loadInventory() {
     select.innerHTML += `
       <option value="${item.id}">
         ${item.name} (${item.unit})
+      </option>
+    `;
+  });
+}
+
+// =====================
+// LOAD PRODUCTION RECIPES
+// =====================
+async function loadRecipes() {
+
+  const res = await api("/api/production/recipes");
+  if (!res || !res.recipes) return;
+
+  const select = document.getElementById("produceRecipe");
+  select.innerHTML = "";
+
+  res.recipes.forEach(r => {
+    select.innerHTML += `
+      <option value="${r.id}">
+        ${r.name}
       </option>
     `;
   });
@@ -218,14 +253,48 @@ async function addPurchase() {
   }
 
   alert("Stock added");
+
   document.getElementById("purchaseQty").value = "";
   document.getElementById("purchaseCost").value = "";
 
   loadInventory();
 }
 
+// =====================
+// PRODUCE BATCH
+// =====================
+async function produceBatch() {
+
+  const recipeId = document.getElementById("produceRecipe").value;
+  const qty = parseFloat(document.getElementById("produceQty").value);
+
+  if (!recipeId || !qty) {
+    alert("Enter quantity");
+    return;
+  }
+
+  const res = await api("/api/inventory/produce", "POST", {
+    recipe_id: recipeId,
+    quantity: qty
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Production failed");
+    return;
+  }
+
+  alert("Production successful\nTotal Cost: ₹" + Number(res.total_cost).toFixed(2));
+
+  document.getElementById("produceQty").value = "";
+
+  loadInventory();
+}
+
+// =====================
 // INIT
+// =====================
 loadInventory();
+loadRecipes();
 
 </script>
 
