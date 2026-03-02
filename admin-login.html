@@ -1,22 +1,22 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>FoodStop Admin Login</title>
+  <title>FoodStop Admin</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
 
 <header>
   <img src="/logo.png" alt="FoodStop Logo">
-  <span>FoodStop Admin Login</span>
+  <span>FoodStop Admin</span>
 </header>
 
 <div class="container">
   <div class="card">
 
     <div id="setupFields">
-      <input id="locationName" placeholder="Location Name (First Setup Only)">
-      <input id="email" type="email" placeholder="Email (First Setup Only)">
+      <input id="locationName" placeholder="Location Name">
+      <input id="email" type="email" placeholder="Email">
       <input id="latitude" placeholder="Latitude">
       <input id="longitude" placeholder="Longitude">
       <hr>
@@ -25,54 +25,92 @@
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
-    <button id="btnLogin">Register / Login</button>
+    <button id="btnSubmit">Continue</button>
 
   </div>
 </div>
 
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
+let isFirstSetup = false;
 
-document.getElementById("btnLogin").addEventListener("click", login);
+const setupFields = document.getElementById("setupFields");
+const btnSubmit = document.getElementById("btnSubmit");
 
-async function login() {
+document.addEventListener("DOMContentLoaded", checkSetup);
+btnSubmit.addEventListener("click", handleSubmit);
+
+async function checkSetup() {
+  try {
+    const res = await fetch(API_BASE + "/api/check-setup");
+    const data = await res.json();
+
+    isFirstSetup = data.firstSetup;
+
+    if (!isFirstSetup) {
+      setupFields.style.display = "none";
+    }
+  } catch (err) {
+    alert("Server connection failed");
+  }
+}
+
+async function handleSubmit() {
 
   const username = document.getElementById("username").value.trim();
   const password = document.getElementById("password").value.trim();
-  const email = document.getElementById("email").value;
-  const location_name = document.getElementById("locationName").value;
-  const latitude = document.getElementById("latitude").value;
-  const longitude = document.getElementById("longitude").value;
 
   if (!username || !password) {
-    alert("Enter username and password");
+    alert("Username and password required");
     return;
   }
 
-  const response = await fetch(API_BASE + "/api/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  let endpoint = "/api/login";
+  let payload = { username, password };
+
+  if (isFirstSetup) {
+
+    const email = document.getElementById("email").value.trim();
+    const location_name = document.getElementById("locationName").value.trim();
+    const latitude = document.getElementById("latitude").value.trim();
+    const longitude = document.getElementById("longitude").value.trim();
+
+    if (!email || !location_name || !latitude || !longitude) {
+      alert("All setup fields required");
+      return;
+    }
+
+    endpoint = "/api/signup";
+    payload = {
       username,
       password,
       email,
       location_name,
       latitude,
       longitude
-    })
-  });
-
-  const data = await response.json();
-
-  if (!data.token) {
-    alert(data.error || "Login failed");
-    return;
+    };
   }
 
-  localStorage.setItem("token", data.token);
+  try {
+    const response = await fetch(API_BASE + endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
 
-  // IMPORTANT: must include .html
-  window.location.href = "/admin-billing.html";
+    const data = await response.json();
+
+    if (!data.token) {
+      alert(data.error || "Authentication failed");
+      return;
+    }
+
+    localStorage.setItem("token", data.token);
+    window.location.href = "/admin-billing.html";
+
+  } catch (err) {
+    alert("Server error");
+  }
 }
 </script>
 
