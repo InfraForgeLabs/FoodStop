@@ -7,47 +7,52 @@
 <body>
 
 <header>
-  <img src="/logo.png">
+  <img src="/logo.png" alt="Logo">
   <span>FoodStop Billing</span>
 </header>
 
 <div class="container" id="billingContainer">
 
+  <!-- NAVIGATION -->
   <div class="nav">
-    <button onclick="go('/admin-menu')">Menu</button>
-    <button onclick="go('/admin-kot')">KOT</button>
-    <button onclick="go('/admin-reports')">Reports</button>
-    <button onclick="go('/admin-settings')">Settings</button>
-    <button onclick="logout()" style="background:#b30000;color:white;">Logout</button>
+    <button id="btnMenu">Menu</button>
+    <button id="btnKOT">KOT</button>
+    <button id="btnReports">Reports</button>
+    <button id="btnSettings">Settings</button>
+    <button id="btnLogout" style="background:#b30000;color:white;">Logout</button>
   </div>
 
+  <!-- MENU -->
   <div class="card">
     <h3>Menu</h3>
     <div id="menuGrid" class="grid"></div>
   </div>
 
+  <!-- CART -->
   <div class="card">
     <h3>Cart</h3>
     <div id="cartList"></div>
-    <button onclick="generateKOT()">Generate KOT</button>
+    <button id="btnGenerateKOT">Generate KOT</button>
   </div>
 
+  <!-- PAYMENT -->
   <div class="card hidden" id="paymentCard">
     <h3>Payment</h3>
     <p>KOT #: <span id="kotNumber"></span></p>
     <p>Total: ₹<span id="totalAmount"></span></p>
+
     <select id="paymentType">
       <option value="Cash">Cash</option>
       <option value="UPI">UPI</option>
     </select>
-    <button onclick="payOrder()">Pay</button>
+
+    <button id="btnPay">Pay</button>
   </div>
 
 </div>
 
 <script src="/js/api.js"></script>
 <script src="/js/billing.js"></script>
-
 
 </body>
 </html>
