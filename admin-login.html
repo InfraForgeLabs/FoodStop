@@ -1,135 +1,8 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <title>FoodStop Admin</title>
-  <link rel="stylesheet" href="/css/styles.css">
-  <style>
-    .mode-buttons {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 15px;
-    }
-
-    .mode-buttons button {
-      flex: 1;
-      padding: 10px;
-      cursor: pointer;
-    }
-
-    #registerFields {
-      display: none;
-    }
-
-    .gps-info {
-      font-size: 14px;
-      margin-top: 5px;
-      color: #aaa;
-    }
-  </style>
-</head>
-<body>
-
-<header>
-  <img src="/logo.png" alt="FoodStop Logo">
-  <span>FoodStop Admin</span>
-</header>
-
-<div class="container">
-  <div class="card">
-
-    <!-- MODE SWITCH -->
-    <div class="mode-buttons">
-      <button id="btnLoginMode">Login</button>
-      <button id="btnRegisterMode">Register</button>
-    </div>
-
-    <!-- REGISTER ONLY FIELDS -->
-    <div id="registerFields">
-
-      <input id="locationName" placeholder="Location Name">
-      <input id="email" type="email" placeholder="Email">
-
-      <button id="btnDetectLocation">
-        📡 Auto Detect Cart Location
-      </button>
-
-      <div class="gps-info">
-        Latitude: <span id="detectedLat">Not detected</span><br>
-        Longitude: <span id="detectedLng">Not detected</span>
-      </div>
-
-      <hr>
-    </div>
-
-    <!-- COMMON FIELDS -->
-    <input id="username" placeholder="Admin Username">
-    <input id="password" type="password" placeholder="Password">
-
-    <button id="btnSubmit">Continue</button>
-
-  </div>
-</div>
-
-<script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 
-let mode = "login";
-let detectedLatitude = null;
-let detectedLongitude = null;
-
-// =====================
-// MODE SWITCH
-// =====================
-const registerFields = document.getElementById("registerFields");
-
-document.getElementById("btnLoginMode").addEventListener("click", () => {
-  mode = "login";
-  registerFields.style.display = "none";
-});
-
-document.getElementById("btnRegisterMode").addEventListener("click", () => {
-  mode = "register";
-  registerFields.style.display = "block";
-});
-
-// =====================
-// AUTO DETECT LOCATION
-// =====================
-document.getElementById("btnDetectLocation")
-  .addEventListener("click", detectLocation);
-
-function detectLocation() {
-
-  if (!navigator.geolocation) {
-    alert("Geolocation not supported in this browser.");
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-
-      detectedLatitude = position.coords.latitude;
-      detectedLongitude = position.coords.longitude;
-
-      document.getElementById("detectedLat").innerText =
-        detectedLatitude;
-
-      document.getElementById("detectedLng").innerText =
-        detectedLongitude;
-
-      alert("Cart location detected successfully!");
-
-    },
-    () => {
-      alert("Please allow GPS permission.");
-    }
-  );
-}
-
-// =====================
-// API HELPER
-// =====================
 async function api(endpoint, method = "GET", body = null) {
+
+  const token = localStorage.getItem("token");
 
   const options = {
     method,
@@ -141,105 +14,33 @@ async function api(endpoint, method = "GET", body = null) {
     options.body = JSON.stringify(body);
   }
 
+  if (token) {
+    options.headers["Authorization"] = "Bearer " + token;
+  }
+
   try {
     const res = await fetch(API_BASE + endpoint, options);
 
     if (res.status === 401) {
+      localStorage.removeItem("token");
+      window.location.href = "/admin-login.html";
       return null;
     }
 
-    return await res.json();
+    if (res.status === 204) {
+      return {};
+    }
+
+    const contentType = res.headers.get("content-type");
+
+    if (contentType && contentType.includes("application/json")) {
+      return await res.json();
+    }
+
+    return {};
 
   } catch (err) {
     console.error("API error:", err);
     return null;
   }
 }
-
-// =====================
-// SUBMIT HANDLER
-// =====================
-document.getElementById("btnSubmit")
-  .addEventListener("click", handleSubmit);
-
-async function handleSubmit() {
-
-  const username =
-    document.getElementById("username").value.trim();
-
-  const password =
-    document.getElementById("password").value.trim();
-
-  if (!username || !password) {
-    alert("Username and password required");
-    return;
-  }
-
-  if (mode === "login") {
-    await login(username, password);
-  } else {
-    await register(username, password);
-  }
-}
-
-// =====================
-// LOGIN
-// =====================
-async function login(username, password) {
-
-  const res = await api("/api/login", "POST", {
-    username,
-    password
-  });
-
-  if (!res || !res.token) {
-    alert(res?.error || "Login failed");
-    return;
-  }
-
-  localStorage.setItem("token", res.token);
-  window.location.href = "admin-billing.html";
-}
-
-// =====================
-// REGISTER
-// =====================
-async function register(username, password) {
-
-  const email =
-    document.getElementById("email").value.trim();
-
-  const location_name =
-    document.getElementById("locationName").value.trim();
-
-  if (!email || !location_name) {
-    alert("Email and Location Name required");
-    return;
-  }
-
-  if (!detectedLatitude || !detectedLongitude) {
-    alert("Please auto-detect cart location first.");
-    return;
-  }
-
-  const res = await api("/api/signup", "POST", {
-    username,
-    password,
-    email,
-    location_name,
-    latitude: detectedLatitude,
-    longitude: detectedLongitude
-  });
-
-  if (!res || !res.token) {
-    alert(res?.error || "Registration failed");
-    return;
-  }
-
-  localStorage.setItem("token", res.token);
-  window.location.href = "admin-billing.html";
-}
-</script>
-
-</body>
-</html>
