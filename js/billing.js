@@ -4,12 +4,14 @@ let cart = [];
 let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
 let recentBillsVisible = false;
+let shiftOpen = false;
 
 // =====================
 // ON LOAD
 // =====================
 document.addEventListener("DOMContentLoaded", async () => {
 
+  await loadShiftStatus();
   await loadMenu();
   await loadTodaySales();
   await loadPaymentQueue();
@@ -175,6 +177,11 @@ function renderCart() {
 // =====================
 async function generateKOT() {
 
+  if (!shiftOpen) {
+    alert("Shift is closed. Open shift first.");
+    return;
+  }
+
   if (cart.length === 0) {
     alert("Cart is empty");
     return;
@@ -260,6 +267,11 @@ async function loadPaymentQueue() {
 // =====================
 async function payOrder(orderId, kotNumber) {
 
+  if (!shiftOpen) {
+    alert("Shift is closed. Cannot accept payment.");
+    return;
+  }
+
   const paymentType =
     document.getElementById(`paytype-${orderId}`).value;
 
@@ -296,90 +308,59 @@ async function payOrder(orderId, kotNumber) {
 }
 
 // =====================
-// RECENT BILLS (IST SAFE)
+// SHIFT CONTROL
 // =====================
-async function toggleRecentBills() {
+async function loadShiftStatus() {
 
-  const container = document.getElementById("recentBillsContainer");
-  const icon = document.getElementById("recentToggleIcon");
+  const res = await api("/api/shift/status");
+  shiftOpen = res?.is_open || false;
+  updateShiftButton();
+}
 
-  if (!recentBillsVisible) {
+function updateShiftButton() {
 
-    const today = new Date().toLocaleDateString("en-CA", {
-      timeZone: "Asia/Kolkata"
-    });
+  const btn = document.getElementById("shiftBtn");
+  if (!btn) return;
 
-    const res = await api(`/api/reports?from=${today}&to=${today}`);
-    if (!res || !res.orders) return;
+  if (shiftOpen) {
+    btn.innerText = "Shift Close";
+    btn.style.background = "#b30000";
+    btn.style.color = "white";
+  } else {
+    btn.innerText = "Shift Open";
+    btn.style.background = "#00aa44";
+    btn.style.color = "white";
+  }
 
-    container.innerHTML = "";
+  btn.onclick = toggleShift;
+}
 
-    res.orders.forEach(order => {
+async function toggleShift() {
 
-      const billTime = new Date(
-        order.paid_at.replace(" ", "T")
-      ).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
+  if (shiftOpen) {
 
-      container.innerHTML += `
-        <div class="bill-card">
-          <h3>${order.bill_number}</h3>
-          <div><strong>KOT #${order.kot_number}</strong></div>
-          <div>Total: ₹${order.total_amount}</div>
-          <div style="color:#00ff88;">${order.payment_type}</div>
-          <div style="font-size:12px;color:#aaa;margin-top:6px;">
-            ${billTime}
-          </div>
-        </div>
-      `;
-    });
+    if (!confirm("Close shift? This will block KOT generation.")) return;
 
-    container.style.display = "block";
-    icon.innerText = "▼";
-    recentBillsVisible = true;
+    const res = await api("/api/shift/close", "POST");
+    if (!res?.success) {
+      alert("Failed to close shift");
+      return;
+    }
+
+    shiftOpen = false;
+    alert("Shift Closed");
 
   } else {
-    container.style.display = "none";
-    icon.innerText = "▶";
-    recentBillsVisible = false;
+
+    const res = await api("/api/shift/open", "POST");
+    if (!res?.success) {
+      alert("Failed to open shift");
+      return;
+    }
+
+    shiftOpen = true;
+    alert("Shift Opened");
   }
-}
 
-// =====================
-// SALES (IST SAFE)
-// =====================
-async function loadTodaySales() {
-
-  const today = new Date().toLocaleDateString("en-CA", {
-    timeZone: "Asia/Kolkata"
-  });
-
-  const res = await api(`/api/reports?from=${today}&to=${today}`);
-  if (!res || !res.summary) return;
-
-  document.getElementById("todaySales").innerText =
-    res.summary.total_sales || 0;
-}
-
-async function liveSalesUpdater() {
-
-  const today = new Date().toLocaleDateString("en-CA", {
-    timeZone: "Asia/Kolkata"
-  });
-
-  const res = await api(`/api/reports?from=${today}&to=${today}`);
-  if (!res || !res.summary) return;
-
-  const newTotal = res.summary.total_sales || 0;
-
-  if (newTotal !== lastSalesValue) {
-    lastSalesValue = newTotal;
-    document.getElementById("todaySales").innerText = newTotal;
-  }
+  updateShiftButton();
 }
