@@ -1,23 +1,41 @@
 let cart = [];
 let currentOrderId = null;
+let lastSalesValue = 0;
 
 // =====================
-// On Load
+// ON LOAD
 // =====================
 document.addEventListener("DOMContentLoaded", async () => {
 
   await loadMenu();
   await loadTodaySales();
 
+  lastSalesValue = parseInt(
+    document.getElementById("todaySales")?.innerText
+  ) || 0;
+
   document.getElementById("btnGenerateKOT")
     ?.addEventListener("click", generateKOT);
 
   document.getElementById("btnPay")
     ?.addEventListener("click", processPayment);
+
+  // Auto print toggle
+  const toggle = document.getElementById("autoPrintToggle");
+  if (toggle) {
+    toggle.checked = localStorage.getItem("autoPrint") === "true";
+
+    toggle.addEventListener("change", () => {
+      localStorage.setItem("autoPrint", toggle.checked);
+    });
+  }
+
+  // Start live sales polling
+  setInterval(liveSalesUpdater, 5000);
 });
 
 // =====================
-// Load Menu
+// LOAD MENU
 // =====================
 async function loadMenu() {
 
@@ -44,7 +62,7 @@ async function loadMenu() {
 }
 
 // =====================
-// Cart Logic
+// CART LOGIC
 // =====================
 function addToCart(item) {
 
@@ -117,7 +135,7 @@ function renderCart() {
 }
 
 // =====================
-// Generate KOT
+// GENERATE KOT
 // =====================
 async function generateKOT() {
 
@@ -137,9 +155,8 @@ async function generateKOT() {
 
   currentOrderId = res.order_id;
 
-  // Show payment section
   document.getElementById("paymentCard")
-    .classList.remove("hidden");
+    ?.classList.remove("hidden");
 
   document.getElementById("kotNumber").innerText =
     res.kot_number;
@@ -147,15 +164,21 @@ async function generateKOT() {
   document.getElementById("totalAmount").innerText =
     res.total;
 
-  // 🔥 IMPORTANT: CLEAR CART IMMEDIATELY
+  // 🔥 SMART AUTO PRINT (KOT)
+  if (localStorage.getItem("autoPrint") === "true") {
+    try {
+      await printKOT(res.kot_number, cart);
+    } catch {
+      console.log("Printer not available.");
+    }
+  }
+
   cart = [];
   renderCart();
-
-  alert("KOT Generated! Ready for next order.");
 }
 
 // =====================
-// Process Payment
+// PROCESS PAYMENT
 // =====================
 async function processPayment() {
 
@@ -167,6 +190,12 @@ async function processPayment() {
   const paymentType =
     document.getElementById("paymentType").value;
 
+  const total =
+    document.getElementById("totalAmount").innerText;
+
+  const kotNumber =
+    document.getElementById("kotNumber").innerText;
+
   const res = await api("/api/orders/pay", "POST", {
     order_id: currentOrderId,
     payment_type: paymentType
@@ -177,28 +206,113 @@ async function processPayment() {
     return;
   }
 
-  alert("Payment Successful!");
+  // 🔥 SMART AUTO PRINT (BILL)
+  if (localStorage.getItem("autoPrint") === "true") {
+    try {
+      await printBill(kotNumber, total, paymentType);
+    } catch {
+      console.log("Printer not available.");
+    }
+  }
 
-  // Reset system
   currentOrderId = null;
 
   document.getElementById("paymentCard")
-    .classList.add("hidden");
+    ?.classList.add("hidden");
 
   await loadTodaySales();
+  await liveSalesUpdater();
 }
 
 // =====================
-// Load Today's Sales
+// PRINT KOT
+// =====================
+async function printKOT(kotNumber, items) {
+
+  const w = window.open("", "", "width=300,height=600");
+
+  let content = `
+    <div style="font-family:monospace;font-size:14px;">
+      <center><strong>FoodStop</strong></center>
+      <hr>
+      KOT #${kotNumber}
+      <hr>
+  `;
+
+  items.forEach(item => {
+    content += `
+      <div>
+        ${item.item_name} x ${item.quantity}
+      </div>
+    `;
+  });
+
+  content += `<hr></div>`;
+
+  w.document.write(content);
+  w.document.close();
+
+  setTimeout(() => {
+    w.print();
+    w.close();
+  }, 300);
+}
+
+// =====================
+// PRINT BILL
+// =====================
+async function printBill(kotNumber, total, paymentType) {
+
+  const w = window.open("", "", "width=300,height=600");
+
+  let content = `
+    <div style="font-family:monospace;font-size:14px;">
+      <center><strong>FoodStop</strong></center>
+      <hr>
+      BILL - KOT #${kotNumber}
+      <hr>
+      Total: ₹${total}
+      <br>
+      Payment: ${paymentType}
+      <hr>
+      Thank You!
+    </div>
+  `;
+
+  w.document.write(content);
+  w.document.close();
+
+  setTimeout(() => {
+    w.print();
+    w.close();
+  }, 300);
+}
+
+// =====================
+// LIVE SALES
 // =====================
 async function loadTodaySales() {
 
   const today = new Date().toISOString().split("T")[0];
-
   const res = await api(`/api/reports?from=${today}&to=${today}`);
 
   if (!res || !res.summary) return;
 
   document.getElementById("todaySales").innerText =
     res.summary.total_sales || 0;
+}
+
+async function liveSalesUpdater() {
+
+  const today = new Date().toISOString().split("T")[0];
+  const res = await api(`/api/reports?from=${today}&to=${today}`);
+
+  if (!res || !res.summary) return;
+
+  const newTotal = res.summary.total_sales || 0;
+
+  if (newTotal !== lastSalesValue) {
+    lastSalesValue = newTotal;
+    document.getElementById("todaySales").innerText = newTotal;
+  }
 }
