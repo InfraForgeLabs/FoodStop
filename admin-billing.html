@@ -20,7 +20,6 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      position: relative;
     }
 
     .top-center {
@@ -39,14 +38,13 @@
       color: #fff;
     }
 
-    /* ================= NAVIGATION ================= */
+    /* ================= NAV ================= */
 
     .nav-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 20px;
-      padding: 0 10px;
+      padding: 15px 24px;
     }
 
     .nav-buttons {
@@ -92,6 +90,98 @@
       margin-bottom: 25px;
     }
 
+    /* ================= MENU GRID ================= */
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 15px;
+    }
+
+    .menu-item {
+      background: #141414;
+      border: 1px solid #2c2c2c;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .menu-item:hover {
+      transform: translateY(-4px);
+      border-color: #e50914;
+    }
+
+    .menu-name {
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    .menu-price {
+      color: #ff3b3b;
+      font-weight: bold;
+    }
+
+    /* ================= CART MODAL ================= */
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+    }
+
+    .modal {
+      background: #141414;
+      width: 400px;
+      max-height: 85vh;
+      overflow-y: auto;
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid #333;
+    }
+
+    .modal h3 {
+      margin-top: 0;
+      text-align: center;
+    }
+
+    #cartList {
+      margin-top: 15px;
+    }
+
+    .modal-total {
+      margin-top: 15px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #ff3b3b;
+      text-align: right;
+    }
+
+    .modal button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: #e50914;
+      color: #fff;
+    }
+
+    .btn-close {
+      background: #333;
+      color: #fff;
+    }
+
     /* ================= PAYMENT GRID ================= */
 
     #paymentQueue {
@@ -113,33 +203,7 @@
       border-color: #00ff88;
     }
 
-    .kot-card h3 {
-      margin: 0 0 10px 0;
-      display: flex;
-      justify-content: space-between;
-    }
-
-    .kot-card input,
-    .kot-card select {
-      width: 100%;
-      padding: 6px;
-      margin-bottom: 6px;
-      border-radius: 4px;
-      border: none;
-    }
-
-    .kot-card button {
-      width: 100%;
-      padding: 8px;
-      border-radius: 6px;
-      border: none;
-      font-weight: bold;
-      cursor: pointer;
-      background: #00c853;
-      color: #000;
-    }
-
-    /* ===== BLINK NEW READY ===== */
+    /* Blink */
 
     @keyframes blinkPayment {
       0% { border-color: #00ff88; }
@@ -157,8 +221,7 @@
 
 <body>
 
-<!-- ================= HEADER ================= -->
-
+<!-- HEADER -->
 <div class="top-bar">
   <div class="top-center">
     <img src="/logo.png">
@@ -170,22 +233,19 @@
 
 <div class="container">
 
-  <!-- NAVIGATION -->
+  <!-- NAV -->
   <div class="nav-bar">
-
     <div class="nav-buttons">
       <button id="btnMenu">Menu</button>
       <button id="btnKOT">KOT</button>
       <button id="btnReports">Reports</button>
       <button id="btnSettings">Settings</button>
-      <button id="btnLogout"
-        style="background:#b30000;color:white;">
+      <button id="btnLogout" style="background:#b30000;color:white;">
         Logout
       </button>
     </div>
 
     <div class="nav-right">
-
       <label>
         <input type="checkbox" id="autoPrintToggle">
         Auto Print
@@ -194,22 +254,13 @@
       <div class="daily-sales">
         Today: ₹<span id="todaySales">0</span>
       </div>
-
     </div>
-
   </div>
 
   <!-- MENU -->
   <div class="card">
     <h3>Menu</h3>
     <div id="menuGrid" class="grid"></div>
-  </div>
-
-  <!-- CART -->
-  <div class="card">
-    <h3>Cart</h3>
-    <div id="cartList"></div>
-    <button id="btnGenerateKOT">Generate KOT</button>
   </div>
 
   <!-- PAYMENT QUEUE -->
@@ -220,24 +271,45 @@
 
 </div>
 
+<!-- ================= CART MODAL ================= -->
+
+<div id="cartModal" class="modal-overlay">
+  <div class="modal">
+    <h3>Current Order</h3>
+
+    <div id="cartList"></div>
+
+    <div id="modalTotal" class="modal-total">
+      Total: ₹0
+    </div>
+
+    <button id="btnGenerateKOT" class="btn-primary">
+      Generate KOT
+    </button>
+
+    <button class="btn-close" onclick="closeCart()">
+      Close
+    </button>
+  </div>
+</div>
+
 <script src="/js/api.js"></script>
 <script src="/js/navigation.js"></script>
 <script src="/js/billing.js"></script>
 
 <script>
-  // Dynamic location from JWT
-  (function setLocation() {
-    const token = localStorage.getItem("token");
-    if (!token) return;
+(function setLocation() {
+  const token = localStorage.getItem("token");
+  if (!token) return;
 
-    try {
-      const payload = JSON.parse(atob(token.split(".")[1]));
-      if (payload.location_name) {
-        document.getElementById("headerTitle").innerText =
-          "FoodStop Billing - " + payload.location_name;
-      }
-    } catch {}
-  })();
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    if (payload.location_name) {
+      document.getElementById("headerTitle").innerText =
+        "FoodStop Billing - " + payload.location_name;
+    }
+  } catch {}
+})();
 </script>
 
 </body>
