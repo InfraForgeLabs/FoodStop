@@ -1,21 +1,60 @@
 let cart = [];
 let currentOrderId = null;
 
-// ============================
-// INIT
-// ============================
-async function init() {
+document.addEventListener("DOMContentLoaded", async () => {
   console.log("Billing page loaded");
 
   const token = localStorage.getItem("token");
 
   if (!token) {
-    console.log("No token found, redirecting to login");
     window.location.replace("/");
     return;
   }
 
+  setupNavigation();
+  setupActions();
+
   await loadMenu();
+});
+
+// ============================
+// NAVIGATION
+// ============================
+function setupNavigation() {
+  document.getElementById("btnMenu").addEventListener("click", () => {
+    window.location.href = "/admin-menu";
+  });
+
+  document.getElementById("btnKOT").addEventListener("click", () => {
+    window.location.href = "/admin-kot";
+  });
+
+  document.getElementById("btnReports").addEventListener("click", () => {
+    window.location.href = "/admin-reports";
+  });
+
+  document.getElementById("btnSettings").addEventListener("click", () => {
+    window.location.href = "/admin-settings";
+  });
+
+  document.getElementById("btnLogout").addEventListener("click", () => {
+    localStorage.removeItem("token");
+    window.location.replace("/");
+  });
+}
+
+// ============================
+// ACTION BUTTONS
+// ============================
+function setupActions() {
+  document.getElementById("btnGenerateKOT").addEventListener("click", generateKOT);
+
+  const payBtn = document.getElementById("btnPay");
+  if (payBtn) {
+    payBtn.addEventListener("click", () => {
+      alert("Payment feature coming soon");
+    });
+  }
 }
 
 // ============================
@@ -40,23 +79,19 @@ async function loadMenu() {
       ₹${item.price}
     `;
 
-    card.onclick = () => addToCart(item);
-
+    card.addEventListener("click", () => addToCart(item));
     grid.appendChild(card);
   });
 }
 
 // ============================
-// ADD TO CART
+// CART LOGIC
 // ============================
 function addToCart(item) {
   cart.push(item);
   renderCart();
 }
 
-// ============================
-// RENDER CART
-// ============================
 function renderCart() {
   const cartList = document.getElementById("cartList");
   cartList.innerHTML = "";
@@ -66,20 +101,24 @@ function renderCart() {
   cart.forEach((item, index) => {
     total += item.price;
 
-    cartList.innerHTML += `
-      <div>
-        ${item.item_name} - ₹${item.price}
-        <button onclick="removeFromCart(${index})">❌</button>
-      </div>
+    const row = document.createElement("div");
+    row.innerHTML = `
+      ${item.item_name} - ₹${item.price}
+      <button data-index="${index}">❌</button>
     `;
+
+    row.querySelector("button").addEventListener("click", () => {
+      removeFromCart(index);
+    });
+
+    cartList.appendChild(row);
   });
 
-  cartList.innerHTML += `<hr><strong>Total: ₹${total}</strong>`;
+  const totalDiv = document.createElement("div");
+  totalDiv.innerHTML = `<hr><strong>Total: ₹${total}</strong>`;
+  cartList.appendChild(totalDiv);
 }
 
-// ============================
-// REMOVE FROM CART
-// ============================
 function removeFromCart(index) {
   cart.splice(index, 1);
   renderCart();
@@ -94,23 +133,5 @@ function generateKOT() {
     return;
   }
 
-  alert("KOT Generated (Demo)");
+  alert("KOT Generated (Demo Mode)");
 }
-
-// ============================
-// NAVIGATION
-// ============================
-function go(path) {
-  window.location.href = path;
-}
-
-// ============================
-// LOGOUT
-// ============================
-function logout() {
-  localStorage.removeItem("token");
-  window.location.replace("/");
-}
-
-// ============================
-init();
