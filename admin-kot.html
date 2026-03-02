@@ -163,6 +163,21 @@
       }
     }
 
+    /* ===========================
+   BLINKING BORDER FOR NEW ORDERS
+=========================== */
+
+@keyframes blinkBorder {
+  0%   { border-color: #ff3b3b; }
+  50%  { border-color: #ffffff; }
+  100% { border-color: #ff3b3b; }
+}
+
+.kot-new {
+  border: 2px solid #ff3b3b !important;
+  animation: blinkBorder 1s infinite;
+}
+
   </style>
 </head>
 
