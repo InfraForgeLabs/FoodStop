@@ -1,32 +1,22 @@
 document.addEventListener("DOMContentLoaded", async () => {
-
-  console.log("Billing page loaded");
-
-  const token = localStorage.getItem("token");
-
-  if (!token) {
-    alert("No token found. Please login first.");
-    return;   // STOP. DO NOT REDIRECT.
-  }
-
-  document.getElementById("btnLogout").addEventListener("click", () => {
-    localStorage.removeItem("token");
-    window.location.href = "/admin-login.html";
-  });
-
   await loadMenu();
 });
 
+// =====================
+// Load Menu
+// =====================
 async function loadMenu() {
-
-  console.log("Fetching menu...");
 
   const res = await api("/api/menu");
 
-  console.log("Menu response:", res);
+  if (!res) {
+    localStorage.removeItem("token");
+    window.location.href = "/admin-login.html";
+    return;
+  }
 
-  if (!res || !res.items) {
-    alert("Failed to load menu");
+  if (!res.items) {
+    console.log("No menu items found");
     return;
   }
 
@@ -36,8 +26,41 @@ async function loadMenu() {
   res.items.forEach(item => {
 
     const div = document.createElement("div");
-    div.innerHTML = `${item.item_name} - ₹${item.price}`;
+    div.classList.add("menu-item");
+
+    div.innerHTML = `
+      <strong>${item.item_name}</strong>
+      <br>
+      ₹${item.price}
+    `;
+
+    // Add to cart click
+    div.addEventListener("click", () => {
+      addToCart(item);
+    });
 
     grid.appendChild(div);
+  });
+}
+
+// =====================
+// Cart Logic
+// =====================
+let cart = [];
+
+function addToCart(item) {
+  cart.push(item);
+  renderCart();
+}
+
+function renderCart() {
+
+  const cartList = document.getElementById("cartList");
+  cartList.innerHTML = "";
+
+  cart.forEach((item, index) => {
+    const div = document.createElement("div");
+    div.innerHTML = `${item.item_name} - ₹${item.price}`;
+    cartList.appendChild(div);
   });
 }
