@@ -39,7 +39,8 @@ async function loadMenu() {
   const res = await api("/api/menu");
   if (!res || !res.items) return;
 
-  const grid = document.getElementById("menuGrid");
+  const grid = document.getElementById("modalMenuGrid") || 
+               document.getElementById("menuGrid");
   grid.innerHTML = "";
 
   res.items.forEach(item => {
