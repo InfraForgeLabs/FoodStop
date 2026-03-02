@@ -17,10 +17,29 @@
       border-radius: 8px;
       background: #111;
       border: 1px solid #333;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .queue-box:hover {
+      background: #1a1a1a;
+    }
+
+    .active-filter {
+      border: 1px solid #ff3b3b;
     }
 
     .pending { color: #ff3b3b; }
     .ready { color: #00ff88; }
+    .total { color: #00bfff; }
+
+    .date-bar {
+      text-align: center;
+      margin-bottom: 15px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #ccc;
+    }
   </style>
 </head>
 <body>
@@ -32,16 +51,32 @@
 
 <div class="container">
 
-  <!-- LIVE QUEUE COUNTER -->
-  <div class="queue-bar">
-    <div class="queue-box pending">
-      Pending: <span id="pendingCount">0</span>
-    </div>
-    <div class="queue-box ready">
-      Ready: <span id="readyCount">0</span>
-    </div>
+  <!-- TODAY DATE -->
+  <div class="date-bar">
+    <span id="todayDate"></span>
   </div>
 
+  <!-- FILTER BAR -->
+  <div class="queue-bar">
+
+    <div class="queue-box pending active-filter"
+         onclick="setFilter('pending')" id="filter-pending">
+      Pending: <span id="pendingCount">0</span>
+    </div>
+
+    <div class="queue-box ready"
+         onclick="setFilter('ready')" id="filter-ready">
+      Ready: <span id="readyCount">0</span>
+    </div>
+
+    <div class="queue-box total"
+         onclick="setFilter('today')" id="filter-total">
+      Total: <span id="totalCount">0</span>
+    </div>
+
+  </div>
+
+  <!-- KOT LIST -->
   <div id="kotList"></div>
 
 </div>
