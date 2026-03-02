@@ -43,13 +43,14 @@ async function loadKOT() {
 
     const orderTime = new Date(order.created_at + "Z")
       .toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
         hour: "2-digit",
-        minute: "2-digit"
+        minute: "2-digit",
+        hour12: true
       });
-
     card.innerHTML = `
       <h3>
         KOT #${order.kot_number}
