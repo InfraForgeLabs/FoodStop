@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -38,15 +37,12 @@
 <div class="container">
   <div class="card">
 
-    <!-- MODE SWITCH -->
     <div class="mode-buttons">
       <button id="btnLoginMode">Login</button>
       <button id="btnRegisterMode">Register</button>
     </div>
 
-    <!-- REGISTER ONLY FIELDS -->
     <div id="registerFields">
-
       <input id="locationName" placeholder="Location Name">
       <input id="email" type="email" placeholder="Email">
 
@@ -62,7 +58,6 @@
       <hr>
     </div>
 
-    <!-- COMMON FIELDS -->
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
@@ -70,16 +65,14 @@
 
   </div>
 </div>
-  
+
 <script src="/js/api.js"></script>
+
 <script>
 let mode = "login";
 let detectedLatitude = null;
 let detectedLongitude = null;
 
-// =====================
-// MODE SWITCH
-// =====================
 const registerFields = document.getElementById("registerFields");
 
 document.getElementById("btnLoginMode").addEventListener("click", () => {
@@ -92,14 +85,10 @@ document.getElementById("btnRegisterMode").addEventListener("click", () => {
   registerFields.style.display = "block";
 });
 
-// =====================
-// AUTO DETECT LOCATION
-// =====================
 document.getElementById("btnDetectLocation")
   .addEventListener("click", detectLocation);
 
 function detectLocation() {
-
   if (!navigator.geolocation) {
     alert("Geolocation not supported in this browser.");
     return;
@@ -107,7 +96,6 @@ function detectLocation() {
 
   navigator.geolocation.getCurrentPosition(
     (position) => {
-
       detectedLatitude = position.coords.latitude;
       detectedLongitude = position.coords.longitude;
 
@@ -118,7 +106,6 @@ function detectLocation() {
         detectedLongitude;
 
       alert("Cart location detected successfully!");
-
     },
     () => {
       alert("Please allow GPS permission.");
@@ -126,10 +113,6 @@ function detectLocation() {
   );
 }
 
-
-// =====================
-// SUBMIT HANDLER
-// =====================
 document.getElementById("btnSubmit")
   .addEventListener("click", handleSubmit);
 
@@ -153,9 +136,6 @@ async function handleSubmit() {
   }
 }
 
-// =====================
-// LOGIN
-// =====================
 async function login(username, password) {
 
   const res = await api("/api/login", "POST", {
@@ -172,9 +152,6 @@ async function login(username, password) {
   window.location.href = "admin-billing.html";
 }
 
-// =====================
-// REGISTER
-// =====================
 async function register(username, password) {
 
   const email =
@@ -213,6 +190,4 @@ async function register(username, password) {
 </script>
 
 </body>
-</html>    return null;
-  }
-}
+</html>
