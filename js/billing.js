@@ -3,12 +3,15 @@ let currentOrderId = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   console.log("Billing page loaded");
+  console.log("Origin:", window.location.origin);
 
   const token = localStorage.getItem("token");
+  console.log("Token on billing page:", token);
 
+  // 🔍 DEBUG MODE — DO NOT AUTO REDIRECT
   if (!token) {
-    window.location.replace("/");
-    return;
+    alert("No token found. Please login again.");
+    return;  // Stop here but do NOT redirect
   }
 
   setupNavigation();
@@ -21,37 +24,57 @@ document.addEventListener("DOMContentLoaded", async () => {
 // NAVIGATION
 // ============================
 function setupNavigation() {
-  document.getElementById("btnMenu").addEventListener("click", () => {
-    window.location.href = "/admin-menu";
-  });
+  const btnMenu = document.getElementById("btnMenu");
+  const btnKOT = document.getElementById("btnKOT");
+  const btnReports = document.getElementById("btnReports");
+  const btnSettings = document.getElementById("btnSettings");
+  const btnLogout = document.getElementById("btnLogout");
 
-  document.getElementById("btnKOT").addEventListener("click", () => {
-    window.location.href = "/admin-kot";
-  });
+  if (btnMenu) {
+    btnMenu.addEventListener("click", () => {
+      window.location.href = "/admin-menu";
+    });
+  }
 
-  document.getElementById("btnReports").addEventListener("click", () => {
-    window.location.href = "/admin-reports";
-  });
+  if (btnKOT) {
+    btnKOT.addEventListener("click", () => {
+      window.location.href = "/admin-kot";
+    });
+  }
 
-  document.getElementById("btnSettings").addEventListener("click", () => {
-    window.location.href = "/admin-settings";
-  });
+  if (btnReports) {
+    btnReports.addEventListener("click", () => {
+      window.location.href = "/admin-reports";
+    });
+  }
 
-  document.getElementById("btnLogout").addEventListener("click", () => {
-    localStorage.removeItem("token");
-    window.location.replace("/");
-  });
+  if (btnSettings) {
+    btnSettings.addEventListener("click", () => {
+      window.location.href = "/admin-settings";
+    });
+  }
+
+  if (btnLogout) {
+    btnLogout.addEventListener("click", () => {
+      localStorage.removeItem("token");
+      window.location.href = "/";
+    });
+  }
 }
 
 // ============================
 // ACTION BUTTONS
 // ============================
 function setupActions() {
-  document.getElementById("btnGenerateKOT").addEventListener("click", generateKOT);
+  const btnGenerateKOT = document.getElementById("btnGenerateKOT");
+  const btnPay = document.getElementById("btnPay");
 
-  const payBtn = document.getElementById("btnPay");
-  if (payBtn) {
-    payBtn.addEventListener("click", () => {
+  if (btnGenerateKOT) {
+    btnGenerateKOT.addEventListener("click", generateKOT);
+  }
+
+  if (btnPay) {
+    btnPay.addEventListener("click", () => {
       alert("Payment feature coming soon");
     });
   }
@@ -61,14 +84,20 @@ function setupActions() {
 // LOAD MENU
 // ============================
 async function loadMenu() {
+  console.log("Calling /api/menu...");
+
   const res = await api("/api/menu");
 
+  console.log("Menu API response:", res);
+
   if (!res || !res.items) {
-    console.log("Menu failed", res);
+    console.log("Menu failed or unauthorized");
     return;
   }
 
   const grid = document.getElementById("menuGrid");
+  if (!grid) return;
+
   grid.innerHTML = "";
 
   res.items.forEach(item => {
@@ -94,6 +123,8 @@ function addToCart(item) {
 
 function renderCart() {
   const cartList = document.getElementById("cartList");
+  if (!cartList) return;
+
   cartList.innerHTML = "";
 
   let total = 0;
