@@ -77,18 +77,11 @@
     <button id="btnGenerateKOT">Generate KOT</button>
   </div>
 
-  <!-- PAYMENT -->
-  <div class="card hidden" id="paymentCard">
-    <h3>Payment</h3>
-
-    <p>KOT #: <span id="kotNumber"></span></p>
-    <p>Total: ₹<span id="totalAmount"></span></p>
-
-    <select id="paymentType">
-      <option value="Cash">Cash</option>
-      <option value="UPI">UPI</option>
-    </select>
-
+  <!-- PAYMENT QUEUE -->
+  <div class="card">
+    <h3>Payment Queue</h3>
+      <div id="paymentQueue"></div>
+  </div>
     <button id="btnPay">Pay</button>
   </div>
 
