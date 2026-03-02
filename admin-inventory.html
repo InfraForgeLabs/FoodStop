@@ -26,6 +26,11 @@
       background: #141414;
     }
 
+    .low-stock {
+      color: #ff4d4d;
+      font-weight: bold;
+    }
+
     .form-group {
       margin-bottom: 10px;
     }
@@ -50,16 +55,17 @@
     <button onclick="location.href='admin-billing.html'">Billing</button>
     <button onclick="location.href='admin-kot.html'">KOT</button>
     <button onclick="location.href='admin-menu.html'">Menu</button>
+    <button onclick="location.href='admin-recipes.html'">Recipes</button>
     <button onclick="location.href='admin-reports.html'">Reports</button>
     <button onclick="logout()">Logout</button>
   </div>
 
-  <!-- CREATE ITEM -->
+  <!-- CREATE RAW ITEM -->
   <div class="card">
     <h3>Create Raw Item</h3>
 
     <div class="form-group">
-      <input type="text" id="itemName" placeholder="Item Name">
+      <input type="text" id="itemName" placeholder="Item Name (e.g. Oil)">
       <select id="itemUnit">
         <option value="g">Gram (g)</option>
         <option value="ml">Millilitre (ml)</option>
@@ -81,20 +87,9 @@
     </div>
   </div>
 
-  <!-- PRODUCE BATCH -->
-  <div class="card">
-    <h3>Produce Batch (Manufacturing)</h3>
-
-    <div class="form-group">
-      <select id="produceRecipe"></select>
-      <input type="number" id="produceQty" placeholder="Quantity To Produce">
-      <button onclick="produceBatch()">Produce</button>
-    </div>
-  </div>
-
   <!-- INVENTORY TABLE -->
   <div class="card">
-    <h3>Current Inventory</h3>
+    <h3>Current Raw Inventory</h3>
 
     <table class="table">
       <thead>
@@ -162,11 +157,16 @@ async function loadInventory() {
 
   res.items.forEach(item => {
 
+    const stockClass =
+      item.current_stock <= 50 ? "low-stock" : "";
+
     table.innerHTML += `
       <tr>
         <td>${item.name}</td>
         <td>${item.unit}</td>
-        <td>${item.current_stock}</td>
+        <td class="${stockClass}">
+          ${item.current_stock}
+        </td>
         <td>₹${Number(item.cost_per_unit).toFixed(2)}</td>
       </tr>
     `;
@@ -180,27 +180,7 @@ async function loadInventory() {
 }
 
 // =====================
-// LOAD PRODUCTION RECIPES
-// =====================
-async function loadRecipes() {
-
-  const res = await api("/api/production/recipes");
-  if (!res || !res.recipes) return;
-
-  const select = document.getElementById("produceRecipe");
-  select.innerHTML = "";
-
-  res.recipes.forEach(r => {
-    select.innerHTML += `
-      <option value="${r.id}">
-        ${r.name}
-      </option>
-    `;
-  });
-}
-
-// =====================
-// CREATE ITEM
+// CREATE RAW ITEM
 // =====================
 async function createItem() {
 
@@ -223,6 +203,7 @@ async function createItem() {
   }
 
   alert("Item created");
+
   document.getElementById("itemName").value = "";
   loadInventory();
 }
@@ -241,6 +222,11 @@ async function addPurchase() {
     return;
   }
 
+  if (qty <= 0 || cost <= 0) {
+    alert("Quantity and cost must be greater than 0");
+    return;
+  }
+
   const res = await api("/api/inventory/purchase", "POST", {
     item_id: itemId,
     quantity_added: qty,
@@ -252,7 +238,7 @@ async function addPurchase() {
     return;
   }
 
-  alert("Stock added");
+  alert("Stock added successfully");
 
   document.getElementById("purchaseQty").value = "";
   document.getElementById("purchaseCost").value = "";
@@ -261,40 +247,9 @@ async function addPurchase() {
 }
 
 // =====================
-// PRODUCE BATCH
-// =====================
-async function produceBatch() {
-
-  const recipeId = document.getElementById("produceRecipe").value;
-  const qty = parseFloat(document.getElementById("produceQty").value);
-
-  if (!recipeId || !qty) {
-    alert("Enter quantity");
-    return;
-  }
-
-  const res = await api("/api/inventory/produce", "POST", {
-    recipe_id: recipeId,
-    quantity: qty
-  });
-
-  if (!res || res.error) {
-    alert(res?.error || "Production failed");
-    return;
-  }
-
-  alert("Production successful\nTotal Cost: ₹" + Number(res.total_cost).toFixed(2));
-
-  document.getElementById("produceQty").value = "";
-
-  loadInventory();
-}
-
-// =====================
 // INIT
 // =====================
 loadInventory();
-loadRecipes();
 
 </script>
 
