@@ -2,17 +2,14 @@ async function loadKOT() {
 
   updateTodayDate();
 
-  // Always get today's full list
   const todayRes = await api("/api/orders/today");
   if (!todayRes || !todayRes.orders) return;
 
   const allTodayOrders = todayRes.orders;
 
-  // Update TOTAL count (all statuses)
   document.getElementById("totalCount").innerText =
     allTodayOrders.length;
 
-  // Count pending and ready separately
   const pendingCount =
     allTodayOrders.filter(o => o.status === "pending").length;
 
@@ -22,7 +19,6 @@ async function loadKOT() {
   document.getElementById("pendingCount").innerText = pendingCount;
   document.getElementById("readyCount").innerText = readyCount;
 
-  // Now filter for display
   let displayOrders = allTodayOrders;
 
   if (currentFilter === "pending") {
@@ -51,6 +47,7 @@ async function loadKOT() {
         minute: "2-digit",
         hour12: true
       });
+
     card.innerHTML = `
       <h3>
         KOT #${order.kot_number}
