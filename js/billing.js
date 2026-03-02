@@ -380,3 +380,23 @@ async function loadTodaySales() {
   document.getElementById("todaySales").innerText =
     res.summary.total_sales || 0;
 }
+
+// =====================
+// LIVE SALES UPDATER
+// =====================
+async function liveSalesUpdater() {
+
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata"
+  });
+
+  const res = await api(`/api/reports?from=${today}&to=${today}`);
+  if (!res || !res.summary) return;
+
+  const newTotal = res.summary.total_sales || 0;
+
+  if (newTotal !== lastSalesValue) {
+    lastSalesValue = newTotal;
+    document.getElementById("todaySales").innerText = newTotal;
+  }
+}
