@@ -364,3 +364,19 @@ async function toggleShift() {
 
   updateShiftButton();
 }
+
+// =====================
+// SALES (IST SAFE)
+// =====================
+async function loadTodaySales() {
+
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata"
+  });
+
+  const res = await api(`/api/reports?from=${today}&to=${today}`);
+  if (!res || !res.summary) return;
+
+  document.getElementById("todaySales").innerText =
+    res.summary.total_sales || 0;
+}
