@@ -19,6 +19,12 @@
     #registerFields {
       display: none;
     }
+
+    .gps-info {
+      font-size: 14px;
+      margin-top: 5px;
+      color: #aaa;
+    }
   </style>
 </head>
 <body>
@@ -39,10 +45,19 @@
 
     <!-- REGISTER ONLY FIELDS -->
     <div id="registerFields">
+
       <input id="locationName" placeholder="Location Name">
       <input id="email" type="email" placeholder="Email">
-      <input id="latitude" placeholder="Latitude">
-      <input id="longitude" placeholder="Longitude">
+
+      <button id="btnDetectLocation">
+        📡 Auto Detect Cart Location
+      </button>
+
+      <div class="gps-info">
+        Latitude: <span id="detectedLat">Not detected</span><br>
+        Longitude: <span id="detectedLng">Not detected</span>
+      </div>
+
       <hr>
     </div>
 
@@ -57,10 +72,13 @@
 
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
+
 let mode = "login";
+let detectedLatitude = null;
+let detectedLongitude = null;
 
 // =====================
-// MODE SWITCHING
+// MODE SWITCH
 // =====================
 const registerFields = document.getElementById("registerFields");
 
@@ -75,11 +93,43 @@ document.getElementById("btnRegisterMode").addEventListener("click", () => {
 });
 
 // =====================
+// AUTO DETECT LOCATION
+// =====================
+document.getElementById("btnDetectLocation")
+  .addEventListener("click", detectLocation);
+
+function detectLocation() {
+
+  if (!navigator.geolocation) {
+    alert("Geolocation not supported in this browser.");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+
+      detectedLatitude = position.coords.latitude;
+      detectedLongitude = position.coords.longitude;
+
+      document.getElementById("detectedLat").innerText =
+        detectedLatitude;
+
+      document.getElementById("detectedLng").innerText =
+        detectedLongitude;
+
+      alert("Cart location detected successfully!");
+
+    },
+    () => {
+      alert("Please allow GPS permission.");
+    }
+  );
+}
+
+// =====================
 // API HELPER
 // =====================
 async function api(endpoint, method = "GET", body = null) {
-
-  const token = localStorage.getItem("token");
 
   const options = {
     method,
@@ -91,15 +141,10 @@ async function api(endpoint, method = "GET", body = null) {
     options.body = JSON.stringify(body);
   }
 
-  if (token) {
-    options.headers["Authorization"] = "Bearer " + token;
-  }
-
   try {
     const res = await fetch(API_BASE + endpoint, options);
 
     if (res.status === 401) {
-      console.log("Unauthorized");
       return null;
     }
 
@@ -114,12 +159,16 @@ async function api(endpoint, method = "GET", body = null) {
 // =====================
 // SUBMIT HANDLER
 // =====================
-document.getElementById("btnSubmit").addEventListener("click", handleSubmit);
+document.getElementById("btnSubmit")
+  .addEventListener("click", handleSubmit);
 
 async function handleSubmit() {
 
-  const username = document.getElementById("username").value.trim();
-  const password = document.getElementById("password").value.trim();
+  const username =
+    document.getElementById("username").value.trim();
+
+  const password =
+    document.getElementById("password").value.trim();
 
   if (!username || !password) {
     alert("Username and password required");
@@ -157,13 +206,19 @@ async function login(username, password) {
 // =====================
 async function register(username, password) {
 
-  const email = document.getElementById("email").value.trim();
-  const location_name = document.getElementById("locationName").value.trim();
-  const latitude = document.getElementById("latitude").value.trim();
-  const longitude = document.getElementById("longitude").value.trim();
+  const email =
+    document.getElementById("email").value.trim();
 
-  if (!email || !location_name || !latitude || !longitude) {
-    alert("All registration fields required");
+  const location_name =
+    document.getElementById("locationName").value.trim();
+
+  if (!email || !location_name) {
+    alert("Email and Location Name required");
+    return;
+  }
+
+  if (!detectedLatitude || !detectedLongitude) {
+    alert("Please auto-detect cart location first.");
     return;
   }
 
@@ -172,8 +227,8 @@ async function register(username, password) {
     password,
     email,
     location_name,
-    latitude,
-    longitude
+    latitude: detectedLatitude,
+    longitude: detectedLongitude
   });
 
   if (!res || !res.token) {
