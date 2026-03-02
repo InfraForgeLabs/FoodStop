@@ -1,5 +1,6 @@
 let cart = [];
 let lastSalesValue = 0;
+let seenPaymentOrders = new Set();
 
 // =====================
 // ON LOAD
@@ -27,7 +28,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Live updates
   setInterval(liveSalesUpdater, 5000);
   setInterval(loadPaymentQueue, 3000);
 });
@@ -65,11 +65,8 @@ function addToCart(item) {
 
   const existing = cart.find(i => i.id === item.id);
 
-  if (existing) {
-    existing.quantity++;
-  } else {
-    cart.push({ ...item, quantity: 1 });
-  }
+  if (existing) existing.quantity++;
+  else cart.push({ ...item, quantity: 1 });
 
   renderCart();
 }
@@ -80,11 +77,11 @@ function increaseItem(index) {
 }
 
 function decreaseItem(index) {
-  if (cart[index].quantity > 1) {
+  if (cart[index].quantity > 1)
     cart[index].quantity--;
-  } else {
+  else
     cart.splice(index, 1);
-  }
+
   renderCart();
 }
 
@@ -150,23 +147,17 @@ async function generateKOT() {
     return;
   }
 
-  // AUTO PRINT KOT
   if (localStorage.getItem("autoPrint") === "true") {
-    try {
-      await printKOT(res.kot_number, cart);
-    } catch {
-      console.log("Printer not available.");
-    }
+    await printKOT(res.kot_number, cart);
   }
 
   cart = [];
   renderCart();
-
   await loadPaymentQueue();
 }
 
 // =====================
-// LOAD PAYMENT QUEUE
+// LOAD PAYMENT QUEUE (CARD STYLE)
 // =====================
 async function loadPaymentQueue() {
 
@@ -181,18 +172,30 @@ async function loadPaymentQueue() {
   res.orders.forEach(order => {
 
     const card = document.createElement("div");
-    card.classList.add("payment-row");
+    card.classList.add("kot-card");
+
+    // Blink new READY order
+    if (!seenPaymentOrders.has(order.id)) {
+
+      card.classList.add("payment-new");
+      seenPaymentOrders.add(order.id);
+
+      setTimeout(() => {
+        card.classList.remove("payment-new");
+      }, 6000);
+    }
 
     card.innerHTML = `
-      <div>
-        <strong>KOT #${order.kot_number}</strong>
-        <div>Total: ₹${order.total_amount}</div>
-        <div>Status: 
-          <span style="color:#00ff88;">READY</span>
-        </div>
+      <h3>
+        KOT #${order.kot_number}
+        <small style="color:#00ff88;">READY</small>
+      </h3>
+
+      <div style="margin:10px 0;">
+        <strong>Total: ₹${order.total_amount}</strong>
       </div>
 
-      <div class="payment-controls">
+      <div style="display:flex;flex-direction:column;gap:6px;">
 
         <input id="loyalty-${order.id}" placeholder="Loyalty Code">
         <input id="promo-${order.id}" placeholder="Promo Code">
@@ -203,7 +206,7 @@ async function loadPaymentQueue() {
         </select>
 
         <button onclick="payOrder(${order.id}, ${order.kot_number})">
-          Pay
+          Pay Now
         </button>
 
       </div>
@@ -214,7 +217,7 @@ async function loadPaymentQueue() {
 }
 
 // =====================
-// PAY ORDER (SECURE)
+// PAY ORDER
 // =====================
 async function payOrder(orderId, kotNumber) {
 
@@ -227,8 +230,7 @@ async function payOrder(orderId, kotNumber) {
   const promoCode =
     document.getElementById(`promo-${orderId}`).value.trim();
 
-  const confirmPay = confirm("Confirm payment?");
-  if (!confirmPay) return;
+  if (!confirm("Confirm payment?")) return;
 
   const res = await api("/api/orders/pay", "POST", {
     order_id: orderId,
@@ -244,13 +246,8 @@ async function payOrder(orderId, kotNumber) {
 
   const finalAmount = res.final_amount;
 
-  // AUTO PRINT BILL
   if (localStorage.getItem("autoPrint") === "true") {
-    try {
-      await printBill(kotNumber, finalAmount, paymentType);
-    } catch {
-      console.log("Printer not available.");
-    }
+    await printBill(kotNumber, finalAmount, paymentType);
   }
 
   alert("Payment Successful! Final: ₹" + finalAmount);
@@ -320,7 +317,7 @@ async function printBill(kotNumber, total, paymentType) {
 }
 
 // =====================
-// LIVE SALES
+// SALES
 // =====================
 async function loadTodaySales() {
 
