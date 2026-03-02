@@ -70,22 +70,19 @@ function renderOrders(orders) {
 
     if (o.paid_at) {
 
-      // Convert "2026-03-02 16:18:00"
-      // to      "2026-03-02T16:18:00Z"
+      // Since DB now stores IST directly,
+      // we DO NOT add "Z" or force timezone conversion
 
-      const utcString =
-        o.paid_at.replace(" ", "T") + "Z";
-
-      paidTime = new Date(utcString)
-        .toLocaleString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true
-        });
+      paidTime = new Date(
+        o.paid_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
     }
 
     const row = `
