@@ -417,30 +417,32 @@ async function toggleRecentBills() {
     const res = await api(`/api/reports?from=${today}&to=${today}`);
     if (!res || !res.orders) return;
 
-    container.innerHTML = "";
+container.innerHTML = "";
 
-    res.orders.forEach(order => {
-      container.innerHTML += `
-        <div style="
-          padding:10px;
-          border-bottom:1px solid #333;
-          display:flex;
-          justify-content:space-between;
-          font-size:14px;">
-          
-          <span>
-            <strong>${order.bill_number}</strong>
-            | KOT #${order.kot_number}
-          </span>
+res.orders.forEach(order => {
 
-          <span>
-            ₹${order.total_amount}
-            (${order.payment_type})
-          </span>
+  container.innerHTML += `
+    <div class="bill-card">
 
-        </div>
-      `;
-    });
+      <h3>
+        ${order.bill_number}
+      </h3>
+
+      <div style="margin:10px 0;">
+        <strong>KOT #${order.kot_number}</strong>
+      </div>
+
+      <div style="margin-bottom:6px;">
+        Total: ₹${order.total_amount}
+      </div>
+
+      <div style="color:#00ff88;">
+        ${order.payment_type}
+      </div>
+
+    </div>
+  `;
+});
 
     container.style.display = "block";
     icon.innerText = "▼";
