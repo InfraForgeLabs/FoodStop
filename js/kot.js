@@ -40,7 +40,6 @@ function setLocationFromToken() {
 function updateTodayDate() {
   const now = new Date();
   const formatted = now.toLocaleDateString("en-IN", {
-    timeZone: "Asia/Kolkata",
     day: "2-digit",
     month: "2-digit",
     year: "numeric"
@@ -116,13 +115,14 @@ async function loadKOT() {
       seenOrders.add(order.id);
     }
 
-    const orderTime = new Date(order.created_at + "Z")
-      .toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
+    // IST SAFE (since DB now stores IST)
+    const orderTime = new Date(
+      order.created_at.replace(" ", "T")
+    ).toLocaleString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
 
     const itemsHtml = (order.items || []).map(item => `
       <div style="display:flex;justify-content:space-between;padding:4px 0;">
