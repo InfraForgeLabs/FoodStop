@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop Inventory</title>
+  <link rel="stylesheet" href="/css/styles.css">
+
+  <style>
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    .table th,
+    .table td {
+      padding: 10px;
+      border-bottom: 1px solid #2c2c2c;
+    }
+
+    .table th {
+      text-align: left;
+      color: #aaa;
+    }
+
+    .table tr:hover {
+      background: #141414;
+    }
+
+    .form-group {
+      margin-bottom: 10px;
+    }
+
+    input, select {
+      padding: 6px;
+      margin-right: 8px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <img src="/logo.png">
+  <span id="headerTitle">FoodStop Inventory</span>
+</header>
+
+<div class="container">
+
+  <div class="nav">
+    <button onclick="location.href='admin-billing.html'">Billing</button>
+    <button onclick="location.href='admin-kot.html'">KOT</button>
+    <button onclick="location.href='admin-menu.html'">Menu</button>
+    <button onclick="location.href='admin-reports.html'">Reports</button>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- CREATE ITEM -->
+  <div class="card">
+    <h3>Create Raw Item</h3>
+
+    <div class="form-group">
+      <input type="text" id="itemName" placeholder="Item Name">
+      <select id="itemUnit">
+        <option value="g">Gram (g)</option>
+        <option value="ml">Millilitre (ml)</option>
+        <option value="pcs">Pieces (pcs)</option>
+      </select>
+      <button onclick="createItem()">Create</button>
+    </div>
+  </div>
+
+  <!-- ADD PURCHASE -->
+  <div class="card">
+    <h3>Add Purchase (Stock In)</h3>
+
+    <div class="form-group">
+      <select id="purchaseItem"></select>
+      <input type="number" id="purchaseQty" placeholder="Quantity">
+      <input type="number" id="purchaseCost" placeholder="Total Cost ₹">
+      <button onclick="addPurchase()">Add</button>
+    </div>
+  </div>
+
+  <!-- INVENTORY TABLE -->
+  <div class="card">
+    <h3>Current Inventory</h3>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Unit</th>
+          <th>Current Stock</th>
+          <th>Cost Per Unit</th>
+        </tr>
+      </thead>
+      <tbody id="inventoryTable"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script src="/js/api.js"></script>
+
+<script>
+
+// AUTH GUARD
+(function() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    window.location.replace("/admin-login.html");
+  }
+})();
+
+// SET LOCATION HEADER
+(function setLocation() {
+  const token = localStorage.getItem("token");
+  if (!token) return;
+
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    if (payload.location_name) {
+      document.getElementById("headerTitle").innerText =
+        "FoodStop Inventory - " + payload.location_name;
+    }
+  } catch {}
+})();
+
+function logout() {
+  localStorage.removeItem("token");
+  window.location.replace("/admin-login.html");
+}
+
+// =====================
+// LOAD INVENTORY
+// =====================
+async function loadInventory() {
+
+  const res = await api("/api/inventory/items");
+  if (!res || !res.items) return;
+
+  const table = document.getElementById("inventoryTable");
+  const select = document.getElementById("purchaseItem");
+
+  table.innerHTML = "";
+  select.innerHTML = "";
+
+  res.items.forEach(item => {
+
+    table.innerHTML += `
+      <tr>
+        <td>${item.name}</td>
+        <td>${item.unit}</td>
+        <td>${item.current_stock}</td>
+        <td>₹${Number(item.cost_per_unit).toFixed(2)}</td>
+      </tr>
+    `;
+
+    select.innerHTML += `
+      <option value="${item.id}">
+        ${item.name} (${item.unit})
+      </option>
+    `;
+  });
+}
+
+// =====================
+// CREATE ITEM
+// =====================
+async function createItem() {
+
+  const name = document.getElementById("itemName").value.trim();
+  const unit = document.getElementById("itemUnit").value;
+
+  if (!name) {
+    alert("Enter item name");
+    return;
+  }
+
+  const res = await api("/api/inventory/create-item", "POST", {
+    name,
+    unit
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Failed");
+    return;
+  }
+
+  alert("Item created");
+  document.getElementById("itemName").value = "";
+  loadInventory();
+}
+
+// =====================
+// ADD PURCHASE
+// =====================
+async function addPurchase() {
+
+  const itemId = document.getElementById("purchaseItem").value;
+  const qty = parseFloat(document.getElementById("purchaseQty").value);
+  const cost = parseFloat(document.getElementById("purchaseCost").value);
+
+  if (!itemId || !qty || !cost) {
+    alert("Enter all fields");
+    return;
+  }
+
+  const res = await api("/api/inventory/purchase", "POST", {
+    item_id: itemId,
+    quantity_added: qty,
+    total_purchase_cost: cost
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Failed");
+    return;
+  }
+
+  alert("Stock added");
+  document.getElementById("purchaseQty").value = "";
+  document.getElementById("purchaseCost").value = "";
+
+  loadInventory();
+}
+
+// INIT
+loadInventory();
+
+</script>
+
+</body>
+</html>
