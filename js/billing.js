@@ -137,6 +137,7 @@ async function generateKOT() {
 
   currentOrderId = res.order_id;
 
+  // Show payment section
   document.getElementById("paymentCard")
     .classList.remove("hidden");
 
@@ -146,13 +147,22 @@ async function generateKOT() {
   document.getElementById("totalAmount").innerText =
     res.total;
 
-  alert("KOT Generated Successfully!");
+  // 🔥 IMPORTANT: CLEAR CART IMMEDIATELY
+  cart = [];
+  renderCart();
+
+  alert("KOT Generated! Ready for next order.");
 }
 
 // =====================
 // Process Payment
 // =====================
 async function processPayment() {
+
+  if (!currentOrderId) {
+    alert("No active order");
+    return;
+  }
 
   const paymentType =
     document.getElementById("paymentType").value;
@@ -169,13 +179,11 @@ async function processPayment() {
 
   alert("Payment Successful!");
 
-  cart = [];
+  // Reset system
   currentOrderId = null;
 
   document.getElementById("paymentCard")
     .classList.add("hidden");
-
-  renderCart();
 
   await loadTodaySales();
 }
