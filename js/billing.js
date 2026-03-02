@@ -348,6 +348,8 @@ async function printBill(billNumber, total, paymentType) {
       <center><strong>FoodStop</strong></center>
       <hr>
       BILL #${billNumber}
+      <br>
+      KOT #${kotNumber}
       <hr>
       Total: ₹${total}
       <br>
