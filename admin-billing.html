@@ -8,7 +8,7 @@
 
 <header>
   <img src="/logo.png" alt="Logo">
-  <span>FoodStop Billing</span>
+  <span id="headerTitle">FoodStop Billing</span>
 </header>
 
 <div class="container" id="billingContainer">
@@ -55,7 +55,20 @@
 
 <script>
 // =====================
-// AUTH GUARD
+// JWT DECODE HELPER
+// =====================
+function decodeJWT(token) {
+  try {
+    const payload = token.split('.')[1];
+    const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(decoded);
+  } catch (err) {
+    return null;
+  }
+}
+
+// =====================
+// AUTH GUARD + HEADER SETUP
 // =====================
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -64,6 +77,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!token) {
     window.location.href = "/admin-login.html";
     return;
+  }
+
+  const payload = decodeJWT(token);
+
+  if (!payload) {
+    logout();
+    return;
+  }
+
+  // OPTIONAL: Check expiry
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.exp && payload.exp < now) {
+    logout();
+    return;
+  }
+
+  // Display location name in header
+  if (payload.location_name) {
+    document.getElementById("headerTitle").innerText =
+      `FoodStop Billing - ${payload.location_name}`;
   }
 
   document.getElementById("btnLogout").addEventListener("click", logout);
@@ -87,7 +120,6 @@ async function loadMenu() {
   const res = await api("/api/menu");
 
   if (!res) {
-    // likely 401
     logout();
     return;
   }
