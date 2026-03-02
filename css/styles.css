@@ -286,3 +286,48 @@ header img {
   font-weight: bold;
   cursor: pointer;
 }
+
+.order-modal {
+  width: 90%;
+  height: 85vh;
+  background: #121212;
+  border-radius: 16px;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #333;
+}
+
+.order-left {
+  width: 65%;
+  padding: 20px;
+  border-right: 1px solid #222;
+  overflow-y: auto;
+}
+
+.order-right {
+  width: 35%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.order-left h3,
+.order-right h3 {
+  margin-top: 0;
+}
+
+.order-right #cartList {
+  flex: 1;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.9);
+  display: none;
+  justify-content: center;
+  align-items: center;
+  z-index: 999;
+}
