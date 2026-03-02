@@ -1,8 +1,7 @@
 // ==========================================
-// 🔥 FILE LOAD CHECK
+// FILE LOAD CHECK
 // ==========================================
-console.log("🔥🔥🔥 KOT JS FILE LOADED 🔥🔥🔥");
-
+console.log("🔥 KOT JS FILE LOADED");
 
 // ==========================================
 // GLOBALS
@@ -15,20 +14,43 @@ let printedOrders = new Set();
 // INIT
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
-  console.log("✅ DOM CONTENT LOADED");
-  console.log("Current Filter:", currentFilter);
-
+  console.log("✅ DOM READY");
+  updateTodayDate();
   loadKOT();
   setInterval(loadKOT, 5000);
 });
 
 
 // ==========================================
-// FILTER BUTTON HANDLER
+// UPDATE TODAY DATE (IST)
+// ==========================================
+function updateTodayDate() {
+  const now = new Date();
+  const formatted = now.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  });
+
+  document.getElementById("todayDate").innerText =
+    `Today: ${formatted}`;
+}
+
+
+// ==========================================
+// FILTER
 // ==========================================
 function setFilter(type) {
-  console.log("Filter changed to:", type);
   currentFilter = type;
+
+  document.querySelectorAll(".queue-box").forEach(el =>
+    el.classList.remove("active-filter")
+  );
+
+  document.getElementById(`filter-${type === "today" ? "total" : type}`)
+    .classList.add("active-filter");
+
   loadKOT();
 }
 
@@ -38,102 +60,122 @@ function setFilter(type) {
 // ==========================================
 async function loadKOT() {
 
-  console.log("🚀 loadKOT() RUNNING");
+  console.log("📡 Loading Orders...");
 
-  try {
+  const todayRes = await api("/api/orders/today");
 
-    if (typeof api !== "function") {
-      console.error("❌ API function NOT FOUND");
-      return;
-    }
+  if (!todayRes || !todayRes.orders) return;
 
-    console.log("📡 Calling /api/orders/today ...");
+  const allTodayOrders = todayRes.orders;
 
-    const todayRes = await api("/api/orders/today");
+  // COUNTS
+  document.getElementById("totalCount").innerText =
+    allTodayOrders.length;
 
-    console.log("📥 API Response:", todayRes);
+  const pendingCount =
+    allTodayOrders.filter(o => o.status === "pending").length;
 
-    if (!todayRes || !todayRes.orders) {
-      console.warn("⚠ No orders returned");
-      return;
-    }
+  const readyCount =
+    allTodayOrders.filter(o => o.status === "ready").length;
 
-    const allTodayOrders = todayRes.orders;
+  document.getElementById("pendingCount").innerText = pendingCount;
+  document.getElementById("readyCount").innerText = readyCount;
 
-    console.log("📊 Orders Count:", allTodayOrders.length);
+  // FILTER
+  let displayOrders = allTodayOrders;
 
-    // TOTAL
-    document.getElementById("totalCount").innerText =
-      allTodayOrders.length;
-
-    // COUNT BY STATUS
-    const pendingCount =
-      allTodayOrders.filter(o => o.status === "pending").length;
-
-    const readyCount =
-      allTodayOrders.filter(o => o.status === "ready").length;
-
-    document.getElementById("pendingCount").innerText = pendingCount;
-    document.getElementById("readyCount").innerText = readyCount;
-
-    // FILTER
-    let displayOrders = allTodayOrders;
-
-    if (currentFilter === "pending") {
-      displayOrders = allTodayOrders.filter(o => o.status === "pending");
-    }
-
-    if (currentFilter === "ready") {
-      displayOrders = allTodayOrders.filter(o => o.status === "ready");
-    }
-
-    const div = document.getElementById("kotList");
-    div.innerHTML = "";
-
-    if (displayOrders.length === 0) {
-      div.innerHTML = "<p style='text-align:center;'>No orders found</p>";
-      return;
-    }
-
-    displayOrders.forEach(order => {
-
-      const card = document.createElement("div");
-      card.classList.add("kot-card");
-
-      // IST TIME
-      const orderTime = new Date(order.created_at + "Z")
-        .toLocaleString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true
-        });
-
-      card.innerHTML = `
-        <h3>
-          KOT #${order.kot_number}
-          <small style="font-size:12px;">(${orderTime})</small>
-        </h3>
-
-        <div><strong>Total: ₹${order.total_amount}</strong></div>
-
-        <div style="margin-top:10px;">
-          ${order.status === "pending" ? `
-            <button onclick="manualPrint(${order.id})">🖨 Print</button>
-            <button onclick="markReady(${order.id})">✅ Mark Ready</button>
-          ` : ""}
-        </div>
-      `;
-
-      div.appendChild(card);
-    });
-
-  } catch (err) {
-    console.error("❌ ERROR inside loadKOT:", err);
+  if (currentFilter === "pending") {
+    displayOrders = allTodayOrders.filter(o => o.status === "pending");
   }
+
+  if (currentFilter === "ready") {
+    displayOrders = allTodayOrders.filter(o => o.status === "ready");
+  }
+
+  const div = document.getElementById("kotList");
+  div.innerHTML = "";
+
+  if (displayOrders.length === 0) {
+    div.innerHTML =
+      "<p style='text-align:center;color:#888;'>No orders</p>";
+    return;
+  }
+
+  displayOrders.forEach(order => {
+
+    const card = document.createElement("div");
+
+    const orderTime = new Date(order.created_at + "Z")
+      .toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+
+    const itemsHtml = (order.items || []).map(item => `
+      <div style="
+        display:flex;
+        justify-content:space-between;
+        padding:4px 0;
+        font-size:15px;
+      ">
+        <span>${item.item_name}</span>
+        <strong>x${item.quantity}</strong>
+      </div>
+    `).join("");
+
+    card.innerHTML = `
+      <div style="
+        background: linear-gradient(135deg,#14142b,#1e1e3f);
+        border-radius:16px;
+        padding:20px;
+        margin-bottom:20px;
+        box-shadow:0 10px 30px rgba(0,0,0,0.4);
+      ">
+
+        <div style="display:flex; justify-content:space-between;">
+          <h3 style="margin:0;">
+            KOT #${order.kot_number}
+          </h3>
+          <small>${orderTime}</small>
+        </div>
+
+        <hr style="opacity:0.1; margin:12px 0;">
+
+        ${itemsHtml}
+
+        <hr style="opacity:0.1; margin:12px 0;">
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:16px;">
+            ₹${order.total_amount}
+          </strong>
+
+          ${order.status === "pending" ? `
+            <button onclick="markReady(${order.id})"
+              style="
+                background:linear-gradient(90deg,#00c853,#64dd17);
+                border:none;
+                padding:8px 14px;
+                border-radius:8px;
+                cursor:pointer;
+                font-weight:bold;
+              ">
+              ✓ Mark Ready
+            </button>
+          ` : `
+            <span style="color:#00e676;font-weight:bold;">
+              ✓ Ready
+            </span>
+          `}
+        </div>
+
+      </div>
+    `;
+
+    div.appendChild(card);
+  });
 }
 
 
@@ -141,23 +183,20 @@ async function loadKOT() {
 // MARK READY
 // ==========================================
 async function markReady(orderId) {
-  console.log("Mark Ready clicked:", orderId);
 
-  const res = await api(
+  await api(
     "/api/orders/mark-ready",
     "POST",
     { order_id: orderId }
   );
 
-  console.log("Mark Ready response:", res);
-
   loadKOT();
 }
 
+
 // ==========================================
-// MANUAL PRINT
+// PRINT
 // ==========================================
 function manualPrint(orderId) {
-  console.log("Printing order:", orderId);
   window.print();
 }
