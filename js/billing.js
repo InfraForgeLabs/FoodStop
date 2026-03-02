@@ -2,16 +2,18 @@ let cart = [];
 let currentOrderId = null;
 
 // =====================
-// Load Menu
+// On Load
 // =====================
 document.addEventListener("DOMContentLoaded", async () => {
+
   await loadMenu();
+  await loadTodaySales();
 
   document.getElementById("btnGenerateKOT")
-    .addEventListener("click", generateKOT);
+    ?.addEventListener("click", generateKOT);
 
   document.getElementById("btnPay")
-    .addEventListener("click", processPayment);
+    ?.addEventListener("click", processPayment);
 });
 
 // =====================
@@ -20,7 +22,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 async function loadMenu() {
 
   const res = await api("/api/menu");
-
   if (!res || !res.items) return;
 
   const grid = document.getElementById("menuGrid");
@@ -32,13 +33,11 @@ async function loadMenu() {
     div.classList.add("menu-item");
 
     div.innerHTML = `
-      <strong>${item.item_name}</strong><br>
-      ₹${item.price}
+      <div class="menu-name">${item.item_name}</div>
+      <div class="menu-price">₹${item.price}</div>
     `;
 
-    div.addEventListener("click", () => {
-      addToCart(item);
-    });
+    div.addEventListener("click", () => addToCart(item));
 
     grid.appendChild(div);
   });
@@ -60,6 +59,25 @@ function addToCart(item) {
   renderCart();
 }
 
+function increaseItem(index) {
+  cart[index].quantity++;
+  renderCart();
+}
+
+function decreaseItem(index) {
+  if (cart[index].quantity > 1) {
+    cart[index].quantity--;
+  } else {
+    cart.splice(index, 1);
+  }
+  renderCart();
+}
+
+function removeItem(index) {
+  cart.splice(index, 1);
+  renderCart();
+}
+
 function renderCart() {
 
   const cartList = document.getElementById("cartList");
@@ -67,16 +85,35 @@ function renderCart() {
 
   let total = 0;
 
-  cart.forEach(item => {
-    total += item.price * item.quantity;
+  cart.forEach((item, index) => {
+
+    const itemTotal = item.price * item.quantity;
+    total += itemTotal;
 
     const div = document.createElement("div");
+    div.classList.add("cart-row");
+
     div.innerHTML = `
-      ${item.item_name} x ${item.quantity}
-      - ₹${item.price * item.quantity}
+      <div>
+        ${item.item_name} x ${item.quantity}
+        <br>₹${itemTotal}
+      </div>
+      <div class="cart-actions">
+        <button onclick="decreaseItem(${index})">-</button>
+        <button onclick="increaseItem(${index})">+</button>
+        <button onclick="removeItem(${index})">🗑</button>
+      </div>
     `;
+
     cartList.appendChild(div);
   });
+
+  if (cart.length > 0) {
+    const totalDiv = document.createElement("div");
+    totalDiv.classList.add("cart-total");
+    totalDiv.innerHTML = `<strong>Total: ₹${total}</strong>`;
+    cartList.appendChild(totalDiv);
+  }
 }
 
 // =====================
@@ -113,7 +150,7 @@ async function generateKOT() {
 }
 
 // =====================
-// Payment
+// Process Payment
 // =====================
 async function processPayment() {
 
@@ -139,4 +176,21 @@ async function processPayment() {
     .classList.add("hidden");
 
   renderCart();
+
+  await loadTodaySales();
+}
+
+// =====================
+// Load Today's Sales
+// =====================
+async function loadTodaySales() {
+
+  const today = new Date().toISOString().split("T")[0];
+
+  const res = await api(`/api/reports?from=${today}&to=${today}`);
+
+  if (!res || !res.summary) return;
+
+  document.getElementById("todaySales").innerText =
+    res.summary.total_sales || 0;
 }
