@@ -22,26 +22,50 @@
     <button id="btnLogout" style="background:#b30000;color:white;">Logout</button>
   </div>
 
-  <!-- LOCATION CARD -->
+  <!-- ========================= -->
+  <!-- FOODSTOP CART LOCATION -->
+  <!-- ========================= -->
   <div class="card">
-    <h3>Cart Location</h3>
+    <h3>📍 FoodStop Cart Location</h3>
+
     <p><strong>Branch:</strong> <span id="branchName"></span></p>
+
     <p>
+      <strong>Current Coordinates:</strong><br>
       Latitude: <span id="savedLat"></span><br>
       Longitude: <span id="savedLng"></span>
     </p>
 
-    <input id="newLat" placeholder="Latitude">
-    <input id="newLng" placeholder="Longitude">
-    <button id="btnSaveLocation">Save New Location</button>
+    <hr>
+
+    <h4>Update Cart Location</h4>
+
+    <button id="btnDetectLocation">
+      📡 Auto Detect Using GPS
+    </button>
+
+    <br><br>
+
+    <input id="newLat" placeholder="Enter Latitude Manually">
+    <input id="newLng" placeholder="Enter Longitude Manually">
+
+    <button id="btnSaveLocation">
+      Save Cart Location
+    </button>
   </div>
 
-  <!-- PASSWORD CARD -->
+  <!-- ========================= -->
+  <!-- CHANGE PASSWORD -->
+  <!-- ========================= -->
   <div class="card">
-    <h3>Change Password</h3>
+    <h3>🔐 Change Password</h3>
+
     <input id="newPassword" type="password" placeholder="New Password">
     <input id="confirmPassword" type="password" placeholder="Confirm New Password">
-    <button id="btnChangePassword">Update Password</button>
+
+    <button id="btnChangePassword">
+      Update Password
+    </button>
   </div>
 
 </div>
@@ -51,7 +75,7 @@
 
 <script>
 // =====================
-// AUTH + INIT
+// AUTH CHECK
 // =====================
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -79,19 +103,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnChangePassword")
     .addEventListener("click", changePassword);
 
+  document.getElementById("btnDetectLocation")
+    .addEventListener("click", detectLocation);
+
   await loadLocation();
 });
 
 // =====================
-// LOAD LOCATION
+// LOAD CURRENT LOCATION
 // =====================
 async function loadLocation() {
 
   const res = await api("/api/location/get");
 
-  if (!res || !res.success) {
-    return;
-  }
+  if (!res || !res.success) return;
 
   document.getElementById("branchName").innerText =
     res.location_name;
@@ -101,6 +126,34 @@ async function loadLocation() {
 
   document.getElementById("savedLng").innerText =
     res.longitude;
+}
+
+// =====================
+// AUTO DETECT LOCATION
+// =====================
+function detectLocation() {
+
+  if (!navigator.geolocation) {
+    alert("Geolocation not supported in this browser.");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+
+      document.getElementById("newLat").value = lat;
+      document.getElementById("newLng").value = lng;
+
+      alert("GPS location detected successfully!");
+
+    },
+    () => {
+      alert("Unable to detect location. Please allow GPS permission.");
+    }
+  );
 }
 
 // =====================
@@ -115,7 +168,7 @@ async function updateLocation() {
     document.getElementById("newLng").value;
 
   if (!latitude || !longitude) {
-    alert("Enter both latitude and longitude");
+    alert("Please enter both latitude and longitude.");
     return;
   }
 
@@ -126,7 +179,7 @@ async function updateLocation() {
   );
 
   if (res && res.success) {
-    alert("Location updated. Please login again.");
+    alert("Cart location updated successfully. Please login again.");
     localStorage.removeItem("token");
     window.location.href = "/admin-login.html";
   }
@@ -144,12 +197,12 @@ async function changePassword() {
     document.getElementById("confirmPassword").value;
 
   if (!newPassword || !confirmPassword) {
-    alert("Enter password in both fields");
+    alert("Please fill both password fields.");
     return;
   }
 
   if (newPassword !== confirmPassword) {
-    alert("Passwords do not match");
+    alert("Passwords do not match.");
     return;
   }
 
@@ -160,7 +213,7 @@ async function changePassword() {
   );
 
   if (res && res.success) {
-    alert("Password updated. Please login again.");
+    alert("Password updated successfully. Please login again.");
     localStorage.removeItem("token");
     window.location.href = "/admin-login.html";
   }
