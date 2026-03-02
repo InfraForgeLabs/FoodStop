@@ -293,7 +293,7 @@ async function payOrder(orderId, kotNumber) {
   const finalAmount = res.final_amount;
 
   if (localStorage.getItem("autoPrint") === "true") {
-    await printBill(res.bill_number, finalAmount, paymentType);
+    await printBill(res.bill_number, kotNumber, finalAmount, paymentType);
   }
 
   const billNumber = res.bill_number;
@@ -339,7 +339,7 @@ async function printKOT(kotNumber, items) {
 // =====================
 // PRINT BILL
 // =====================
-async function printBill(billNumber, total, paymentType) {
+async function printBill(billNumber, kotNumber, total, paymentType) {
 
   const w = window.open("", "", "width=300,height=600");
 
@@ -367,7 +367,6 @@ async function printBill(billNumber, total, paymentType) {
     w.close();
   }, 300);
 }
-
 
 // =====================
 // SALES (IST SAFE)
