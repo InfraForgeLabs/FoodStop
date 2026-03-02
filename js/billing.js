@@ -400,3 +400,56 @@ async function liveSalesUpdater() {
     document.getElementById("todaySales").innerText = newTotal;
   }
 }
+
+let recentBillsVisible = false;
+
+async function toggleRecentBills() {
+
+  const container = document.getElementById("recentBillsContainer");
+  const icon = document.getElementById("recentToggleIcon");
+
+  if (!recentBillsVisible) {
+
+    const today = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Kolkata"
+    });
+
+    const res = await api(`/api/reports?from=${today}&to=${today}`);
+    if (!res || !res.orders) return;
+
+    container.innerHTML = "";
+
+    res.orders.forEach(order => {
+      container.innerHTML += `
+        <div style="
+          padding:10px;
+          border-bottom:1px solid #333;
+          display:flex;
+          justify-content:space-between;
+          font-size:14px;">
+          
+          <span>
+            <strong>${order.bill_number}</strong>
+            | KOT #${order.kot_number}
+          </span>
+
+          <span>
+            ₹${order.total_amount}
+            (${order.payment_type})
+          </span>
+
+        </div>
+      `;
+    });
+
+    container.style.display = "block";
+    icon.innerText = "▼";
+    recentBillsVisible = true;
+
+  } else {
+
+    container.style.display = "none";
+    icon.innerText = "▶";
+    recentBillsVisible = false;
+  }
+}
