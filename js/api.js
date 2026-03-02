@@ -9,13 +9,11 @@ async function api(endpoint, method = "GET", body = null) {
     headers: {}
   };
 
-  // Only attach Content-Type if sending body
   if (body) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
 
-  // Attach JWT if exists
   if (token) {
     options.headers["Authorization"] = "Bearer " + token;
   }
@@ -23,18 +21,16 @@ async function api(endpoint, method = "GET", body = null) {
   try {
     const res = await fetch(API_BASE + endpoint, options);
 
-    // Handle unauthorized BEFORE parsing body
     if (res.status === 401) {
-      console.log("Unauthorized response from API");
+      localStorage.removeItem("token");
+      window.location.href = "/admin-login.html";
       return null;
     }
 
-    // If no content (204 etc)
     if (res.status === 204) {
       return {};
     }
 
-    // Safely parse JSON
     const contentType = res.headers.get("content-type");
 
     if (contentType && contentType.includes("application/json")) {
