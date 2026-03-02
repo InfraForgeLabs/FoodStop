@@ -5,8 +5,6 @@
   <link rel="stylesheet" href="/css/styles.css">
 
   <style>
-    /* ================= TABLE STYLE ================= */
-
     .table {
       width: 100%;
       border-collapse: collapse;
@@ -29,20 +27,19 @@
       font-size: 14px;
     }
 
-    /* Column Alignment */
     .table th:nth-child(2),
     .table td:nth-child(2) {
-      text-align: center; /* KOT */
+      text-align: center;
     }
 
     .table th:nth-child(3),
     .table td:nth-child(3) {
-      text-align: right; /* Amount */
+      text-align: right;
     }
 
     .table th:nth-child(4),
     .table td:nth-child(4) {
-      text-align: center; /* Payment */
+      text-align: center;
     }
 
     .table tr:hover {
@@ -76,7 +73,6 @@
     <button onclick="logout()" style="background:#b30000;color:white;">Logout</button>
   </div>
 
-  <!-- DATE RANGE -->
   <div class="card">
     <h3>Date Range</h3>
     <input type="date" id="fromDate">
@@ -95,9 +91,6 @@
 
 <script>
 
-// =====================
-// AUTH GUARD
-// =====================
 (function() {
   const token = localStorage.getItem("token");
   if (!token) {
@@ -105,9 +98,6 @@
   }
 })();
 
-// =====================
-// SET LOCATION IN HEADER (NEW)
-// =====================
 (function setLocation() {
   const token = localStorage.getItem("token");
   if (!token) return;
@@ -121,17 +111,11 @@
   } catch {}
 })();
 
-// =====================
-// LOGOUT
-// =====================
 function logout() {
   localStorage.removeItem("token");
   window.location.replace("/admin-login.html");
 }
 
-// =====================
-// LOAD REPORTS
-// =====================
 async function loadReports() {
 
   const from = document.getElementById("fromDate").value;
@@ -145,7 +129,6 @@ async function loadReports() {
   const res = await api(`/api/reports?from=${from}&to=${to}`);
 
   if (!res) return;
-
   if (res.error) {
     alert(res.error);
     return;
@@ -154,9 +137,6 @@ async function loadReports() {
   renderReports(res, from, to);
 }
 
-// =====================
-// RENDER REPORTS
-// =====================
 function renderReports(data, from, to) {
 
   const summary = data.summary || {};
@@ -172,7 +152,14 @@ function renderReports(data, from, to) {
       <p>Total Sales: ₹${summary.total_sales || 0}</p>
       <p>Cash: ₹${summary.cash_total || 0}</p>
       <p>UPI: ₹${summary.upi_total || 0}</p>
-      <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
+      <p>Loyalty Used: ₹${summary.loyalty_used || 0}</p>
+
+      <hr style="margin:12px 0;border-color:#2c2c2c;">
+
+      <p><strong>Total Food Cost:</strong> ₹${summary.total_food_cost || 0}</p>
+      <p><strong>Gross Profit:</strong> ₹${summary.gross_profit || 0}</p>
+      <p><strong>Food Cost %:</strong> ${summary.food_cost_percent || 0}%</p>
+      <p><strong>Gross Margin %:</strong> ${summary.gross_margin_percent || 0}%</p>
     </div>
 
     <div class="card">
@@ -221,9 +208,6 @@ function renderReports(data, from, to) {
   });
 }
 
-// =====================
-// DOWNLOAD PDF
-// =====================
 function downloadPDF() {
 
   const content = document.getElementById("reportData").innerHTML;
