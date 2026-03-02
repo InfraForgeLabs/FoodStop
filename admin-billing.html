@@ -216,6 +216,25 @@
       animation: blinkPayment 1s infinite;
     }
 
+    .recent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+  margin-top: 15px;
+}
+
+.bill-card {
+  background: #141414;
+  border: 1px solid #2c2c2c;
+  border-radius: 14px;
+  padding: 16px;
+  transition: 0.2s;
+}
+
+.bill-card:hover {
+  transform: translateY(-4px);
+  border-color: #00ff88;
+}
   </style>
 </head>
 
@@ -276,7 +295,10 @@
     Recent Bills (Today)
   </h3>
 
-  <div id="recentBillsContainer" style="display:none;"></div>
+  <div id="recentBillsContainer"
+       style="display:none;"
+       class="recent-grid">
+  </div>
 </div>
 
 <!-- ================= FULL ORDER MODAL ================= -->
