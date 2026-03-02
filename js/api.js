@@ -18,13 +18,17 @@ async function api(endpoint, method = "GET", body = null) {
     options.body = JSON.stringify(body);
   }
 
-  const res = await fetch(API_BASE + endpoint, options);
+  try {
+    const res = await fetch(API_BASE + endpoint, options);
 
-  if (res.status === 401) {
-    localStorage.removeItem("token");
-    window.location.replace("/");
+    if (res.status === 401) {
+      console.log("⚠️ API returned 401 (Unauthorized)");
+      return { unauthorized: true };
+    }
+
+    return await res.json();
+  } catch (err) {
+    console.error("API error:", err);
     return null;
   }
-
-  return await res.json();
 }
