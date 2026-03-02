@@ -6,8 +6,8 @@
 
   <style>
     .menu-card {
-      padding: 10px;
-      margin-bottom: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
       border-bottom: 1px solid #2c2c2c;
     }
 
@@ -15,6 +15,22 @@
       padding: 6px;
       margin-right: 8px;
       margin-bottom: 8px;
+    }
+
+    .primary {
+      background: #00b894;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .secondary {
+      background: #555;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -43,11 +59,7 @@
     <input id="itemName" placeholder="Item Name">
     <input id="itemPrice" type="number" placeholder="Price">
 
-    <select id="menuRecipeSelect">
-      <option value="">-- Select Recipe (Optional) --</option>
-    </select>
-
-    <button onclick="addMenuItem()">Add Item</button>
+    <button class="primary" onclick="addMenuItem()">Add Item</button>
   </div>
 
   <!-- MENU LIST -->
@@ -62,42 +74,28 @@
 
 <script>
 
-// =====================
-// AUTH GUARD
-// =====================
+// AUTH
 (function() {
   const token = localStorage.getItem("token");
-  if (!token) {
-    window.location.replace("/admin-login.html");
-  }
+  if (!token) window.location.replace("/admin-login.html");
 })();
 
-// =====================
-// LOGOUT
-// =====================
 function logout() {
   localStorage.removeItem("token");
   window.location.replace("/admin-login.html");
 }
 
+let finalRecipes = [];
+
 // =====================
-// LOAD RECIPES INTO DROPDOWN
+// LOAD FINAL RECIPES ONLY
 // =====================
 async function loadRecipeOptions() {
 
-  const res = await api("/api/production/recipes");
-  if (!res || !res.recipes) return;
+  const res = await api("/api/production/recipes?type=final");
+  if (!res?.recipes) return;
 
-  const select = document.getElementById("menuRecipeSelect");
-  select.innerHTML = `<option value="">-- Select Recipe (Optional) --</option>`;
-
-  res.recipes.forEach(r => {
-    select.innerHTML += `
-      <option value="${r.id}">
-        ${r.name}
-      </option>
-    `;
-  });
+  finalRecipes = res.recipes;
 }
 
 // =====================
@@ -106,18 +104,36 @@ async function loadRecipeOptions() {
 async function loadMenu() {
 
   const res = await api("/api/menu");
-  if (!res || !res.items) return;
+  if (!res?.items) return;
 
   const list = document.getElementById("menuList");
   list.innerHTML = "";
 
   res.items.forEach(item => {
 
+    const recipeName = finalRecipes.find(r => r.id === item.recipe_id)?.name || "Not Linked";
+
     list.innerHTML += `
       <div class="menu-card">
         <strong>${item.item_name}</strong> - ₹${item.price}
-        <br>
-        Recipe: ${item.recipe_id ? item.recipe_id : "Not Linked"}
+        <br><br>
+
+        <select id="recipe-${item.id}">
+          <option value="">-- No Recipe --</option>
+          ${finalRecipes.map(r =>
+            `<option value="${r.id}" ${r.id === item.recipe_id ? "selected" : ""}>
+              ${r.name}
+            </option>`
+          ).join("")}
+        </select>
+
+        <button class="secondary"
+          onclick="updateRecipe(${item.id})">
+          Save Recipe
+        </button>
+
+        <br><br>
+        Current Recipe: ${recipeName}
       </div>
     `;
   });
@@ -130,7 +146,6 @@ async function addMenuItem() {
 
   const name = document.getElementById("itemName").value.trim();
   const price = document.getElementById("itemPrice").value.trim();
-  const recipeId = document.getElementById("menuRecipeSelect").value;
 
   if (!name || !price) {
     alert("Item name and price required");
@@ -139,27 +154,46 @@ async function addMenuItem() {
 
   const res = await api("/api/menu/add", "POST", {
     name,
-    price,
-    recipe_id: recipeId || null
+    price
   });
 
-  if (!res || !res.success) {
+  if (!res?.success) {
     alert("Failed to add item");
     return;
   }
 
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
-  document.getElementById("menuRecipeSelect").value = "";
 
   loadMenu();
 }
 
 // =====================
-// INIT
+// UPDATE RECIPE LINK
 // =====================
-loadRecipeOptions();
-loadMenu();
+async function updateRecipe(menuId) {
+
+  const recipeId = document.getElementById(`recipe-${menuId}`).value;
+
+  const res = await api("/api/menu/update-recipe", "POST", {
+    menu_id: menuId,
+    recipe_id: recipeId || null
+  });
+
+  if (!res?.success) {
+    alert("Failed to update recipe");
+    return;
+  }
+
+  alert("Recipe updated successfully");
+  loadMenu();
+}
+
+// INIT
+(async function() {
+  await loadRecipeOptions();
+  await loadMenu();
+})();
 
 </script>
 
