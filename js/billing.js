@@ -18,7 +18,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnGenerateKOT")
     ?.addEventListener("click", generateKOT);
 
-  // Auto print toggle
   const toggle = document.getElementById("autoPrintToggle");
   if (toggle) {
     toggle.checked = localStorage.getItem("autoPrint") === "true";
@@ -53,9 +52,24 @@ async function loadMenu() {
       <div class="menu-price">₹${item.price}</div>
     `;
 
-    div.addEventListener("click", () => addToCart(item));
+    div.addEventListener("click", () => {
+      addToCart(item);
+      openCart(); // 🔥 OPEN MODAL WHEN ITEM CLICKED
+    });
+
     grid.appendChild(div);
   });
+}
+
+// =====================
+// MODAL CONTROL
+// =====================
+function openCart() {
+  document.getElementById("cartModal").style.display = "flex";
+}
+
+function closeCart() {
+  document.getElementById("cartModal").style.display = "none";
 }
 
 // =====================
@@ -93,9 +107,28 @@ function removeItem(index) {
 function renderCart() {
 
   const cartList = document.getElementById("cartList");
+  const totalBox = document.getElementById("modalTotal");
+
+  if (!cartList) return;
+
   cartList.innerHTML = "";
 
   let total = 0;
+
+  if (cart.length === 0) {
+    cartList.innerHTML = `
+      <div style="
+        text-align:center;
+        color:#777;
+        padding:20px;
+        border:1px dashed #333;
+        border-radius:10px;">
+        Cart is empty
+      </div>
+    `;
+    if (totalBox) totalBox.innerText = "Total: ₹0";
+    return;
+  }
 
   cart.forEach((item, index) => {
 
@@ -120,12 +153,8 @@ function renderCart() {
     cartList.appendChild(div);
   });
 
-  if (cart.length > 0) {
-    const totalDiv = document.createElement("div");
-    totalDiv.classList.add("cart-total");
-    totalDiv.innerHTML = `<strong>Total: ₹${total}</strong>`;
-    cartList.appendChild(totalDiv);
-  }
+  if (totalBox)
+    totalBox.innerText = "Total: ₹" + total;
 }
 
 // =====================
@@ -153,11 +182,12 @@ async function generateKOT() {
 
   cart = [];
   renderCart();
+  closeCart(); // 🔥 CLOSE MODAL AFTER ORDER
   await loadPaymentQueue();
 }
 
 // =====================
-// LOAD PAYMENT QUEUE (CARD STYLE)
+// LOAD PAYMENT QUEUE
 // =====================
 async function loadPaymentQueue() {
 
@@ -174,9 +204,7 @@ async function loadPaymentQueue() {
     const card = document.createElement("div");
     card.classList.add("kot-card");
 
-    // Blink new READY order
     if (!seenPaymentOrders.has(order.id)) {
-
       card.classList.add("payment-new");
       seenPaymentOrders.add(order.id);
 
@@ -196,7 +224,6 @@ async function loadPaymentQueue() {
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
-
         <input id="loyalty-${order.id}" placeholder="Loyalty Code">
         <input id="promo-${order.id}" placeholder="Promo Code">
 
@@ -208,7 +235,6 @@ async function loadPaymentQueue() {
         <button onclick="payOrder(${order.id}, ${order.kot_number})">
           Pay Now
         </button>
-
       </div>
     `;
 
