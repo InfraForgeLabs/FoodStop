@@ -66,16 +66,16 @@ function renderOrders(orders) {
 
   orders?.forEach(o => {
 
-    const paidTime = new Date(o.paid_at)
-      .toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
+const paidTime = new Date(o.paid_at.replace(" ", "T") + "Z")
+  .toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
 
     const row = `
       <tr>
