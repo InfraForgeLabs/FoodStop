@@ -181,7 +181,7 @@ async function loadPaymentQueue() {
 
   res.orders.forEach(order => {
 
-    const isReady = order.status === "ready";
+    const isReady = order.status?.toLowerCase() === "ready";
 
     const card = document.createElement("div");
     card.classList.add("payment-row");
