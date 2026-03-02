@@ -35,11 +35,46 @@
     <button id="btnGenerateKOT">Generate KOT</button>
   </div>
 
+  <!-- PAYMENT -->
+  <div class="card hidden" id="paymentCard">
+    <h3>Payment</h3>
+
+    <p>KOT #: <span id="kotNumber"></span></p>
+    <p>Total: ₹<span id="totalAmount"></span></p>
+
+    <select id="paymentType">
+      <option value="Cash">Cash</option>
+      <option value="UPI">UPI</option>
+    </select>
+
+    <button id="btnPay">Pay</button>
+  </div>
+
 </div>
 
 <script src="/js/api.js"></script>
 <script src="/js/navigation.js"></script>
 <script src="/js/billing.js"></script>
+
+<script>
+// =====================
+// Basic Auth Guard
+// =====================
+(function() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    window.location.replace("/admin-login.html");
+  }
+})();
+
+// =====================
+// Logout
+// =====================
+document.getElementById("btnLogout").addEventListener("click", () => {
+  localStorage.removeItem("token");
+  window.location.replace("/admin-login.html");
+});
+</script>
 
 </body>
 </html>
