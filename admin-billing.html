@@ -55,25 +55,35 @@
 
 <script>
 // =====================
-// JWT DECODE HELPER
+// SAFE JWT DECODE
 // =====================
 function decodeJWT(token) {
   try {
-    const payload = token.split('.')[1];
-    const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    return JSON.parse(decoded);
-  } catch (err) {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + (4 - base64.length % 4) % 4, '=');
+    return JSON.parse(atob(padded));
+  } catch {
     return null;
   }
 }
 
 // =====================
-// AUTH GUARD + HEADER SETUP
+// LOGOUT
+// =====================
+function logout() {
+  localStorage.removeItem("token");
+  window.location.href = "/admin-login.html";
+}
+
+// =====================
+// AUTH GUARD
 // =====================
 document.addEventListener("DOMContentLoaded", async () => {
 
   const token = localStorage.getItem("token");
 
+  // If no token → redirect
   if (!token) {
     window.location.href = "/admin-login.html";
     return;
@@ -81,19 +91,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const payload = decodeJWT(token);
 
+  // If token malformed → redirect
   if (!payload) {
     logout();
     return;
   }
 
-  // OPTIONAL: Check expiry
-  const now = Math.floor(Date.now() / 1000);
-  if (payload.exp && payload.exp < now) {
-    logout();
-    return;
-  }
-
-  // Display location name in header
+  // Show location name in header
   if (payload.location_name) {
     document.getElementById("headerTitle").innerText =
       `FoodStop Billing - ${payload.location_name}`;
@@ -105,20 +109,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 // =====================
-// LOGOUT
-// =====================
-function logout() {
-  localStorage.removeItem("token");
-  window.location.href = "/admin-login.html";
-}
-
-// =====================
 // LOAD MENU
 // =====================
 async function loadMenu() {
 
   const res = await api("/api/menu");
 
+  // If API returned 401 → logout
   if (!res) {
     logout();
     return;
