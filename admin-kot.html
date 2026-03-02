@@ -12,23 +12,24 @@
       margin: 0;
     }
 
-    /* ================= HEADER (Billing Style) ================= */
+    /* ================= HEADER ================= */
 
     .top-bar {
       background: #e50914;
       padding: 14px 24px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
+      position: relative;
     }
 
-    .top-left {
+    .top-center {
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
-    .top-left img {
+    .top-center img {
       height: 40px;
     }
 
@@ -38,7 +39,9 @@
       color: #fff;
     }
 
-    .top-right button {
+    .back-btn {
+      position: absolute;
+      right: 24px;
       background: #000;
       color: #fff;
       border: none;
@@ -49,7 +52,7 @@
       transition: 0.2s;
     }
 
-    .top-right button:hover {
+    .back-btn:hover {
       background: #222;
     }
 
@@ -66,8 +69,6 @@
       font-weight: 500;
       color: #aaa;
     }
-
-    /* FILTER BAR */
 
     .queue-bar {
       display: flex;
@@ -101,8 +102,6 @@
     .pending { color: #ff4d4d; }
     .ready { color: #00ff88; }
     .total { color: #00bfff; }
-
-    /* ================= GRID ================= */
 
     #kotList {
       display: grid;
@@ -144,18 +143,12 @@
 
     .kot-card button {
       margin-top: 8px;
-      margin-right: 8px;
       padding: 6px 12px;
       border-radius: 6px;
       border: none;
       cursor: pointer;
       font-size: 13px;
       font-weight: 600;
-      transition: 0.2s;
-    }
-
-    .kot-card button:hover {
-      opacity: 0.85;
     }
 
     .btn-ready {
@@ -163,7 +156,7 @@
       color: #000;
     }
 
-    /* ================= BLINK NEW ORDER ================= */
+    /* ===== BLINK NEW ORDER ===== */
 
     @keyframes blinkBorder {
       0%   { border-color: #ff3b3b; }
@@ -175,8 +168,6 @@
       border: 2px solid #ff3b3b !important;
       animation: blinkBorder 1s infinite;
     }
-
-    /* RESPONSIVE */
 
     @media (max-width: 768px) {
       .queue-bar {
@@ -190,26 +181,20 @@
 
 <body>
 
-<!-- ================= TOP BAR ================= -->
-
 <div class="top-bar">
 
-  <div class="top-left">
+  <div class="top-center">
     <img src="/logo.png">
-    <span class="top-title">
-      FoodStop Kitchen - Chiplun
+    <span class="top-title" id="kitchenTitle">
+      FoodStop Kitchen
     </span>
   </div>
 
-  <div class="top-right">
-    <button onclick="goToBilling()">
-      ← Back to Billing
-    </button>
-  </div>
+  <button class="back-btn" onclick="goToBilling()">
+    ← Back to Billing
+  </button>
 
 </div>
-
-<!-- ================= MAIN ================= -->
 
 <div class="container">
 
