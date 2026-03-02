@@ -32,7 +32,14 @@ function renderSummary(summary) {
       <p>Total Sales: ₹${summary.total_sales || 0}</p>
       <p>Cash: ₹${summary.cash_total || 0}</p>
       <p>UPI: ₹${summary.upi_total || 0}</p>
-      <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
+      <p>Loyalty Used: ₹${summary.loyalty_used || 0}</p>
+
+      <hr style="margin:12px 0;border-color:#2c2c2c;">
+
+      <p><strong>Total Food Cost:</strong> ₹${summary.total_food_cost || 0}</p>
+      <p><strong>Gross Profit:</strong> ₹${summary.gross_profit || 0}</p>
+      <p><strong>Food Cost %:</strong> ${summary.food_cost_percent || 0}%</p>
+      <p><strong>Gross Margin %:</strong> ${summary.gross_margin_percent || 0}%</p>
     </div>
 
     <div class="card">
