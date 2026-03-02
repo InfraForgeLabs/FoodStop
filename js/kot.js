@@ -63,7 +63,6 @@ async function loadKOT() {
   console.log("📡 Loading Orders...");
 
   const todayRes = await api("/api/orders/today");
-
   if (!todayRes || !todayRes.orders) return;
 
   const allTodayOrders = todayRes.orders;
@@ -104,6 +103,15 @@ async function loadKOT() {
   displayOrders.forEach(order => {
 
     const card = document.createElement("div");
+    card.classList.add("kot-card");
+
+    if (order.status === "pending") {
+      card.classList.add("kot-pending");
+    }
+
+    if (order.status === "ready") {
+      card.classList.add("kot-ready");
+    }
 
     const orderTime = new Date(order.created_at + "Z")
       .toLocaleString("en-IN", {
@@ -114,63 +122,35 @@ async function loadKOT() {
       });
 
     const itemsHtml = (order.items || []).map(item => `
-      <div style="
-        display:flex;
-        justify-content:space-between;
-        padding:4px 0;
-        font-size:15px;
-      ">
+      <div class="kot-item">
         <span>${item.item_name}</span>
         <strong>x${item.quantity}</strong>
       </div>
     `).join("");
 
     card.innerHTML = `
-      <div style="
-        background: linear-gradient(135deg,#14142b,#1e1e3f);
-        border-radius:16px;
-        padding:20px;
-        margin-bottom:20px;
-        box-shadow:0 10px 30px rgba(0,0,0,0.4);
-      ">
+      <div class="kot-header">
+        <h3>KOT #${order.kot_number}</h3>
+        <small>${orderTime}</small>
+      </div>
 
-        <div style="display:flex; justify-content:space-between;">
-          <h3 style="margin:0;">
-            KOT #${order.kot_number}
-          </h3>
-          <small>${orderTime}</small>
-        </div>
-
-        <hr style="opacity:0.1; margin:12px 0;">
-
+      <div class="kot-items">
         ${itemsHtml}
+      </div>
 
-        <hr style="opacity:0.1; margin:12px 0;">
+      <div class="kot-footer">
+        <strong>₹${order.total_amount}</strong>
 
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong style="font-size:16px;">
-            ₹${order.total_amount}
-          </strong>
-
-          ${order.status === "pending" ? `
-            <button onclick="markReady(${order.id})"
-              style="
-                background:linear-gradient(90deg,#00c853,#64dd17);
-                border:none;
-                padding:8px 14px;
-                border-radius:8px;
-                cursor:pointer;
-                font-weight:bold;
-              ">
-              ✓ Mark Ready
-            </button>
-          ` : `
-            <span style="color:#00e676;font-weight:bold;">
-              ✓ Ready
-            </span>
-          `}
-        </div>
-
+        ${order.status === "pending" ? `
+          <button class="btn-ready"
+            onclick="markReady(${order.id})">
+            ✓ Mark Ready
+          </button>
+        ` : `
+          <span class="ready-badge">
+            ✓ Ready
+          </span>
+        `}
       </div>
     `;
 
