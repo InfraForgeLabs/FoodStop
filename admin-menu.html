@@ -2,13 +2,13 @@
 <html>
 <head>
   <title>FoodStop Menu</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
 
 <header>
-  <img src="logo.png">
-  <span>FoodStop Menu</span>
+  <img src="/logo.png">
+  <span id="headerTitle">FoodStop Menu</span>
 </header>
 
 <div class="container">
@@ -16,6 +16,8 @@
   <div class="nav">
     <button onclick="location.href='admin-billing.html'">Billing</button>
     <button onclick="location.href='admin-kot.html'">KOT</button>
+    <button onclick="location.href='admin-settings.html'">Settings</button>
+    <button onclick="logout()" style="background:#b30000;color:white;">Logout</button>
   </div>
 
   <div class="card">
@@ -32,7 +34,78 @@
 
 </div>
 
-<script src="js/api.js"></script>
-<script src="js/menu.js"></script>
+<script src="/js/api.js"></script>
+
+<script>
+
+// =====================
+// AUTH GUARD
+// =====================
+(function() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    window.location.replace("/admin-login.html");
+  }
+})();
+
+// =====================
+// LOGOUT
+// =====================
+function logout() {
+  localStorage.removeItem("token");
+  window.location.replace("/admin-login.html");
+}
+
+// =====================
+// LOAD MENU
+// =====================
+async function loadMenu() {
+
+  const res = await api("/api/menu");
+
+  if (!res || !res.items) return;
+
+  const list = document.getElementById("menuList");
+  list.innerHTML = "";
+
+  res.items.forEach(item => {
+    list.innerHTML += `
+      <div class="menu-card">
+        ${item.item_name} - ₹${item.price}
+      </div>
+    `;
+  });
+}
+
+// =====================
+// ADD MENU ITEM
+// =====================
+async function addMenuItem() {
+
+  const name = document.getElementById("itemName").value.trim();
+  const price = document.getElementById("itemPrice").value.trim();
+
+  if (!name || !price) {
+    alert("Item name and price required");
+    return;
+  }
+
+  const res = await api("/api/menu/add", "POST", { name, price });
+
+  if (!res || !res.success) {
+    alert("Failed to add item");
+    return;
+  }
+
+  document.getElementById("itemName").value = "";
+  document.getElementById("itemPrice").value = "";
+
+  loadMenu();
+}
+
+loadMenu();
+
+</script>
+
 </body>
 </html>
