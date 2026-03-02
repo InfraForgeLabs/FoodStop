@@ -69,17 +69,23 @@
 
   <!-- CREATE RECIPE -->
   <div class="card">
-    <h3>Create Production Recipe</h3>
+    <h3>Create Recipe</h3>
 
-    <input type="text" id="recipeName" placeholder="Recipe Name (e.g. Classic Shawarma)">
+    <input type="text" id="recipeName" placeholder="Recipe Name">
     <input type="number" id="outputQty" placeholder="Output Quantity (e.g. 1)">
+    
     <select id="outputUnit">
       <option value="g">Gram (g)</option>
       <option value="ml">Millilitre (ml)</option>
       <option value="pcs">Pieces (pcs)</option>
     </select>
 
-    <button class="primary" onclick="createRecipe()">Create Recipe</button>
+    <select id="recipeType">
+      <option value="sub">Sub Recipe (Sauce/Base)</option>
+      <option value="final">Final Menu Recipe</option>
+    </select>
+
+    <button class="primary" onclick="createRecipe()">Create</button>
   </div>
 
   <!-- SELECT RECIPE -->
@@ -98,10 +104,9 @@
     </select>
 
     <select id="ingredientSelect"></select>
-
     <input type="number" id="ingredientQty" placeholder="Quantity Required">
 
-    <button class="primary" onclick="addIngredient()">Add Ingredient</button>
+    <button class="primary" onclick="addIngredient()">Add</button>
   </div>
 
   <!-- INGREDIENT TABLE -->
@@ -127,17 +132,16 @@
 
 <script>
 
-// AUTH GUARD
+// AUTH
 (function() {
   const token = localStorage.getItem("token");
   if (!token) window.location.replace("/admin-login.html");
 })();
 
 // LOCATION HEADER
-(function setLocation() {
+(function() {
   const token = localStorage.getItem("token");
   if (!token) return;
-
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
     if (payload.location_name) {
@@ -152,10 +156,9 @@ function logout() {
   window.location.replace("/admin-login.html");
 }
 
-// =====================
 // LOAD RECIPES
-// =====================
 async function loadRecipes() {
+
   const res = await api("/api/production/recipes");
   if (!res?.recipes) return;
 
@@ -165,7 +168,7 @@ async function loadRecipes() {
   res.recipes.forEach(r => {
     select.innerHTML += `
       <option value="${r.id}">
-        ${r.name} (${r.output_quantity} ${r.output_unit})
+        ${r.name} (${r.recipe_type})
       </option>
     `;
   });
@@ -173,9 +176,7 @@ async function loadRecipes() {
   loadIngredients();
 }
 
-// =====================
 // LOAD INGREDIENT OPTIONS
-// =====================
 async function loadIngredientOptions() {
 
   const type = document.getElementById("ingredientType").value;
@@ -197,7 +198,7 @@ async function loadIngredientOptions() {
 
   } else {
 
-    const res = await api("/api/production/recipes");
+    const res = await api("/api/production/recipes?type=sub");
     if (!res?.recipes) return;
 
     res.recipes.forEach(r => {
@@ -210,9 +211,7 @@ async function loadIngredientOptions() {
   }
 }
 
-// =====================
 // LOAD INGREDIENTS
-// =====================
 async function loadIngredients() {
 
   const recipeId = document.getElementById("recipeSelect").value;
@@ -241,14 +240,13 @@ async function loadIngredients() {
   });
 }
 
-// =====================
 // CREATE RECIPE
-// =====================
 async function createRecipe() {
 
   const name = document.getElementById("recipeName").value.trim();
   const outputQty = parseFloat(document.getElementById("outputQty").value);
   const unit = document.getElementById("outputUnit").value;
+  const recipeType = document.getElementById("recipeType").value;
 
   if (!name || !outputQty) {
     alert("Enter recipe details");
@@ -258,7 +256,8 @@ async function createRecipe() {
   const res = await api("/api/production/create", "POST", {
     name,
     output_quantity: outputQty,
-    unit
+    unit,
+    recipe_type: recipeType
   });
 
   if (!res || res.error) {
@@ -266,7 +265,7 @@ async function createRecipe() {
     return;
   }
 
-  alert("Recipe created successfully");
+  alert("Recipe created");
 
   document.getElementById("recipeName").value = "";
   document.getElementById("outputQty").value = "";
@@ -274,9 +273,7 @@ async function createRecipe() {
   loadRecipes();
 }
 
-// =====================
 // ADD INGREDIENT
-// =====================
 async function addIngredient() {
 
   const recipeId = document.getElementById("recipeSelect").value;
@@ -305,9 +302,7 @@ async function addIngredient() {
   loadIngredients();
 }
 
-// =====================
 // DELETE INGREDIENT
-// =====================
 async function deleteIngredient(id) {
   if (!confirm("Delete ingredient?")) return;
 
@@ -318,11 +313,9 @@ async function deleteIngredient(id) {
   loadIngredients();
 }
 
-// EVENT
 document.getElementById("ingredientType")
   .addEventListener("change", loadIngredientOptions);
 
-// INIT
 loadRecipes();
 loadIngredientOptions();
 
