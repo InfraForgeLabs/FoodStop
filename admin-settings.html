@@ -8,10 +8,21 @@
 
 <header>
   <img src="/logo.png">
-  <span>FoodStop Settings</span>
+  <span id="headerTitle">FoodStop Settings</span>
 </header>
 
 <div class="container">
+
+  <!-- NAVIGATION -->
+  <div class="nav">
+    <button id="btnMenu">Menu</button>
+    <button id="btnKOT">KOT</button>
+    <button id="btnReports">Reports</button>
+    <button id="btnSettings">Settings</button>
+    <button id="btnLogout" style="background:#b30000;color:white;">Logout</button>
+  </div>
+
+  <!-- LOCATION CARD -->
   <div class="card">
     <h3>Cart Location</h3>
     <p><strong>Branch:</strong> <span id="branchName"></span></p>
@@ -22,63 +33,136 @@
 
     <input id="newLat" placeholder="Latitude">
     <input id="newLng" placeholder="Longitude">
-    <button onclick="updateLocation()">Save New Location</button>
+    <button id="btnSaveLocation">Save New Location</button>
   </div>
 
+  <!-- PASSWORD CARD -->
   <div class="card">
     <h3>Change Password</h3>
     <input id="newPassword" type="password" placeholder="New Password">
     <input id="confirmPassword" type="password" placeholder="Confirm New Password">
-    <button onclick="changePassword()">Update Password</button>
+    <button id="btnChangePassword">Update Password</button>
   </div>
+
 </div>
 
 <script src="/js/api.js"></script>
+<script src="/js/navigation.js"></script>
 
 <script>
-(function() {
+// =====================
+// AUTH + INIT
+// =====================
+document.addEventListener("DOMContentLoaded", async () => {
+
   const token = localStorage.getItem("token");
+
   if (!token) {
-    window.location.replace("/admin-login");
+    window.location.href = "/admin-login.html";
+    return;
   }
-})();
 
+  const payload = decodeJWT(token);
+
+  if (!payload) {
+    localStorage.removeItem("token");
+    window.location.href = "/admin-login.html";
+    return;
+  }
+
+  document.getElementById("headerTitle").innerText =
+    `FoodStop Settings - ${payload.location_name}`;
+
+  document.getElementById("btnSaveLocation")
+    .addEventListener("click", updateLocation);
+
+  document.getElementById("btnChangePassword")
+    .addEventListener("click", changePassword);
+
+  await loadLocation();
+});
+
+// =====================
+// LOAD LOCATION
+// =====================
 async function loadLocation() {
+
   const res = await api("/api/location/get");
-  if (res.success) {
-    branchName.innerText = res.location_name;
-    savedLat.innerText = res.latitude;
-    savedLng.innerText = res.longitude;
+
+  if (!res || !res.success) {
+    return;
   }
+
+  document.getElementById("branchName").innerText =
+    res.location_name;
+
+  document.getElementById("savedLat").innerText =
+    res.latitude;
+
+  document.getElementById("savedLng").innerText =
+    res.longitude;
 }
-loadLocation();
 
+// =====================
+// UPDATE LOCATION
+// =====================
 async function updateLocation() {
-  const latitude = newLat.value;
-  const longitude = newLng.value;
 
-  const res = await api("/api/location/update", "POST", { latitude, longitude });
-  if (res.success) {
+  const latitude =
+    document.getElementById("newLat").value;
+
+  const longitude =
+    document.getElementById("newLng").value;
+
+  if (!latitude || !longitude) {
+    alert("Enter both latitude and longitude");
+    return;
+  }
+
+  const res = await api(
+    "/api/location/update",
+    "POST",
+    { latitude, longitude }
+  );
+
+  if (res && res.success) {
     alert("Location updated. Please login again.");
     localStorage.removeItem("token");
-    window.location.replace("/admin-login");
+    window.location.href = "/admin-login.html";
   }
 }
 
+// =====================
+// CHANGE PASSWORD
+// =====================
 async function changePassword() {
-  if (newPassword.value !== confirmPassword.value) {
+
+  const newPassword =
+    document.getElementById("newPassword").value;
+
+  const confirmPassword =
+    document.getElementById("confirmPassword").value;
+
+  if (!newPassword || !confirmPassword) {
+    alert("Enter password in both fields");
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
     alert("Passwords do not match");
     return;
   }
 
-  const res = await api("/api/change-password", "POST", {
-    newPassword: newPassword.value
-  });
+  const res = await api(
+    "/api/change-password",
+    "POST",
+    { newPassword }
+  );
 
-  if (res.success) {
+  if (res && res.success) {
     alert("Password updated. Please login again.");
     localStorage.removeItem("token");
-    window.location.replace("/admin-login");
+    window.location.href = "/admin-login.html";
   }
 }
 </script>
