@@ -331,3 +331,19 @@ header img {
   align-items: center;
   z-index: 999;
 }
+
+.kot-card input,
+.kot-card select,
+.kot-card button {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #333;
+  background: #1a1a1a;
+  color: #fff;
+}
+
+.kot-card input::placeholder {
+  color: #777;
+}
