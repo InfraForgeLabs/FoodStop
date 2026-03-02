@@ -3,12 +3,50 @@
 <head>
   <title>FoodStop Billing</title>
   <link rel="stylesheet" href="/css/styles.css">
+
   <style>
+    body {
+      background: #0f0f0f;
+      color: #fff;
+      font-family: "Segoe UI", Arial, sans-serif;
+      margin: 0;
+    }
+
+    /* ================= HEADER ================= */
+
+    .top-bar {
+      background: #e50914;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .top-center {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .top-center img {
+      height: 40px;
+    }
+
+    .top-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #fff;
+    }
+
+    /* ================= NAVIGATION ================= */
+
     .nav-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 15px;
+      margin-bottom: 20px;
+      padding: 0 10px;
     }
 
     .nav-buttons {
@@ -16,10 +54,24 @@
       gap: 10px;
     }
 
+    .nav-buttons button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      background: #1a1a1a;
+      color: #fff;
+    }
+
+    .nav-buttons button:hover {
+      background: #333;
+    }
+
     .nav-right {
       display: flex;
       align-items: center;
-      gap: 15px;
+      gap: 20px;
       font-weight: bold;
     }
 
@@ -27,18 +79,98 @@
       font-size: 16px;
       color: #ff3b3b;
     }
+
+    .container {
+      padding: 24px;
+    }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2c2c2c;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 25px;
+    }
+
+    /* ================= PAYMENT GRID ================= */
+
+    #paymentQueue {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .kot-card {
+      background: #141414;
+      border: 1px solid #2c2c2c;
+      border-radius: 14px;
+      padding: 16px;
+      transition: 0.2s;
+    }
+
+    .kot-card:hover {
+      transform: translateY(-4px);
+      border-color: #00ff88;
+    }
+
+    .kot-card h3 {
+      margin: 0 0 10px 0;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .kot-card input,
+    .kot-card select {
+      width: 100%;
+      padding: 6px;
+      margin-bottom: 6px;
+      border-radius: 4px;
+      border: none;
+    }
+
+    .kot-card button {
+      width: 100%;
+      padding: 8px;
+      border-radius: 6px;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      background: #00c853;
+      color: #000;
+    }
+
+    /* ===== BLINK NEW READY ===== */
+
+    @keyframes blinkPayment {
+      0% { border-color: #00ff88; }
+      50% { border-color: #ffffff; }
+      100% { border-color: #00ff88; }
+    }
+
+    .payment-new {
+      border: 2px solid #00ff88 !important;
+      animation: blinkPayment 1s infinite;
+    }
+
   </style>
 </head>
+
 <body>
 
-<header>
-  <img src="/logo.png" alt="Logo">
-  <span id="headerTitle">FoodStop Billing</span>
-</header>
+<!-- ================= HEADER ================= -->
+
+<div class="top-bar">
+  <div class="top-center">
+    <img src="/logo.png">
+    <span class="top-title" id="headerTitle">
+      FoodStop Billing
+    </span>
+  </div>
+</div>
 
 <div class="container">
 
-  <!-- NAVIGATION + TODAY SALES -->
+  <!-- NAVIGATION -->
   <div class="nav-bar">
 
     <div class="nav-buttons">
@@ -46,12 +178,14 @@
       <button id="btnKOT">KOT</button>
       <button id="btnReports">Reports</button>
       <button id="btnSettings">Settings</button>
-      <button id="btnLogout" style="background:#b30000;color:white;">
+      <button id="btnLogout"
+        style="background:#b30000;color:white;">
         Logout
       </button>
     </div>
 
     <div class="nav-right">
+
       <label>
         <input type="checkbox" id="autoPrintToggle">
         Auto Print
@@ -60,6 +194,7 @@
       <div class="daily-sales">
         Today: ₹<span id="todaySales">0</span>
       </div>
+
     </div>
 
   </div>
@@ -80,13 +215,30 @@
   <!-- PAYMENT QUEUE -->
   <div class="card">
     <h3>Payment Queue</h3>
-      <div id="paymentQueue"></div>
+    <div id="paymentQueue"></div>
+  </div>
 
 </div>
 
 <script src="/js/api.js"></script>
 <script src="/js/navigation.js"></script>
 <script src="/js/billing.js"></script>
+
+<script>
+  // Dynamic location from JWT
+  (function setLocation() {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      if (payload.location_name) {
+        document.getElementById("headerTitle").innerText =
+          "FoodStop Billing - " + payload.location_name;
+      }
+    } catch {}
+  })();
+</script>
 
 </body>
 </html>
