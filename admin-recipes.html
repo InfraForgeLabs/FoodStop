@@ -58,22 +58,41 @@
     <button onclick="logout()">Logout</button>
   </div>
 
-  <!-- SELECT MENU ITEM -->
+  <!-- CREATE RECIPE -->
   <div class="card">
-    <h3>Select Menu Item</h3>
-    <select id="menuSelect" onchange="loadRecipe()"></select>
+    <h3>Create Production Recipe</h3>
+
+    <input type="text" id="recipeName" placeholder="Recipe Name (e.g. Garlic Sauce)">
+    <input type="number" id="outputQty" placeholder="Output Quantity (e.g. 1000)">
+    <select id="outputUnit">
+      <option value="g">Gram (g)</option>
+      <option value="ml">Millilitre (ml)</option>
+      <option value="pcs">Pieces (pcs)</option>
+    </select>
+    <button onclick="createRecipe()">Create</button>
+  </div>
+
+  <!-- SELECT RECIPE -->
+  <div class="card">
+    <h3>Select Recipe</h3>
+    <select id="recipeSelect" onchange="loadIngredients()"></select>
   </div>
 
   <!-- ADD INGREDIENT -->
   <div class="card">
-    <h3>Add / Update Ingredient</h3>
+    <h3>Add Ingredient</h3>
 
-    <select id="inventorySelect"></select>
-    <input type="number" id="quantityRequired" placeholder="Quantity Required">
-    <button onclick="saveRecipe()">Save</button>
+    <select id="ingredientType">
+      <option value="raw">Raw Material</option>
+      <option value="recipe">Sub Recipe</option>
+    </select>
+
+    <select id="ingredientSelect"></select>
+    <input type="number" id="ingredientQty" placeholder="Quantity Required">
+    <button onclick="addIngredient()">Add</button>
   </div>
 
-  <!-- RECIPE TABLE -->
+  <!-- INGREDIENT TABLE -->
   <div class="card">
     <h3>Recipe Ingredients</h3>
 
@@ -81,12 +100,12 @@
       <thead>
         <tr>
           <th>Ingredient</th>
-          <th>Unit</th>
-          <th>Quantity Required</th>
+          <th>Type</th>
+          <th>Quantity</th>
           <th>Action</th>
         </tr>
       </thead>
-      <tbody id="recipeTable"></tbody>
+      <tbody id="ingredientTable"></tbody>
     </table>
   </div>
 
@@ -96,7 +115,9 @@
 
 <script>
 
+// =====================
 // AUTH GUARD
+// =====================
 (function() {
   const token = localStorage.getItem("token");
   if (!token) {
@@ -104,7 +125,9 @@
   }
 })();
 
+// =====================
 // SET LOCATION
+// =====================
 (function setLocation() {
   const token = localStorage.getItem("token");
   if (!token) return;
@@ -124,71 +147,88 @@ function logout() {
 }
 
 // =====================
-// LOAD MENU ITEMS
+// LOAD RECIPES
 // =====================
-async function loadMenuItems() {
+async function loadRecipes() {
 
-  const res = await api("/api/menu");
-  if (!res || !res.items) return;
+  const res = await api("/api/production/recipes");
+  if (!res || !res.recipes) return;
 
-  const select = document.getElementById("menuSelect");
+  const select = document.getElementById("recipeSelect");
   select.innerHTML = "";
 
-  res.items.forEach(item => {
+  res.recipes.forEach(r => {
     select.innerHTML += `
-      <option value="${item.id}">
-        ${item.item_name}
+      <option value="${r.id}">
+        ${r.name}
       </option>
     `;
   });
 
-  loadRecipe();
+  loadIngredients();
 }
 
 // =====================
-// LOAD INVENTORY ITEMS
+// LOAD INGREDIENT OPTIONS
 // =====================
-async function loadInventoryItems() {
+async function loadIngredientOptions() {
 
-  const res = await api("/api/inventory/items");
-  if (!res || !res.items) return;
+  const type = document.getElementById("ingredientType").value;
+  const select = document.getElementById("ingredientSelect");
 
-  const select = document.getElementById("inventorySelect");
   select.innerHTML = "";
 
-  res.items.forEach(item => {
-    select.innerHTML += `
-      <option value="${item.id}">
-        ${item.name} (${item.unit})
-      </option>
-    `;
-  });
+  if (type === "raw") {
+
+    const res = await api("/api/inventory/items");
+    if (!res || !res.items) return;
+
+    res.items.forEach(item => {
+      select.innerHTML += `
+        <option value="${item.id}">
+          ${item.name} (${item.unit})
+        </option>
+      `;
+    });
+
+  } else {
+
+    const res = await api("/api/production/recipes");
+    if (!res || !res.recipes) return;
+
+    res.recipes.forEach(r => {
+      select.innerHTML += `
+        <option value="${r.id}">
+          ${r.name}
+        </option>
+      `;
+    });
+  }
 }
 
 // =====================
-// LOAD RECIPE
+// LOAD INGREDIENTS
 // =====================
-async function loadRecipe() {
+async function loadIngredients() {
 
-  const menuId = document.getElementById("menuSelect").value;
-  if (!menuId) return;
+  const recipeId = document.getElementById("recipeSelect").value;
+  if (!recipeId) return;
 
-  const res = await api(`/api/inventory/recipe/${menuId}`);
+  const res = await api(`/api/production/ingredients/${recipeId}`);
   if (!res) return;
 
-  const table = document.getElementById("recipeTable");
+  const table = document.getElementById("ingredientTable");
   table.innerHTML = "";
 
-  res.recipe?.forEach(r => {
-
+  res.ingredients?.forEach(i => {
     table.innerHTML += `
       <tr>
-        <td>${r.name}</td>
-        <td>${r.unit}</td>
-        <td>${r.quantity_required}</td>
+        <td>${i.name}</td>
+        <td>${i.ingredient_type}</td>
+        <td>${i.quantity_required}</td>
         <td>
           <button class="danger"
-            onclick="deleteRecipe(${r.id})">
+            onclick="deleteIngredient(${i.id})">
             Delete
           </button>
         </td>
@@ -198,22 +238,57 @@ async function loadRecipe() {
 }
 
 // =====================
-// SAVE RECIPE
+// CREATE RECIPE
 // =====================
-async function saveRecipe() {
+async function createRecipe() {
 
-  const menuId = document.getElementById("menuSelect").value;
-  const inventoryId = document.getElementById("inventorySelect").value;
-  const qty = parseFloat(document.getElementById("quantityRequired").value);
+  const name = document.getElementById("recipeName").value.trim();
+  const outputQty = parseFloat(document.getElementById("outputQty").value);
+  const unit = document.getElementById("outputUnit").value;
 
-  if (!menuId || !inventoryId || !qty) {
+  if (!name || !outputQty) {
+    alert("Enter recipe details");
+    return;
+  }
+
+  const res = await api("/api/production/create", "POST", {
+    name,
+    output_quantity: outputQty,
+    unit
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Failed");
+    return;
+  }
+
+  alert("Recipe created");
+
+  document.getElementById("recipeName").value = "";
+  document.getElementById("outputQty").value = "";
+
+  loadRecipes();
+}
+
+// =====================
+// ADD INGREDIENT
+// =====================
+async function addIngredient() {
+
+  const recipeId = document.getElementById("recipeSelect").value;
+  const ingredientId = document.getElementById("ingredientSelect").value;
+  const qty = parseFloat(document.getElementById("ingredientQty").value);
+  const type = document.getElementById("ingredientType").value;
+
+  if (!recipeId || !ingredientId || !qty) {
     alert("Enter all fields");
     return;
   }
 
-  const res = await api("/api/inventory/recipe", "POST", {
-    menu_item_id: menuId,
-    inventory_item_id: inventoryId,
+  const res = await api("/api/production/ingredient", "POST", {
+    recipe_id: recipeId,
+    ingredient_id: ingredientId,
+    ingredient_type: type,
     quantity_required: qty
   });
 
@@ -222,33 +297,34 @@ async function saveRecipe() {
     return;
   }
 
-  alert("Recipe saved");
-  document.getElementById("quantityRequired").value = "";
-  loadRecipe();
+  document.getElementById("ingredientQty").value = "";
+
+  loadIngredients();
 }
 
 // =====================
-// DELETE RECIPE
+// DELETE INGREDIENT
 // =====================
-async function deleteRecipe(recipeId) {
+async function deleteIngredient(id) {
 
   if (!confirm("Delete ingredient?")) return;
 
-  const res = await api("/api/inventory/recipe/delete", "POST", {
-    recipe_id: recipeId
+  await api("/api/production/ingredient/delete", "POST", {
+    ingredient_id: id
   });
 
-  if (!res || res.error) {
-    alert(res?.error || "Failed");
-    return;
-  }
-
-  loadRecipe();
+  loadIngredients();
 }
 
+// =====================
+// EVENT
+// =====================
+document.getElementById("ingredientType")
+  .addEventListener("change", loadIngredientOptions);
+
 // INIT
-loadMenuItems();
-loadInventoryItems();
+loadRecipes();
+loadIngredientOptions();
 
 </script>
 
