@@ -1,24 +1,139 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Reports</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <title>FoodStop Reports</title>
+  <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
 
 <header>
-  <img src="logo.png" alt="FoodStop Logo">
-  <span>FoodStop Repots</span>
+  <img src="/logo.png" alt="FoodStop Logo">
+  <span id="headerTitle">FoodStop Reports</span>
 </header>
 
 <div class="container">
-  <input type="date" id="fromDate">
-  <input type="date" id="toDate">
-  <button onclick="loadReports()">Apply</button>
+
+  <div class="nav">
+    <button onclick="location.href='admin-billing.html'">Billing</button>
+    <button onclick="location.href='admin-kot.html'">KOT</button>
+    <button onclick="location.href='admin-menu.html'">Menu</button>
+    <button onclick="location.href='admin-settings.html'">Settings</button>
+    <button onclick="logout()" style="background:#b30000;color:white;">Logout</button>
+  </div>
+
+  <div class="card">
+    <h3>Date Range</h3>
+    <input type="date" id="fromDate">
+    <input type="date" id="toDate">
+    <button onclick="loadReports()">Apply</button>
+  </div>
+
   <div id="reportData"></div>
+
 </div>
 
-<script src="js/api.js"></script>
-<script src="js/reports.js"></script>
+<script src="/js/api.js"></script>
+
+<script>
+
+// =====================
+// AUTH GUARD
+// =====================
+(function() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    window.location.replace("/admin-login.html");
+  }
+})();
+
+// =====================
+// LOGOUT
+// =====================
+function logout() {
+  localStorage.removeItem("token");
+  window.location.replace("/admin-login.html");
+}
+
+// =====================
+// LOAD REPORTS
+// =====================
+async function loadReports() {
+
+  const from = document.getElementById("fromDate").value;
+  const to = document.getElementById("toDate").value;
+
+  if (!from || !to) {
+    alert("Select date range");
+    return;
+  }
+
+  const res = await api(`/api/reports?from=${from}&to=${to}`);
+
+  if (!res) return;
+
+  if (res.error) {
+    alert(res.error);
+    return;
+  }
+
+  renderReports(res);
+}
+
+// =====================
+// RENDER REPORTS
+// =====================
+function renderReports(data) {
+
+  const summary = data.summary || {};
+  const orders = data.orders || [];
+
+  const div = document.getElementById("reportData");
+
+  div.innerHTML = `
+    <div class="card">
+      <h3>Summary</h3>
+      <p>Total Orders: ${summary.total_orders || 0}</p>
+      <p>Total Sales: ₹${summary.total_sales || 0}</p>
+      <p>Cash: ₹${summary.cash_total || 0}</p>
+      <p>UPI: ₹${summary.upi_total || 0}</p>
+    </div>
+
+    <div class="card">
+      <h3>Orders</h3>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Bill #</th>
+            <th>KOT #</th>
+            <th>Amount</th>
+            <th>Payment</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="ordersTable"></tbody>
+      </table>
+    </div>
+  `;
+
+  const table = document.getElementById("ordersTable");
+
+  orders.forEach(o => {
+
+    const row = `
+      <tr>
+        <td>${o.bill_number}</td>
+        <td>${o.kot_number}</td>
+        <td>₹${o.total_amount}</td>
+        <td>${o.payment_type}</td>
+        <td>${new Date(o.paid_at).toLocaleString()}</td>
+      </tr>
+    `;
+
+    table.innerHTML += row;
+  });
+}
+
+</script>
+
 </body>
 </html>
