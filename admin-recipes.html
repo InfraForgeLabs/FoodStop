@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop Recipes</title>
+  <link rel="stylesheet" href="/css/styles.css">
+
+  <style>
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    .table th,
+    .table td {
+      padding: 10px;
+      border-bottom: 1px solid #2c2c2c;
+    }
+
+    .table th {
+      text-align: left;
+      color: #aaa;
+    }
+
+    .table tr:hover {
+      background: #141414;
+    }
+
+    input, select {
+      padding: 6px;
+      margin-right: 8px;
+    }
+
+    .danger {
+      background: #b30000;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <img src="/logo.png">
+  <span id="headerTitle">FoodStop Recipes</span>
+</header>
+
+<div class="container">
+
+  <div class="nav">
+    <button onclick="location.href='admin-billing.html'">Billing</button>
+    <button onclick="location.href='admin-menu.html'">Menu</button>
+    <button onclick="location.href='admin-inventory.html'">Inventory</button>
+    <button onclick="location.href='admin-reports.html'">Reports</button>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- SELECT MENU ITEM -->
+  <div class="card">
+    <h3>Select Menu Item</h3>
+    <select id="menuSelect" onchange="loadRecipe()"></select>
+  </div>
+
+  <!-- ADD INGREDIENT -->
+  <div class="card">
+    <h3>Add / Update Ingredient</h3>
+
+    <select id="inventorySelect"></select>
+    <input type="number" id="quantityRequired" placeholder="Quantity Required">
+    <button onclick="saveRecipe()">Save</button>
+  </div>
+
+  <!-- RECIPE TABLE -->
+  <div class="card">
+    <h3>Recipe Ingredients</h3>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Ingredient</th>
+          <th>Unit</th>
+          <th>Quantity Required</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="recipeTable"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script src="/js/api.js"></script>
+
+<script>
+
+// AUTH GUARD
+(function() {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    window.location.replace("/admin-login.html");
+  }
+})();
+
+// SET LOCATION
+(function setLocation() {
+  const token = localStorage.getItem("token");
+  if (!token) return;
+
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    if (payload.location_name) {
+      document.getElementById("headerTitle").innerText =
+        "FoodStop Recipes - " + payload.location_name;
+    }
+  } catch {}
+})();
+
+function logout() {
+  localStorage.removeItem("token");
+  window.location.replace("/admin-login.html");
+}
+
+// =====================
+// LOAD MENU ITEMS
+// =====================
+async function loadMenuItems() {
+
+  const res = await api("/api/menu");
+  if (!res || !res.items) return;
+
+  const select = document.getElementById("menuSelect");
+  select.innerHTML = "";
+
+  res.items.forEach(item => {
+    select.innerHTML += `
+      <option value="${item.id}">
+        ${item.item_name}
+      </option>
+    `;
+  });
+
+  loadRecipe();
+}
+
+// =====================
+// LOAD INVENTORY ITEMS
+// =====================
+async function loadInventoryItems() {
+
+  const res = await api("/api/inventory/items");
+  if (!res || !res.items) return;
+
+  const select = document.getElementById("inventorySelect");
+  select.innerHTML = "";
+
+  res.items.forEach(item => {
+    select.innerHTML += `
+      <option value="${item.id}">
+        ${item.name} (${item.unit})
+      </option>
+    `;
+  });
+}
+
+// =====================
+// LOAD RECIPE
+// =====================
+async function loadRecipe() {
+
+  const menuId = document.getElementById("menuSelect").value;
+  if (!menuId) return;
+
+  const res = await api(`/api/inventory/recipe/${menuId}`);
+  if (!res) return;
+
+  const table = document.getElementById("recipeTable");
+  table.innerHTML = "";
+
+  res.recipe?.forEach(r => {
+
+    table.innerHTML += `
+      <tr>
+        <td>${r.name}</td>
+        <td>${r.unit}</td>
+        <td>${r.quantity_required}</td>
+        <td>
+          <button class="danger"
+            onclick="deleteRecipe(${r.id})">
+            Delete
+          </button>
+        </td>
+      </tr>
+    `;
+  });
+}
+
+// =====================
+// SAVE RECIPE
+// =====================
+async function saveRecipe() {
+
+  const menuId = document.getElementById("menuSelect").value;
+  const inventoryId = document.getElementById("inventorySelect").value;
+  const qty = parseFloat(document.getElementById("quantityRequired").value);
+
+  if (!menuId || !inventoryId || !qty) {
+    alert("Enter all fields");
+    return;
+  }
+
+  const res = await api("/api/inventory/recipe", "POST", {
+    menu_item_id: menuId,
+    inventory_item_id: inventoryId,
+    quantity_required: qty
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Failed");
+    return;
+  }
+
+  alert("Recipe saved");
+  document.getElementById("quantityRequired").value = "";
+  loadRecipe();
+}
+
+// =====================
+// DELETE RECIPE
+// =====================
+async function deleteRecipe(recipeId) {
+
+  if (!confirm("Delete ingredient?")) return;
+
+  const res = await api("/api/inventory/recipe/delete", "POST", {
+    recipe_id: recipeId
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Failed");
+    return;
+  }
+
+  loadRecipe();
+}
+
+// INIT
+loadMenuItems();
+loadInventoryItems();
+
+</script>
+
+</body>
+</html>
