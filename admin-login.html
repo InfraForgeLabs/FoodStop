@@ -9,8 +9,15 @@
       gap: 10px;
       margin-bottom: 15px;
     }
+
     .mode-buttons button {
       flex: 1;
+      padding: 10px;
+      cursor: pointer;
+    }
+
+    #registerFields {
+      display: none;
     }
   </style>
 </head>
@@ -24,14 +31,14 @@
 <div class="container">
   <div class="card">
 
-    <!-- MODE SELECT -->
+    <!-- MODE SWITCH -->
     <div class="mode-buttons">
       <button id="btnLoginMode">Login</button>
       <button id="btnRegisterMode">Register</button>
     </div>
 
-    <!-- REGISTER FIELDS -->
-    <div id="registerFields" style="display:none;">
+    <!-- REGISTER ONLY FIELDS -->
+    <div id="registerFields">
       <input id="locationName" placeholder="Location Name">
       <input id="email" type="email" placeholder="Email">
       <input id="latitude" placeholder="Latitude">
@@ -52,6 +59,9 @@
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev";
 let mode = "login";
 
+// =====================
+// MODE SWITCHING
+// =====================
 const registerFields = document.getElementById("registerFields");
 
 document.getElementById("btnLoginMode").addEventListener("click", () => {
@@ -64,6 +74,46 @@ document.getElementById("btnRegisterMode").addEventListener("click", () => {
   registerFields.style.display = "block";
 });
 
+// =====================
+// API HELPER
+// =====================
+async function api(endpoint, method = "GET", body = null) {
+
+  const token = localStorage.getItem("token");
+
+  const options = {
+    method,
+    headers: {}
+  };
+
+  if (body) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+
+  if (token) {
+    options.headers["Authorization"] = "Bearer " + token;
+  }
+
+  try {
+    const res = await fetch(API_BASE + endpoint, options);
+
+    if (res.status === 401) {
+      console.log("Unauthorized");
+      return null;
+    }
+
+    return await res.json();
+
+  } catch (err) {
+    console.error("API error:", err);
+    return null;
+  }
+}
+
+// =====================
+// SUBMIT HANDLER
+// =====================
 document.getElementById("btnSubmit").addEventListener("click", handleSubmit);
 
 async function handleSubmit() {
@@ -76,52 +126,63 @@ async function handleSubmit() {
     return;
   }
 
-  let endpoint = "/api/login";
-  let payload = { username, password };
+  if (mode === "login") {
+    await login(username, password);
+  } else {
+    await register(username, password);
+  }
+}
 
-  if (mode === "register") {
+// =====================
+// LOGIN
+// =====================
+async function login(username, password) {
 
-    const email = document.getElementById("email").value.trim();
-    const location_name = document.getElementById("locationName").value.trim();
-    const latitude = document.getElementById("latitude").value.trim();
-    const longitude = document.getElementById("longitude").value.trim();
+  const res = await api("/api/login", "POST", {
+    username,
+    password
+  });
 
-    if (!email || !location_name || !latitude || !longitude) {
-      alert("All registration fields required");
-      return;
-    }
-
-    endpoint = "/api/signup";
-    payload = {
-      username,
-      password,
-      email,
-      location_name,
-      latitude,
-      longitude
-    };
+  if (!res || !res.token) {
+    alert(res?.error || "Login failed");
+    return;
   }
 
-  try {
-    const response = await fetch(API_BASE + endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+  localStorage.setItem("token", res.token);
+  window.location.href = "admin-billing.html";
+}
 
-    const data = await response.json();
+// =====================
+// REGISTER
+// =====================
+async function register(username, password) {
 
-    if (!data.token) {
-      alert(data.error || "Authentication failed");
-      return;
-    }
+  const email = document.getElementById("email").value.trim();
+  const location_name = document.getElementById("locationName").value.trim();
+  const latitude = document.getElementById("latitude").value.trim();
+  const longitude = document.getElementById("longitude").value.trim();
 
-    localStorage.setItem("token", data.token);
-    window.location.href = "/admin-billing.html";
-
-  } catch (err) {
-    alert("Server error");
+  if (!email || !location_name || !latitude || !longitude) {
+    alert("All registration fields required");
+    return;
   }
+
+  const res = await api("/api/signup", "POST", {
+    username,
+    password,
+    email,
+    location_name,
+    latitude,
+    longitude
+  });
+
+  if (!res || !res.token) {
+    alert(res?.error || "Registration failed");
+    return;
+  }
+
+  localStorage.setItem("token", res.token);
+  window.location.href = "admin-billing.html";
 }
 </script>
 
