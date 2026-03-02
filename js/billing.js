@@ -3,6 +3,7 @@ console.log("🔥 BILLING JS FILE LOADED");
 let cart = [];
 let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
+let recentBillsVisible = false;
 
 // =====================
 // ON LOAD
@@ -33,9 +34,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   setInterval(loadPaymentQueue, 3000);
 });
 
-
 // =====================
-// LOAD MENU (FIXED)
+// LOAD MENU
 // =====================
 async function loadMenu() {
 
@@ -50,7 +50,6 @@ async function loadMenu() {
 
   res.items.forEach(item => {
 
-    // Create element for modal
     const modalDiv = document.createElement("div");
     modalDiv.classList.add("menu-item");
 
@@ -64,7 +63,6 @@ async function loadMenu() {
       openCart();
     });
 
-    // Clone for main grid
     const mainDiv = modalDiv.cloneNode(true);
     mainDiv.addEventListener("click", () => {
       addToCart(item);
@@ -76,7 +74,6 @@ async function loadMenu() {
   });
 }
 
-
 // =====================
 // MODAL CONTROL
 // =====================
@@ -87,7 +84,6 @@ function openCart() {
 function closeCart() {
   document.getElementById("cartModal").style.display = "none";
 }
-
 
 // =====================
 // CART LOGIC
@@ -174,7 +170,6 @@ function renderCart() {
     totalBox.innerText = "Total: ₹" + total;
 }
 
-
 // =====================
 // GENERATE KOT
 // =====================
@@ -203,7 +198,6 @@ async function generateKOT() {
   closeCart();
   await loadPaymentQueue();
 }
-
 
 // =====================
 // LOAD PAYMENT QUEUE
@@ -261,7 +255,6 @@ async function loadPaymentQueue() {
   });
 }
 
-
 // =====================
 // PAY ORDER
 // =====================
@@ -296,76 +289,66 @@ async function payOrder(orderId, kotNumber) {
     await printBill(res.bill_number, kotNumber, finalAmount, paymentType);
   }
 
-  const billNumber = res.bill_number;
-
-  alert(`Bill ${billNumber} | ₹${finalAmount} Paid`);
+  alert(`Bill ${res.bill_number} | ₹${finalAmount} Paid`);
 
   await loadTodaySales();
   await loadPaymentQueue();
 }
 
-
 // =====================
-// PRINT KOT
+// RECENT BILLS (IST SAFE)
 // =====================
-async function printKOT(kotNumber, items) {
+async function toggleRecentBills() {
 
-  const w = window.open("", "", "width=300,height=600");
+  const container = document.getElementById("recentBillsContainer");
+  const icon = document.getElementById("recentToggleIcon");
 
-  let content = `
-    <div style="font-family:monospace;font-size:14px;">
-      <center><strong>FoodStop</strong></center>
-      <hr>
-      KOT #${kotNumber}
-      <hr>
-  `;
+  if (!recentBillsVisible) {
 
-  items.forEach(item => {
-    content += `<div>${item.item_name} x ${item.quantity}</div>`;
-  });
+    const today = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Kolkata"
+    });
 
-  content += `<hr></div>`;
+    const res = await api(`/api/reports?from=${today}&to=${today}`);
+    if (!res || !res.orders) return;
 
-  w.document.write(content);
-  w.document.close();
+    container.innerHTML = "";
 
-  setTimeout(() => {
-    w.print();
-    w.close();
-  }, 300);
-}
+    res.orders.forEach(order => {
 
+      const billTime = new Date(
+        order.paid_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
 
-// =====================
-// PRINT BILL
-// =====================
-async function printBill(billNumber, kotNumber, total, paymentType) {
+      container.innerHTML += `
+        <div class="bill-card">
+          <h3>${order.bill_number}</h3>
+          <div><strong>KOT #${order.kot_number}</strong></div>
+          <div>Total: ₹${order.total_amount}</div>
+          <div style="color:#00ff88;">${order.payment_type}</div>
+          <div style="font-size:12px;color:#aaa;margin-top:6px;">
+            ${billTime}
+          </div>
+        </div>
+      `;
+    });
 
-  const w = window.open("", "", "width=300,height=600");
+    container.style.display = "block";
+    icon.innerText = "▼";
+    recentBillsVisible = true;
 
-  let content = `
-    <div style="font-family:monospace;font-size:14px;">
-      <center><strong>FoodStop</strong></center>
-      <hr>
-      BILL #${billNumber}
-      <br>
-      KOT #${kotNumber}
-      <hr>
-      Total: ₹${total}
-      <br>
-      Payment: ${paymentType}
-      <hr>
-      Thank You!
-    </div>
-  `;
-
-  w.document.write(content);
-  w.document.close();
-
-  setTimeout(() => {
-    w.print();
-    w.close();
-  }, 300);
+  } else {
+    container.style.display = "none";
+    icon.innerText = "▶";
+    recentBillsVisible = false;
+  }
 }
 
 // =====================
@@ -398,60 +381,5 @@ async function liveSalesUpdater() {
   if (newTotal !== lastSalesValue) {
     lastSalesValue = newTotal;
     document.getElementById("todaySales").innerText = newTotal;
-  }
-}
-
-let recentBillsVisible = false;
-
-async function toggleRecentBills() {
-
-  const container = document.getElementById("recentBillsContainer");
-  const icon = document.getElementById("recentToggleIcon");
-
-  if (!recentBillsVisible) {
-
-    const today = new Date().toLocaleDateString("en-CA", {
-      timeZone: "Asia/Kolkata"
-    });
-
-    const res = await api(`/api/reports?from=${today}&to=${today}`);
-    if (!res || !res.orders) return;
-
-container.innerHTML = "";
-
-res.orders.forEach(order => {
-
-  container.innerHTML += `
-    <div class="bill-card">
-
-      <h3>
-        ${order.bill_number}
-      </h3>
-
-      <div style="margin:10px 0;">
-        <strong>KOT #${order.kot_number}</strong>
-      </div>
-
-      <div style="margin-bottom:6px;">
-        Total: ₹${order.total_amount}
-      </div>
-
-      <div style="color:#00ff88;">
-        ${order.payment_type}
-      </div>
-
-    </div>
-  `;
-});
-
-    container.style.display = "block";
-    icon.innerText = "▼";
-    recentBillsVisible = true;
-
-  } else {
-
-    container.style.display = "none";
-    icon.innerText = "▶";
-    recentBillsVisible = false;
   }
 }
