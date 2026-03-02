@@ -400,3 +400,62 @@ async function liveSalesUpdater() {
     document.getElementById("todaySales").innerText = newTotal;
   }
 }
+
+// =====================
+// RECENT BILLS TOGGLE
+// =====================
+async function toggleRecentBills() {
+
+  const container = document.getElementById("recentBillsContainer");
+  const icon = document.getElementById("recentToggleIcon");
+
+  if (!container || !icon) return;
+
+  if (!recentBillsVisible) {
+
+    const today = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Kolkata"
+    });
+
+    const res = await api(`/api/reports?from=${today}&to=${today}`);
+    if (!res || !res.orders) return;
+
+    container.innerHTML = "";
+
+    res.orders.forEach(order => {
+
+      const billTime = new Date(
+        order.paid_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+
+      container.innerHTML += `
+        <div class="bill-card">
+          <h3>${order.bill_number}</h3>
+          <div><strong>KOT #${order.kot_number}</strong></div>
+          <div>Total: ₹${order.total_amount}</div>
+          <div style="color:#00ff88;">${order.payment_type}</div>
+          <div style="font-size:12px;color:#aaa;margin-top:6px;">
+            ${billTime}
+          </div>
+        </div>
+      `;
+    });
+
+    container.style.display = "block";
+    icon.innerText = "▼";
+    recentBillsVisible = true;
+
+  } else {
+
+    container.style.display = "none";
+    icon.innerText = "▶";
+    recentBillsVisible = false;
+  }
+}
