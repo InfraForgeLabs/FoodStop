@@ -21,12 +21,10 @@ async function api(endpoint, method = "GET", body = null) {
   const res = await fetch(API_BASE + endpoint, options);
 
   if (res.status === 401) {
-    return { unauthorized: true };
+    localStorage.removeItem("token");
+    window.location.replace("/");
+    return null;
   }
 
-  try {
-    return await res.json();
-  } catch {
-    return {};
-  }
+  return await res.json();
 }
