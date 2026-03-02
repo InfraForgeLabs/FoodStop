@@ -5,7 +5,7 @@
   <link rel="stylesheet" href="/css/styles.css">
 
   <style>
-    /* ================= TABLE ALIGNMENT ================= */
+    /* ================= TABLE STYLE ================= */
 
     .table {
       width: 100%;
@@ -29,19 +29,19 @@
       font-size: 14px;
     }
 
-    /* Align columns properly */
-    .table td:nth-child(2),
-    .table th:nth-child(2) {
+    /* Column Alignment */
+    .table th:nth-child(2),
+    .table td:nth-child(2) {
       text-align: center; /* KOT */
     }
 
-    .table td:nth-child(3),
-    .table th:nth-child(3) {
+    .table th:nth-child(3),
+    .table td:nth-child(3) {
       text-align: right; /* Amount */
     }
 
-    .table td:nth-child(4),
-    .table th:nth-child(4) {
+    .table th:nth-child(4),
+    .table td:nth-child(4) {
       text-align: center; /* Payment */
     }
 
@@ -135,13 +135,13 @@ async function loadReports() {
     return;
   }
 
-  renderReports(res);
+  renderReports(res, from, to);
 }
 
 // =====================
 // RENDER REPORTS
 // =====================
-function renderReports(data) {
+function renderReports(data, from, to) {
 
   const summary = data.summary || {};
   const orders = data.orders || [];
@@ -151,6 +151,7 @@ function renderReports(data) {
   div.innerHTML = `
     <div class="card">
       <h3>Summary</h3>
+      <p><strong>Date Range:</strong> ${from} to ${to}</p>
       <p>Total Orders: ${summary.total_orders || 0}</p>
       <p>Total Sales: ₹${summary.total_sales || 0}</p>
       <p>Cash: ₹${summary.cash_total || 0}</p>
@@ -167,7 +168,7 @@ function renderReports(data) {
             <th>KOT #</th>
             <th>Amount</th>
             <th>Payment</th>
-            <th>Time</th>
+            <th>Time (IST)</th>
           </tr>
         </thead>
         <tbody id="ordersTable"></tbody>
@@ -179,13 +180,24 @@ function renderReports(data) {
 
   orders.forEach(o => {
 
+    const paidTime = new Date(o.paid_at)
+      .toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+
     const row = `
       <tr>
         <td>${o.bill_number}</td>
         <td>${o.kot_number}</td>
         <td>₹${o.total_amount}</td>
         <td>${o.payment_type}</td>
-        <td>${new Date(o.paid_at).toLocaleString()}</td>
+        <td>${paidTime}</td>
       </tr>
     `;
 
@@ -232,7 +244,7 @@ function downloadPDF() {
   w.document.close();
 
   setTimeout(() => {
-    w.print();
+    w.print();  // User chooses "Save as PDF"
   }, 500);
 }
 
