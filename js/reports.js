@@ -9,8 +9,8 @@ async function loadReports() {
 
   const res = await api(`/api/reports?from=${from}&to=${to}`);
 
-  if (res.error) {
-    alert(res.error);
+  if (!res || res.error) {
+    alert(res?.error || "Failed to load report");
     return;
   }
 
@@ -18,7 +18,11 @@ async function loadReports() {
   renderOrders(res.orders);
 }
 
+// =====================
+// RENDER SUMMARY
+// =====================
 function renderSummary(summary) {
+
   const div = document.getElementById("reportData");
 
   div.innerHTML = `
@@ -30,6 +34,7 @@ function renderSummary(summary) {
       <p>UPI: ₹${summary.upi_total || 0}</p>
       <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
     </div>
+
     <div class="card">
       <h3>Orders</h3>
       <table class="table">
@@ -40,27 +45,49 @@ function renderSummary(summary) {
             <th>Amount</th>
             <th>Payment</th>
             <th>Loyalty</th>
-            <th>Time</th>
+            <th>Time (IST)</th>
           </tr>
         </thead>
         <tbody id="ordersTable"></tbody>
       </table>
     </div>
   `;
+}
+
+// =====================
+// RENDER ORDERS
+// =====================
+function renderOrders(orders) {
 
   const table = document.getElementById("ordersTable");
+  if (!table) return;
 
-  summary.orders?.forEach(o => {
+  table.innerHTML = "";
+
+  orders?.forEach(o => {
+
+    const paidTime = new Date(o.paid_at)
+      .toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+
     const row = `
       <tr>
         <td>${o.bill_number}</td>
         <td>${o.kot_number}</td>
         <td>₹${o.total_amount}</td>
         <td>${o.payment_type}</td>
-        <td>${o.loyalty_applied ? "Yes" : "No"}</td>
-        <td>${new Date(o.paid_at).toLocaleString()}</td>
+        <td>${o.loyalty_code ? "Yes" : "No"}</td>
+        <td>${paidTime}</td>
       </tr>
     `;
+
     table.innerHTML += row;
   });
 }
