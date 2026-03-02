@@ -151,11 +151,19 @@
       font-weight: 600;
     }
 
-    .btn-ready {
-      background: #00c853;
-      color: #000;
-    }
+.btn-ready {
+  background: linear-gradient(135deg, #00e676, #00c853);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 255, 136, 0.4);
+  transition: 0.2s ease;
+}
 
+.btn-ready:hover {
+  background: linear-gradient(135deg, #00ff88, #00e676);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 255, 136, 0.6);
+}
     /* ===== BLINK NEW ORDER ===== */
 
     @keyframes blinkBorder {
