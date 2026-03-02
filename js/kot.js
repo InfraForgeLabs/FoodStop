@@ -143,18 +143,16 @@ async function loadKOT() {
 async function markReady(orderId) {
   console.log("Mark Ready clicked:", orderId);
 
-  try {
-    await api("/api/orders/mark-ready", {
-      method: "POST",
-      body: JSON.stringify({ order_id: orderId })
-    });
+  const res = await api(
+    "/api/orders/mark-ready",
+    "POST",
+    { order_id: orderId }
+  );
 
-    loadKOT();
-  } catch (err) {
-    console.error("❌ Error marking ready:", err);
-  }
+  console.log("Mark Ready response:", res);
+
+  loadKOT();
 }
-
 
 // ==========================================
 // MANUAL PRINT
