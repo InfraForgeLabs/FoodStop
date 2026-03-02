@@ -3,7 +3,62 @@
 <head>
   <title>FoodStop Reports</title>
   <link rel="stylesheet" href="/css/styles.css">
+
+  <style>
+    /* ================= TABLE ALIGNMENT ================= */
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    .table th,
+    .table td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #2c2c2c;
+    }
+
+    .table th {
+      text-align: left;
+      font-weight: 600;
+      color: #aaa;
+    }
+
+    .table td {
+      font-size: 14px;
+    }
+
+    /* Align columns properly */
+    .table td:nth-child(2),
+    .table th:nth-child(2) {
+      text-align: center; /* KOT */
+    }
+
+    .table td:nth-child(3),
+    .table th:nth-child(3) {
+      text-align: right; /* Amount */
+    }
+
+    .table td:nth-child(4),
+    .table th:nth-child(4) {
+      text-align: center; /* Payment */
+    }
+
+    .table tr:hover {
+      background: #141414;
+    }
+
+    .report-actions {
+      margin-top: 10px;
+    }
+
+    .report-actions button {
+      margin-right: 10px;
+    }
+  </style>
 </head>
+
 <body>
 
 <header>
@@ -21,11 +76,15 @@
     <button onclick="logout()" style="background:#b30000;color:white;">Logout</button>
   </div>
 
+  <!-- DATE RANGE -->
   <div class="card">
     <h3>Date Range</h3>
     <input type="date" id="fromDate">
     <input type="date" id="toDate">
-    <button onclick="loadReports()">Apply</button>
+    <div class="report-actions">
+      <button onclick="loadReports()">Apply</button>
+      <button onclick="downloadPDF()">Download PDF</button>
+    </div>
   </div>
 
   <div id="reportData"></div>
@@ -96,6 +155,7 @@ function renderReports(data) {
       <p>Total Sales: ₹${summary.total_sales || 0}</p>
       <p>Cash: ₹${summary.cash_total || 0}</p>
       <p>UPI: ₹${summary.upi_total || 0}</p>
+      <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
     </div>
 
     <div class="card">
@@ -131,6 +191,49 @@ function renderReports(data) {
 
     table.innerHTML += row;
   });
+}
+
+// =====================
+// DOWNLOAD PDF
+// =====================
+function downloadPDF() {
+
+  const content = document.getElementById("reportData").innerHTML;
+
+  if (!content.trim()) {
+    alert("No report loaded");
+    return;
+  }
+
+  const w = window.open("", "", "width=900,height=700");
+
+  w.document.write(`
+    <html>
+    <head>
+      <title>FoodStop Report</title>
+      <style>
+        body { font-family: Arial; padding:20px; }
+        h2 { margin-bottom:20px; }
+        table { width:100%; border-collapse: collapse; }
+        th, td { padding:8px; border-bottom:1px solid #ccc; }
+        th { text-align:left; }
+        td:nth-child(2) { text-align:center; }
+        td:nth-child(3) { text-align:right; }
+        td:nth-child(4) { text-align:center; }
+      </style>
+    </head>
+    <body>
+      <h2>FoodStop Report</h2>
+      ${content}
+    </body>
+    </html>
+  `);
+
+  w.document.close();
+
+  setTimeout(() => {
+    w.print();
+  }, 500);
 }
 
 </script>
