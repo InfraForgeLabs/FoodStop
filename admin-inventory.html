@@ -249,19 +249,21 @@ async function loadMovements() {
   const from = document.getElementById("movFromDate").value;
   const to = document.getElementById("movToDate").value;
 
-  if (!from || !to)
-    return alert("Select date range");
-
   const res = await api("/api/inventory/movements");
   if (!res?.movements) return;
 
   const table = document.getElementById("movementTable");
   table.innerHTML = "";
 
-  const filtered = res.movements.filter(m => {
-    const date = m.created_at.split(" ")[0];
-    return date >= from && date <= to;
-  });
+  let filtered = res.movements;
+
+  // ✅ Only filter if both dates are selected
+  if (from && to) {
+    filtered = res.movements.filter(m => {
+      const date = m.created_at.split(" ")[0];
+      return date >= from && date <= to;
+    });
+  }
 
   filtered.forEach(m => {
 
