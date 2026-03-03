@@ -142,6 +142,14 @@ function renderReports(data, from, to) {
   const summary = data.summary || {};
   const orders = data.orders || [];
 
+  const totalSales = Number(summary.total_sales || 0);
+  const cashTotal = Number(summary.cash_total || 0);
+  const upiTotal = Number(summary.upi_total || 0);
+  const totalFoodCost = Number(summary.total_food_cost || 0);
+  const grossProfit = Number(summary.gross_profit || 0);
+  const foodCostPercent = Number(summary.food_cost_percent || 0);
+  const grossMarginPercent = Number(summary.gross_margin_percent || 0);
+
   const div = document.getElementById("reportData");
 
   div.innerHTML = `
@@ -149,17 +157,17 @@ function renderReports(data, from, to) {
       <h3>Summary</h3>
       <p><strong>Date Range:</strong> ${from} to ${to}</p>
       <p>Total Orders: ${summary.total_orders || 0}</p>
-      <p>Total Sales: ₹${summary.total_sales || 0}</p>
-      <p>Cash: ₹${summary.cash_total || 0}</p>
-      <p>UPI: ₹${summary.upi_total || 0}</p>
-      <p>Loyalty Used: ₹${summary.loyalty_used || 0}</p>
+      <p>Total Sales: ₹${totalSales.toFixed(2)}</p>
+      <p>Cash: ₹${cashTotal.toFixed(2)}</p>
+      <p>UPI: ₹${upiTotal.toFixed(2)}</p>
+      <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
-      <p><strong>Total Food Cost:</strong> ₹${summary.total_food_cost || 0}</p>
-      <p><strong>Gross Profit:</strong> ₹${summary.gross_profit || 0}</p>
-      <p><strong>Food Cost %:</strong> ${summary.food_cost_percent || 0}%</p>
-      <p><strong>Gross Margin %:</strong> ${summary.gross_margin_percent || 0}%</p>
+      <p><strong>Total Food Cost:</strong> ₹${totalFoodCost.toFixed(2)}</p>
+      <p><strong>Gross Profit:</strong> ₹${grossProfit.toFixed(2)}</p>
+      <p><strong>Food Cost %:</strong> ${foodCostPercent.toFixed(2)}%</p>
+      <p><strong>Gross Margin %:</strong> ${grossMarginPercent.toFixed(2)}%</p>
     </div>
 
     <div class="card">
@@ -183,8 +191,12 @@ function renderReports(data, from, to) {
 
   orders.forEach(o => {
 
-    const paidTime = new Date(o.paid_at)
-      .toLocaleString("en-IN", {
+    let paidTime = "";
+
+    if (o.paid_at) {
+      paidTime = new Date(
+        o.paid_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
         timeZone: "Asia/Kolkata",
         day: "2-digit",
         month: "2-digit",
@@ -193,12 +205,13 @@ function renderReports(data, from, to) {
         minute: "2-digit",
         hour12: true
       });
+    }
 
     const row = `
       <tr>
         <td>${o.bill_number}</td>
         <td>${o.kot_number}</td>
-        <td>₹${o.total_amount}</td>
+        <td>₹${Number(o.total_amount || 0).toFixed(2)}</td>
         <td>${o.payment_type}</td>
         <td>${paidTime}</td>
       </tr>
@@ -207,7 +220,6 @@ function renderReports(data, from, to) {
     table.innerHTML += row;
   });
 }
-
 function downloadPDF() {
 
   const content = document.getElementById("reportData").innerHTML;
