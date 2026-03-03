@@ -5,6 +5,7 @@ let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
 let recentBillsVisible = false;
 let shiftOpen = false;
+let paymentQueueBusy = false;
 
 // =====================
 // ON LOAD
@@ -33,7 +34,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   setInterval(liveSalesUpdater, 5000);
-  setInterval(loadPaymentQueue, 3000);
+  setInterval(() => {
+    if (!paymentQueueBusy) {
+      loadPaymentQueue();
+    }
+  }, 3000);
 });
 
 // =====================
@@ -212,6 +217,9 @@ if (!res || !res.success) {
 // =====================
 async function loadPaymentQueue() {
 
+  // 🔥 STOP refresh if cashier is interacting
+  if (paymentQueueBusy) return;
+
   const res = await api("/api/orders/for-payment");
   if (!res || !res.orders) return;
 
@@ -282,6 +290,43 @@ async function loadPaymentQueue() {
     `;
 
     container.appendChild(card);
+
+    // 🔥 IMPORTANT PART — Prevent refresh while interacting
+    setTimeout(() => {
+
+      const loyaltyInput = document.getElementById(`loyalty-${order.id}`);
+      const promoInput = document.getElementById(`promo-${order.id}`);
+      const payTypeSelect = document.getElementById(`paytype-${order.id}`);
+
+      if (loyaltyInput) {
+        loyaltyInput.addEventListener("focus", () => {
+          paymentQueueBusy = true;
+        });
+        loyaltyInput.addEventListener("blur", () => {
+          paymentQueueBusy = false;
+        });
+      }
+
+      if (promoInput) {
+        promoInput.addEventListener("focus", () => {
+          paymentQueueBusy = true;
+        });
+        promoInput.addEventListener("blur", () => {
+          paymentQueueBusy = false;
+        });
+      }
+
+      if (payTypeSelect) {
+        payTypeSelect.addEventListener("focus", () => {
+          paymentQueueBusy = true;
+        });
+        payTypeSelect.addEventListener("blur", () => {
+          paymentQueueBusy = false;
+        });
+      }
+
+    }, 0);
+
   });
 }
 
