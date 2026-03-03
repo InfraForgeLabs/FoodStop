@@ -375,7 +375,7 @@ async function produceRecipe() {
 
   alert(
     "Production Successful\n\n" +
-    "Total Cost: ₹" + res.total_cost.toFixed(2)
+    "Total Cost: ₹" + Number(res.cost || 0).toFixed(2)
   );
 
   document.getElementById("produceQty").value = "";
