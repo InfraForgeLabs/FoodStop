@@ -21,7 +21,7 @@
     }
 
     .container {
-      max-width: 800px;
+      max-width: 850px;
       margin: auto;
       padding: 25px;
     }
@@ -35,12 +35,12 @@
     }
 
     .highlight {
-      background: linear-gradient(135deg,#1f1f1f,#2a2a2a);
+      background: linear-gradient(135deg,#1a1a1a,#242424);
     }
 
     .menu-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
       gap: 18px;
     }
 
@@ -50,6 +50,12 @@
       border-radius: 14px;
       padding: 18px;
       text-align: center;
+      transition: 0.2s;
+    }
+
+    .menu-item:hover {
+      transform: translateY(-4px);
+      border-color: #e50914;
     }
 
     .price {
@@ -72,6 +78,17 @@
       background: #333;
     }
 
+    .status-card {
+      padding: 25px;
+      border-radius: 14px;
+      margin-top: 15px;
+      text-align: center;
+    }
+
+    .pending { background: #332800; border: 2px solid #ffaa00; }
+    .ready { background: #003d1f; border: 2px solid #00ff88; }
+    .paid { background: #001f3f; border: 2px solid #00c3ff; }
+
     .reward-box {
       margin-top: 10px;
       padding: 10px;
@@ -81,16 +98,47 @@
       color: #00ff88;
     }
 
-    .status-card {
-      margin-top: 15px;
-      padding: 25px;
-      border-radius: 16px;
-      text-align: center;
+    /* Modal */
+
+    .modal {
+      position: fixed;
+      top:0;
+      left:0;
+      width:100%;
+      height:100%;
+      background:rgba(0,0,0,0.85);
+      display:none;
+      justify-content:center;
+      align-items:center;
+      z-index:999;
     }
 
-    .pending { background: #332800; border: 2px solid #ffaa00; }
-    .ready { background: #003d1f; border: 2px solid #00ff88; }
-    .paid { background: #001f3f; border: 2px solid #00c3ff; }
+    .modal-content {
+      background:#1a1a1a;
+      padding:30px;
+      border-radius:16px;
+      width:90%;
+      max-width:400px;
+      border:1px solid #333;
+    }
+
+    .modal-content input {
+      width:100%;
+      padding:10px;
+      margin-bottom:12px;
+      border-radius:8px;
+      border:1px solid #333;
+      background:#111;
+      color:white;
+    }
+
+    .benefits {
+      font-size:14px;
+      color:#ccc;
+      margin-top:10px;
+      line-height:1.6;
+    }
+
   </style>
 </head>
 
@@ -102,18 +150,27 @@
 
 <div class="container">
 
-  <!-- LOYALTY -->
+  <!-- Loyalty -->
   <div class="panel highlight">
-    <h3>🎁 Loyalty Program</h3>
-    <div id="loyaltyBox"></div>
+    <h3>🎁 FoodStop Loyalty Program</h3>
+
+    <div class="benefits">
+      ✔ Earn 1 visit on every paid order<br>
+      ✔ Second visit counts only after 12 hours<br>
+      ✔ After 10 visits → Get 1 Classic Shawarma FREE<br>
+      ✔ Receive a unique reward code<br>
+      ✔ Redeem directly at billing counter
+    </div>
+
+    <div id="loyaltyBox" style="margin-top:15px;"></div>
   </div>
 
-  <!-- MENU -->
+  <!-- Menu -->
   <div class="panel">
     <div id="menuGrid" class="menu-grid"></div>
   </div>
 
-  <!-- CART -->
+  <!-- Cart -->
   <div class="panel">
     <h2>Your Cart</h2>
     <div id="cartList"></div>
@@ -121,23 +178,36 @@
     <button onclick="placeOrder()">Place Order</button>
   </div>
 
-  <!-- STATUS -->
-  <div id="statusContainer"></div>
+  <!-- Orders -->
+  <div id="ordersContainer"></div>
 
 </div>
 
+<!-- Modal -->
+<div class="modal" id="loyaltyModal">
+  <div class="modal-content">
+    <h3>Join Loyalty Program</h3>
+    <input type="text" id="loyaltyName" placeholder="Enter your name">
+    <input type="text" id="loyaltyMobile" placeholder="Enter mobile number">
+    <button onclick="submitLoyalty()">Join Now</button>
+    <button class="secondary" onclick="closeModal()" style="margin-top:8px;">Cancel</button>
+  </div>
+</div>
+
 <script>
+
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
 let locationCode = new URLSearchParams(window.location.search).get("loc");
 
 let cart = [];
 let activeOrders = [];
 let polling = null;
+
 let customer = JSON.parse(localStorage.getItem("loyaltyUser"));
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  if (!locationCode) return alert("Location missing");
+  if(!locationCode) return alert("Location missing");
 
   const res = await fetch(API_BASE + "/public/menu/" + locationCode);
   const data = await res.json();
@@ -151,58 +221,53 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 /* ================= LOYALTY ================= */
 
-async function initLoyalty(){
+function initLoyalty(){
 
   const box = document.getElementById("loyaltyBox");
 
   if(customer){
 
-    const res = await fetch(API_BASE + "/public/loyalty-status/" + customer.mobile);
-    const data = await res.json();
-
-    let rewardHTML = "";
-
-    if(data.reward_code){
-      rewardHTML = `
-        <div class="reward-box">
-          🎉 Free Shawarma Unlocked!
-          <br>
-          Code: <strong>${data.reward_code}</strong>
-        </div>
-      `;
-    }
-
     box.innerHTML = `
-      👋 ${customer.name} (${customer.mobile})
-      <br>Visits: ${data.visits}/10
-      ${rewardHTML}
+      👋 Welcome, <strong>${customer.name}</strong>
+      <br>📱 ${customer.mobile}
       <br><br>
       <button onclick="logout()">Logout</button>
     `;
 
   } else {
-
     box.innerHTML = `
-      <button onclick="register()">Join Loyalty Program</button>
+      <button onclick="openModal()">Join Loyalty Program</button>
     `;
   }
 }
 
-async function register(){
+function openModal(){
+  document.getElementById("loyaltyModal").style.display = "flex";
+}
 
-  const name = prompt("Enter your name:");
-  const mobile = prompt("Enter your mobile:");
+function closeModal(){
+  document.getElementById("loyaltyModal").style.display = "none";
+}
 
-  if(!name || !mobile) return alert("Invalid input");
+async function submitLoyalty(){
+
+  const name = document.getElementById("loyaltyName").value.trim();
+  const mobile = document.getElementById("loyaltyMobile").value.trim();
+
+  if(!name || !mobile){
+    alert("Please enter valid details");
+    return;
+  }
 
   await fetch(API_BASE + "/public/loyalty-register",{
     method:"POST",
     headers:{ "Content-Type":"application/json" },
-    body:JSON.stringify({ name, mobile })
+    body: JSON.stringify({ name, mobile })
   });
 
   customer = { name, mobile };
   localStorage.setItem("loyaltyUser", JSON.stringify(customer));
+  closeModal();
   initLoyalty();
 }
 
@@ -290,7 +355,8 @@ async function placeOrder(){
 /* ================= STATUS ================= */
 
 function createOrderCard(orderNo,kot){
-  const container=document.getElementById("statusContainer");
+
+  const container=document.getElementById("ordersContainer");
 
   const card=document.createElement("div");
   card.className="status-card pending";
@@ -324,6 +390,7 @@ function startPolling(){
     }
   },4000);
 }
+
 </script>
 
 </body>
