@@ -4,32 +4,150 @@
   <title>FoodStop Order</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="css/styles.css">
+
+  <style>
+    body {
+      background: #0f0f0f;
+      color: #fff;
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .top-bar {
+      background: #e50914;
+      padding: 16px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 20px;
+      letter-spacing: 1px;
+    }
+
+    .container {
+      padding: 20px;
+      max-width: 700px;
+      margin: auto;
+    }
+
+    .panel {
+      background: #1a1a1a;
+      border: 1px solid #2c2c2c;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 25px;
+      transition: 0.3s;
+    }
+
+    .panel h2 {
+      margin-top: 0;
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 15px;
+    }
+
+    .menu-item {
+      background: #141414;
+      border: 1px solid #2c2c2c;
+      border-radius: 12px;
+      padding: 15px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .menu-item:hover {
+      transform: translateY(-4px);
+      border-color: #e50914;
+    }
+
+    .price {
+      color: #ff3b3b;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+
+    button {
+      background: #e50914;
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    button:hover {
+      opacity: 0.85;
+    }
+
+    .cart-item {
+      margin-bottom: 8px;
+    }
+
+    .status-panel {
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      padding: 30px;
+      border-radius: 16px;
+      transition: 0.4s;
+    }
+
+    .pending {
+      background: #2a2a00;
+      border: 2px solid #ffaa00;
+    }
+
+    .ready {
+      background: #003d1f;
+      border: 2px solid #00ff88;
+      animation: pulseReady 1s infinite;
+    }
+
+    @keyframes pulseReady {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.4s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+  </style>
 </head>
+
 <body>
 
-<header>
-  <img src="logo.png" alt="FoodStop Logo">
-  <span>FoodStop</span>
-</header>
+<div class="top-bar">
+  FoodStop – Order
+</div>
 
 <div class="container">
 
-  <div class="card">
+  <div class="panel">
     <h2>Menu</h2>
-    <div id="menuList"></div>
+    <div id="menuGrid" class="menu-grid"></div>
   </div>
 
-  <div class="card">
+  <div class="panel">
     <h2>Your Cart</h2>
     <div id="cartList"></div>
     <h3 id="cartTotal">Total: ₹0</h3>
     <button onclick="placeOrder()">Place Order</button>
   </div>
 
-  <div class="card" id="statusCard" style="display:none;">
-    <h2>Your Order</h2>
-    <h3 id="orderNumber"></h3>
-    <h3 id="orderStatus"></h3>
+  <div class="panel status-panel fade-in" id="statusPanel" style="display:none;">
+    <div id="orderNumber"></div>
+    <div id="orderStatus"></div>
   </div>
 
 </div>
@@ -40,13 +158,10 @@ const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
 let locationCode = "";
 let cart = [];
 let currentKot = null;
-let statusInterval = null;
+let polling = null;
+let lastStatus = null;
 
-// =====================
-// INIT
-// =====================
 document.addEventListener("DOMContentLoaded", () => {
-
   const params = new URLSearchParams(window.location.search);
   locationCode = params.get("loc");
 
@@ -58,21 +173,14 @@ document.addEventListener("DOMContentLoaded", () => {
   loadMenu();
 });
 
-// =====================
-// LOAD MENU
-// =====================
+// ================= MENU =================
 async function loadMenu() {
 
   const res = await fetch(API_BASE + "/public/menu/" + locationCode);
   const data = await res.json();
 
-  if (!data.items) {
-    alert("Menu not available");
-    return;
-  }
-
-  const menuDiv = document.getElementById("menuList");
-  menuDiv.innerHTML = "";
+  const grid = document.getElementById("menuGrid");
+  grid.innerHTML = "";
 
   data.items.forEach(item => {
 
@@ -81,78 +189,53 @@ async function loadMenu() {
 
     div.innerHTML =
       "<strong>" + item.item_name + "</strong>" +
-      "<div>₹" + item.price + "</div>" +
-      "<button onclick=\"addToCart(" + item.id + ", '" + item.item_name + "', " + item.price + ")\">Add</button>";
+      "<div class='price'>₹" + item.price + "</div>" +
+      "<button onclick='addToCart(" + item.id + ", \"" + item.item_name + "\", " + item.price + ")'>Add</button>";
 
-    menuDiv.appendChild(div);
+    grid.appendChild(div);
   });
 }
 
-// =====================
-// CART
-// =====================
+// ================= CART =================
 function addToCart(id, name, price) {
-
   const existing = cart.find(i => i.id === id);
-
   if (existing) existing.quantity++;
   else cart.push({ id, name, price, quantity: 1 });
-
   renderCart();
 }
 
 function renderCart() {
 
-  const cartDiv = document.getElementById("cartList");
-  const totalDiv = document.getElementById("cartTotal");
+  const list = document.getElementById("cartList");
+  const totalBox = document.getElementById("cartTotal");
 
-  cartDiv.innerHTML = "";
+  list.innerHTML = "";
   let total = 0;
 
-  if (cart.length === 0) {
-    cartDiv.innerHTML = "<p>Cart is empty</p>";
-    totalDiv.innerText = "Total: ₹0";
-    return;
-  }
-
   cart.forEach((item, index) => {
-
     total += item.price * item.quantity;
-
-    cartDiv.innerHTML +=
-      "<div>" +
+    list.innerHTML +=
+      "<div class='cart-item'>" +
       item.name + " x " + item.quantity +
       " <button onclick='increase(" + index + ")'>+</button>" +
       " <button onclick='decrease(" + index + ")'>-</button>" +
       "</div>";
   });
 
-  totalDiv.innerText = "Total: ₹" + total;
+  totalBox.innerText = "Total: ₹" + total;
 }
 
-function increase(index) {
-  cart[index].quantity++;
+function increase(i) { cart[i].quantity++; renderCart(); }
+function decrease(i) {
+  if (cart[i].quantity > 1) cart[i].quantity--;
+  else cart.splice(i, 1);
   renderCart();
 }
 
-function decrease(index) {
-  if (cart[index].quantity > 1)
-    cart[index].quantity--;
-  else
-    cart.splice(index, 1);
-
-  renderCart();
-}
-
-// =====================
-// PLACE ORDER
-// =====================
+// ================= PLACE ORDER =================
 async function placeOrder() {
 
-  if (cart.length === 0) {
-    alert("Cart is empty");
-    return;
-  }
+  if (cart.length === 0) return alert("Cart is empty");
 
   const payload = {
     location_code: locationCode,
@@ -169,35 +252,34 @@ async function placeOrder() {
   });
 
   const data = await res.json();
-
-  if (!data.success) {
-    alert("Failed to place order");
-    return;
-  }
+  if (!data.success) return alert("Failed to place order");
 
   currentKot = data.kot_number;
-
-  document.getElementById("statusCard").style.display = "block";
-  document.getElementById("orderNumber").innerText =
-    "Order No: " + data.order_no;
-
-  document.getElementById("orderStatus").innerText =
-    "Status: PENDING";
-
   cart = [];
   renderCart();
 
+  showStatus(data.order_no, "pending");
   startPolling();
 }
 
-// =====================
-// STATUS POLLING
-// =====================
+// ================= STATUS =================
+function showStatus(orderNo, status) {
+
+  const panel = document.getElementById("statusPanel");
+  panel.style.display = "block";
+  panel.className = "panel status-panel " + status;
+
+  document.getElementById("orderNumber").innerText = orderNo;
+  document.getElementById("orderStatus").innerText = status.toUpperCase();
+
+  lastStatus = status;
+}
+
 function startPolling() {
 
-  if (statusInterval) clearInterval(statusInterval);
+  if (polling) clearInterval(polling);
 
-  statusInterval = setInterval(async () => {
+  polling = setInterval(async () => {
 
     if (!currentKot) return;
 
@@ -207,16 +289,23 @@ function startPolling() {
 
     const data = await res.json();
 
-    document.getElementById("orderStatus").innerText =
-      "Status: " + data.status.toUpperCase();
-
-    if (data.status === "ready") {
-      clearInterval(statusInterval);
+    if (data.status !== lastStatus) {
+      showStatus(locationCode + "-" + currentKot, data.status);
     }
 
-  }, 5000);
+    if (data.status === "ready") {
+      setTimeout(resetPanel, 10000);
+      clearInterval(polling);
+    }
+
+  }, 4000);
 }
 
+function resetPanel() {
+  document.getElementById("statusPanel").style.display = "none";
+  currentKot = null;
+  lastStatus = null;
+}
 </script>
 
 </body>
