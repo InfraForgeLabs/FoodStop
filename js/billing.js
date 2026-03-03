@@ -444,7 +444,7 @@ async function finalizeOrder(orderId, kotNumber) {
     await printBill(res.bill_number, kotNumber, finalAmount, "");
   }
 
-  alert(`Order Finalized | ₹${finalAmount}`);
+  alert(`Bill ${res.bill_number} | ₹${finalAmount} Finalized`);
 
   await loadTodaySales();
   await loadPaymentQueue();
