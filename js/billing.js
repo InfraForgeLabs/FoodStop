@@ -191,10 +191,11 @@ async function generateKOT() {
     items: cart
   });
 
-  if (!res || !res.success) {
-    alert("Failed to generate KOT");
-    return;
-  }
+if (!res || !res.success) {
+  alert(res?.error || "Failed to generate KOT");
+  console.log("KOT ERROR RESPONSE:", res);
+  return;
+}
 
   if (localStorage.getItem("autoPrint") === "true") {
     await printKOT(res.kot_number, cart);
