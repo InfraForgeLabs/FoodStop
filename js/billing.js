@@ -311,15 +311,15 @@ async function loadPaymentQueue() {
 
     const saved = savedState[order.id] || {};
 
-    card.innerHTML = `
-      <h3>
-        ${order.order_no || "KOT #" + order.kot_number}
-        <small style="color:${
-          order.status === "ready" ? "#00ff88" : "#ffaa00"
-        };">
-          ${order.status.toUpperCase()}
-        </small>
-      </h3>
+card.innerHTML = `
+  <h3>
+    ${order.order_no || "KOT #" + order.kot_number}
+    <small style="color:${
+      order.status === "ready" ? "#00ff88" : "#ffaa00"
+    };">
+      ${order.status.toUpperCase()}
+    </small>
+  </h3>
 
 <div style="margin:10px 0;">
   <strong>
@@ -331,7 +331,10 @@ async function loadPaymentQueue() {
   </strong>
 </div>
 
-      <div style="display:flex;flex-direction:column;gap:6px;">
+<div style="display:flex;flex-direction:column;gap:6px;">
+
+<input id="mobile-${order.id}" 
+       placeholder="Customer Mobile (Optional)">
 
 <input id="loyalty-${order.id}" 
        placeholder="Loyalty Code"
@@ -344,34 +347,33 @@ async function loadPaymentQueue() {
 <input id="promo-${order.id}" 
        placeholder="Promo Code"
        value="${saved.promo || ""}">
-        ${
-          order.money_collected == 0
-            ? `
-              <select id="paytype-${order.id}">
-                <option value="Cash" ${saved.paytype === "Cash" ? "selected" : ""}>Cash</option>
-                <option value="UPI" ${saved.paytype === "UPI" ? "selected" : ""}>UPI</option>
-              </select>
 
-              <button onclick="collectMoney(${order.id})">
-                💰 Collect Payment
-              </button>
-            `
-            : order.status !== "ready"
-            ? `
-              <div style="color:#ffaa00;font-weight:bold;text-align:center;">
-                💰 Payment Collected (Waiting Kitchen)
-              </div>
-            `
-            : `
-              <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
-                ✅ Finalize Order
-              </button>
-            `
-        }
+${
+  order.money_collected == 0
+    ? `
+      <select id="paytype-${order.id}">
+        <option value="Cash">Cash</option>
+        <option value="UPI">UPI</option>
+      </select>
 
+      <button onclick="collectMoney(${order.id})">
+        💰 Collect Payment
+      </button>
+    `
+    : order.status !== "ready"
+    ? `
+      <div style="color:#ffaa00;font-weight:bold;text-align:center;">
+        💰 Payment Collected (Waiting Kitchen)
       </div>
-    `;
-
+    `
+    : `
+      <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
+        ✅ Finalize Order
+      </button>
+    `
+}
+</div>
+`;
     container.appendChild(card);
   });
 }
@@ -392,12 +394,16 @@ async function collectMoney(orderId) {
   const loyaltyCode =
     document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
 
+  const customerMobile =
+    document.getElementById(`mobile-${orderId}`)?.value.trim() || null;
+
   if (!confirm("Confirm money collected?")) return;
 
   const res = await api("/api/orders/collect-money", "POST", {
     order_id: orderId,
     payment_type: paymentType,
-    loyalty_code: loyaltyCode
+    loyalty_code: loyaltyCode,
+    customer_mobile: customerMobile
   });
 
   if (!res?.success) {
