@@ -6,21 +6,26 @@ let finalRecipes = [];
 async function loadRecipeOptions() {
 
   const res = await api("/api/production/recipes?type=final");
-  if (!res || !res.recipes) return;
+
+  if (!res || !res.recipes) {
+    console.error("Failed to load recipes");
+    return;
+  }
 
   finalRecipes = res.recipes;
 
   const select = document.getElementById("menuRecipeSelect");
+  if (!select) return;
 
-  select.innerHTML = `<option value="">-- Select Recipe (Optional) --</option>`;
+  // Build options safely (better performance than +=)
+  const options = finalRecipes.map(r =>
+    `<option value="${r.id}">${r.name}</option>`
+  ).join("");
 
-  finalRecipes.forEach(r => {
-    select.innerHTML += `
-      <option value="${r.id}">
-        ${r.name}
-      </option>
-    `;
-  });
+  select.innerHTML = `
+    <option value="">-- Select Recipe (Optional) --</option>
+    ${options}
+  `;
 }
 
 
@@ -31,15 +36,21 @@ async function loadMenu() {
 
   const res = await api("/api/menu");
   const list = document.getElementById("menuList");
+
+  if (!list) return;
+
   list.innerHTML = "";
 
-  if (!res || !res.items) return;
+  if (!res || !res.items) {
+    console.error("Failed to load menu");
+    return;
+  }
 
   res.items.forEach(item => {
 
     const recipeName =
       finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
-      || "Not Linked";
+      || "<span class='text-warning'>Not Linked</span>";
 
     list.innerHTML += `
       <div class="menu-card">
@@ -77,10 +88,13 @@ async function addMenuItem() {
     return;
   }
 
+  // Reset form
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
   document.getElementById("menuRecipeSelect").value = "";
 
+  // Reload both to stay consistent
+  await loadRecipeOptions();
   await loadMenu();
 }
 
