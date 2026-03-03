@@ -236,7 +236,11 @@ async function loadPaymentQueue() {
     card.innerHTML = `
       <h3>
         KOT #${order.kot_number}
-        <small style="color:#00ff88;">READY</small>
+        <small style="color:${
+          order.status === "ready" ? "#00ff88" : "#ffaa00"
+        };">
+          ${order.status.toUpperCase()}
+        </small>
       </h3>
 
       <div style="margin:10px 0;">
@@ -244,17 +248,35 @@ async function loadPaymentQueue() {
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
+
         <input id="loyalty-${order.id}" placeholder="Loyalty Code">
         <input id="promo-${order.id}" placeholder="Promo Code">
 
-        <select id="paytype-${order.id}">
-          <option value="Cash">Cash</option>
-          <option value="UPI">UPI</option>
-        </select>
+        ${
+          order.money_collected == 0
+            ? `
+              <select id="paytype-${order.id}">
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+              </select>
 
-        <button onclick="payOrder(${order.id}, ${order.kot_number})">
-          Pay Now
-        </button>
+              <button onclick="collectMoney(${order.id})">
+                💰 Collect Money
+              </button>
+            `
+            : order.status !== "ready"
+            ? `
+              <div style="color:#ffaa00;font-weight:bold;text-align:center;">
+                💰 Money Collected (Waiting Kitchen)
+              </div>
+            `
+            : `
+              <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
+                ✅ Finalize Order
+              </button>
+            `
+        }
+
       </div>
     `;
 
@@ -263,17 +285,43 @@ async function loadPaymentQueue() {
 }
 
 // =====================
-// PAY ORDER
+// COLLECT MONEY
 // =====================
-async function payOrder(orderId, kotNumber) {
+async function collectMoney(orderId) {
 
   if (!shiftOpen) {
-    alert("Shift is closed. Cannot accept payment.");
+    alert("Shift is closed. Cannot collect payment.");
     return;
   }
 
   const paymentType =
     document.getElementById(`paytype-${orderId}`).value;
+
+  if (!confirm("Confirm money collected?")) return;
+
+  const res = await api("/api/orders/collect-money", "POST", {
+    order_id: orderId,
+    payment_type: paymentType
+  });
+
+  if (!res?.success) {
+    alert(res?.error || "Money collection failed");
+    return;
+  }
+
+  alert("Money collected successfully");
+  await loadPaymentQueue();
+}
+
+// =====================
+// FINALIZE ORDER
+// =====================
+async function finalizeOrder(orderId, kotNumber) {
+
+  if (!shiftOpen) {
+    alert("Shift is closed. Cannot finalize.");
+    return;
+  }
 
   const loyaltyCode =
     document.getElementById(`loyalty-${orderId}`).value.trim();
@@ -281,32 +329,30 @@ async function payOrder(orderId, kotNumber) {
   const promoCode =
     document.getElementById(`promo-${orderId}`).value.trim();
 
-  if (!confirm("Confirm payment?")) return;
+  if (!confirm("Finalize order?")) return;
 
   const res = await api("/api/orders/pay", "POST", {
     order_id: orderId,
-    payment_type: paymentType,
     loyalty_code: loyaltyCode || null,
     promo_code: promoCode || null
   });
 
   if (!res || !res.success) {
-    alert(res?.error || "Payment failed");
+    alert(res?.error || "Finalize failed");
     return;
   }
 
   const finalAmount = res.final_amount;
 
   if (localStorage.getItem("autoPrint") === "true") {
-    await printBill(res.bill_number, kotNumber, finalAmount, paymentType);
+    await printBill(res.bill_number, kotNumber, finalAmount, "");
   }
 
-  alert(`Bill ${res.bill_number} | ₹${finalAmount} Paid`);
+  alert(`Bill ${res.bill_number} | ₹${finalAmount} Finalized`);
 
   await loadTodaySales();
   await loadPaymentQueue();
 }
-
 // =====================
 // SHIFT CONTROL
 // =====================
