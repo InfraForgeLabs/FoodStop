@@ -363,7 +363,7 @@ async function produceRecipe() {
   if (!confirm("Produce this batch?")) return;
 
   const res =
-    await api("/api/inventory/produce", "POST", {
+    await api("/api/production/run", "POST", {
       recipe_id: recipeId,
       quantity: qty
     });
