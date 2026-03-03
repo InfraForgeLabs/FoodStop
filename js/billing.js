@@ -325,8 +325,8 @@ async function loadPaymentQueue() {
   <strong>
     Total: ₹
       <span id="total-${order.id}"
-            data-original="${order.final_amount || order.total_amount}">
-        ${order.final_amount || order.total_amount}
+            data-original="${order.final_amount ?? order.total_amount}">
+        ${order.final_amount ?? order.total_amount}
       </span>
   </strong>
 </div>
