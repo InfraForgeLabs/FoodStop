@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop Order</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header>
+  <img src="logo.png" alt="FoodStop Logo">
+  <span>FoodStop</span>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>Menu</h2>
+    <div id="menuList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Your Cart</h2>
+    <div id="cartList"></div>
+    <h3 id="cartTotal">Total: ₹0</h3>
+    <button onclick="placeOrder()">Place Order</button>
+  </div>
+
+  <div class="card" id="statusCard" style="display:none;">
+    <h2>Your Order</h2>
+    <h3 id="orderNumber"></h3>
+    <h3 id="orderStatus"></h3>
+  </div>
+
+</div>
+
+<script>
+const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
+
+let locationCode = "";
+let cart = [];
+let currentKot = null;
+let statusInterval = null;
+
+// =====================
+// INIT
+// =====================
+document.addEventListener("DOMContentLoaded", () => {
+
+  const params = new URLSearchParams(window.location.search);
+  locationCode = params.get("loc");
+
+  if (!locationCode) {
+    alert("Invalid QR Code");
+    return;
+  }
+
+  loadMenu();
+});
+
+// =====================
+// LOAD MENU
+// =====================
+async function loadMenu() {
+
+  const res = await fetch(\`\${API_BASE}/public/menu/\${locationCode}\`);
+  const data = await res.json();
+
+  if (!data.items) {
+    alert("Menu not available");
+    return;
+  }
+
+  const menuDiv = document.getElementById("menuList");
+  menuDiv.innerHTML = "";
+
+  data.items.forEach(item => {
+
+    const div = document.createElement("div");
+    div.className = "menu-item";
+
+    div.innerHTML = `
+      <strong>${item.item_name}</strong>
+      <div>₹${item.price}</div>
+      <button onclick="addToCart(${item.id}, '${item.item_name}', ${item.price})">
+        Add
+      </button>
+    `;
+
+    menuDiv.appendChild(div);
+  });
+}
+
+// =====================
+// CART
+// =====================
+function addToCart(id, name, price) {
+
+  const existing = cart.find(i => i.id === id);
+
+  if (existing) {
+    existing.quantity++;
+  } else {
+    cart.push({ id, name, price, quantity: 1 });
+  }
+
+  renderCart();
+}
+
+function renderCart() {
+
+  const cartDiv = document.getElementById("cartList");
+  const totalDiv = document.getElementById("cartTotal");
+
+  cartDiv.innerHTML = "";
+  let total = 0;
+
+  if (cart.length === 0) {
+    cartDiv.innerHTML = "<p>Cart is empty</p>";
+    totalDiv.innerText = "Total: ₹0";
+    return;
+  }
+
+  cart.forEach((item, index) => {
+
+    total += item.price * item.quantity;
+
+    cartDiv.innerHTML += `
+      <div>
+        ${item.name} x ${item.quantity}
+        <button onclick="increase(${index})">+</button>
+        <button onclick="decrease(${index})">-</button>
+      </div>
+    `;
+  });
+
+  totalDiv.innerText = "Total: ₹" + total;
+}
+
+function increase(index) {
+  cart[index].quantity++;
+  renderCart();
+}
+
+function decrease(index) {
+  if (cart[index].quantity > 1)
+    cart[index].quantity--;
+  else
+    cart.splice(index, 1);
+
+  renderCart();
+}
+
+// =====================
+// PLACE ORDER
+// =====================
+async function placeOrder() {
+
+  if (cart.length === 0) {
+    alert("Cart is empty");
+    return;
+  }
+
+  const payload = {
+    location_code: locationCode,
+    items: cart.map(i => ({
+      id: i.id,
+      quantity: i.quantity
+    }))
+  };
+
+  const res = await fetch(\`\${API_BASE}/public/order\`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await res.json();
+
+  if (!data.success) {
+    alert("Failed to place order");
+    return;
+  }
+
+  currentKot = data.kot_number;
+
+  document.getElementById("statusCard").style.display = "block";
+  document.getElementById("orderNumber").innerText =
+    "Order No: " + data.order_no;
+
+  document.getElementById("orderStatus").innerText =
+    "Status: PENDING";
+
+  cart = [];
+  renderCart();
+
+  startPolling();
+}
+
+// =====================
+// STATUS POLLING
+// =====================
+function startPolling() {
+
+  if (statusInterval) clearInterval(statusInterval);
+
+  statusInterval = setInterval(async () => {
+
+    if (!currentKot) return;
+
+    const res = await fetch(
+      \`\${API_BASE}/public/order-status/\${locationCode}/\${currentKot}\`
+    );
+
+    const data = await res.json();
+
+    document.getElementById("orderStatus").innerText =
+      "Status: " + data.status.toUpperCase();
+
+    if (data.status === "ready") {
+      clearInterval(statusInterval);
+    }
+
+  }, 5000);
+}
+
+</script>
+
+</body>
+</html>
