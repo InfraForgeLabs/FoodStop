@@ -145,10 +145,10 @@ async function loadMenu() {
 async function addMenuItem() {
 
   const name = document.getElementById("itemName").value.trim();
-  const price = document.getElementById("itemPrice").value.trim();
+  const price = parseFloat(document.getElementById("itemPrice").value);
 
-  if (!name || !price) {
-    alert("Item name and price required");
+  if (!name || isNaN(price)) {
+    alert("Item name and valid price required");
     return;
   }
 
