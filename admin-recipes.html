@@ -72,15 +72,18 @@
     <h3>Create Recipe</h3>
 
     <input type="text" id="recipeName" placeholder="Recipe Name">
-    <input type="number" id="outputQty" placeholder="Output Quantity">
 
-    <select id="outputUnit">
-      <option value="g">Gram (g)</option>
-      <option value="ml">Millilitre (ml)</option>
-      <option value="pcs">Pieces (pcs)</option>
-    </select>
+    <div id="subRecipeFields">
+      <input type="number" id="outputQty" placeholder="Output Quantity">
 
-    <select id="recipeType">
+      <select id="outputUnit">
+        <option value="g">Gram (g)</option>
+        <option value="ml">Millilitre (ml)</option>
+        <option value="pcs">Pieces (pcs)</option>
+      </select>
+    </div>
+
+    <select id="recipeType" onchange="toggleRecipeType()">
       <option value="sub">Sub Recipe</option>
       <option value="final">Final Menu Recipe</option>
     </select>
@@ -101,27 +104,23 @@
     </button>
   </div>
 
-<!-- PRODUCE -->
-<div class="card">
-  <h3>Produce Batch</h3>
+  <!-- PRODUCE (SUB RECIPES ONLY) -->
+  <div class="card" id="produceSection">
+    <h3>Produce Batch</h3>
 
-  <p id="produceWarning" style="color:#ff7675; display:none;">
-    Add ingredients first before producing.
-  </p>
+    <input type="number"
+           id="produceQty"
+           min="0.01"
+           step="0.01"
+           placeholder="Quantity to Produce">
 
-  <input type="number"
-         id="produceQty"
-         min="0.01"
-         step="0.01"
-         placeholder="Quantity to Produce">
+    <button class="primary"
+            id="produceBtn"
+            onclick="produceRecipe()">
+      Produce
+    </button>
+  </div>
 
-  <button class="primary"
-          id="produceBtn"
-          onclick="produceRecipe()"
-          disabled>
-    Produce
-  </button>
-</div>
   <!-- ADD INGREDIENT -->
   <div class="card">
     <h3>Add Ingredient</h3>
@@ -161,7 +160,6 @@
 
 <script>
 
-// AUTH CHECK
 (function() {
   const token = localStorage.getItem("token");
   if (!token) window.location.replace("/admin-login.html");
@@ -172,7 +170,25 @@ function logout() {
   window.location.replace("/admin-login.html");
 }
 
-// LOAD RECIPES
+/* =========================
+   TOGGLE FINAL / SUB
+========================= */
+
+function toggleRecipeType() {
+  const type = document.getElementById("recipeType").value;
+  const subFields = document.getElementById("subRecipeFields");
+
+  if (type === "final") {
+    subFields.style.display = "none";
+  } else {
+    subFields.style.display = "block";
+  }
+}
+
+/* =========================
+   LOAD RECIPES
+========================= */
+
 async function loadRecipes() {
   const res = await api("/api/production/recipes");
   if (!res?.recipes) return;
@@ -182,7 +198,7 @@ async function loadRecipes() {
 
   res.recipes.forEach(r => {
     select.innerHTML += `
-      <option value="${r.id}">
+      <option value="${r.id}" data-type="${r.recipe_type}">
         ${r.name} (${r.recipe_type})
       </option>
     `;
@@ -191,15 +207,16 @@ async function loadRecipes() {
   loadIngredients();
 }
 
-// LOAD INGREDIENT OPTIONS
-async function loadIngredientOptions() {
+/* =========================
+   LOAD INGREDIENT OPTIONS
+========================= */
 
+async function loadIngredientOptions() {
   const type = document.getElementById("ingredientType").value;
   const select = document.getElementById("ingredientSelect");
   select.innerHTML = "";
 
   if (type === "raw") {
-
     const res = await api("/api/inventory/items");
     if (!res?.items) return;
 
@@ -210,9 +227,7 @@ async function loadIngredientOptions() {
         </option>
       `;
     });
-
   } else {
-
     const res = await api("/api/production/recipes?type=sub");
     if (!res?.recipes) return;
 
@@ -226,45 +241,35 @@ async function loadIngredientOptions() {
   }
 }
 
-// LOAD INGREDIENTS
+/* =========================
+   LOAD INGREDIENTS
+========================= */
+
 async function loadIngredients() {
 
-  const recipeId = document.getElementById("recipeSelect").value;
+  const recipeSelect = document.getElementById("recipeSelect");
+  const recipeId = recipeSelect.value;
   if (!recipeId) return;
 
-  const res = await api(`/api/production/ingredients/${recipeId}`);
+  const selectedType =
+    recipeSelect.selectedOptions[0].dataset.type;
+
+  const produceSection =
+    document.getElementById("produceSection");
+
+  // Hide produce section for final recipes
+  produceSection.style.display =
+    selectedType === "final" ? "none" : "block";
+
+  const res =
+    await api(`/api/production/ingredients/${recipeId}`);
+
   if (!res?.ingredients) return;
 
-  const table = document.getElementById("ingredientTable");
+  const table =
+    document.getElementById("ingredientTable");
+
   table.innerHTML = "";
-
-  const produceBtn = document.getElementById("produceBtn");
-  const warning = document.getElementById("produceWarning");
-
-// Get selected recipe type
-const selectedOption =
-  document.getElementById("recipeSelect")
-  .selectedOptions[0];
-
-const isFinal = selectedOption?.text.includes("(final)");
-
-if (isFinal) {
-  // Hide produce section completely for final
-  produceBtn.disabled = true;
-  document.getElementById("produceQty").style.display = "none";
-  warning.style.display = "none";
-} else {
-
-  document.getElementById("produceQty").style.display = "block";
-
-  if (res.ingredients.length === 0) {
-    produceBtn.disabled = true;
-    warning.style.display = "block";
-  } else {
-    produceBtn.disabled = false;
-    warning.style.display = "none";
-  }
-}
 
   res.ingredients.forEach(i => {
     table.innerHTML += `
@@ -281,26 +286,53 @@ if (isFinal) {
       </tr>
     `;
   });
+
+  // 🔥 Always auto-recalculate cost
+  await api("/api/production/recalculate-cost", "POST", {
+    recipe_id: recipeId
+  });
 }
-// CREATE RECIPE
+
+/* =========================
+   CREATE RECIPE
+========================= */
+
 async function createRecipe() {
 
-  const name = document.getElementById("recipeName").value.trim();
-  const outputQty = parseFloat(document.getElementById("outputQty").value);
-  const unit = document.getElementById("outputUnit").value;
-  const recipeType = document.getElementById("recipeType").value;
+  const name =
+    document.getElementById("recipeName").value.trim();
 
-  if (!name || !outputQty) {
-    alert("Enter recipe details");
+  const type =
+    document.getElementById("recipeType").value;
+
+  let outputQty = 1;
+  let unit = "pcs";
+
+  if (type === "sub") {
+    outputQty =
+      parseFloat(document.getElementById("outputQty").value);
+
+    unit =
+      document.getElementById("outputUnit").value;
+
+    if (!outputQty) {
+      alert("Enter output quantity");
+      return;
+    }
+  }
+
+  if (!name) {
+    alert("Enter recipe name");
     return;
   }
 
-  const res = await api("/api/production/create", "POST", {
-    name,
-    output_quantity: outputQty,
-    unit,
-    recipe_type: recipeType
-  });
+  const res =
+    await api("/api/production/create", "POST", {
+      name,
+      output_quantity: outputQty,
+      unit,
+      recipe_type: type
+    });
 
   if (!res || res.error) {
     alert(res?.error || "Failed");
@@ -311,30 +343,30 @@ async function createRecipe() {
   loadRecipes();
 }
 
-// PRODUCE RECIPE
+/* =========================
+   PRODUCE (SUB ONLY)
+========================= */
+
 async function produceRecipe() {
 
-  const recipeId = document.getElementById("recipeSelect").value;
-  const qty = parseFloat(document.getElementById("produceQty").value);
+  const recipeId =
+    document.getElementById("recipeSelect").value;
 
-  if (!recipeId) {
-    alert("Select recipe first");
-    return;
-  }
+  const qty =
+    parseFloat(document.getElementById("produceQty").value);
 
   if (!qty || qty <= 0) {
     alert("Enter valid quantity");
     return;
   }
 
-  if (!confirm("Are you sure you want to produce this batch?")) {
-    return;
-  }
+  if (!confirm("Produce this batch?")) return;
 
-  const res = await api("/api/inventory/produce", "POST", {
-    recipe_id: recipeId,
-    quantity: qty
-  });
+  const res =
+    await api("/api/inventory/produce", "POST", {
+      recipe_id: recipeId,
+      quantity: qty
+    });
 
   if (!res || res.error) {
     alert(res?.error || "Production failed");
@@ -343,8 +375,7 @@ async function produceRecipe() {
 
   alert(
     "Production Successful\n\n" +
-    "Total Cost: ₹" + res.total_cost.toFixed(2) + "\n" +
-    "New Avg Cost: ₹" + res.new_avg_cost.toFixed(2)
+    "Total Cost: ₹" + res.total_cost.toFixed(2)
   );
 
   document.getElementById("produceQty").value = "";
@@ -352,52 +383,51 @@ async function produceRecipe() {
   loadIngredients();
 }
 
-// DELETE RECIPE
-async function deleteRecipe() {
+/* =========================
+   ADD INGREDIENT
+========================= */
 
-  const recipeId = document.getElementById("recipeSelect").value;
-  if (!recipeId) return;
-
-  if (!confirm("Delete this recipe?")) return;
-
-  const res = await api("/api/production/delete", "POST", {
-    recipe_id: recipeId
-  });
-
-  if (!res || res.error) {
-    alert(res?.error || "Failed");
-    return;
-  }
-
-  alert("Deleted");
-  loadRecipes();
-}
-
-// ADD INGREDIENT
 async function addIngredient() {
 
-  const recipeId = document.getElementById("recipeSelect").value;
-  const ingredientId = document.getElementById("ingredientSelect").value;
-  const qty = parseFloat(document.getElementById("ingredientQty").value);
-  const type = document.getElementById("ingredientType").value;
+  const recipeId =
+    document.getElementById("recipeSelect").value;
+
+  const ingredientId =
+    document.getElementById("ingredientSelect").value;
+
+  const qty =
+    parseFloat(document.getElementById("ingredientQty").value);
+
+  const type =
+    document.getElementById("ingredientType").value;
 
   if (!recipeId || !ingredientId || !qty) {
     alert("Enter all fields");
     return;
   }
 
-  await api("/api/production/ingredient", "POST", {
-    recipe_id: recipeId,
-    ingredient_id: ingredientId,
-    ingredient_type: type,
-    quantity_required: qty
-  });
+  const res =
+    await api("/api/production/ingredient", "POST", {
+      recipe_id: recipeId,
+      ingredient_id: ingredientId,
+      ingredient_type: type,
+      quantity_required: qty
+    });
+
+  if (!res || res.error) {
+    alert(res?.error || "Failed");
+    return;
+  }
 
   document.getElementById("ingredientQty").value = "";
+
   loadIngredients();
 }
 
-// DELETE INGREDIENT
+/* =========================
+   DELETE INGREDIENT
+========================= */
+
 async function deleteIngredient(id) {
 
   if (!confirm("Delete ingredient?")) return;
@@ -408,6 +438,8 @@ async function deleteIngredient(id) {
 
   loadIngredients();
 }
+
+/* ========================= */
 
 document.getElementById("ingredientType")
   .addEventListener("change", loadIngredientOptions);
