@@ -333,9 +333,6 @@ card.innerHTML = `
 
 <div style="display:flex;flex-direction:column;gap:6px;">
 
-<input id="mobile-${order.id}" 
-       placeholder="Customer Mobile (Optional)">
-
 <input id="loyalty-${order.id}" 
        placeholder="Loyalty Code"
        value="${saved.loyalty || ""}"
@@ -403,7 +400,6 @@ async function collectMoney(orderId) {
     order_id: orderId,
     payment_type: paymentType,
     loyalty_code: loyaltyCode,
-    customer_mobile: customerMobile
   });
 
   if (!res?.success) {
