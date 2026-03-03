@@ -303,14 +303,17 @@ async function loadPaymentQueue() {
 
       <div style="display:flex;flex-direction:column;gap:6px;">
 
-        <input id="loyalty-${order.id}" 
-               placeholder="Loyalty Code"
-               value="${saved.loyalty || ""}">
+<input id="loyalty-${order.id}" 
+       placeholder="Loyalty Code"
+       value="${saved.loyalty || ""}"
+       oninput="previewDiscount(${order.id})">
 
-        <input id="promo-${order.id}" 
-               placeholder="Promo Code"
-               value="${saved.promo || ""}">
+<div id="preview-${order.id}" 
+     style="margin-top:6px;font-size:13px;"></div>
 
+<input id="promo-${order.id}" 
+       placeholder="Promo Code"
+       value="${saved.promo || ""}">
         ${
           order.money_collected == 0
             ? `
