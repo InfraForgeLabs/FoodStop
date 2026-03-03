@@ -223,14 +223,15 @@ if (!res || !res.success) {
 }
 async function previewDiscount(orderId) {
 
-  const code = document
-    .getElementById(`loyalty-${orderId}`)
-    .value.trim();
-
+  const codeInput = document.getElementById(`loyalty-${orderId}`);
   const previewBox = document.getElementById(`preview-${orderId}`);
+  const totalSpan = document.getElementById(`total-${orderId}`);
+
+  const code = codeInput.value.trim();
 
   if (!code) {
     previewBox.innerHTML = "";
+    totalSpan.style.color = "";
     return;
   }
 
@@ -240,24 +241,28 @@ async function previewDiscount(orderId) {
   });
 
   if (!res || !res.success) {
+
     previewBox.innerHTML = `
       <span style="color:#ff4444;">
         ${res?.error || "Invalid Code"}
       </span>
     `;
+
+    totalSpan.style.color = "";
     return;
   }
 
+  // 🔥 UPDATE TOTAL DIRECTLY
+  totalSpan.innerText = res.final_amount;
+  totalSpan.style.color = "#00ff88";
+
   previewBox.innerHTML = `
-    <div>Original: ₹${res.original_amount}</div>
-    <div style="color:#ff5555;">
-      Discount: -₹${res.loyalty_discount}
-    </div>
-    <div style="font-weight:bold;">
-      Final: ₹${res.final_amount}
+    <div style="color:#00ff88;">
+      Discount Applied: -₹${res.loyalty_discount}
     </div>
   `;
 }
+
 // =====================
 // LOAD PAYMENT QUEUE
 // =====================
@@ -312,9 +317,14 @@ async function loadPaymentQueue() {
         </small>
       </h3>
 
-      <div style="margin:10px 0;">
-        <strong>Total: ₹${order.total_amount}</strong>
-      </div>
+<div style="margin:10px 0;">
+  <strong>
+    Total: ₹
+    <span id="total-${order.id}">
+      ${order.total_amount}
+    </span>
+  </strong>
+</div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
 
