@@ -3,37 +3,37 @@
 <head>
   <title>FoodStop Order</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="css/styles.css">
 
   <style>
     body {
-      background: #0f0f0f;
-      color: #fff;
       margin: 0;
+      background: #0f0f0f;
+      color: white;
       font-family: "Segoe UI", Arial, sans-serif;
     }
 
     .top-bar {
       background: #e50914;
-      padding: 16px;
+      padding: 18px;
       text-align: center;
-      font-weight: bold;
       font-size: 20px;
+      font-weight: bold;
       letter-spacing: 1px;
     }
 
     .container {
-      padding: 20px;
-      max-width: 700px;
+      max-width: 750px;
       margin: auto;
+      padding: 25px;
     }
 
     .panel {
       background: #1a1a1a;
       border: 1px solid #2c2c2c;
-      border-radius: 16px;
-      padding: 20px;
+      border-radius: 18px;
+      padding: 25px;
       margin-bottom: 25px;
+      box-shadow: 0 0 25px rgba(255,255,255,0.03);
       transition: 0.3s;
     }
 
@@ -43,40 +43,39 @@
 
     .menu-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 15px;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 18px;
     }
 
     .menu-item {
       background: #141414;
       border: 1px solid #2c2c2c;
-      border-radius: 12px;
-      padding: 15px;
+      border-radius: 14px;
+      padding: 18px;
       text-align: center;
-      cursor: pointer;
-      transition: 0.2s;
+      transition: 0.25s;
     }
 
     .menu-item:hover {
-      transform: translateY(-4px);
+      transform: translateY(-6px);
       border-color: #e50914;
     }
 
     .price {
       color: #ff3b3b;
       font-weight: bold;
-      margin-top: 5px;
+      margin: 8px 0;
     }
 
     button {
       background: #e50914;
       color: white;
       border: none;
-      padding: 10px;
-      border-radius: 8px;
+      padding: 10px 14px;
+      border-radius: 10px;
       cursor: pointer;
-      margin-top: 10px;
       font-weight: bold;
+      transition: 0.2s;
     }
 
     button:hover {
@@ -84,73 +83,92 @@
     }
 
     .cart-item {
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
 
     .status-panel {
       text-align: center;
-      font-size: 22px;
-      font-weight: bold;
-      padding: 30px;
-      border-radius: 16px;
+      padding: 40px;
+      border-radius: 20px;
       transition: 0.4s;
     }
 
+    .status-panel h1 {
+      font-size: 42px;
+      margin: 0;
+      letter-spacing: 2px;
+    }
+
+    .status-panel h2 {
+      margin-top: 12px;
+      font-size: 22px;
+      opacity: 0.9;
+    }
+
     .pending {
-      background: #2a2a00;
+      background: #332800;
       border: 2px solid #ffaa00;
     }
 
     .ready {
       background: #003d1f;
       border: 2px solid #00ff88;
-      animation: pulseReady 1s infinite;
+      animation: pulse 1s infinite;
     }
 
-    @keyframes pulseReady {
+    @keyframes pulse {
       0% { transform: scale(1); }
-      50% { transform: scale(1.04); }
+      50% { transform: scale(1.05); }
       100% { transform: scale(1); }
     }
 
-    .fade-in {
-      animation: fadeIn 0.4s ease-in;
+    .location-btn {
+      width: 100%;
+      margin-bottom: 12px;
+      background: #222;
+      border: 1px solid #333;
     }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
   </style>
 </head>
 
 <body>
 
-<div class="top-bar">
-  FoodStop – Order
-</div>
+<div class="top-bar">FoodStop – Order</div>
 
 <div class="container">
 
-  <div class="panel">
+  <!-- LOCATION SELECTOR -->
+  <div class="panel" id="locationPanel" style="display:none;">
+    <h2>Select Location</h2>
+    <div id="locationList"></div>
+  </div>
+
+  <!-- MENU -->
+  <div class="panel" id="menuPanel">
     <h2>Menu</h2>
     <div id="menuGrid" class="menu-grid"></div>
   </div>
 
-  <div class="panel">
+  <!-- CART -->
+  <div class="panel" id="cartPanel">
     <h2>Your Cart</h2>
     <div id="cartList"></div>
     <h3 id="cartTotal">Total: ₹0</h3>
     <button onclick="placeOrder()">Place Order</button>
   </div>
 
-  <div class="panel status-panel fade-in" id="statusPanel" style="display:none;">
+  <!-- STATUS -->
+  <div class="panel status-panel" id="statusPanel" style="display:none;">
     <div id="orderNumber"></div>
     <div id="orderStatus"></div>
   </div>
 
 </div>
+
+<!-- 🔊 READY SOUND -->
+<audio id="readySound" preload="auto">
+  <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg">
+</audio>
 
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
@@ -162,18 +180,44 @@ let polling = null;
 let lastStatus = null;
 
 document.addEventListener("DOMContentLoaded", () => {
+
   const params = new URLSearchParams(window.location.search);
   locationCode = params.get("loc");
 
   if (!locationCode) {
-    alert("Invalid QR Code");
-    return;
+    showLocations();
+  } else {
+    loadMenu();
   }
-
-  loadMenu();
 });
 
-// ================= MENU =================
+/* ================= LOCATIONS ================= */
+
+async function showLocations() {
+
+  document.getElementById("locationPanel").style.display = "block";
+  document.getElementById("menuPanel").style.display = "none";
+  document.getElementById("cartPanel").style.display = "none";
+
+  const res = await fetch(API_BASE + "/public/locations");
+  const data = await res.json();
+
+  const list = document.getElementById("locationList");
+  list.innerHTML = "";
+
+  data.locations.forEach(loc => {
+    const btn = document.createElement("button");
+    btn.className = "location-btn";
+    btn.innerText = loc.name;
+    btn.onclick = () => {
+      window.location.href = "order?loc=" + loc.code;
+    };
+    list.appendChild(btn);
+  });
+}
+
+/* ================= MENU ================= */
+
 async function loadMenu() {
 
   const res = await fetch(API_BASE + "/public/menu/" + locationCode);
@@ -196,7 +240,8 @@ async function loadMenu() {
   });
 }
 
-// ================= CART =================
+/* ================= CART ================= */
+
 function addToCart(id, name, price) {
   const existing = cart.find(i => i.id === id);
   if (existing) existing.quantity++;
@@ -232,7 +277,8 @@ function decrease(i) {
   renderCart();
 }
 
-// ================= PLACE ORDER =================
+/* ================= ORDER ================= */
+
 async function placeOrder() {
 
   if (cart.length === 0) return alert("Cart is empty");
@@ -262,17 +308,23 @@ async function placeOrder() {
   startPolling();
 }
 
-// ================= STATUS =================
+/* ================= STATUS ================= */
+
 function showStatus(orderNo, status) {
 
   const panel = document.getElementById("statusPanel");
   panel.style.display = "block";
   panel.className = "panel status-panel " + status;
 
-  document.getElementById("orderNumber").innerText = orderNo;
-  document.getElementById("orderStatus").innerText = status.toUpperCase();
+  document.getElementById("orderNumber").innerHTML =
+    "<h1>" + orderNo + "</h1>";
+
+  document.getElementById("orderStatus").innerHTML =
+    "<h2>" + status.toUpperCase() + "</h2>";
 
   lastStatus = status;
+
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
 function startPolling() {
@@ -294,7 +346,15 @@ function startPolling() {
     }
 
     if (data.status === "ready") {
-      setTimeout(resetPanel, 10000);
+
+      const sound = document.getElementById("readySound");
+      sound.currentTime = 0;
+      sound.volume = 0.7;
+      sound.play().catch(() => {});
+
+      if (navigator.vibrate) navigator.vibrate(300);
+
+      setTimeout(resetPanel, 8000);
       clearInterval(polling);
     }
 
