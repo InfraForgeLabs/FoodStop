@@ -1,0 +1,178 @@
+import { Hono } from "hono";
+import { authenticate } from "./auth.js";
+
+const app = new Hono();
+
+
+// =====================
+// GET SHIFT STATUS
+// =====================
+app.get("/shift/status", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  const locationId = payload.location_id;
+
+  try {
+
+    const shift = await c.env.DB.prepare(`
+      SELECT id
+      FROM shifts
+      WHERE location_id = ?
+      AND is_open = 1
+      LIMIT 1
+    `)
+    .bind(locationId)
+    .first();
+
+    return c.json({
+      is_open: !!shift
+    });
+
+  } catch (err) {
+    console.error("SHIFT STATUS ERROR:", err);
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+
+// =====================
+// OPEN SHIFT
+// =====================
+app.post("/shift/open", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  const locationId = payload.location_id;
+
+  try {
+
+    const existing = await c.env.DB.prepare(`
+      SELECT id
+      FROM shifts
+      WHERE location_id = ?
+      AND is_open = 1
+      LIMIT 1
+    `)
+    .bind(locationId)
+    .first();
+
+    if (existing) {
+      return c.json({
+        success: false,
+        error: "Shift already open"
+      }, 400);
+    }
+
+    await c.env.DB.prepare(`
+      INSERT INTO shifts (
+        location_id,
+        opened_at,
+        is_open
+      )
+      VALUES (?, datetime('now', '+5 hours', '+30 minutes'), 1)
+    `)
+    .bind(locationId)
+    .run();
+
+    return c.json({ success: true });
+
+  } catch (err) {
+    console.error("SHIFT OPEN ERROR:", err);
+    return c.json({
+      success: false,
+      error: err.message
+    }, 500);
+  }
+});
+
+
+// =====================
+// CLOSE SHIFT (WITH SUMMARY)
+// =====================
+app.post("/shift/close", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  const locationId = payload.location_id;
+
+  try {
+
+    const shift = await c.env.DB.prepare(`
+      SELECT id
+      FROM shifts
+      WHERE location_id = ?
+      AND is_open = 1
+      LIMIT 1
+    `)
+    .bind(locationId)
+    .first();
+
+    if (!shift) {
+      return c.json({
+        success: false,
+        error: "No open shift found"
+      }, 400);
+    }
+
+    const shiftId = shift.id;
+
+    const summary = await c.env.DB.prepare(`
+      SELECT
+        COUNT(*) as total_kot,
+        SUM(final_amount) as total_sales,
+        SUM(CASE WHEN payment_type = 'Cash' THEN final_amount ELSE 0 END) as cash_total,
+        SUM(CASE WHEN payment_type = 'UPI' THEN final_amount ELSE 0 END) as upi_total,
+        SUM(COALESCE(loyalty_discount,0) + COALESCE(promo_discount,0)) as total_discounts
+      FROM orders
+      WHERE shift_id = ?
+      AND status = 'paid'
+    `)
+    .bind(shiftId)
+    .first();
+
+    const totalKOT = summary?.total_kot || 0;
+    const totalSales = summary?.total_sales || 0;
+    const cashTotal = summary?.cash_total || 0;
+    const upiTotal = summary?.upi_total || 0;
+    const totalDiscounts = summary?.total_discounts || 0;
+
+    await c.env.DB.prepare(`
+      UPDATE shifts
+      SET is_open = 0,
+          closed_at = datetime('now', '+5 hours', '+30 minutes')
+      WHERE id = ?
+    `)
+    .bind(shiftId)
+    .run();
+
+    return c.json({
+      success: true,
+      summary: {
+        total_kot: totalKOT,
+        total_sales: totalSales,
+        cash_total: cashTotal,
+        upi_total: upiTotal,
+        total_discounts: totalDiscounts
+      }
+    });
+
+  } catch (err) {
+    console.error("SHIFT CLOSE ERROR:", err);
+    return c.json({
+      success: false,
+      error: err.message
+    }, 500);
+  }
+});
+
+export default app;
