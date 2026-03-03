@@ -257,7 +257,6 @@ async function loadMovements() {
 
   let filtered = res.movements;
 
-  // ✅ Only filter if both dates are selected
   if (from && to) {
     filtered = res.movements.filter(m => {
       const date = m.created_at.split(" ")[0];
@@ -281,7 +280,7 @@ async function loadMovements() {
 
     table.innerHTML += `
       <tr>
-        <td>${m.name}</td>
+        <td>${m.item_name}</td>
         <td class="${m.movement_type === 'IN' ? 'in-move' : 'out-move'}">
           ${m.movement_type}
         </td>
