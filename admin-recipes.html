@@ -384,6 +384,37 @@ async function produceRecipe() {
 }
 
 /* =========================
+   DELETE RECIPE
+========================= */
+
+async function deleteRecipe() {
+
+  const recipeId =
+    document.getElementById("recipeSelect").value;
+
+  if (!recipeId) {
+    alert("Select a recipe");
+    return;
+  }
+
+  if (!confirm("Delete this recipe permanently?")) return;
+
+  const res =
+    await api("/api/production/delete", "POST", {
+      recipe_id: recipeId
+    });
+
+  if (!res || res.error) {
+    alert(res?.error || "Delete failed");
+    return;
+  }
+
+  alert("Recipe deleted");
+
+  loadRecipes();
+}
+  
+/* =========================
    ADD INGREDIENT
 ========================= */
 
