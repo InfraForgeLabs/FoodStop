@@ -63,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // =====================
 async function loadMenu() {
 
-  const res = await fetch(\`\${API_BASE}/public/menu/\${locationCode}\`);
+  const res = await fetch(API_BASE + "/public/menu/" + locationCode);
   const data = await res.json();
 
   if (!data.items) {
@@ -79,13 +79,10 @@ async function loadMenu() {
     const div = document.createElement("div");
     div.className = "menu-item";
 
-    div.innerHTML = `
-      <strong>${item.item_name}</strong>
-      <div>₹${item.price}</div>
-      <button onclick="addToCart(${item.id}, '${item.item_name}', ${item.price})">
-        Add
-      </button>
-    `;
+    div.innerHTML =
+      "<strong>" + item.item_name + "</strong>" +
+      "<div>₹" + item.price + "</div>" +
+      "<button onclick=\"addToCart(" + item.id + ", '" + item.item_name + "', " + item.price + ")\">Add</button>";
 
     menuDiv.appendChild(div);
   });
@@ -98,11 +95,8 @@ function addToCart(id, name, price) {
 
   const existing = cart.find(i => i.id === id);
 
-  if (existing) {
-    existing.quantity++;
-  } else {
-    cart.push({ id, name, price, quantity: 1 });
-  }
+  if (existing) existing.quantity++;
+  else cart.push({ id, name, price, quantity: 1 });
 
   renderCart();
 }
@@ -125,13 +119,12 @@ function renderCart() {
 
     total += item.price * item.quantity;
 
-    cartDiv.innerHTML += `
-      <div>
-        ${item.name} x ${item.quantity}
-        <button onclick="increase(${index})">+</button>
-        <button onclick="decrease(${index})">-</button>
-      </div>
-    `;
+    cartDiv.innerHTML +=
+      "<div>" +
+      item.name + " x " + item.quantity +
+      " <button onclick='increase(" + index + ")'>+</button>" +
+      " <button onclick='decrease(" + index + ")'>-</button>" +
+      "</div>";
   });
 
   totalDiv.innerText = "Total: ₹" + total;
@@ -169,7 +162,7 @@ async function placeOrder() {
     }))
   };
 
-  const res = await fetch(\`\${API_BASE}/public/order\`, {
+  const res = await fetch(API_BASE + "/public/order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
@@ -209,7 +202,7 @@ function startPolling() {
     if (!currentKot) return;
 
     const res = await fetch(
-      \`\${API_BASE}/public/order-status/\${locationCode}/\${currentKot}\`
+      API_BASE + "/public/order-status/" + locationCode + "/" + currentKot
     );
 
     const data = await res.json();
