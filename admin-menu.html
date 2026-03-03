@@ -32,6 +32,20 @@
       padding: 6px 10px;
       cursor: pointer;
     }
+
+    .profit {
+      color: #00e676;
+      font-weight: bold;
+    }
+
+    .loss {
+      color: #ff5252;
+      font-weight: bold;
+    }
+
+    .neutral {
+      color: #bbb;
+    }
   </style>
 </head>
 <body>
@@ -111,17 +125,37 @@ async function loadMenu() {
 
   res.items.forEach(item => {
 
-    const recipeName = finalRecipes.find(r => r.id === item.recipe_id)?.name || "Not Linked";
+    const recipeName =
+      finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
+      || "Not Linked";
+
+    const cost = Number(item.cost_per_unit || 0);
+    const margin = Number(item.margin || 0);
+    const marginPercent = Number(item.margin_percent || 0);
+
+    let marginClass = "neutral";
+    if (margin > 0) marginClass = "profit";
+    if (margin < 0) marginClass = "loss";
 
     list.innerHTML += `
       <div class="menu-card">
         <strong>${item.item_name}</strong> - ₹${item.price}
+
+        <br>
+        Cost: ₹${cost.toFixed(2)}
+
+        <br>
+        Margin:
+        <span class="${marginClass}">
+          ₹${margin.toFixed(2)} (${marginPercent}%)
+        </span>
+
         <br><br>
 
         <select id="recipe-${item.id}">
           <option value="">-- No Recipe --</option>
           ${finalRecipes.map(r =>
-            `<option value="${r.id}" ${r.id === item.recipe_id ? "selected" : ""}>
+            `<option value="${r.id}" ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
               ${r.name}
             </option>`
           ).join("")}
@@ -165,7 +199,7 @@ async function addMenuItem() {
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
 
-  loadMenu();
+  await loadMenu();
 }
 
 // =====================
@@ -186,7 +220,7 @@ async function updateRecipe(menuId) {
   }
 
   alert("Recipe updated successfully");
-  loadMenu();
+  await loadMenu();
 }
 
 // INIT
