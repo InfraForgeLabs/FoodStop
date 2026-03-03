@@ -235,7 +235,7 @@ async function loadPaymentQueue() {
 
     card.innerHTML = `
       <h3>
-        KOT #${order.kot_number}
+        ${order.order_no || "KOT #" + order.kot_number}
         <small style="color:${
           order.status === "ready" ? "#00ff88" : "#ffaa00"
         };">
