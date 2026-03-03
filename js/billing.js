@@ -389,11 +389,15 @@ async function collectMoney(orderId) {
   const paymentType =
     document.getElementById(`paytype-${orderId}`).value;
 
+  const loyaltyCode =
+    document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
+
   if (!confirm("Confirm money collected?")) return;
 
   const res = await api("/api/orders/collect-money", "POST", {
     order_id: orderId,
-    payment_type: paymentType
+    payment_type: paymentType,
+    loyalty_code: loyaltyCode
   });
 
   if (!res?.success) {
@@ -401,7 +405,7 @@ async function collectMoney(orderId) {
     return;
   }
 
-  alert("Money collected successfully");
+  alert(`Money collected | Final ₹${res.final_amount}`);
   await loadPaymentQueue();
 }
 
@@ -440,7 +444,7 @@ async function finalizeOrder(orderId, kotNumber) {
     await printBill(res.bill_number, kotNumber, finalAmount, "");
   }
 
-  alert(`Bill ${res.bill_number} | ₹${finalAmount} Finalized`);
+  alert(`Order Finalized | ₹${finalAmount}`);
 
   await loadTodaySales();
   await loadPaymentQueue();
