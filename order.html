@@ -18,7 +18,6 @@
       text-align: center;
       font-size: 20px;
       font-weight: bold;
-      letter-spacing: 1px;
     }
 
     .container {
@@ -33,22 +32,10 @@
       border-radius: 18px;
       padding: 25px;
       margin-bottom: 25px;
-      box-shadow: 0 0 25px rgba(255,255,255,0.03);
     }
 
     .highlight {
       background: linear-gradient(135deg,#1f1f1f,#2a2a2a);
-      border: 1px solid #333;
-    }
-
-    .benefits ul {
-      padding-left: 18px;
-      margin-top: 10px;
-    }
-
-    .benefits li {
-      margin-bottom: 6px;
-      color: #ccc;
     }
 
     .menu-grid {
@@ -63,12 +50,6 @@
       border-radius: 14px;
       padding: 18px;
       text-align: center;
-      transition: 0.25s;
-    }
-
-    .menu-item:hover {
-      transform: translateY(-6px);
-      border-color: #e50914;
     }
 
     .price {
@@ -91,19 +72,13 @@
       background: #333;
     }
 
-    button:disabled {
-      background: #444;
-      cursor: not-allowed;
-    }
-
-    .warning {
-      color: #ff3b3b;
-      font-weight: bold;
-      margin-bottom: 10px;
-    }
-
-    .status-container {
-      margin-top: 15px;
+    .reward-box {
+      margin-top: 10px;
+      padding: 10px;
+      background: #003d1f;
+      border: 1px solid #00ff88;
+      border-radius: 10px;
+      color: #00ff88;
     }
 
     .status-card {
@@ -111,25 +86,11 @@
       padding: 25px;
       border-radius: 16px;
       text-align: center;
-      transition: 0.4s;
     }
 
     .pending { background: #332800; border: 2px solid #ffaa00; }
-    .ready { background: #003d1f; border: 2px solid #00ff88; animation: pulse 1s infinite; }
+    .ready { background: #003d1f; border: 2px solid #00ff88; }
     .paid { background: #001f3f; border: 2px solid #00c3ff; }
-
-    .fade-out { animation: fadeOut 0.6s forwards; }
-
-    @keyframes pulse {
-      0% { transform: scale(1); }
-      50% { transform: scale(1.05); }
-      100% { transform: scale(1); }
-    }
-
-    @keyframes fadeOut {
-      from { opacity: 1; }
-      to { opacity: 0; }
-    }
   </style>
 </head>
 
@@ -141,23 +102,14 @@
 
 <div class="container">
 
-  <!-- LOYALTY PANEL -->
+  <!-- LOYALTY -->
   <div class="panel highlight">
-    <h3>🎁 FoodStop Loyalty Program</h3>
-    <div class="benefits">
-      <ul>
-        <li>✔ Get 1 FREE Classic Shawarma after 10 visits</li>
-        <li>✔ Track your visits anytime</li>
-        <li>✔ Faster re-orders</li>
-        <li>✔ Exclusive future offers</li>
-      </ul>
-    </div>
-    <div id="loyaltyBox" style="margin-top:15px;"></div>
+    <h3>🎁 Loyalty Program</h3>
+    <div id="loyaltyBox"></div>
   </div>
 
   <!-- MENU -->
   <div class="panel">
-    <div id="warningText" class="warning"></div>
     <div id="menuGrid" class="menu-grid"></div>
   </div>
 
@@ -166,38 +118,26 @@
     <h2>Your Cart</h2>
     <div id="cartList"></div>
     <h3 id="cartTotal">Total: ₹0</h3>
-    <button id="placeOrderBtn" onclick="placeOrder()">Place Order</button>
+    <button onclick="placeOrder()">Place Order</button>
   </div>
 
   <!-- STATUS -->
-  <div class="status-container" id="statusContainer"></div>
+  <div id="statusContainer"></div>
 
 </div>
 
-<audio id="readySound">
-  <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg">
-</audio>
-
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
-const MAX_DISTANCE = 10;
-
 let locationCode = new URLSearchParams(window.location.search).get("loc");
+
 let cart = [];
 let activeOrders = [];
 let polling = null;
-let customerMobile = localStorage.getItem("mobile");
-
-/* ================= INIT ================= */
+let customer = JSON.parse(localStorage.getItem("loyaltyUser"));
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  if (!locationCode) {
-    alert("Location not specified");
-    return;
-  }
-
-  initLoyalty();
+  if (!locationCode) return alert("Location missing");
 
   const res = await fetch(API_BASE + "/public/menu/" + locationCode);
   const data = await res.json();
@@ -206,36 +146,69 @@ document.addEventListener("DOMContentLoaded", async () => {
     "FoodStop Order - " + data.location_name;
 
   loadMenu(data.items);
+  initLoyalty();
 });
 
 /* ================= LOYALTY ================= */
 
-function initLoyalty(){
+async function initLoyalty(){
+
   const box = document.getElementById("loyaltyBox");
 
-  if(customerMobile){
+  if(customer){
+
+    const res = await fetch(API_BASE + "/public/loyalty-status/" + customer.mobile);
+    const data = await res.json();
+
+    let rewardHTML = "";
+
+    if(data.reward_code){
+      rewardHTML = `
+        <div class="reward-box">
+          🎉 Free Shawarma Unlocked!
+          <br>
+          Code: <strong>${data.reward_code}</strong>
+        </div>
+      `;
+    }
+
     box.innerHTML = `
-      👋 Logged in: ${customerMobile}<br><br>
+      👋 ${customer.name} (${customer.mobile})
+      <br>Visits: ${data.visits}/10
+      ${rewardHTML}
+      <br><br>
       <button onclick="logout()">Logout</button>
     `;
+
   } else {
+
     box.innerHTML = `
-      <button onclick="login()">Login with Mobile</button>
+      <button onclick="register()">Join Loyalty Program</button>
     `;
   }
 }
 
-function login(){
-  const mobile = prompt("Enter Mobile Number:");
-  if(!mobile || mobile.length < 10) return alert("Invalid mobile");
-  localStorage.setItem("mobile", mobile);
-  customerMobile = mobile;
+async function register(){
+
+  const name = prompt("Enter your name:");
+  const mobile = prompt("Enter your mobile:");
+
+  if(!name || !mobile) return alert("Invalid input");
+
+  await fetch(API_BASE + "/public/loyalty-register",{
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ name, mobile })
+  });
+
+  customer = { name, mobile };
+  localStorage.setItem("loyaltyUser", JSON.stringify(customer));
   initLoyalty();
 }
 
 function logout(){
-  localStorage.removeItem("mobile");
-  customerMobile = null;
+  localStorage.removeItem("loyaltyUser");
+  customer = null;
   initLoyalty();
 }
 
@@ -293,7 +266,7 @@ async function placeOrder(){
 
   const payload={
     location_code:locationCode,
-    mobile: customerMobile,
+    mobile: customer?.mobile || null,
     items:cart.map(i=>({id:i.id,quantity:i.quantity}))
   };
 
@@ -317,29 +290,20 @@ async function placeOrder(){
 /* ================= STATUS ================= */
 
 function createOrderCard(orderNo,kot){
-
   const container=document.getElementById("statusContainer");
 
   const card=document.createElement("div");
   card.className="status-card pending";
   card.id="order-"+kot;
-  card.innerHTML=
-    "<h2>"+orderNo+"</h2>"+
-    "<h3>PENDING</h3>";
+  card.innerHTML="<h2>"+orderNo+"</h2><h3>PENDING</h3>";
 
   container.appendChild(card);
 
-  activeOrders.push({
-    kot:kot,
-    elementId:"order-"+kot,
-    status:"pending"
-  });
+  activeOrders.push({ kot, status:"pending" });
 }
 
 function startPolling(){
-
   polling=setInterval(async()=>{
-
     for(const order of activeOrders){
 
       const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot);
@@ -347,43 +311,18 @@ function startPolling(){
 
       if(data.status!==order.status){
 
-        updateOrder(order,data.status);
-        order.status=data.status;
-
-        if(data.status==="ready"){
-          document.getElementById("readySound").play().catch(()=>{});
-        }
+        const el=document.getElementById("order-"+order.kot);
+        el.className="status-card "+data.status;
+        el.innerHTML="<h2>"+locationCode+"-"+order.kot+"</h2><h3>"+data.status.toUpperCase()+"</h3>";
 
         if(data.status==="paid"){
-          removeOrder(order);
+          setTimeout(()=> el.remove(),2000);
         }
+
+        order.status=data.status;
       }
     }
-
   },4000);
-}
-
-function updateOrder(order,status){
-  const el=document.getElementById(order.elementId);
-  if(!el) return;
-
-  el.className="status-card "+status;
-  el.innerHTML=
-    "<h2>"+locationCode+"-"+order.kot+"</h2>"+
-    "<h3>"+status.toUpperCase()+"</h3>";
-}
-
-function removeOrder(order){
-  const el=document.getElementById(order.elementId);
-  if(!el) return;
-
-  el.innerHTML="<h3>PAYMENT COMPLETED</h3>";
-  setTimeout(()=>{
-    el.classList.add("fade-out");
-    setTimeout(()=> el.remove(),600);
-  },2000);
-
-  activeOrders=activeOrders.filter(o=>o.kot!==order.kot);
 }
 </script>
 
