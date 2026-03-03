@@ -38,7 +38,8 @@ async function loadMenu() {
   res.items.forEach(item => {
 
     const recipeName =
-      finalRecipes.find(r => r.id === item.recipe_id)?.name || "Not Linked";
+      finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
+      || "Not Linked";
 
     list.innerHTML += `
       <div class="menu-card">
@@ -57,18 +58,18 @@ async function loadMenu() {
 async function addMenuItem() {
 
   const name = document.getElementById("itemName").value.trim();
-  const price = document.getElementById("itemPrice").value.trim();
+  const price = parseFloat(document.getElementById("itemPrice").value);
   const recipeId = document.getElementById("menuRecipeSelect").value;
 
-  if (!name || !price) {
-    alert("Item name and price required");
+  if (!name || isNaN(price)) {
+    alert("Valid item name and price required");
     return;
   }
 
   const res = await api("/api/menu/add", "POST", {
     name,
     price,
-    recipe_id: recipeId || null
+    recipe_id: recipeId ? Number(recipeId) : null
   });
 
   if (!res || !res.success) {
@@ -80,7 +81,7 @@ async function addMenuItem() {
   document.getElementById("itemPrice").value = "";
   document.getElementById("menuRecipeSelect").value = "";
 
-  loadMenu();
+  await loadMenu();
 }
 
 
