@@ -129,17 +129,51 @@ async function initLoyalty(){
 }
 
 async function checkInLoyalty(){
-  await fetch(API_BASE+"/public/loyalty-checkin",{
-    method:"POST",
-    headers:{ "Content-Type":"application/json" },
-    body:JSON.stringify({
-      mobile:customer.mobile,
-      location_code:locationCode
-    })
-  });
-  initLoyalty();
-}
 
+  const btn = document.getElementById("checkinBtn");
+  if(btn){
+    btn.disabled = true;
+    btn.innerText = "Checking...";
+  }
+
+  try {
+
+    const res = await fetch(API_BASE+"/public/loyalty-checkin",{
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body:JSON.stringify({
+        mobile:customer.mobile,
+        location_code:locationCode
+      })
+    });
+
+    const data = await res.json();
+
+    if(!data.success){
+
+      alert(data.error || "Check-in failed");
+
+      if(btn){
+        btn.disabled = false;
+        btn.innerText = "Check-In Now";
+      }
+
+      return;
+    }
+
+    // Success
+    initLoyalty();
+
+  } catch (err){
+
+    alert("Network error. Please try again.");
+
+    if(btn){
+      btn.disabled = false;
+      btn.innerText = "Check-In Now";
+    }
+  }
+}
 /* ================= MENU ================= */
 
 function loadMenu(items){
