@@ -1,4 +1,5 @@
 let finalRecipes = [];
+let editingItemId = null;
 
 // =====================
 // LOAD FINAL RECIPES INTO DROPDOWN
@@ -17,7 +18,6 @@ async function loadRecipeOptions() {
   const select = document.getElementById("menuRecipeSelect");
   if (!select) return;
 
-  // Build options safely (better performance than +=)
   const options = finalRecipes.map(r =>
     `<option value="${r.id}">${r.name}</option>`
   ).join("");
@@ -38,7 +38,6 @@ async function loadMenu() {
   const list = document.getElementById("menuList");
 
   if (!list) return;
-
   list.innerHTML = "";
 
   if (!res || !res.items) {
@@ -50,13 +49,40 @@ async function loadMenu() {
 
     const recipeName =
       finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
-      || "<span class='text-warning'>Not Linked</span>";
+      || "Not Linked";
 
     list.innerHTML += `
       <div class="menu-card">
-        <strong>${item.item_name}</strong> - ₹${item.price}
-        <br>
-        Recipe: ${recipeName}
+        <div id="view-${item.id}">
+          <strong>${item.item_name}</strong> - ₹${item.price}
+          <br>
+          Recipe: ${recipeName}
+          <br><br>
+          <button onclick="startEdit(${item.id}, '${item.item_name}', ${item.price}, ${item.recipe_id || 'null'})">
+            Edit
+          </button>
+          <button onclick="deleteMenuItem(${item.id})" style="color:red;">
+            Delete
+          </button>
+        </div>
+
+        <div id="edit-${item.id}" style="display:none;">
+          <input type="text" id="editName-${item.id}" value="${item.item_name}" />
+          <input type="number" id="editPrice-${item.id}" value="${item.price}" />
+
+          <select id="editRecipe-${item.id}">
+            <option value="">-- Select Recipe --</option>
+            ${finalRecipes.map(r => `
+              <option value="${r.id}" ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
+                ${r.name}
+              </option>
+            `).join("")}
+          </select>
+
+          <br><br>
+          <button onclick="saveEdit(${item.id})">Save</button>
+          <button onclick="cancelEdit(${item.id})">Cancel</button>
+        </div>
       </div>
     `;
   });
@@ -88,13 +114,77 @@ async function addMenuItem() {
     return;
   }
 
-  // Reset form
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
   document.getElementById("menuRecipeSelect").value = "";
 
-  // Reload both to stay consistent
   await loadRecipeOptions();
+  await loadMenu();
+}
+
+
+// =====================
+// START EDIT
+// =====================
+function startEdit(id) {
+  document.getElementById(`view-${id}`).style.display = "none";
+  document.getElementById(`edit-${id}`).style.display = "block";
+}
+
+
+// =====================
+// CANCEL EDIT
+// =====================
+function cancelEdit(id) {
+  document.getElementById(`view-${id}`).style.display = "block";
+  document.getElementById(`edit-${id}`).style.display = "none";
+}
+
+
+// =====================
+// SAVE EDIT
+// =====================
+async function saveEdit(id) {
+
+  const name = document.getElementById(`editName-${id}`).value.trim();
+  const price = parseFloat(document.getElementById(`editPrice-${id}`).value);
+  const recipeId = document.getElementById(`editRecipe-${id}`).value;
+
+  if (!name || isNaN(price)) {
+    alert("Valid name and price required");
+    return;
+  }
+
+  const res = await api("/api/menu/update", "POST", {
+    id,
+    name,
+    price,
+    recipe_id: recipeId ? Number(recipeId) : null
+  });
+
+  if (!res || !res.success) {
+    alert("Failed to update");
+    return;
+  }
+
+  await loadMenu();
+}
+
+
+// =====================
+// DELETE MENU ITEM
+// =====================
+async function deleteMenuItem(id) {
+
+  if (!confirm("Are you sure you want to delete this item?")) return;
+
+  const res = await api("/api/menu/delete", "POST", { id });
+
+  if (!res || !res.success) {
+    alert("Failed to delete");
+    return;
+  }
+
   await loadMenu();
 }
 
