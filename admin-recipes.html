@@ -101,19 +101,27 @@
     </button>
   </div>
 
-  <!-- PRODUCE -->
-  <div class="card">
-    <h3>Produce Batch</h3>
+<!-- PRODUCE -->
+<div class="card">
+  <h3>Produce Batch</h3>
 
-    <input type="number" id="produceQty"
-           placeholder="Quantity to Produce">
+  <p id="produceWarning" style="color:#ff7675; display:none;">
+    Add ingredients first before producing.
+  </p>
 
-    <button class="primary"
-            onclick="produceRecipe()">
-      Produce
-    </button>
-  </div>
+  <input type="number"
+         id="produceQty"
+         min="0.01"
+         step="0.01"
+         placeholder="Quantity to Produce">
 
+  <button class="primary"
+          id="produceBtn"
+          onclick="produceRecipe()"
+          disabled>
+    Produce
+  </button>
+</div>
   <!-- ADD INGREDIENT -->
   <div class="card">
     <h3>Add Ingredient</h3>
@@ -230,6 +238,17 @@ async function loadIngredients() {
   const table = document.getElementById("ingredientTable");
   table.innerHTML = "";
 
+  const produceBtn = document.getElementById("produceBtn");
+  const warning = document.getElementById("produceWarning");
+
+  if (res.ingredients.length === 0) {
+    produceBtn.disabled = true;
+    warning.style.display = "block";
+  } else {
+    produceBtn.disabled = false;
+    warning.style.display = "none";
+  }
+
   res.ingredients.forEach(i => {
     table.innerHTML += `
       <tr>
@@ -246,7 +265,6 @@ async function loadIngredients() {
     `;
   });
 }
-
 // CREATE RECIPE
 async function createRecipe() {
 
@@ -282,8 +300,17 @@ async function produceRecipe() {
   const recipeId = document.getElementById("recipeSelect").value;
   const qty = parseFloat(document.getElementById("produceQty").value);
 
-  if (!recipeId || !qty) {
-    alert("Enter quantity");
+  if (!recipeId) {
+    alert("Select recipe first");
+    return;
+  }
+
+  if (!qty || qty <= 0) {
+    alert("Enter valid quantity");
+    return;
+  }
+
+  if (!confirm("Are you sure you want to produce this batch?")) {
     return;
   }
 
@@ -298,12 +325,14 @@ async function produceRecipe() {
   }
 
   alert(
-    "Produced successfully\n\n" +
-    "Total Cost: " + res.total_cost + "\n" +
-    "New Avg Cost: " + res.new_avg_cost
+    "Production Successful\n\n" +
+    "Total Cost: ₹" + res.total_cost.toFixed(2) + "\n" +
+    "New Avg Cost: ₹" + res.new_avg_cost.toFixed(2)
   );
 
   document.getElementById("produceQty").value = "";
+
+  loadIngredients();
 }
 
 // DELETE RECIPE
