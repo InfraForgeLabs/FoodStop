@@ -342,25 +342,28 @@ function startPolling() {
     const data = await res.json();
 
     if (data.status !== lastStatus) {
+
       showStatus(locationCode + "-" + currentKot, data.status);
-    }
 
-    if (data.status === "ready") {
+      // 🔊 Play sound ONLY when READY
+      if (data.status === "ready") {
+        const sound = document.getElementById("readySound");
+        sound.currentTime = 0;
+        sound.volume = 0.7;
+        sound.play().catch(() => {});
+        if (navigator.vibrate) navigator.vibrate(300);
+      }
 
-      const sound = document.getElementById("readySound");
-      sound.currentTime = 0;
-      sound.volume = 0.7;
-      sound.play().catch(() => {});
-
-      if (navigator.vibrate) navigator.vibrate(300);
-
-      setTimeout(resetPanel, 8000);
-      clearInterval(polling);
+      // ✅ Clear only when PAID
+      if (data.status === "paid") {
+        resetPanel();
+        clearInterval(polling);
+      }
     }
 
   }, 4000);
 }
-
+  
 function resetPanel() {
   document.getElementById("statusPanel").style.display = "none";
   currentKot = null;
