@@ -241,6 +241,22 @@ async function loadIngredients() {
   const produceBtn = document.getElementById("produceBtn");
   const warning = document.getElementById("produceWarning");
 
+// Get selected recipe type
+const selectedOption =
+  document.getElementById("recipeSelect")
+  .selectedOptions[0];
+
+const isFinal = selectedOption?.text.includes("(final)");
+
+if (isFinal) {
+  // Hide produce section completely for final
+  produceBtn.disabled = true;
+  document.getElementById("produceQty").style.display = "none";
+  warning.style.display = "none";
+} else {
+
+  document.getElementById("produceQty").style.display = "block";
+
   if (res.ingredients.length === 0) {
     produceBtn.disabled = true;
     warning.style.display = "block";
@@ -248,6 +264,7 @@ async function loadIngredients() {
     produceBtn.disabled = false;
     warning.style.display = "none";
   }
+}
 
   res.ingredients.forEach(i => {
     table.innerHTML += `
