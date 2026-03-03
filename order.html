@@ -98,8 +98,6 @@
       color: #00ff88;
     }
 
-    /* Modal */
-
     .modal {
       position: fixed;
       top:0;
@@ -138,7 +136,6 @@
       margin-top:10px;
       line-height:1.6;
     }
-
   </style>
 </head>
 
@@ -150,7 +147,6 @@
 
 <div class="container">
 
-  <!-- Loyalty -->
   <div class="panel highlight">
     <h3>🎁 FoodStop Loyalty Program</h3>
 
@@ -165,12 +161,10 @@
     <div id="loyaltyBox" style="margin-top:15px;"></div>
   </div>
 
-  <!-- Menu -->
   <div class="panel">
     <div id="menuGrid" class="menu-grid"></div>
   </div>
 
-  <!-- Cart -->
   <div class="panel">
     <h2>Your Cart</h2>
     <div id="cartList"></div>
@@ -178,12 +172,10 @@
     <button onclick="placeOrder()">Place Order</button>
   </div>
 
-  <!-- Orders -->
   <div id="ordersContainer"></div>
 
 </div>
 
-<!-- Modal -->
 <div class="modal" id="loyaltyModal">
   <div class="modal-content">
     <h3>Join Loyalty Program</h3>
@@ -221,24 +213,47 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 /* ================= LOYALTY ================= */
 
-function initLoyalty(){
+async function initLoyalty(){
 
   const box = document.getElementById("loyaltyBox");
 
-  if(customer){
-
-    box.innerHTML = `
-      👋 Welcome, <strong>${customer.name}</strong>
-      <br>📱 ${customer.mobile}
-      <br><br>
-      <button onclick="logout()">Logout</button>
-    `;
-
-  } else {
+  if(!customer){
     box.innerHTML = `
       <button onclick="openModal()">Join Loyalty Program</button>
     `;
+    return;
   }
+
+  const res = await fetch(
+    API_BASE + "/public/loyalty-status/" + customer.mobile
+  );
+
+  const data = await res.json();
+
+  if(!data.exists){
+    logout();
+    return;
+  }
+
+  let rewardHtml = "";
+
+  if(data.reward_status === "available"){
+    rewardHtml = `
+      <div class="reward-box">
+        🎉 You have a FREE Classic Shawarma!<br>
+        <strong>Reward Code:</strong> ${data.reward_code}
+      </div>
+    `;
+  }
+
+  box.innerHTML = `
+    👋 Welcome, <strong>${data.name}</strong>
+    <br>📱 ${customer.mobile}
+    <br>⭐ Visits: <strong>${data.visits} / 10</strong>
+    ${rewardHtml}
+    <br><br>
+    <button onclick="logout()">Logout</button>
+  `;
 }
 
 function openModal(){
@@ -383,6 +398,7 @@ function startPolling(){
 
         if(data.status==="paid"){
           setTimeout(()=> el.remove(),2000);
+          if(customer) initLoyalty();
         }
 
         order.status=data.status;
