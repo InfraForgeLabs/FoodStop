@@ -5,7 +5,6 @@ let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
 let recentBillsVisible = false;
 let shiftOpen = false;
-let paymentQueueBusy = false;
 
 // =====================
 // ON LOAD
@@ -34,11 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   setInterval(liveSalesUpdater, 5000);
-  setInterval(() => {
-    if (!paymentQueueBusy) {
-      loadPaymentQueue();
-    }
-  }, 3000);
+  setInterval(loadPaymentQueue, 3000);
 });
 
 // =====================
@@ -217,14 +212,26 @@ if (!res || !res.success) {
 // =====================
 async function loadPaymentQueue() {
 
-  // 🔥 STOP refresh if cashier is interacting
-  if (paymentQueueBusy) return;
-
   const res = await api("/api/orders/for-payment");
   if (!res || !res.orders) return;
 
   const container = document.getElementById("paymentQueue");
   if (!container) return;
+
+  // 🔥 SAVE CURRENT INPUT VALUES
+  const savedState = {};
+
+  res.orders.forEach(order => {
+    const loyaltyInput = document.getElementById(`loyalty-${order.id}`);
+    const promoInput = document.getElementById(`promo-${order.id}`);
+    const payTypeSelect = document.getElementById(`paytype-${order.id}`);
+
+    savedState[order.id] = {
+      loyalty: loyaltyInput ? loyaltyInput.value : "",
+      promo: promoInput ? promoInput.value : "",
+      paytype: payTypeSelect ? payTypeSelect.value : "Cash"
+    };
+  });
 
   container.innerHTML = "";
 
@@ -242,6 +249,8 @@ async function loadPaymentQueue() {
       }, 6000);
     }
 
+    const saved = savedState[order.id] || {};
+
     card.innerHTML = `
       <h3>
         ${order.order_no || "KOT #" + order.kot_number}
@@ -258,15 +267,20 @@ async function loadPaymentQueue() {
 
       <div style="display:flex;flex-direction:column;gap:6px;">
 
-        <input id="loyalty-${order.id}" placeholder="Loyalty Code">
-        <input id="promo-${order.id}" placeholder="Promo Code">
+        <input id="loyalty-${order.id}" 
+               placeholder="Loyalty Code"
+               value="${saved.loyalty || ""}">
+
+        <input id="promo-${order.id}" 
+               placeholder="Promo Code"
+               value="${saved.promo || ""}">
 
         ${
           order.money_collected == 0
             ? `
               <select id="paytype-${order.id}">
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
+                <option value="Cash" ${saved.paytype === "Cash" ? "selected" : ""}>Cash</option>
+                <option value="UPI" ${saved.paytype === "UPI" ? "selected" : ""}>UPI</option>
               </select>
 
               <button onclick="collectMoney(${order.id})">
@@ -290,43 +304,6 @@ async function loadPaymentQueue() {
     `;
 
     container.appendChild(card);
-
-    // 🔥 IMPORTANT PART — Prevent refresh while interacting
-    setTimeout(() => {
-
-      const loyaltyInput = document.getElementById(`loyalty-${order.id}`);
-      const promoInput = document.getElementById(`promo-${order.id}`);
-      const payTypeSelect = document.getElementById(`paytype-${order.id}`);
-
-      if (loyaltyInput) {
-        loyaltyInput.addEventListener("focus", () => {
-          paymentQueueBusy = true;
-        });
-        loyaltyInput.addEventListener("blur", () => {
-          paymentQueueBusy = false;
-        });
-      }
-
-      if (promoInput) {
-        promoInput.addEventListener("focus", () => {
-          paymentQueueBusy = true;
-        });
-        promoInput.addEventListener("blur", () => {
-          paymentQueueBusy = false;
-        });
-      }
-
-      if (payTypeSelect) {
-        payTypeSelect.addEventListener("focus", () => {
-          paymentQueueBusy = true;
-        });
-        payTypeSelect.addEventListener("blur", () => {
-          paymentQueueBusy = false;
-        });
-      }
-
-    }, 0);
-
   });
 }
 
