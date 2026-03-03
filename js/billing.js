@@ -206,7 +206,43 @@ if (!res || !res.success) {
   closeCart();
   await loadPaymentQueue();
 }
+async function previewDiscount(orderId) {
 
+  const code = document
+    .getElementById(`loyalty-${orderId}`)
+    .value.trim();
+
+  const previewBox = document.getElementById(`preview-${orderId}`);
+
+  if (!code) {
+    previewBox.innerHTML = "";
+    return;
+  }
+
+  const res = await api("/api/orders/preview-discount", "POST", {
+    order_id: orderId,
+    loyalty_code: code
+  });
+
+  if (!res || !res.success) {
+    previewBox.innerHTML = `
+      <span style="color:#ff4444;">
+        ${res?.error || "Invalid Code"}
+      </span>
+    `;
+    return;
+  }
+
+  previewBox.innerHTML = `
+    <div>Original: ₹${res.original_amount}</div>
+    <div style="color:#ff5555;">
+      Discount: -₹${res.loyalty_discount}
+    </div>
+    <div style="font-weight:bold;">
+      Final: ₹${res.final_amount}
+    </div>
+  `;
+}
 // =====================
 // LOAD PAYMENT QUEUE
 // =====================
