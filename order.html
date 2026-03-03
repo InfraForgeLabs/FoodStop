@@ -168,7 +168,6 @@ let locationLng = null;
 let cart = [];
 let activeOrders = [];
 let polling = null;
-let lastStatus = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -182,7 +181,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 });
 
-/* ========= LOCATION SELECTOR ========= */
+/* ================= LOCATION SELECTOR ================= */
 
 async function showLocationSelector() {
 
@@ -207,7 +206,7 @@ async function showLocationSelector() {
   });
 }
 
-/* ========= INIT LOCATION ========= */
+/* ================= INIT ================= */
 
 async function initLocation() {
 
@@ -227,7 +226,7 @@ async function initLocation() {
   checkDistance();
 }
 
-/* ========= SHIFT LOCK ========= */
+/* ================= SHIFT ================= */
 
 async function checkShift(){
 
@@ -241,7 +240,7 @@ async function checkShift(){
   }
 }
 
-/* ========= GEO LOCK ========= */
+/* ================= GEO ================= */
 
 function checkDistance(){
 
@@ -274,7 +273,7 @@ function getDistanceMeters(lat1, lon1, lat2, lon2){
   return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
 
-/* ========= MENU ========= */
+/* ================= MENU ================= */
 
 function loadMenu(items){
 
@@ -292,7 +291,7 @@ function loadMenu(items){
   });
 }
 
-/* ========= CART ========= */
+/* ================= CART ================= */
 
 function addToCart(id,name,price){
   const e=cart.find(i=>i.id===id);
@@ -322,7 +321,7 @@ function decrease(i){
   renderCart();
 }
 
-/* ========= ORDER ========= */
+/* ================= ORDER ================= */
 
 async function placeOrder(){
 
@@ -342,66 +341,98 @@ async function placeOrder(){
   const data=await res.json();
   if(!data.success) return alert("Order failed");
 
-  currentKot=data.kot_number;
+  createOrderCard(data.order_no,data.kot_number);
+
   cart=[];
   renderCart();
 
-  showStatus(data.order_no,"pending");
-  startPolling();
+  if(!polling) startPolling();
 }
 
-/* ========= STATUS ========= */
+/* ================= MULTIPLE ORDER CARDS ================= */
 
-function showStatus(orderNo,status){
+function createOrderCard(orderNo,kot){
 
   const panel=document.getElementById("statusPanel");
   panel.style.display="block";
-  panel.className="panel status-panel "+status;
 
-  document.getElementById("orderNumber").innerHTML="<h1>"+orderNo+"</h1>";
-  document.getElementById("orderStatus").innerHTML="<h2>"+status.toUpperCase()+"</h2>";
+  const id="order-"+kot;
 
-  lastStatus=status;
+  const card=document.createElement("div");
+  card.className="panel status-panel pending";
+  card.id=id;
+  card.innerHTML=
+    "<h1>"+orderNo+"</h1>"+
+    "<h2>PENDING</h2>";
+
+  panel.appendChild(card);
+
+  activeOrders.push({
+    kot:kot,
+    elementId:id,
+    status:"pending"
+  });
 }
+
+/* ================= POLLING ================= */
 
 function startPolling(){
 
-  if(polling) clearInterval(polling);
-
   polling=setInterval(async()=>{
 
-    const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+currentKot);
-    const data=await res.json();
+    for(const order of activeOrders){
 
-    if(data.status!==lastStatus){
+      const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot);
+      const data=await res.json();
 
-      showStatus(locationCode+"-"+currentKot,data.status);
+      if(data.status!==order.status){
 
-      if(data.status==="ready"){
-        document.getElementById("readySound").play().catch(()=>{});
+        updateOrderCard(order,data.status);
+        order.status=data.status;
+
+        if(data.status==="ready"){
+          document.getElementById("readySound").play().catch(()=>{});
+        }
+
+        if(data.status==="paid"){
+          removeOrderCard(order);
+        }
       }
-
-      if(data.status==="paid"){
-
-        document.getElementById("orderStatus").innerHTML="<h2>PAYMENT COMPLETED</h2>";
-        const panel=document.getElementById("statusPanel");
-        panel.classList.add("paid");
-
-        setTimeout(()=>{
-          panel.classList.add("fade-out");
-          setTimeout(()=>{
-            panel.style.display="none";
-            panel.classList.remove("fade-out","paid");
-          },600);
-        },2000);
-
-        clearInterval(polling);
-      }
-
-      lastStatus=data.status;
     }
 
   },4000);
+}
+
+/* ================= UPDATE ================= */
+
+function updateOrderCard(order,status){
+
+  const el=document.getElementById(order.elementId);
+  if(!el) return;
+
+  el.className="panel status-panel "+status;
+  el.innerHTML=
+    "<h1>"+locationCode+"-"+order.kot+"</h1>"+
+    "<h2>"+status.toUpperCase()+"</h2>";
+}
+
+/* ================= REMOVE ================= */
+
+function removeOrderCard(order){
+
+  const el=document.getElementById(order.elementId);
+  if(!el) return;
+
+  el.innerHTML="<h2>PAYMENT COMPLETED</h2>";
+
+  setTimeout(()=>{
+    el.classList.add("fade-out");
+    setTimeout(()=>{
+      el.remove();
+    },600);
+  },2000);
+
+  activeOrders=activeOrders.filter(o=>o.kot!==order.kot);
 }
 </script>
 
