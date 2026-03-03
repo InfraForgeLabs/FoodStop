@@ -261,13 +261,13 @@ async function loadPaymentQueue() {
               </select>
 
               <button onclick="collectMoney(${order.id})">
-                💰 Collect Money
+                💰 Collect Payment
               </button>
             `
             : order.status !== "ready"
             ? `
               <div style="color:#ffaa00;font-weight:bold;text-align:center;">
-                💰 Money Collected (Waiting Kitchen)
+                💰 Payment Collected (Waiting Kitchen)
               </div>
             `
             : `
