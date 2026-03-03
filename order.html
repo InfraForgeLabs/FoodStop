@@ -5,180 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <style>
-    body {
-      margin: 0;
-      background: #0f0f0f;
-      color: white;
-      font-family: "Segoe UI", Arial, sans-serif;
-    }
-
-    .top-bar {
-      background: #e50914;
-      padding: 18px;
-      text-align: center;
-      font-size: 20px;
-      font-weight: bold;
-    }
-
-    .container {
-      max-width: 850px;
-      margin: auto;
-      padding: 25px;
-    }
-
-    .panel {
-      background: #1a1a1a;
-      border: 1px solid #2c2c2c;
-      border-radius: 18px;
-      padding: 25px;
-      margin-bottom: 25px;
-    }
-
-    .highlight {
-      background: linear-gradient(135deg,#1a1a1a,#242424);
-    }
-
-    .menu-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: 18px;
-    }
-
-    .menu-item {
-      background: #141414;
-      border: 1px solid #2c2c2c;
-      border-radius: 14px;
-      padding: 18px;
-      text-align: center;
-      transition: 0.2s;
-    }
-
-    .menu-item:hover {
-      transform: translateY(-4px);
-      border-color: #e50914;
-    }
-
-    .price {
-      color: #ff3b3b;
-      font-weight: bold;
-      margin: 8px 0;
-    }
-
-    button {
-      background: #e50914;
-      color: white;
-      border: none;
-      padding: 10px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: bold;
-    }
-
-    button.secondary {
-      background: #333;
-    }
-
-    .status-card {
-      padding: 25px;
-      border-radius: 14px;
-      margin-top: 15px;
-      text-align: center;
-    }
-
-    .pending { background: #332800; border: 2px solid #ffaa00; }
-    .ready { background: #003d1f; border: 2px solid #00ff88; }
-    .paid { background: #001f3f; border: 2px solid #00c3ff; }
-
-    .reward-box {
-      margin-top: 10px;
-      padding: 10px;
-      background: #003d1f;
-      border: 1px solid #00ff88;
-      border-radius: 10px;
-      color: #00ff88;
-    }
-
-    .modal {
-      position: fixed;
-      top:0;
-      left:0;
-      width:100%;
-      height:100%;
-      background:rgba(0,0,0,0.85);
-      display:none;
-      justify-content:center;
-      align-items:center;
-      z-index:999;
-    }
-
-    .modal-content {
-      background:#1a1a1a;
-      padding:30px;
-      border-radius:16px;
-      width:90%;
-      max-width:400px;
-      border:1px solid #333;
-    }
-
-    .modal-content input {
-      width:100%;
-      padding:10px;
-      margin-bottom:12px;
-      border-radius:8px;
-      border:1px solid #333;
-      background:#111;
-      color:white;
-    }
-
-    .benefits {
-      font-size:14px;
-      color:#ccc;
-      margin-top:10px;
-      line-height:1.6;
-    }
-
-    .loyalty-progress {
-  margin-top: 15px;
-}
-
-.shawarma-wrapper {
-  width: 100%;
-  height: 24px;
-  background: #222;
-  border-radius: 20px;
-  overflow: hidden;
-  border: 1px solid #333;
-  margin-top: 8px;
-}
-
-.shawarma-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #ff7a00, #ff3b3b);
-  width: 0%;
-  transition: width 0.6s ease;
-}
-
-.shawarma-text {
-  margin-top: 8px;
-  font-weight: bold;
-  font-size: 14px;
-}
-
-.shawarma-unlocked {
-  margin-top: 10px;
-  font-size: 16px;
-  font-weight: bold;
-  color: #00ff88;
-}
-    
+    body { margin:0;background:#0f0f0f;color:white;font-family:"Segoe UI",Arial,sans-serif;}
+    .top-bar { background:#e50914;padding:18px;text-align:center;font-size:20px;font-weight:bold;}
+    .container { max-width:850px;margin:auto;padding:25px;}
+    .panel { background:#1a1a1a;border:1px solid #2c2c2c;border-radius:18px;padding:25px;margin-bottom:25px;}
+    .highlight { background:linear-gradient(135deg,#1a1a1a,#242424);}
+    .menu-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px;}
+    .menu-item { background:#141414;border:1px solid #2c2c2c;border-radius:14px;padding:18px;text-align:center;}
+    .price { color:#ff3b3b;font-weight:bold;margin:8px 0;}
+    button { background:#e50914;color:white;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:bold;}
+    button.secondary { background:#333;}
+    .status-card { padding:25px;border-radius:14px;margin-top:15px;text-align:center;}
+    .pending { background:#332800;border:2px solid #ffaa00;}
+    .ready { background:#003d1f;border:2px solid #00ff88;}
+    .paid { background:#001f3f;border:2px solid #00c3ff;}
+    .reward-box { margin-top:10px;padding:10px;background:#003d1f;border:1px solid #00ff88;border-radius:10px;color:#00ff88;}
+    .modal { position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);display:none;justify-content:center;align-items:center;z-index:999;}
+    .modal-content { background:#1a1a1a;padding:30px;border-radius:16px;width:90%;max-width:400px;border:1px solid #333;}
+    .modal-content input { width:100%;padding:10px;margin-bottom:12px;border-radius:8px;border:1px solid #333;background:#111;color:white;}
+    .benefits { font-size:14px;color:#ccc;margin-top:10px;line-height:1.6;}
+    .shawarma-wrapper { width:100%;height:24px;background:#222;border-radius:20px;overflow:hidden;border:1px solid #333;margin-top:8px;}
+    .shawarma-fill { height:100%;background:linear-gradient(90deg,#ff7a00,#ff3b3b);width:0%;transition:width 0.6s ease;}
+    .shawarma-text { margin-top:8px;font-weight:bold;font-size:14px;}
+    .shawarma-unlocked { margin-top:10px;font-size:16px;font-weight:bold;color:#00ff88;}
   </style>
 </head>
 
 <body>
 
-<div class="top-bar" id="headerTitle">
-  FoodStop Order
-</div>
+<div class="top-bar" id="headerTitle">FoodStop Order</div>
 
 <div class="container">
 
@@ -186,7 +41,7 @@
     <h3>🎁 FoodStop Loyalty Program</h3>
 
     <div class="benefits">
-      ✔ Earn 1 visit on every paid order<br>
+      ✔ Earn 1 visit by checking in after purchase<br>
       ✔ Second visit counts only after 12 hours<br>
       ✔ After 10 visits → Get 1 Classic Shawarma FREE<br>
       ✔ Receive a unique reward code<br>
@@ -223,25 +78,16 @@
 
 <script>
 
-const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
-let locationCode = new URLSearchParams(window.location.search).get("loc");
+const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api";
+let locationCode=new URLSearchParams(window.location.search).get("loc");
+let cart=[];
+let customer=JSON.parse(localStorage.getItem("loyaltyUser"));
 
-let cart = [];
-let activeOrders = [];
-let polling = null;
-
-let customer = JSON.parse(localStorage.getItem("loyaltyUser"));
-
-document.addEventListener("DOMContentLoaded", async () => {
-
+document.addEventListener("DOMContentLoaded",async()=>{
   if(!locationCode) return alert("Location missing");
-
-  const res = await fetch(API_BASE + "/public/menu/" + locationCode);
-  const data = await res.json();
-
-  document.getElementById("headerTitle").innerText =
-    "FoodStop Order - " + data.location_name;
-
+  const res=await fetch(API_BASE+"/public/menu/"+locationCode);
+  const data=await res.json();
+  document.getElementById("headerTitle").innerText="FoodStop Order - "+data.location_name;
   loadMenu(data.items);
   initLoyalty();
 });
@@ -250,66 +96,52 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 async function initLoyalty(){
 
-  const box = document.getElementById("loyaltyBox");
+  const box=document.getElementById("loyaltyBox");
 
   if(!customer){
-    box.innerHTML = `
-      <button onclick="openModal()">Join Loyalty Program</button>
-    `;
+    box.innerHTML=`<button onclick="openModal()">Join Loyalty Program</button>`;
     return;
   }
 
-  const res = await fetch(
-    API_BASE + "/public/loyalty-status/" + customer.mobile
-  );
+  const res=await fetch(API_BASE+"/public/loyalty-status/"+customer.mobile);
+  const data=await res.json();
 
-  const data = await res.json();
+  if(!data.exists){ logout(); return; }
 
-  if(!data.exists){
-    logout();
-    return;
-  }
+  const visits=data.visits||0;
+  const percent=Math.min((visits/10)*100,100);
 
-  const visits = data.visits || 0;
-  const percent = Math.min((visits / 10) * 100, 100);
+  let rewardSection="";
+  let progressSection="";
 
-  let rewardSection = "";
-  let progressSection = "";
+  if(data.reward_status==="available"){
 
-  if(data.reward_status === "available"){
+    progressSection=`<div class="shawarma-unlocked">🌯 FREE Shawarma Unlocked!</div>`;
 
-    progressSection = `
-      <div class="shawarma-unlocked">
-        🌯 FREE Shawarma Unlocked!
-      </div>
-    `;
-
-    rewardSection = `
+    rewardSection=`
       <div class="reward-box">
         🎉 FREE Shawarma Unlocked!<br>
-        Use this on your NEXT visit.<br>
         <strong>Reward Code:</strong> ${data.reward_code}
       </div>
     `;
 
-  } else {
+  }else{
 
-    progressSection = `
-      <div class="loyalty-progress">
-        🌯 Shawarma Progress
+    progressSection=`
+      <div>
         <div class="shawarma-wrapper">
           <div class="shawarma-fill" style="width:${percent}%"></div>
         </div>
-        <div class="shawarma-text">
-          ${visits} / 10 Visits
-        </div>
+        <div class="shawarma-text">${visits} / 10 Visits</div>
       </div>
+      <br>
+      <button onclick="checkInLoyalty()">Check-In Now</button>
     `;
   }
 
-  box.innerHTML = `
-    👋 Welcome, <strong>${data.name}</strong>
-    <br>📱 ${customer.mobile}
+  box.innerHTML=`
+    👋 Welcome, <strong>${data.name}</strong><br>
+    📱 ${customer.mobile}<br><br>
     ${progressSection}
     ${rewardSection}
     <br>
@@ -317,59 +149,65 @@ async function initLoyalty(){
   `;
 }
 
-function openModal(){
-  document.getElementById("loyaltyModal").style.display = "flex";
-}
+async function checkInLoyalty(){
 
-function closeModal(){
-  document.getElementById("loyaltyModal").style.display = "none";
-}
+  if(!customer) return;
 
-async function submitLoyalty(){
+  const btn=document.querySelector("#loyaltyBox button");
+  if(btn) btn.disabled=true;
 
-  const name = document.getElementById("loyaltyName").value.trim();
-  const mobile = document.getElementById("loyaltyMobile").value.trim();
-
-  if(!name || !mobile){
-    alert("Please enter valid details");
-    return;
-  }
-
-  await fetch(API_BASE + "/public/loyalty-register",{
+  const res=await fetch(API_BASE+"/public/loyalty-checkin",{
     method:"POST",
     headers:{ "Content-Type":"application/json" },
-    body: JSON.stringify({ name, mobile })
+    body:JSON.stringify({
+      mobile:customer.mobile,
+      location_code:locationCode
+    })
   });
 
-  customer = { name, mobile };
-  localStorage.setItem("loyaltyUser", JSON.stringify(customer));
+  const data=await res.json();
+
+  if(!data.success){
+    alert(data.error||"Check-in failed");
+  }
+
+  initLoyalty();
+}
+
+function openModal(){ document.getElementById("loyaltyModal").style.display="flex"; }
+function closeModal(){ document.getElementById("loyaltyModal").style.display="none"; }
+
+async function submitLoyalty(){
+  const name=document.getElementById("loyaltyName").value.trim();
+  const mobile=document.getElementById("loyaltyMobile").value.trim();
+  if(!name||!mobile) return alert("Please enter valid details");
+  await fetch(API_BASE+"/public/loyalty-register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mobile})});
+  customer={name,mobile};
+  localStorage.setItem("loyaltyUser",JSON.stringify(customer));
   closeModal();
   initLoyalty();
 }
 
 function logout(){
   localStorage.removeItem("loyaltyUser");
-  customer = null;
+  customer=null;
   initLoyalty();
 }
 
 /* ================= MENU ================= */
 
 function loadMenu(items){
-  const grid = document.getElementById("menuGrid");
+  const grid=document.getElementById("menuGrid");
   grid.innerHTML="";
   items.forEach(item=>{
     const div=document.createElement("div");
     div.className="menu-item";
-    div.innerHTML=
-      "<strong>"+item.item_name+"</strong>"+
-      "<div class='price'>₹"+item.price+"</div>"+
-      "<button onclick='addToCart("+item.id+",\""+item.item_name+"\","+item.price+")'>Add</button>";
+    div.innerHTML="<strong>"+item.item_name+"</strong>"+
+                  "<div class='price'>₹"+item.price+"</div>"+
+                  "<button onclick='addToCart("+item.id+",\""+item.item_name+"\","+item.price+")'>Add</button>";
     grid.appendChild(div);
   });
 }
-
-/* ================= CART ================= */
 
 function addToCart(id,name,price){
   const e=cart.find(i=>i.id===id);
@@ -384,8 +222,7 @@ function renderCart(){
   list.innerHTML="";
   cart.forEach((i,x)=>{
     total+=i.price*i.quantity;
-    list.innerHTML+=
-      i.name+" x "+i.quantity+
+    list.innerHTML+=i.name+" x "+i.quantity+
       " <button onclick='increase("+x+")'>+</button>"+
       " <button onclick='decrease("+x+")'>-</button><br>";
   });
@@ -393,82 +230,18 @@ function renderCart(){
 }
 
 function increase(i){ cart[i].quantity++; renderCart(); }
-function decrease(i){
-  if(cart[i].quantity>1) cart[i].quantity--;
-  else cart.splice(i,1);
-  renderCart();
-}
-
-/* ================= ORDER ================= */
+function decrease(i){ if(cart[i].quantity>1) cart[i].quantity--; else cart.splice(i,1); renderCart(); }
 
 async function placeOrder(){
-
   if(cart.length===0) return;
-
-  const payload={
-    location_code:locationCode,
-    mobile: customer?.mobile || null,
-    items:cart.map(i=>({id:i.id,quantity:i.quantity}))
-  };
-
-  const res=await fetch(API_BASE+"/public/order",{
-    method:"POST",
-    headers:{ "Content-Type":"application/json" },
-    body:JSON.stringify(payload)
-  });
-
+  const payload={location_code:locationCode,mobile:customer?.mobile||null,items:cart.map(i=>({id:i.id,quantity:i.quantity}))};
+  const res=await fetch(API_BASE+"/public/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await res.json();
   if(!data.success) return alert("Order failed");
-
-  createOrderCard(data.order_no,data.kot_number);
-
-  cart=[];
-  renderCart();
-
-  if(!polling) startPolling();
-}
-
-/* ================= STATUS ================= */
-
-function createOrderCard(orderNo,kot){
-
-  const container=document.getElementById("ordersContainer");
-
-  const card=document.createElement("div");
-  card.className="status-card pending";
-  card.id="order-"+kot;
-  card.innerHTML="<h2>"+orderNo+"</h2><h3>PENDING</h3>";
-
-  container.appendChild(card);
-
-  activeOrders.push({ kot, status:"pending" });
-}
-
-function startPolling(){
-  polling=setInterval(async()=>{
-    for(const order of activeOrders){
-
-      const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot);
-      const data=await res.json();
-
-      if(data.status!==order.status){
-
-        const el=document.getElementById("order-"+order.kot);
-        el.className="status-card "+data.status;
-        el.innerHTML="<h2>"+locationCode+"-"+order.kot+"</h2><h3>"+data.status.toUpperCase()+"</h3>";
-
-        if(data.status==="paid"){
-          setTimeout(()=> el.remove(),2000);
-          if(customer) initLoyalty();
-        }
-
-        order.status=data.status;
-      }
-    }
-  },4000);
+  alert("Order placed! Show this at counter: "+data.order_no);
+  cart=[]; renderCart();
 }
 
 </script>
-
 </body>
 </html>
