@@ -14,7 +14,7 @@
     .menu-item { background:#141414;border:1px solid #2c2c2c;border-radius:14px;padding:18px;text-align:center;}
     .price { color:#ff3b3b;font-weight:bold;margin:8px 0;}
     button { background:#e50914;color:white;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:bold;}
-    .reward-box { margin-top:10px;padding:10px;background:#003d1f;border:1px solid #00ff88;border-radius:10px;color:#00ff88;}
+    button:disabled { opacity:0.6;cursor:not-allowed; }
 
     .status-card {
       padding:25px;
@@ -29,10 +29,45 @@
     .ready { background:#003d1f;border:2px solid #00ff88;}
     .paid { background:#001f3f;border:2px solid #00c3ff;}
 
-    .shawarma-wrapper { width:100%;height:24px;background:#222;border-radius:20px;overflow:hidden;border:1px solid #333;margin-top:8px;}
-    .shawarma-fill { height:100%;background:linear-gradient(90deg,#ff7a00,#ff3b3b);width:0%;transition:width 0.6s ease;}
-    .shawarma-text { margin-top:8px;font-weight:bold;font-size:14px;}
-    .shawarma-unlocked { margin-top:10px;font-size:16px;font-weight:bold;color:#00ff88;}
+    .reward-box {
+      margin-top:10px;
+      padding:10px;
+      background:#003d1f;
+      border:1px solid #00ff88;
+      border-radius:10px;
+      color:#00ff88;
+    }
+
+    .shawarma-wrapper {
+      width:100%;
+      height:24px;
+      background:#222;
+      border-radius:20px;
+      overflow:hidden;
+      border:1px solid #333;
+      margin-top:8px;
+    }
+
+    .shawarma-fill {
+      height:100%;
+      background:linear-gradient(90deg,#ff7a00,#ff3b3b);
+      width:0%;
+      transition:width 0.6s ease;
+    }
+
+    .shawarma-text {
+      margin-top:8px;
+      font-weight:bold;
+      font-size:14px;
+    }
+
+    .shawarma-unlocked {
+      margin-top:10px;
+      font-size:16px;
+      font-weight:bold;
+      color:#00ff88;
+    }
+
   </style>
 </head>
 
@@ -42,15 +77,18 @@
 
 <div class="container">
 
+  <!-- LOYALTY -->
   <div class="panel highlight">
     <h3>🎁 FoodStop Loyalty Program</h3>
     <div id="loyaltyBox" style="margin-top:15px;"></div>
   </div>
 
+  <!-- MENU -->
   <div class="panel">
     <div id="menuGrid" class="menu-grid"></div>
   </div>
 
+  <!-- CART -->
   <div class="panel">
     <h2>Your Cart</h2>
     <div id="cartList"></div>
@@ -58,6 +96,7 @@
     <button onclick="placeOrder()">Place Order</button>
   </div>
 
+  <!-- ACTIVE ORDERS -->
   <div id="ordersContainer"></div>
 
 </div>
@@ -93,14 +132,18 @@ async function initLoyalty(){
   const box=document.getElementById("loyaltyBox");
 
   if(!customer){
-    box.innerHTML=`<button onclick="logout()">Login Required</button>`;
+    box.innerHTML=`<div>Please scan QR and join loyalty.</div>`;
     return;
   }
 
   const res=await fetch(API_BASE+"/public/loyalty-status/"+customer.mobile);
   const data=await res.json();
 
-  if(!data.exists){ logout(); return; }
+  if(!data.exists){
+    localStorage.removeItem("loyaltyUser");
+    location.reload();
+    return;
+  }
 
   const visits=data.visits||0;
   const percent=Math.min((visits/10)*100,100);
@@ -108,20 +151,25 @@ async function initLoyalty(){
   let content=`👋 <strong>${data.name}</strong><br><br>`;
 
   if(data.reward_status==="available"){
+
     content+=`
       <div class="shawarma-unlocked">🌯 FREE Shawarma Unlocked!</div>
       <div class="reward-box">
         Reward Code: <strong>${data.reward_code}</strong>
       </div>
     `;
+
   }else{
+
     content+=`
       <div class="shawarma-wrapper">
         <div class="shawarma-fill" style="width:${percent}%"></div>
       </div>
       <div class="shawarma-text">${visits} / 10 Visits</div>
       <br>
-      <button onclick="checkInLoyalty()">Check-In Now</button>
+      <button id="checkinBtn" onclick="checkInLoyalty()">
+        ✅ Check-In Now
+      </button>
     `;
   }
 
@@ -130,15 +178,16 @@ async function initLoyalty(){
 
 async function checkInLoyalty(){
 
-  const btn = document.getElementById("checkinBtn");
+  const btn=document.getElementById("checkinBtn");
+
   if(btn){
-    btn.disabled = true;
-    btn.innerText = "Checking...";
+    btn.disabled=true;
+    btn.innerText="Checking...";
   }
 
-  try {
+  try{
 
-    const res = await fetch(API_BASE+"/public/loyalty-checkin",{
+    const res=await fetch(API_BASE+"/public/loyalty-checkin",{
       method:"POST",
       headers:{ "Content-Type":"application/json" },
       body:JSON.stringify({
@@ -147,33 +196,33 @@ async function checkInLoyalty(){
       })
     });
 
-    const data = await res.json();
+    const data=await res.json();
 
     if(!data.success){
 
       alert(data.error || "Check-in failed");
 
       if(btn){
-        btn.disabled = false;
-        btn.innerText = "Check-In Now";
+        btn.disabled=false;
+        btn.innerText="Check-In Now";
       }
 
       return;
     }
 
-    // Success
     initLoyalty();
 
-  } catch (err){
+  }catch(err){
 
-    alert("Network error. Please try again.");
+    alert("Network error. Try again.");
 
     if(btn){
-      btn.disabled = false;
-      btn.innerText = "Check-In Now";
+      btn.disabled=false;
+      btn.innerText="Check-In Now";
     }
   }
 }
+
 /* ================= MENU ================= */
 
 function loadMenu(items){
@@ -202,7 +251,8 @@ function renderCart(){
   list.innerHTML="";
   cart.forEach((i,x)=>{
     total+=i.price*i.quantity;
-    list.innerHTML+=i.name+" x "+i.quantity+
+    list.innerHTML+=
+      i.name+" x "+i.quantity+
       " <button onclick='increase("+x+")'>+</button>"+
       " <button onclick='decrease("+x+")'>-</button><br>";
   });
@@ -276,7 +326,9 @@ function startPolling(){
                      "<h3>"+data.status.toUpperCase()+"</h3>";
 
         if(data.status==="ready"){
-          if(navigator.vibrate) navigator.vibrate([200,100,200]);
+          if(navigator.vibrate){
+            navigator.vibrate([200,100,200]);
+          }
         }
 
         if(data.status==="paid"){
@@ -288,11 +340,6 @@ function startPolling(){
     }
 
   },4000);
-}
-
-function logout(){
-  localStorage.removeItem("loyaltyUser");
-  location.reload();
 }
 
 </script>
