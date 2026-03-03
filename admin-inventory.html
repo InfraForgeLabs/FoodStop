@@ -157,17 +157,20 @@ async function loadInventory() {
 
   res.items.forEach(item => {
 
+    const stock = Number(item.stock_quantity || 0);
+    const costPerUnit = Number(item.avg_cost_per_unit || 0);
+
     const stockClass =
-      item.current_stock <= 50 ? "low-stock" : "";
+      stock <= 50 ? "low-stock" : "";
 
     table.innerHTML += `
       <tr>
         <td>${item.name}</td>
         <td>${item.unit}</td>
         <td class="${stockClass}">
-          ${item.current_stock}
+          ${stock}
         </td>
-        <td>₹${Number(item.cost_per_unit).toFixed(2)}</td>
+        <td>₹${costPerUnit.toFixed(2)}</td>
       </tr>
     `;
 
