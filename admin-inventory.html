@@ -31,6 +31,16 @@
       font-weight: bold;
     }
 
+    .in-move {
+      color: #00b894;
+      font-weight: bold;
+    }
+
+    .out-move {
+      color: #ff4d4d;
+      font-weight: bold;
+    }
+
     .form-group {
       margin-bottom: 10px;
     }
@@ -63,7 +73,6 @@
   <!-- CREATE RAW ITEM -->
   <div class="card">
     <h3>Create Raw Item</h3>
-
     <div class="form-group">
       <input type="text" id="itemName" placeholder="Item Name (e.g. Oil)">
       <select id="itemUnit">
@@ -78,7 +87,6 @@
   <!-- ADD PURCHASE -->
   <div class="card">
     <h3>Add Purchase (Stock In)</h3>
-
     <div class="form-group">
       <select id="purchaseItem"></select>
       <input type="number" id="purchaseQty" placeholder="Quantity">
@@ -87,10 +95,9 @@
     </div>
   </div>
 
-  <!-- INVENTORY TABLE -->
+  <!-- CURRENT STOCK -->
   <div class="card">
     <h3>Current Raw Inventory</h3>
-
     <table class="table">
       <thead>
         <tr>
@@ -104,29 +111,46 @@
     </table>
   </div>
 
+  <!-- MOVEMENT LOG -->
+  <div class="card">
+    <h3>Inventory Movement Log</h3>
+
+    <div class="form-group">
+      <input type="date" id="movFromDate">
+      <input type="date" id="movToDate">
+      <button onclick="loadMovements()">Apply</button>
+    </div>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Type</th>
+          <th>Qty</th>
+          <th>Reference</th>
+          <th>Date (IST)</th>
+        </tr>
+      </thead>
+      <tbody id="movementTable"></tbody>
+    </table>
+  </div>
+
 </div>
 
 <script src="/js/api.js"></script>
 
 <script>
 
-// =====================
-// AUTH GUARD
-// =====================
+// AUTH
 (function() {
   const token = localStorage.getItem("token");
-  if (!token) {
-    window.location.replace("/admin-login.html");
-  }
+  if (!token) window.location.replace("/admin-login.html");
 })();
 
-// =====================
-// SET LOCATION HEADER
-// =====================
+// LOCATION HEADER
 (function setLocation() {
   const token = localStorage.getItem("token");
   if (!token) return;
-
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
     if (payload.location_name) {
@@ -141,13 +165,11 @@ function logout() {
   window.location.replace("/admin-login.html");
 }
 
-// =====================
-// LOAD INVENTORY
-// =====================
+// LOAD CURRENT STOCK
 async function loadInventory() {
 
   const res = await api("/api/inventory/items");
-  if (!res || !res.items) return;
+  if (!res?.items) return;
 
   const table = document.getElementById("inventoryTable");
   const select = document.getElementById("purchaseItem");
@@ -160,14 +182,11 @@ async function loadInventory() {
     const stock = Number(item.stock_quantity || 0);
     const costPerUnit = Number(item.avg_cost_per_unit || 0);
 
-    const stockClass =
-      stock <= 50 ? "low-stock" : "";
-
     table.innerHTML += `
       <tr>
         <td>${item.name}</td>
         <td>${item.unit}</td>
-        <td class="${stockClass}">
+        <td class="${stock <= 50 ? 'low-stock' : ''}">
           ${stock}
         </td>
         <td>₹${costPerUnit.toFixed(2)}</td>
@@ -182,53 +201,31 @@ async function loadInventory() {
   });
 }
 
-// =====================
-// CREATE RAW ITEM
-// =====================
+// CREATE ITEM
 async function createItem() {
 
   const name = document.getElementById("itemName").value.trim();
   const unit = document.getElementById("itemUnit").value;
 
-  if (!name) {
-    alert("Enter item name");
-    return;
-  }
+  if (!name) return alert("Enter item name");
 
-  const res = await api("/api/inventory/create-item", "POST", {
-    name,
-    unit
-  });
+  const res = await api("/api/inventory/create-item", "POST", { name, unit });
 
-  if (!res || res.error) {
-    alert(res?.error || "Failed");
-    return;
-  }
-
-  alert("Item created");
+  if (!res || res.error) return alert(res?.error || "Failed");
 
   document.getElementById("itemName").value = "";
   loadInventory();
 }
 
-// =====================
 // ADD PURCHASE
-// =====================
 async function addPurchase() {
 
   const itemId = document.getElementById("purchaseItem").value;
   const qty = parseFloat(document.getElementById("purchaseQty").value);
   const cost = parseFloat(document.getElementById("purchaseCost").value);
 
-  if (!itemId || !qty || !cost) {
-    alert("Enter all fields");
-    return;
-  }
-
-  if (qty <= 0 || cost <= 0) {
-    alert("Quantity and cost must be greater than 0");
-    return;
-  }
+  if (!itemId || qty <= 0 || cost <= 0)
+    return alert("Enter valid values");
 
   const res = await api("/api/inventory/purchase", "POST", {
     item_id: itemId,
@@ -236,22 +233,65 @@ async function addPurchase() {
     total_purchase_cost: cost
   });
 
-  if (!res || res.error) {
-    alert(res?.error || "Failed");
-    return;
-  }
-
-  alert("Stock added successfully");
+  if (!res || res.error)
+    return alert(res?.error || "Failed");
 
   document.getElementById("purchaseQty").value = "";
   document.getElementById("purchaseCost").value = "";
 
   loadInventory();
+  loadMovements();
 }
 
-// =====================
+// LOAD MOVEMENTS
+async function loadMovements() {
+
+  const from = document.getElementById("movFromDate").value;
+  const to = document.getElementById("movToDate").value;
+
+  if (!from || !to)
+    return alert("Select date range");
+
+  const res = await api("/api/inventory/movements");
+  if (!res?.movements) return;
+
+  const table = document.getElementById("movementTable");
+  table.innerHTML = "";
+
+  const filtered = res.movements.filter(m => {
+    const date = m.created_at.split(" ")[0];
+    return date >= from && date <= to;
+  });
+
+  filtered.forEach(m => {
+
+    const dateTime = new Date(
+      m.created_at.replace(" ", "T")
+    ).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+
+    table.innerHTML += `
+      <tr>
+        <td>${m.name}</td>
+        <td class="${m.movement_type === 'IN' ? 'in-move' : 'out-move'}">
+          ${m.movement_type}
+        </td>
+        <td>${m.quantity}</td>
+        <td>${m.reference_type}</td>
+        <td>${dateTime}</td>
+      </tr>
+    `;
+  });
+}
+
 // INIT
-// =====================
 loadInventory();
 
 </script>
