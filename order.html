@@ -34,7 +34,6 @@
       padding: 25px;
       margin-bottom: 25px;
       box-shadow: 0 0 25px rgba(255,255,255,0.03);
-      transition: 0.3s;
     }
 
     .menu-grid {
@@ -73,6 +72,18 @@
       font-weight: bold;
     }
 
+    button:disabled {
+      background: #444;
+      cursor: not-allowed;
+    }
+
+    .location-btn {
+      width: 100%;
+      margin-bottom: 12px;
+      background: #222;
+      border: 1px solid #333;
+    }
+
     .status-panel {
       text-align: center;
       padding: 40px;
@@ -80,36 +91,11 @@
       transition: 0.4s;
     }
 
-    .status-panel h1 {
-      font-size: 42px;
-      margin: 0;
-      letter-spacing: 2px;
-    }
+    .pending { background: #332800; border: 2px solid #ffaa00; }
+    .ready { background: #003d1f; border: 2px solid #00ff88; animation: pulse 1s infinite; }
+    .paid { background: #001f3f; border: 2px solid #00c3ff; }
 
-    .status-panel h2 {
-      margin-top: 12px;
-      font-size: 22px;
-    }
-
-    .pending {
-      background: #332800;
-      border: 2px solid #ffaa00;
-    }
-
-    .ready {
-      background: #003d1f;
-      border: 2px solid #00ff88;
-      animation: pulse 1s infinite;
-    }
-
-    .paid {
-      background: #001f3f;
-      border: 2px solid #00c3ff;
-    }
-
-    .fade-out {
-      animation: fadeOut 0.6s forwards;
-    }
+    .fade-out { animation: fadeOut 0.6s forwards; }
 
     @keyframes pulse {
       0% { transform: scale(1); }
@@ -118,14 +104,14 @@
     }
 
     @keyframes fadeOut {
-      from { opacity: 1; transform: scale(1); }
-      to { opacity: 0; transform: scale(0.95); }
+      from { opacity: 1; }
+      to { opacity: 0; }
     }
 
-    .distance-warning {
+    .warning {
       color: #ff3b3b;
-      margin-bottom: 15px;
       font-weight: bold;
+      margin-bottom: 10px;
     }
   </style>
 </head>
@@ -138,26 +124,37 @@
 
 <div class="container">
 
-  <div class="panel">
-    <div id="distanceWarning" class="distance-warning"></div>
-    <div id="menuGrid" class="menu-grid"></div>
+  <!-- LOCATION SELECTOR -->
+  <div class="panel" id="locationPanel" style="display:none;">
+    <h2>Select Location</h2>
+    <div id="locationList"></div>
   </div>
 
-  <div class="panel">
-    <h2>Your Cart</h2>
-    <div id="cartList"></div>
-    <h3 id="cartTotal">Total: ₹0</h3>
-    <button id="placeOrderBtn" onclick="placeOrder()">Place Order</button>
-  </div>
+  <!-- MAIN CONTENT -->
+  <div id="mainContent" style="display:none;">
 
-  <div class="panel status-panel" id="statusPanel" style="display:none;">
-    <div id="orderNumber"></div>
-    <div id="orderStatus"></div>
+    <div class="panel">
+      <div id="warningText" class="warning"></div>
+      <div id="menuGrid" class="menu-grid"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Your Cart</h2>
+      <div id="cartList"></div>
+      <h3 id="cartTotal">Total: ₹0</h3>
+      <button id="placeOrderBtn" onclick="placeOrder()">Place Order</button>
+    </div>
+
+    <div class="panel status-panel" id="statusPanel" style="display:none;">
+      <div id="orderNumber"></div>
+      <div id="orderStatus"></div>
+    </div>
+
   </div>
 
 </div>
 
-<audio id="readySound" preload="auto">
+<audio id="readySound">
   <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg">
 </audio>
 
@@ -179,18 +176,42 @@ document.addEventListener("DOMContentLoaded", async () => {
   locationCode = params.get("loc");
 
   if (!locationCode) {
-    alert("Location not specified");
-    return;
+    showLocationSelector();
+  } else {
+    await initLocation();
   }
-
-  await loadLocationDetails();
-  loadMenu();
-  checkDistance();
 });
 
-/* ========== LOAD LOCATION ========== */
+/* ========= LOCATION SELECTOR ========= */
 
-async function loadLocationDetails() {
+async function showLocationSelector() {
+
+  document.getElementById("locationPanel").style.display = "block";
+
+  const res = await fetch(API_BASE + "/public/locations");
+  const data = await res.json();
+
+  const list = document.getElementById("locationList");
+  list.innerHTML = "";
+
+  data.locations.forEach(loc => {
+
+    const btn = document.createElement("button");
+    btn.className = "location-btn";
+    btn.innerText = loc.location_name;
+    btn.onclick = () => {
+      window.location.href = "?loc=" + loc.code;
+    };
+
+    list.appendChild(btn);
+  });
+}
+
+/* ========= INIT LOCATION ========= */
+
+async function initLocation() {
+
+  document.getElementById("mainContent").style.display = "block";
 
   const res = await fetch(API_BASE + "/public/menu/" + locationCode);
   const data = await res.json();
@@ -200,81 +221,27 @@ async function loadLocationDetails() {
 
   document.getElementById("headerTitle").innerText =
     "FoodStop Order - " + data.location_name;
+
+  loadMenu(data.items);
+  checkShift();
+  checkDistance();
 }
 
-/* ========== MENU ========== */
+/* ========= SHIFT LOCK ========= */
 
-async function loadMenu() {
+async function checkShift(){
 
-  const res = await fetch(API_BASE + "/public/menu/" + locationCode);
+  const res = await fetch(API_BASE + "/public/shift-status/" + locationCode);
   const data = await res.json();
 
-  const grid = document.getElementById("menuGrid");
-  grid.innerHTML = "";
-
-  data.items.forEach(item => {
-
-    const div = document.createElement("div");
-    div.className = "menu-item";
-
-    div.innerHTML =
-      "<strong>" + item.item_name + "</strong>" +
-      "<div class='price'>₹" + item.price + "</div>" +
-      "<button onclick='addToCart(" + item.id + ", \"" + item.item_name + "\", " + item.price + ")'>Add</button>";
-
-    grid.appendChild(div);
-  });
+  if(!data.is_open){
+    document.getElementById("placeOrderBtn").disabled = true;
+    document.getElementById("warningText").innerText =
+      "Ordering is currently closed.";
+  }
 }
 
-/* ========== CART ========== */
-
-function addToCart(id, name, price) {
-  const existing = cart.find(i => i.id === id);
-  if (existing) existing.quantity++;
-  else cart.push({ id, name, price, quantity: 1 });
-  renderCart();
-}
-
-function renderCart() {
-  const list = document.getElementById("cartList");
-  const totalBox = document.getElementById("cartTotal");
-
-  list.innerHTML = "";
-  let total = 0;
-
-  cart.forEach((item, index) => {
-    total += item.price * item.quantity;
-    list.innerHTML +=
-      item.name + " x " + item.quantity +
-      " <button onclick='increase(" + index + ")'>+</button>" +
-      " <button onclick='decrease(" + index + ")'>-</button><br>";
-  });
-
-  totalBox.innerText = "Total: ₹" + total;
-}
-
-function increase(i){ cart[i].quantity++; renderCart(); }
-function decrease(i){
-  if(cart[i].quantity>1) cart[i].quantity--;
-  else cart.splice(i,1);
-  renderCart();
-}
-
-/* ========== DISTANCE CHECK ========== */
-
-function getDistanceMeters(lat1, lon1, lat2, lon2) {
-  const R = 6371000;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-
-  const a =
-    Math.sin(dLat/2)*Math.sin(dLat/2)+
-    Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*
-    Math.sin(dLon/2)*Math.sin(dLon/2);
-
-  const c = 2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-  return R*c;
-}
+/* ========= GEO LOCK ========= */
 
 function checkDistance(){
 
@@ -289,34 +256,93 @@ function checkDistance(){
     );
 
     if(d > MAX_DISTANCE){
-      document.getElementById("distanceWarning").innerText =
-        "You must be within 10 meters of cart to place order.";
       document.getElementById("placeOrderBtn").disabled = true;
+      document.getElementById("warningText").innerText =
+        "You must be within 10 meters of cart to place order.";
     }
   });
 }
 
-/* ========== PLACE ORDER ========== */
+function getDistanceMeters(lat1, lon1, lat2, lon2){
+  const R=6371000;
+  const dLat=(lat2-lat1)*Math.PI/180;
+  const dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+
+    Math.cos(lat1*Math.PI/180)*
+    Math.cos(lat2*Math.PI/180)*
+    Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+/* ========= MENU ========= */
+
+function loadMenu(items){
+
+  const grid=document.getElementById("menuGrid");
+  grid.innerHTML="";
+
+  items.forEach(item=>{
+    const div=document.createElement("div");
+    div.className="menu-item";
+    div.innerHTML=
+      "<strong>"+item.item_name+"</strong>"+
+      "<div class='price'>₹"+item.price+"</div>"+
+      "<button onclick='addToCart("+item.id+",\""+item.item_name+"\","+item.price+")'>Add</button>";
+    grid.appendChild(div);
+  });
+}
+
+/* ========= CART ========= */
+
+function addToCart(id,name,price){
+  const e=cart.find(i=>i.id===id);
+  if(e) e.quantity++;
+  else cart.push({id,name,price,quantity:1});
+  renderCart();
+}
+
+function renderCart(){
+  const list=document.getElementById("cartList");
+  let total=0;
+  list.innerHTML="";
+  cart.forEach((i,x)=>{
+    total+=i.price*i.quantity;
+    list.innerHTML+=
+      i.name+" x "+i.quantity+
+      " <button onclick='increase("+x+")'>+</button>"+
+      " <button onclick='decrease("+x+")'>-</button><br>";
+  });
+  document.getElementById("cartTotal").innerText="Total: ₹"+total;
+}
+
+function increase(i){ cart[i].quantity++; renderCart(); }
+function decrease(i){
+  if(cart[i].quantity>1) cart[i].quantity--;
+  else cart.splice(i,1);
+  renderCart();
+}
+
+/* ========= ORDER ========= */
 
 async function placeOrder(){
 
   if(cart.length===0) return;
 
-  const payload = {
-    location_code: locationCode,
-    items: cart.map(i=>({ id:i.id, quantity:i.quantity }))
+  const payload={
+    location_code:locationCode,
+    items:cart.map(i=>({id:i.id,quantity:i.quantity}))
   };
 
-  const res = await fetch(API_BASE+"/public/order",{
+  const res=await fetch(API_BASE+"/public/order",{
     method:"POST",
     headers:{ "Content-Type":"application/json" },
     body:JSON.stringify(payload)
   });
 
-  const data = await res.json();
+  const data=await res.json();
   if(!data.success) return alert("Order failed");
 
-  currentKot = data.kot_number;
+  currentKot=data.kot_number;
   cart=[];
   renderCart();
 
@@ -324,7 +350,7 @@ async function placeOrder(){
   startPolling();
 }
 
-/* ========== STATUS ========== */
+/* ========= STATUS ========= */
 
 function showStatus(orderNo,status){
 
@@ -352,9 +378,7 @@ function startPolling(){
       showStatus(locationCode+"-"+currentKot,data.status);
 
       if(data.status==="ready"){
-        const s=document.getElementById("readySound");
-        s.play().catch(()=>{});
-        if(navigator.vibrate) navigator.vibrate(300);
+        document.getElementById("readySound").play().catch(()=>{});
       }
 
       if(data.status==="paid"){
