@@ -129,15 +129,20 @@ document.addEventListener("DOMContentLoaded",async()=>{
 
 async function initLoyalty(){
 
-  const box=document.getElementById("loyaltyBox");
+  const box = document.getElementById("loyaltyBox");
 
   if(!customer){
-    box.innerHTML=`<div>Please scan QR and join loyalty.</div>`;
+    box.innerHTML = `
+      <div style="margin-bottom:10px;">
+        Join our loyalty program & earn FREE Shawarma!
+      </div>
+      <button onclick="openModal()">Join Loyalty Program</button>
+    `;
     return;
   }
 
-  const res=await fetch(API_BASE+"/public/loyalty-status/"+customer.mobile);
-  const data=await res.json();
+  const res = await fetch(API_BASE+"/public/loyalty-status/"+customer.mobile);
+  const data = await res.json();
 
   if(!data.exists){
     localStorage.removeItem("loyaltyUser");
@@ -145,27 +150,40 @@ async function initLoyalty(){
     return;
   }
 
-  const visits=data.visits||0;
-  const percent=Math.min((visits/10)*100,100);
+  const visits = data.visits || 0;
+  const percent = Math.min((visits/10)*100,100);
 
-  let content=`👋 <strong>${data.name}</strong><br><br>`;
+  let progressSection = "";
+  let rewardSection = "";
 
-  if(data.reward_status==="available"){
+  if(data.reward_status === "available"){
 
-    content+=`
-      <div class="shawarma-unlocked">🌯 FREE Shawarma Unlocked!</div>
-      <div class="reward-box">
-        Reward Code: <strong>${data.reward_code}</strong>
+    progressSection = `
+      <div class="shawarma-unlocked">
+        🌯 FREE Shawarma Unlocked!
       </div>
     `;
 
-  }else{
-
-    content+=`
-      <div class="shawarma-wrapper">
-        <div class="shawarma-fill" style="width:${percent}%"></div>
+    rewardSection = `
+      <div class="reward-box">
+        🎉 FREE Shawarma Ready!<br>
+        Use this on your next visit.<br><br>
+        <strong>Reward Code:</strong> ${data.reward_code}
       </div>
-      <div class="shawarma-text">${visits} / 10 Visits</div>
+    `;
+
+  } else {
+
+    progressSection = `
+      <div style="margin-top:10px;">
+        🌯 Shawarma Progress
+        <div class="shawarma-wrapper">
+          <div class="shawarma-fill" style="width:${percent}%"></div>
+        </div>
+        <div class="shawarma-text">
+          ${visits} / 10 Visits
+        </div>
+      </div>
       <br>
       <button id="checkinBtn" onclick="checkInLoyalty()">
         ✅ Check-In Now
@@ -173,7 +191,17 @@ async function initLoyalty(){
     `;
   }
 
-  box.innerHTML=content;
+  box.innerHTML = `
+    👋 Welcome, <strong>${data.name}</strong><br>
+    📱 ${customer.mobile}
+    <br>
+    ${progressSection}
+    ${rewardSection}
+    <br>
+    <button onclick="logout()" style="margin-top:10px;">
+      Logout
+    </button>
+  `;
 }
 
 async function checkInLoyalty(){
