@@ -33,18 +33,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   setInterval(liveSalesUpdater, 5000);
-  setInterval(() => {
+setInterval(() => {
 
-  let shouldRefresh = true;
+  let typing = false;
 
-  document.querySelectorAll("#paymentQueue input[id^='loyalty-']")
+  document.querySelectorAll("#paymentQueue input")
     .forEach(input => {
-      if (input.value.trim() !== "") {
-        shouldRefresh = false;
+      if (input === document.activeElement) {
+        typing = true;
       }
     });
 
-  if (shouldRefresh) {
+  if (!typing) {
     loadPaymentQueue();
   }
 
@@ -227,11 +227,16 @@ async function previewDiscount(orderId) {
   const previewBox = document.getElementById(`preview-${orderId}`);
   const totalSpan = document.getElementById(`total-${orderId}`);
 
+  if (!totalSpan) return;
+
+  const originalAmount = Number(totalSpan.dataset.original);
   const code = codeInput.value.trim();
 
+  // 🔁 If empty → restore original
   if (!code) {
-    previewBox.innerHTML = "";
+    totalSpan.innerText = originalAmount;
     totalSpan.style.color = "";
+    previewBox.innerHTML = "";
     return;
   }
 
@@ -242,27 +247,26 @@ async function previewDiscount(orderId) {
 
   if (!res || !res.success) {
 
+    totalSpan.innerText = originalAmount;
+    totalSpan.style.color = "";
     previewBox.innerHTML = `
       <span style="color:#ff4444;">
         ${res?.error || "Invalid Code"}
       </span>
     `;
-
-    totalSpan.style.color = "";
     return;
   }
 
-  // 🔥 UPDATE TOTAL DIRECTLY
+  // ✅ Apply Preview
   totalSpan.innerText = res.final_amount;
   totalSpan.style.color = "#00ff88";
 
   previewBox.innerHTML = `
     <div style="color:#00ff88;">
-      Discount Applied: -₹${res.loyalty_discount}
+      Classic Shawarma Free (-₹${res.loyalty_discount})
     </div>
   `;
 }
-
 // =====================
 // LOAD PAYMENT QUEUE
 // =====================
@@ -320,9 +324,10 @@ async function loadPaymentQueue() {
 <div style="margin:10px 0;">
   <strong>
     Total: ₹
-    <span id="total-${order.id}">
-      ${order.total_amount}
-    </span>
+      <span id="total-${order.id}"
+          data-original="${order.total_amount}">
+        ${order.total_amount}
+      </span>
   </strong>
 </div>
 
