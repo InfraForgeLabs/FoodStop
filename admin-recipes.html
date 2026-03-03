@@ -98,7 +98,19 @@
     Delete Selected Recipe
   </button>
 </div>
+<div class="card">
+  <h3>Produce Batch</h3>
 
+  <input type="number" id="produceQty"
+         placeholder="Quantity to Produce">
+
+  <button class="primary"
+          onclick="produceRecipe()">
+    Produce
+  </button>
+</div>
+
+  
   <!-- ADD INGREDIENT -->
   <div class="card">
     <h3>Add Ingredient</h3>
@@ -337,13 +349,39 @@ async function addIngredient() {
   loadIngredients();
 }
 
+  
 // DELETE INGREDIENT
 async function deleteIngredient(id) {
   if (!confirm("Delete ingredient?")) return;
 
   await api("/api/production/ingredient/delete", "POST", {
     ingredient_id: id
+  });// PRODUCE RECIPE
+async function produceRecipe() {
+
+  const recipeId = document.getElementById("recipeSelect").value;
+  const qty = parseFloat(document.getElementById("produceQty").value);
+
+  if (!recipeId || !qty) {
+    alert("Enter quantity");
+    return;
+  }
+
+  const res = await api("/api/inventory/produce", "POST", {
+    recipe_id: recipeId,
+    quantity: qty
   });
+
+  if (!res || res.error) {
+    alert(res?.error || "Production failed");
+    return;
+  }
+
+  alert("Produced successfully.\nCost per unit: " + res.new_avg_cost);
+
+  document.getElementById("produceQty").value = "";
+}
+  
 
   loadIngredients();
 }
