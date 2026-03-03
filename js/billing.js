@@ -33,7 +33,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   setInterval(liveSalesUpdater, 5000);
-  setInterval(loadPaymentQueue, 3000);
+  setInterval(() => {
+
+  let shouldRefresh = true;
+
+  document.querySelectorAll("#paymentQueue input[id^='loyalty-']")
+    .forEach(input => {
+      if (input.value.trim() !== "") {
+        shouldRefresh = false;
+      }
+    });
+
+  if (shouldRefresh) {
+    loadPaymentQueue();
+  }
+
+}, 3000);
 });
 
 // =====================
