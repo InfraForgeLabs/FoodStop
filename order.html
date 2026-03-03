@@ -37,10 +37,6 @@
       transition: 0.3s;
     }
 
-    .panel h2 {
-      margin-top: 0;
-    }
-
     .menu-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -75,15 +71,6 @@
       border-radius: 10px;
       cursor: pointer;
       font-weight: bold;
-      transition: 0.2s;
-    }
-
-    button:hover {
-      opacity: 0.85;
-    }
-
-    .cart-item {
-      margin-bottom: 10px;
     }
 
     .status-panel {
@@ -102,7 +89,6 @@
     .status-panel h2 {
       margin-top: 12px;
       font-size: 22px;
-      opacity: 0.9;
     }
 
     .pending {
@@ -116,48 +102,54 @@
       animation: pulse 1s infinite;
     }
 
+    .paid {
+      background: #001f3f;
+      border: 2px solid #00c3ff;
+    }
+
+    .fade-out {
+      animation: fadeOut 0.6s forwards;
+    }
+
     @keyframes pulse {
       0% { transform: scale(1); }
       50% { transform: scale(1.05); }
       100% { transform: scale(1); }
     }
 
-    .location-btn {
-      width: 100%;
-      margin-bottom: 12px;
-      background: #222;
-      border: 1px solid #333;
+    @keyframes fadeOut {
+      from { opacity: 1; transform: scale(1); }
+      to { opacity: 0; transform: scale(0.95); }
+    }
+
+    .distance-warning {
+      color: #ff3b3b;
+      margin-bottom: 15px;
+      font-weight: bold;
     }
   </style>
 </head>
 
 <body>
 
-<div class="top-bar">FoodStop – Order</div>
+<div class="top-bar" id="headerTitle">
+  FoodStop Order
+</div>
 
 <div class="container">
 
-  <!-- LOCATION SELECTOR -->
-  <div class="panel" id="locationPanel" style="display:none;">
-    <h2>Select Location</h2>
-    <div id="locationList"></div>
-  </div>
-
-  <!-- MENU -->
-  <div class="panel" id="menuPanel">
-    <h2>Menu</h2>
+  <div class="panel">
+    <div id="distanceWarning" class="distance-warning"></div>
     <div id="menuGrid" class="menu-grid"></div>
   </div>
 
-  <!-- CART -->
-  <div class="panel" id="cartPanel">
+  <div class="panel">
     <h2>Your Cart</h2>
     <div id="cartList"></div>
     <h3 id="cartTotal">Total: ₹0</h3>
-    <button onclick="placeOrder()">Place Order</button>
+    <button id="placeOrderBtn" onclick="placeOrder()">Place Order</button>
   </div>
 
-  <!-- STATUS -->
   <div class="panel status-panel" id="statusPanel" style="display:none;">
     <div id="orderNumber"></div>
     <div id="orderStatus"></div>
@@ -165,58 +157,52 @@
 
 </div>
 
-<!-- 🔊 READY SOUND -->
 <audio id="readySound" preload="auto">
-  <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg">
+  <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg">
 </audio>
 
 <script>
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
+const MAX_DISTANCE = 10;
 
 let locationCode = "";
+let locationLat = null;
+let locationLng = null;
 let cart = [];
 let currentKot = null;
 let polling = null;
 let lastStatus = null;
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
 
   const params = new URLSearchParams(window.location.search);
   locationCode = params.get("loc");
 
   if (!locationCode) {
-    showLocations();
-  } else {
-    loadMenu();
+    alert("Location not specified");
+    return;
   }
+
+  await loadLocationDetails();
+  loadMenu();
+  checkDistance();
 });
 
-/* ================= LOCATIONS ================= */
+/* ========== LOAD LOCATION ========== */
 
-async function showLocations() {
+async function loadLocationDetails() {
 
-  document.getElementById("locationPanel").style.display = "block";
-  document.getElementById("menuPanel").style.display = "none";
-  document.getElementById("cartPanel").style.display = "none";
-
-  const res = await fetch(API_BASE + "/public/locations");
+  const res = await fetch(API_BASE + "/public/menu/" + locationCode);
   const data = await res.json();
 
-  const list = document.getElementById("locationList");
-  list.innerHTML = "";
+  locationLat = data.latitude;
+  locationLng = data.longitude;
 
-  data.locations.forEach(loc => {
-    const btn = document.createElement("button");
-    btn.className = "location-btn";
-    btn.innerText = loc.name;
-    btn.onclick = () => {
-      window.location.href = "order?loc=" + loc.code;
-    };
-    list.appendChild(btn);
-  });
+  document.getElementById("headerTitle").innerText =
+    "FoodStop Order - " + data.location_name;
 }
 
-/* ================= MENU ================= */
+/* ========== MENU ========== */
 
 async function loadMenu() {
 
@@ -240,7 +226,7 @@ async function loadMenu() {
   });
 }
 
-/* ================= CART ================= */
+/* ========== CART ========== */
 
 function addToCart(id, name, price) {
   const existing = cart.find(i => i.id === id);
@@ -250,7 +236,6 @@ function addToCart(id, name, price) {
 }
 
 function renderCart() {
-
   const list = document.getElementById("cartList");
   const totalBox = document.getElementById("cartTotal");
 
@@ -260,114 +245,139 @@ function renderCart() {
   cart.forEach((item, index) => {
     total += item.price * item.quantity;
     list.innerHTML +=
-      "<div class='cart-item'>" +
       item.name + " x " + item.quantity +
       " <button onclick='increase(" + index + ")'>+</button>" +
-      " <button onclick='decrease(" + index + ")'>-</button>" +
-      "</div>";
+      " <button onclick='decrease(" + index + ")'>-</button><br>";
   });
 
   totalBox.innerText = "Total: ₹" + total;
 }
 
-function increase(i) { cart[i].quantity++; renderCart(); }
-function decrease(i) {
-  if (cart[i].quantity > 1) cart[i].quantity--;
-  else cart.splice(i, 1);
+function increase(i){ cart[i].quantity++; renderCart(); }
+function decrease(i){
+  if(cart[i].quantity>1) cart[i].quantity--;
+  else cart.splice(i,1);
   renderCart();
 }
 
-/* ================= ORDER ================= */
+/* ========== DISTANCE CHECK ========== */
 
-async function placeOrder() {
+function getDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
 
-  if (cart.length === 0) return alert("Cart is empty");
+  const a =
+    Math.sin(dLat/2)*Math.sin(dLat/2)+
+    Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*
+    Math.sin(dLon/2)*Math.sin(dLon/2);
+
+  const c = 2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  return R*c;
+}
+
+function checkDistance(){
+
+  if(!navigator.geolocation) return;
+
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const d = getDistanceMeters(
+      pos.coords.latitude,
+      pos.coords.longitude,
+      locationLat,
+      locationLng
+    );
+
+    if(d > MAX_DISTANCE){
+      document.getElementById("distanceWarning").innerText =
+        "You must be within 10 meters of cart to place order.";
+      document.getElementById("placeOrderBtn").disabled = true;
+    }
+  });
+}
+
+/* ========== PLACE ORDER ========== */
+
+async function placeOrder(){
+
+  if(cart.length===0) return;
 
   const payload = {
     location_code: locationCode,
-    items: cart.map(i => ({
-      id: i.id,
-      quantity: i.quantity
-    }))
+    items: cart.map(i=>({ id:i.id, quantity:i.quantity }))
   };
 
-  const res = await fetch(API_BASE + "/public/order", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+  const res = await fetch(API_BASE+"/public/order",{
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify(payload)
   });
 
   const data = await res.json();
-  if (!data.success) return alert("Failed to place order");
+  if(!data.success) return alert("Order failed");
 
   currentKot = data.kot_number;
-  cart = [];
+  cart=[];
   renderCart();
 
-  showStatus(data.order_no, "pending");
+  showStatus(data.order_no,"pending");
   startPolling();
 }
 
-/* ================= STATUS ================= */
+/* ========== STATUS ========== */
 
-function showStatus(orderNo, status) {
+function showStatus(orderNo,status){
 
-  const panel = document.getElementById("statusPanel");
-  panel.style.display = "block";
-  panel.className = "panel status-panel " + status;
+  const panel=document.getElementById("statusPanel");
+  panel.style.display="block";
+  panel.className="panel status-panel "+status;
 
-  document.getElementById("orderNumber").innerHTML =
-    "<h1>" + orderNo + "</h1>";
+  document.getElementById("orderNumber").innerHTML="<h1>"+orderNo+"</h1>";
+  document.getElementById("orderStatus").innerHTML="<h2>"+status.toUpperCase()+"</h2>";
 
-  document.getElementById("orderStatus").innerHTML =
-    "<h2>" + status.toUpperCase() + "</h2>";
-
-  lastStatus = status;
-
-  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  lastStatus=status;
 }
 
-function startPolling() {
+function startPolling(){
 
-  if (polling) clearInterval(polling);
+  if(polling) clearInterval(polling);
 
-  polling = setInterval(async () => {
+  polling=setInterval(async()=>{
 
-    if (!currentKot) return;
+    const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+currentKot);
+    const data=await res.json();
 
-    const res = await fetch(
-      API_BASE + "/public/order-status/" + locationCode + "/" + currentKot
-    );
+    if(data.status!==lastStatus){
 
-    const data = await res.json();
+      showStatus(locationCode+"-"+currentKot,data.status);
 
-    if (data.status !== lastStatus) {
-
-      showStatus(locationCode + "-" + currentKot, data.status);
-
-      // 🔊 Play sound ONLY when READY
-      if (data.status === "ready") {
-        const sound = document.getElementById("readySound");
-        sound.currentTime = 0;
-        sound.volume = 0.7;
-        sound.play().catch(() => {});
-        if (navigator.vibrate) navigator.vibrate(300);
+      if(data.status==="ready"){
+        const s=document.getElementById("readySound");
+        s.play().catch(()=>{});
+        if(navigator.vibrate) navigator.vibrate(300);
       }
 
-      // ✅ Clear only when PAID
-      if (data.status === "paid") {
-        resetPanel();
+      if(data.status==="paid"){
+
+        document.getElementById("orderStatus").innerHTML="<h2>PAYMENT COMPLETED</h2>";
+        const panel=document.getElementById("statusPanel");
+        panel.classList.add("paid");
+
+        setTimeout(()=>{
+          panel.classList.add("fade-out");
+          setTimeout(()=>{
+            panel.style.display="none";
+            panel.classList.remove("fade-out","paid");
+          },600);
+        },2000);
+
         clearInterval(polling);
       }
+
+      lastStatus=data.status;
     }
 
-  }, 4000);
-}
-  
-function resetPanel() {
-  document.getElementById("statusPanel").style.display = "none";
-  currentKot = null;
-  lastStatus = null;
+  },4000);
 }
 </script>
 
