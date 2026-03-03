@@ -51,29 +51,56 @@ async function loadMenu() {
       finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
       || "Not Linked";
 
+    const cost = Number(item.cost_per_unit || 0);
+    const margin = Number(item.margin || 0);
+    const marginPercent = Number(item.margin_percent || 0);
+
+    const marginColor =
+      margin > 0 ? "#00e676" :
+      margin < 0 ? "#ff5252" :
+      "#bbb";
+
+    // 🔥 Prevent quote breaking in edit button
+    const safeName = item.item_name.replace(/'/g, "\\'");
+
     list.innerHTML += `
       <div class="menu-card">
         <div id="view-${item.id}">
           <strong>${item.item_name}</strong> - ₹${item.price}
           <br>
+          Cost: ₹${cost.toFixed(2)}
+          <br>
+          Margin:
+          <span style="color:${marginColor}; font-weight:bold;">
+            ₹${margin.toFixed(2)} (${marginPercent}%)
+          </span>
+          <br>
           Recipe: ${recipeName}
           <br><br>
-          <button onclick="startEdit(${item.id}, '${item.item_name}', ${item.price}, ${item.recipe_id || 'null'})">
+
+          <button onclick="startEdit(${item.id})">
             Edit
           </button>
+
           <button onclick="deleteMenuItem(${item.id})" style="color:red;">
             Delete
           </button>
         </div>
 
         <div id="edit-${item.id}" style="display:none;">
-          <input type="text" id="editName-${item.id}" value="${item.item_name}" />
-          <input type="number" id="editPrice-${item.id}" value="${item.price}" />
+          <input type="text"
+                 id="editName-${item.id}"
+                 value="${safeName}" />
+
+          <input type="number"
+                 id="editPrice-${item.id}"
+                 value="${item.price}" />
 
           <select id="editRecipe-${item.id}">
             <option value="">-- Select Recipe --</option>
             ${finalRecipes.map(r => `
-              <option value="${r.id}" ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
+              <option value="${r.id}"
+                ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
                 ${r.name}
               </option>
             `).join("")}
