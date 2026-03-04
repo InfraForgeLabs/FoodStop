@@ -387,3 +387,10 @@ header img {
 .category-btn:hover {
   background: #ff3b3b;
 }
+#modalCategoryBar{
+position:sticky;
+top:0;
+background:#111;
+z-index:5;
+padding-bottom:10px;
+}
