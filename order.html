@@ -286,6 +286,22 @@ loadLocation(locationCode)
 document.addEventListener("DOMContentLoaded",async()=>{
 
 if(!locationCode){
+
+document.getElementById("mainContainer").innerHTML=`
+<div class="panel">
+<h2>Scan Shop QR Code</h2>
+<p>Please scan the QR code at the shop to place your order.</p>
+</div>
+`
+
+return
+}
+
+await loadLocation(locationCode)
+
+})
+
+if(!locationCode){
   showLocationSelector()
   return
 }
@@ -524,25 +540,6 @@ box.innerHTML=html
 
 async function checkInLoyalty(){
 
-navigator.geolocation.getCurrentPosition(async(pos)=>{
-
-const userLat=pos.coords.latitude
-const userLng=pos.coords.longitude
-
-const dist=distanceMeters(
-userLat,
-userLng,
-locationLat,
-locationLng
-)
-
-if(dist>100){
-
-alert(t("cartClosed"))
-
-return
-}
-
 const res=await fetch(API_BASE+"/public/loyalty-checkin",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
@@ -559,11 +556,9 @@ alert(data.error || data.message)
 return
 }
 
-alert(data.message)
+alert("Check-in successful!")
 
 initLoyalty()
-
-})
 
 }
 
@@ -617,28 +612,6 @@ alert(t("ordersClosed"))
 return
 }
 
-if(!navigator.geolocation){
-alert("Location not supported")
-return
-}
-
-navigator.geolocation.getCurrentPosition(async(pos)=>{
-
-const userLat=pos.coords.latitude
-const userLng=pos.coords.longitude
-
-const dist=distanceMeters(
-userLat,
-userLng,
-locationLat,
-locationLng
-)
-
-if(dist>100){
-alert(t("notNearShop"))
-return
-}
-
 if(cart.length===0)return
 
 const payload={
@@ -661,8 +634,6 @@ cart=[]
 renderCart()
 
 if(!polling)startPolling()
-
-})
 
 }
   
