@@ -288,7 +288,7 @@ async function loadMovements() {
   const to = document.getElementById("movToDate").value;
   const filter = document.getElementById("movFilter").value;
 
-  const res = await api("/api/inventory/movements");
+  const res = await api("/api/inventory/movements?limit=500");
   if (!res?.movements) return;
 
   let filtered = res.movements;
@@ -348,7 +348,7 @@ async function downloadMovementsPDF() {
   const from = document.getElementById("movFromDate").value;
   const to = document.getElementById("movToDate").value;
 
-  const res = await api("/api/inventory/movements");
+  const res = await api("/api/inventory/movements?limit=500");
   if (!res?.movements) return;
 
   let data = res.movements;
