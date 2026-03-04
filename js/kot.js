@@ -132,7 +132,7 @@ setTimeout(() => {
 }, 8000);
 
 seenOrders.add(order.id);
-}
+})
     // IST SAFE (since DB now stores IST)
     const orderTime = new Date(
       order.created_at.replace(" ", "T")
