@@ -687,18 +687,18 @@ initLoyalty()
 
 async function placeOrder(){
   
-const orderBtn = document.getElementById("orderBtn")
-const stickyBtn = document.getElementById("stickyOrderBtn")
-
-orderBtn.disabled = true
-if(stickyBtn) stickyBtn.disabled = true
-  
 if(!shiftOpen){
 alert(t("ordersClosed"))
 return
 }
 
-if(cart.length===0)return
+if(cart.length===0) return
+
+const orderBtn = document.getElementById("orderBtn")
+const stickyBtn = document.getElementById("stickyOrderBtn")
+
+orderBtn.disabled = true
+if(stickyBtn) stickyBtn.disabled = true
 
 const payload={
 location_code:locationCode,
@@ -754,12 +754,20 @@ if(polling) return
 
 polling=setInterval(async()=>{
 
+if(activeOrders.length === 0){
+clearInterval(polling)
+polling = null
+return
+}
+  
 for(const order of activeOrders){
 
 const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
 
 if(!res.ok){
-alert("Server error. Please try again.")
+console.error("Order status API error")
+clearInterval(polling)
+polling = null
 return
 }
 
