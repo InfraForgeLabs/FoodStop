@@ -279,7 +279,10 @@ loadLocation(locationCode)
 
 document.addEventListener("DOMContentLoaded",async()=>{
 
-if(!locationCode)return
+if(!locationCode){
+  showLocationSelector()
+  return
+}
 
 await loadLocation(locationCode)
 
