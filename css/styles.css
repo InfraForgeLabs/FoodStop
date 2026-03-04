@@ -48,6 +48,9 @@ input, select {
   border: 1px solid #333;
   background: #121212;
   color: white;
+
+  box-sizing: border-box;
+  overflow-x: auto;
 }
 
 .table {
