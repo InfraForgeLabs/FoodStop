@@ -45,9 +45,16 @@
     <input id="reviewURL" placeholder="Google Review URL">
     <input id="mapURL" placeholder="Google Maps URL">
 
+    <div class="gps-info">
+    Paste Google Maps link (Share → Copy Link)
+    </div>
+
+    <div id="coordsPreview" class="gps-info"></div>
+
     <button id="btnSaveLocation">
-      Save Cart Location
+    Save Cart Location
     </button>
+    
   </div>
 
   <!-- ========================= -->
@@ -181,6 +188,21 @@ function parseGoogleMapsURL(url){
   }
 
 }
+
+document.getElementById("mapURL").addEventListener("input", function(){
+
+  const coords = parseGoogleMapsURL(this.value);
+
+  const preview = document.getElementById("coordsPreview");
+
+  if(coords){
+    preview.innerText =
+      "Detected coordinates: " + coords.lat + ", " + coords.lng;
+  }else{
+    preview.innerText = "";
+  }
+
+});
   
 // =====================
 // UPDATE LOCATION
