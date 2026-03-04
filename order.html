@@ -1226,6 +1226,18 @@ ${message}
 `
 order.status=data.status
 
+if(data.status==="paid"){
+
+setTimeout(()=>{
+const card=document.getElementById("order-"+order.kot)
+if(card) card.remove()
+
+activeOrders = activeOrders.filter(o=>o.kot!==order.kot)
+
+},10000)
+
+}  
+
 }
 
 }
