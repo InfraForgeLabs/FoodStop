@@ -125,15 +125,14 @@ if (!seenOrders.has(order.id) &&
   seenOrders.add(order.id);
 }
 
-      card.classList.add("kot-new");
+card.classList.add("kot-new");
 
-      setTimeout(() => {
-        card.classList.remove("kot-new");
-      }, 8000);
+setTimeout(() => {
+  card.classList.remove("kot-new");
+}, 8000);
 
-      seenOrders.add(order.id);
-    }
-
+seenOrders.add(order.id);
+}
     // IST SAFE (since DB now stores IST)
     const orderTime = new Date(
       order.created_at.replace(" ", "T")
