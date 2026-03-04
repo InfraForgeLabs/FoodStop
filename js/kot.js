@@ -261,29 +261,14 @@ function startRealtime(){
 
   const token = localStorage.getItem("token");
 
-  if(!token){
-    console.log("No token found for realtime");
-    return;
-  }
-
-  // close old connection if exists
-  if(eventSource){
-    eventSource.close();
-  }
-
   eventSource = new EventSource(
     `/api/orders/stream?token=${token}`
   );
-
-  eventSource.onopen = function(){
-    console.log("✅ Realtime connected");
-  };
 
   eventSource.onmessage = function(event){
 
     const data = JSON.parse(event.data);
 
-    // ignore heartbeat
     if(data.type === "ping") return;
 
     if(data.type === "order_update"){
@@ -292,17 +277,8 @@ function startRealtime(){
 
   };
 
-  eventSource.onerror = function(){
-
-    console.log("⚠️ Realtime connection lost. Reconnecting...");
-
-    eventSource.close();
-    eventSource = null;
-
-    setTimeout(startRealtime, 3000);
-  };
-
 }
+
 /* ===== MARK READY ===== */
 
 async function markReady(orderId) {
