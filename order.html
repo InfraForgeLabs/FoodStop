@@ -175,10 +175,46 @@ margin-top:10px;
 border-radius:8px;
 border:none;
 }
+.qty-control{
+display:flex;
+justify-content:center;
+align-items:center;
+gap:10px;
+margin-top:8px;
+font-weight:bold;
+}
 
+.qty-control span{
+min-width:20px;
+text-align:center;
+}
+  .sticky-order{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+background:#0f0f0f;
+border-top:1px solid #333;
+padding:12px;
+display:flex;
+justify-content:center;
+z-index:1000;
+}
+
+.sticky-order button{
+width:100%;
+max-width:500px;
+font-size:18px;
+padding:14px;
+border-radius:12px;
+}
+
+.container{
+padding-bottom:90px;
+}
 </style>
 </head>
-
+  
 <body>
 
 <div class="top-bar">
@@ -215,7 +251,8 @@ let locationCode=new URLSearchParams(window.location.search).get("loc")
 let cart=[]
 let activeOrders=[]
 let polling=null
-
+let lastMenu = []
+  
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
 
 let reviewURL=null
@@ -282,49 +319,65 @@ function t(k){return TEXT[lang][k]}
 /* language toggle */
 
 function toggleLang(){
-lang=lang==="en"?"mr":"en"
-loadLocation(locationCode)
+lang = lang==="en" ? "mr" : "en"
+renderPage(lastMenu)
+initLoyalty()
 }
 
 /* load page */
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  if (!locationCode) {
+if (!locationCode) {
 
-    document.getElementById("mainContainer").innerHTML = `
-      <div class="panel">
-        <h2>Scan Shop QR Code</h2>
-        <p>Please scan the QR code at the shop to place your order.</p>
-      </div>
-    `
+document.getElementById("mainContainer").innerHTML = `
+<div class="panel">
+<h2>📷 Scan Shop QR</h2>
+<p>Please scan the QR code at the shop to place your order.</p>
+</div>
+`
 
-    return
-  }
+return
+}
 
-  await loadLocation(locationCode)
+await loadLocation(locationCode)
+
+const savedCart = localStorage.getItem("foodstop_cart")
+
+if(savedCart){
+
+cart = JSON.parse(savedCart)
+
+renderCart()
+
+/* restore quantities on menu */
+
+cart.forEach(item=>{
+
+const qty = document.getElementById("qty-"+item.id)
+const minus = document.getElementById("minus-"+item.id)
+
+if(qty) qty.innerText = item.quantity
+if(minus && item.quantity>0) minus.disabled=false
 
 })
-
-function distanceMeters(lat1,lon1,lat2,lon2){
-
-const R=6371e3
-
-const φ1=lat1*Math.PI/180
-const φ2=lat2*Math.PI/180
-
-const Δφ=(lat2-lat1)*Math.PI/180
-const Δλ=(lon2-lon1)*Math.PI/180
-
-const a =
-Math.sin(Δφ/2)**2 +
-Math.cos(φ1)*Math.cos(φ2)*
-Math.sin(Δλ/2)**2
-
-const c = 2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))
-
-return R*c
 }
+
+const savedOrders = localStorage.getItem("foodstop_orders")
+
+if(savedOrders){
+
+activeOrders = JSON.parse(savedOrders)
+
+activeOrders.forEach(order=>{
+createOrderCard(locationCode+"-"+order.kot,order.kot)
+})
+
+startPolling()
+
+}
+
+})
   
 async function loadLocation(code){
 
@@ -341,51 +394,13 @@ shiftOpen=data.shift_open
 document.getElementById("headerTitle").innerText=
 t("title")+" - "+data.location_name
 
-renderPage(data.items)
+lastMenu = data.items
+renderPage(lastMenu)
 
 initLoyalty()
 
 }
-async function showLocationSelector(){
-
-const container=document.getElementById("mainContainer")
-
-container.innerHTML=`
-<div class="panel">
-<h2>Select Location</h2>
-<div id="locationList" style="margin-top:15px"></div>
-</div>
-`
-
-const res=await fetch(API_BASE+"/public/locations")
-const data=await res.json()
-
-const list=document.getElementById("locationList")
-
-if(!data.locations || data.locations.length===0){
-list.innerHTML="No locations available"
-return
-}
-
-data.locations.forEach(loc=>{
-
-const btn=document.createElement("button")
-
-btn.style.display="block"
-btn.style.width="100%"
-btn.style.marginBottom="10px"
-
-btn.innerText=loc.location_name
-
-btn.onclick=()=>{
-window.location.href=`/order?loc=${loc.code}`
-}
-
-list.appendChild(btn)
-
-})
-
-}  
+  
 /* page */
 
 function renderPage(items){
@@ -408,7 +423,7 @@ c.innerHTML=`
 <h2>${t("cart")}</h2>
 <div id="cartList"></div>
 <h3 id="cartTotal">₹0</h3>
-<button onclick="placeOrder()">${t("place")}</button>
+<button id="orderBtn" onclick="placeOrder()">${t("place")}</button>
 </div>
 
 <div id="ordersContainer"></div>
@@ -440,23 +455,72 @@ d.className="menu-item"
 d.innerHTML=`
 <strong>${i.item_name}</strong>
 <div class="price">₹${i.price}</div>
-<button onclick='addToCart(${i.id},"${i.item_name}",${i.price})'>Add</button>
+
+<div class="qty-control">
+<button class="small-btn" id="minus-${i.id}" onclick='decreaseQty(${i.id})' disabled>−</button>
+<span id="qty-${i.id}">0</span>
+<button class="small-btn" onclick='increaseQty(${i.id},"${i.item_name}",${i.price})'>+</button>
+</div>
 `
 
 grid.appendChild(d)
 
 })
+/* restore quantities if cart exists */
 
+cart.forEach(item=>{
+
+const qty = document.getElementById("qty-"+item.id)
+const minus = document.getElementById("minus-"+item.id)
+
+if(qty) qty.innerText = item.quantity
+if(minus && item.quantity > 0) minus.disabled = false
+
+})
+  
 }
 
 /* cart */
 
-function addToCart(id,name,price){
+function increaseQty(id,name,price){
 
-const e=cart.find(x=>x.id===id)
+let item = cart.find(x=>x.id===id)
 
-if(e)e.quantity++
-else cart.push({id,name,price,quantity:1})
+if(item){
+item.quantity++
+}else{
+item={id,name,price,quantity:1}
+cart.push(item)
+}
+
+document.getElementById("qty-"+id).innerText=item.quantity
+
+document.getElementById("minus-"+id).disabled = false
+
+renderCart()
+
+}
+
+function decreaseQty(id){
+
+let item = cart.find(x=>x.id===id)
+
+if(!item) return
+
+item.quantity--
+
+if(item.quantity<=0){
+
+cart = cart.filter(x=>x.id!==id)
+
+document.getElementById("qty-"+id).innerText=0
+document.getElementById("minus-"+id).disabled=true
+
+}else{
+
+document.getElementById("qty-"+id).innerText=item.quantity
+
+}
 
 renderCart()
 
@@ -469,15 +533,35 @@ let total=0
 
 list.innerHTML=""
 
+if(cart.length===0){
+list.innerHTML="<i>Cart is empty</i>"
+}
+
 cart.forEach(i=>{
 total+=i.price*i.quantity
-list.innerHTML+=`${i.name} x ${i.quantity}<br>`
+list.innerHTML+=`${i.name} x ${i.quantity} — ₹${i.price*i.quantity}<br>`
 })
 
 document.getElementById("cartTotal").innerText="₹"+total
 
+const sticky = document.getElementById("stickyOrderBtn")
+
+if(sticky){
+
+sticky.innerText = t("place") + " ₹" + total
+
+if(cart.length===0){
+sticky.disabled = true
+}else{
+sticky.disabled = false
 }
 
+}
+
+localStorage.setItem("foodstop_cart",JSON.stringify(cart))
+
+}
+  
 /* loyalty */
 
 async function initLoyalty(){
@@ -602,7 +686,13 @@ initLoyalty()
 /* order */
 
 async function placeOrder(){
+  
+const orderBtn = document.getElementById("orderBtn")
+const stickyBtn = document.getElementById("stickyOrderBtn")
 
+orderBtn.disabled = true
+if(stickyBtn) stickyBtn.disabled = true
+  
 if(!shiftOpen){
 alert(t("ordersClosed"))
 return
@@ -628,6 +718,9 @@ createOrderCard(data.order_no,data.kot_number)
 
 cart=[]
 renderCart()
+localStorage.removeItem("foodstop_cart")  
+orderBtn.disabled = false
+if(stickyBtn) stickyBtn.disabled = true
 
 if(!polling)startPolling()
 
@@ -645,19 +738,30 @@ card.innerHTML=`<h2>${orderNo}</h2><h3>${t("pending")}</h3>`
 
 container.appendChild(card)
 
+if(!activeOrders.find(o=>o.kot===kot)){
 activeOrders.push({kot,status:"pending"})
-
 }
 
+localStorage.setItem("foodstop_orders",JSON.stringify(activeOrders))
+
+}
+  
 /* polling */
 
 function startPolling(){
+
+if(polling) return
 
 polling=setInterval(async()=>{
 
 for(const order of activeOrders){
 
 const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
+
+if(!res.ok){
+alert("Server error. Please try again.")
+return
+}
 
 const data=await res.json()
 
@@ -673,7 +777,13 @@ document.getElementById("readySound").play()
 }
 
 if(data.status==="paid"){
+
 setTimeout(()=>el.remove(),3000)
+
+activeOrders = activeOrders.filter(o=>o.kot !== order.kot)
+
+localStorage.setItem("foodstop_orders",JSON.stringify(activeOrders))
+
 }
 
 order.status=data.status
@@ -687,6 +797,11 @@ order.status=data.status
 }
 
 </script>
-
+<div class="sticky-order">
+<button id="stickyOrderBtn" onclick="placeOrder()" disabled>
+Place Order ₹0
+</button>
+</div>
+  
 </body>
 </html>
