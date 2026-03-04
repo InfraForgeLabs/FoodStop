@@ -374,7 +374,8 @@ mobilePlaceholder:"Mobile Number",
 continueBtn:"Continue",  
 enterDetails:"Please enter your name and mobile number.",
 networkError:"Network error. Please try again.",
-paymentMsg:"Payment received. Thank you!"  
+paymentMsg:"Payment received. Thank you!",
+checkinSuccess:"Visit recorded! Shawarma progress updated"
 },
 
 mr:{
@@ -419,7 +420,8 @@ mobilePlaceholder:"मोबाईल नंबर",
 continueBtn:"पुढे जा",  
 enterDetails:"कृपया तुमचे नाव आणि मोबाईल नंबर टाका.",
 networkError:"नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.",
-paymentMsg:"पेमेंट मिळाले. धन्यवाद!"  
+paymentMsg:"पेमेंट मिळाले. धन्यवाद!",
+checkinSuccess:"व्हिजिट नोंदवली! शावरमा प्रगती वाढली"  
 }
 
 }
@@ -898,7 +900,7 @@ return
   
 showMessage(
 t("loyaltyTitle"),
-data.message || (lang === "mr" ? "चेक-इन यशस्वी!" : "Check-in successful!")
+data.message || t("checkinSuccess")
 )
   
 initLoyalty()
