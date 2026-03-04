@@ -894,18 +894,25 @@ if(!data.success){
 
 placingOrder = false
 
-let msg = data.error || ""
+let msg = t("ordersClosed")
 
-if(msg.includes("Cart")){
-msg = t("cartClosedNow")
+if(data.error_code === "CART_CLOSED"){
+    msg = t("cartClosedNow")
 }
 
-showMessage("FoodStop", msg || t("ordersClosed"))
+else if(data.error_code === "INVALID_ITEMS"){
+    msg = "Invalid items in cart"
+}
+
+else if(data.error_code === "SERVER_ERROR"){
+    msg = "Server error. Please try again."
+}
+
+showMessage(t("title"), msg)
 
 if(stickyBtn) stickyBtn.disabled=false
 return
 }
-
 /* create order card */
 
 const card = createOrderCard(data.order_no,data.kot_number)
