@@ -804,9 +804,17 @@ itemsHTML += `${i.item_name} x ${i.quantity}<br>`
 
 container.innerHTML += `
 <div class="panel">
+
 <h3>FS-${String(order.kot_number).padStart(4,"0")}</h3>
+
 <b>${order.status.toUpperCase()}</b><br><br>
+
 ${itemsHTML}
+
+<button class="small-btn" onclick='reorder(${JSON.stringify(order.items)})'>
+🔁 Reorder
+</button>
+
 </div>
 `
 
@@ -844,7 +852,44 @@ activeOrders.push({kot,status:"pending"})
 
 }
 
-  
+function reorder(items){
+
+cart = []
+
+items.forEach(i => {
+
+let menuItem = lastMenu.find(m => m.item_name === i.item_name)
+
+if(menuItem){
+
+cart.push({
+id: menuItem.id,
+name: i.item_name,
+price: i.price,
+quantity: i.quantity
+})
+
+}
+
+})
+
+renderCart()
+
+/* restore menu quantities */
+
+cart.forEach(item => {
+
+const qty = document.getElementById("qty-"+item.id)
+const minus = document.getElementById("minus-"+item.id)
+
+if(qty) qty.innerText = item.quantity
+if(minus) minus.disabled = false
+
+})
+
+window.scrollTo({ top: 0, behavior: "smooth" })
+
+}  
 /* polling */
 
 function startPolling(){
