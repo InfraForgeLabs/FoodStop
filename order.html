@@ -874,12 +874,31 @@ return
 
 createOrderCard(data.order_no,data.kot_number)
 
-cart=[]
-renderCart()
+/* ---- CLEAR CART COMPLETELY ---- */
+
+cart = []
 
 localStorage.removeItem("foodstop_cart")
 
+/* reset menu quantities */
+
+document.querySelectorAll("[id^='qty-']").forEach(el=>{
+el.innerText = "0"
+})
+
+document.querySelectorAll("[id^='minus-']").forEach(btn=>{
+btn.disabled = true
+})
+
+renderCart()
+
+/* -------------------------------- */
+
+showMessage("FoodStop","Order placed successfully!")
+
 if(!polling)startPolling()
+
+placingOrder = false
 
 }catch(err){
 
