@@ -40,17 +40,14 @@
 
     <h4>Update Cart Location</h4>
 
-    <button id="btnDetectLocation">
-      📡 Auto Detect Using GPS
-    </button>
-
     <br><br>
-
-    <input id="newLat" placeholder="Enter Latitude Manually">
-    <input id="newLng" placeholder="Enter Longitude Manually">
 
     <input id="reviewURL" placeholder="Google Review URL">
     <input id="mapURL" placeholder="Google Maps URL">
+
+    <button id="btnSaveLocation">
+      Save Cart Location
+    </button>
 
     <button id="btnSaveLocation">
       Save Cart Location
@@ -195,7 +192,25 @@ function parseGoogleMapsURL(url){
 
   try {
 
-    const match = url.match(/q=(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
+    let match = url.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+
+    if(match){
+      return {
+        lat: parseFloat(match[1]),
+        lng: parseFloat(match[2])
+      };
+    }
+
+    match = url.match(/q=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+
+    if(match){
+      return {
+        lat: parseFloat(match[1]),
+        lng: parseFloat(match[2])
+      };
+    }
+
+    match = url.match(/(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
 
     if(match){
       return {
@@ -210,64 +225,53 @@ function parseGoogleMapsURL(url){
     return null;
   }
 
-}  
+}
+  
 // =====================
 // UPDATE LOCATION
 // =====================
 async function updateLocation() {
 
-let latitude =
-  document.getElementById("newLat").value;
+  const google_review_url =
+    document.getElementById("reviewURL").value.trim();
 
-let longitude =
-  document.getElementById("newLng").value;
+  const google_map_url =
+    document.getElementById("mapURL").value.trim();
 
-const mapURL =
-  document.getElementById("mapURL").value.trim();
-
-// If admin pasted Google Maps URL, extract coordinates
-if(mapURL){
-
-  const coords = parseGoogleMapsURL(mapURL);
-
-  if(coords){
-    latitude = coords.lat;
-    longitude = coords.lng;
-
-    document.getElementById("newLat").value = latitude;
-    document.getElementById("newLng").value = longitude;
+  if (!google_map_url) {
+    alert("Please paste Google Maps URL.");
+    return;
   }
-}
 
-if (!latitude || !longitude) {
-  alert("Please enter coordinates or paste Google Maps URL.");
-  return;
-}
+  const coords = parseGoogleMapsURL(google_map_url);
 
-const google_review_url =
-  document.getElementById("reviewURL").value.trim();
-
-const google_map_url =
-  document.getElementById("mapURL").value.trim();
-
-const res = await api(
-  "/api/location/update",
-  "POST",
-  {
-    latitude,
-    longitude,
-    google_review_url,
-    google_map_url
+  if (!coords) {
+    alert("Invalid Google Maps link.");
+    return;
   }
-);
+
+  const latitude = coords.lat;
+  const longitude = coords.lng;
+
+  const res = await api(
+    "/api/location/update",
+    "POST",
+    {
+      latitude,
+      longitude,
+      google_review_url,
+      google_map_url
+    }
+  );
 
   if (res && res.success) {
     alert("Cart location updated successfully. Please login again.");
     localStorage.removeItem("token");
     window.location.href = "/admin-login.html";
   }
-}
 
+}
+  
 // =====================
 // CHANGE PASSWORD
 // =====================
