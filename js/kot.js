@@ -103,8 +103,22 @@ async function loadKOT() {
     const card = document.createElement("div");
     card.classList.add("kot-card");
 
-    if (!seenOrders.has(order.id) &&
-        order.status === "pending") {
+if (!seenOrders.has(order.id) &&
+    order.status === "pending") {
+
+  card.classList.add("kot-new");
+
+  // 🔔 Play kitchen alert (3 beeps)
+  playKitchenBeep();
+  setTimeout(playKitchenBeep, 300);
+  setTimeout(playKitchenBeep, 600);
+
+  setTimeout(() => {
+    card.classList.remove("kot-new");
+  }, 8000);
+
+  seenOrders.add(order.id);
+}
 
       card.classList.add("kot-new");
 
@@ -153,6 +167,24 @@ async function loadKOT() {
 
     div.appendChild(card);
   });
+}
+
+function playKitchenBeep() {
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  const oscillator = audioCtx.createOscillator();
+  const gainNode = audioCtx.createGain();
+
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+
+  oscillator.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+
+  gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+
+  oscillator.start();
+  oscillator.stop(audioCtx.currentTime + 0.25);
 }
 
 /* ===== MARK READY ===== */
