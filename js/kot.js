@@ -73,7 +73,6 @@ function setFilter(type) {
 }
 
 /* ===== LOAD ORDERS ===== */
-
 async function loadKOT() {
 
   const todayRes = await api("/api/orders/today");
@@ -108,32 +107,26 @@ async function loadKOT() {
     const card = document.createElement("div");
     card.classList.add("kot-card");
 
-if (!seenOrders.has(order.id) &&
-    order.status === "pending") {
+    /* ===== NEW ORDER ALERT ===== */
 
-  card.classList.add("kot-new");
+    if (!seenOrders.has(order.id) && order.status === "pending") {
 
-  // 🔔 Play kitchen alert (3 beeps)
-  playKitchenBeep();
-  setTimeout(playKitchenBeep, 300);
-  setTimeout(playKitchenBeep, 600);
+      card.classList.add("kot-new");
 
-  setTimeout(() => {
-    card.classList.remove("kot-new");
-  }, 8000);
+      // 🔔 Kitchen alert (3 beeps)
+      playKitchenBeep();
+      setTimeout(playKitchenBeep, 300);
+      setTimeout(playKitchenBeep, 600);
 
-  seenOrders.add(order.id);
-}
+      setTimeout(() => {
+        card.classList.remove("kot-new");
+      }, 8000);
 
-card.classList.add("kot-new");
+      seenOrders.add(order.id);
+    }
 
-setTimeout(() => {
-  card.classList.remove("kot-new");
-}, 8000);
+    /* ===== TIME FORMAT ===== */
 
-seenOrders.add(order.id);
-})
-    // IST SAFE (since DB now stores IST)
     const orderTime = new Date(
       order.created_at.replace(" ", "T")
     ).toLocaleString("en-IN", {
@@ -142,12 +135,16 @@ seenOrders.add(order.id);
       hour12: true
     });
 
+    /* ===== ITEMS HTML ===== */
+
     const itemsHtml = (order.items || []).map(item => `
       <div style="display:flex;justify-content:space-between;padding:4px 0;">
         <span>${item.item_name}</span>
         <strong>x${item.quantity}</strong>
       </div>
     `).join("");
+
+    /* ===== CARD HTML ===== */
 
     card.innerHTML = `
       <h3>
@@ -170,6 +167,7 @@ seenOrders.add(order.id);
     `;
 
     div.appendChild(card);
+
   });
 }
 
