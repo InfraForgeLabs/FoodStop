@@ -355,6 +355,7 @@ return
 await loadLocation(locationCode)
 
 await loadCustomerOrders()
+await loadCustomerOrders()  
   
 const savedCart = localStorage.getItem("foodstop_cart")
 
@@ -426,6 +427,11 @@ c.innerHTML=`
 </div>
 
 <div id="ordersContainer"></div>
+
+<div class="panel">
+<h2>Previous Orders</h2>
+<div id="historyOrders"></div>
+</div>
 
 <div class="panel">
 <h3>${t("reviewTitle")}</h3>
@@ -766,6 +772,42 @@ status: order.status
 if(data.orders.length > 0 && !polling){
 startPolling()
 }
+
+}
+
+async function loadOrderHistory(){
+
+if(!customer) return
+
+const res = await fetch(
+API_BASE + "/public/customer-orders/" + customer.mobile
+)
+
+const data = await res.json()
+
+const container = document.getElementById("historyOrders")
+
+if(!container) return
+
+container.innerHTML=""
+
+data.orders.forEach(order=>{
+
+let itemsHTML=""
+
+order.items.forEach(i=>{
+itemsHTML += `${i.item_name} x ${i.quantity}<br>`
+})
+
+container.innerHTML += `
+<div class="panel">
+<h3>${locationCode}-${order.kot_number}</h3>
+<b>${order.status.toUpperCase()}</b><br><br>
+${itemsHTML}
+</div>
+`
+
+})
 
 }
   
