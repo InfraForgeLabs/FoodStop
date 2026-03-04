@@ -401,12 +401,6 @@ el.innerHTML=`<h2>FS-${String(o.kot).padStart(4,"0")}</h2><h3>${t(o.status)}</h3
 /* load page */
 
 document.addEventListener("DOMContentLoaded", async () => {
-
-try{
-await getUserLocation()
-}catch{
-showMessage("FoodStop","Please allow location access to order")
-}
   
 if (!locationCode) {
 
