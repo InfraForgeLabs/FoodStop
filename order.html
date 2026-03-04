@@ -240,7 +240,10 @@ reviewBtn:"Leave Review",
 mapBtn:"Open Maps",
 pending:"PENDING",
 ready:"READY",
-paid:"PAID"
+paid:"PAID",
+cartClosed:"Cart is currently closed",
+ordersClosed:"Orders are currently closed",
+notNearShop:"You must be near the shop to order"  
 },
 
 mr:{
@@ -261,7 +264,10 @@ reviewBtn:"Review द्या",
 mapBtn:"Google Maps",
 pending:"प्रलंबित",
 ready:"तयार",
-paid:"पेड"
+paid:"पेड",
+cartClosed:"सध्या ऑर्डर बंद आहेत",
+ordersClosed:"सध्या ऑर्डर बंद आहेत",
+notNearShop:"ऑर्डर करण्यासाठी दुकानाजवळ या"  
 }
 
 }
@@ -288,6 +294,26 @@ await loadLocation(locationCode)
 
 })
 
+function distanceMeters(lat1,lon1,lat2,lon2){
+
+const R=6371e3
+
+const φ1=lat1*Math.PI/180
+const φ2=lat2*Math.PI/180
+
+const Δφ=(lat2-lat1)*Math.PI/180
+const Δλ=(lon2-lon1)*Math.PI/180
+
+const a =
+Math.sin(Δφ/2)**2 +
+Math.cos(φ1)*Math.cos(φ2)*
+Math.sin(Δλ/2)**2
+
+const c = 2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))
+
+return R*c
+}
+  
 async function loadLocation(code){
 
 const res=await fetch(API_BASE+"/public/menu/"+code)
@@ -295,6 +321,10 @@ const data=await res.json()
 
 reviewURL=data.google_review_url
 mapURL=data.google_map_url
+
+locationLat=data.latitude
+locationLng=data.longitude
+shiftOpen=data.shift_open
 
 document.getElementById("headerTitle").innerText=
 t("title")+" - "+data.location_name
@@ -304,7 +334,6 @@ renderPage(data.items)
 initLoyalty()
 
 }
-
 async function showLocationSelector(){
 
 const container=document.getElementById("mainContainer")
@@ -495,20 +524,57 @@ box.innerHTML=html
 
 async function checkInLoyalty(){
 
+if(!shiftOpen){
+
+alert(
+lang==="mr"
+? "सध्या शिफ्ट बंद आहे"
+: "Shift is currently closed"
+)
+
+return
+}
+
+navigator.geolocation.getCurrentPosition(async(pos)=>{
+
+const userLat=pos.coords.latitude
+const userLng=pos.coords.longitude
+
+const dist=distanceMeters(
+userLat,
+userLng,
+locationLat,
+locationLng
+)
+
+if(dist>3){
+
+alert(t("cartClosed"))
+
+return
+}
+
 const res=await fetch(API_BASE+"/public/loyalty-checkin",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
-body:JSON.stringify({mobile:customer.mobile,location_code:locationCode})
+body:JSON.stringify({
+mobile:customer.mobile,
+location_code:locationCode
+})
 })
 
 const data=await res.json()
 
 if(!data.success){
-alert(data.error||"Check-in failed")
+alert(data.message)
 return
 }
 
+alert(data.message)
+
 initLoyalty()
+
+})
 
 }
 
@@ -557,6 +623,33 @@ initLoyalty()
 
 async function placeOrder(){
 
+if(!shiftOpen){
+alert(t("ordersClosed"))
+return
+}
+
+if(!navigator.geolocation){
+alert("Location not supported")
+return
+}
+
+navigator.geolocation.getCurrentPosition(async(pos)=>{
+
+const userLat=pos.coords.latitude
+const userLng=pos.coords.longitude
+
+const dist=distanceMeters(
+userLat,
+userLng,
+locationLat,
+locationLng
+)
+
+if(dist>3){
+alert(t("notNearShop"))
+return
+}
+
 if(cart.length===0)return
 
 const payload={
@@ -580,8 +673,10 @@ renderCart()
 
 if(!polling)startPolling()
 
-}
+})
 
+}
+  
 function createOrderCard(orderNo,kot){
 
 const container=document.getElementById("ordersContainer")
