@@ -1,9 +1,10 @@
 console.log("🔥 KOT JS FILE LOADED");
 
 let audioCtx = null;
+let eventSource = null;
 
 function initAudio() {
-  if (!audioCtx) {
+  if (!audioCtx) 
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   }
 
@@ -258,13 +259,30 @@ function startRealtime(){
 
   const token = localStorage.getItem("token");
 
-  const eventSource = new EventSource(
+  if(!token){
+    console.log("No token found for realtime");
+    return;
+  }
+
+  // close old connection if exists
+  if(eventSource){
+    eventSource.close();
+  }
+
+  eventSource = new EventSource(
     `/api/orders/stream?token=${token}`
   );
+
+  eventSource.onopen = function(){
+    console.log("✅ Realtime connected");
+  };
 
   eventSource.onmessage = function(event){
 
     const data = JSON.parse(event.data);
+
+    // ignore heartbeat
+    if(data.type === "ping") return;
 
     if(data.type === "order_update"){
       loadKOT();
@@ -274,9 +292,10 @@ function startRealtime(){
 
   eventSource.onerror = function(){
 
-    console.log("Realtime connection lost. Reconnecting...");
+    console.log("⚠️ Realtime connection lost. Reconnecting...");
 
     eventSource.close();
+    eventSource = null;
 
     setTimeout(startRealtime, 3000);
   };
