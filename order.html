@@ -365,20 +365,6 @@ if(minus && item.quantity>0) minus.disabled=false
 })
 }
 
-const savedOrders = localStorage.getItem("foodstop_orders")
-
-if(savedOrders){
-
-activeOrders = JSON.parse(savedOrders)
-
-activeOrders.forEach(order=>{
-createOrderCard(locationCode+"-"+order.kot,order.kot)
-})
-
-startPolling()
-
-}
-
 })
   
 async function loadLocation(code){
@@ -766,8 +752,6 @@ container.appendChild(card)
 if(!activeOrders.find(o=>o.kot===kot)){
 activeOrders.push({kot,status:"pending"})
 }
-
-localStorage.setItem("foodstop_orders",JSON.stringify(activeOrders))
 
 }
   
