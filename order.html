@@ -872,7 +872,16 @@ if(stickyBtn) stickyBtn.disabled=false
 return
 }
 
-createOrderCard(data.order_no,data.kot_number)
+const card = createOrderCard(data.order_no,data.kot_number)
+
+/* scroll to the order card */
+
+setTimeout(()=>{
+card.scrollIntoView({
+behavior:"smooth",
+block:"center"
+})
+},200)
 
 /* ---- CLEAR CART COMPLETELY ---- */
 
@@ -1012,8 +1021,10 @@ if(!activeOrders.find(o=>o.kot===kot)){
 activeOrders.push({kot,status:"pending"})
 }
 
-}
+return card
 
+}
+  
 function reorder(items){
 
 cart = []
