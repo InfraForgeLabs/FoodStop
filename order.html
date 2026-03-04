@@ -867,12 +867,12 @@ resolve()
 },
 
 err=>{
-reject("Location permission denied")
+reject(err)
 },
 
 {
 enableHighAccuracy:true,
-timeout:8000,
+timeout:10000,
 maximumAge:0
 }
 
@@ -880,7 +880,8 @@ maximumAge:0
 
 })
 
-}  
+}
+  
 /* order */
 
 async function placeOrder(){
