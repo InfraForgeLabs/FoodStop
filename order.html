@@ -522,7 +522,7 @@ grid.innerHTML=""
 if(bar) bar.innerHTML=""
 
 // hide disabled
-items = items.filter(i=>i.is_active==1)
+items = items.filter(i => i.is_active !== 0)
 
 // group sections
 const sections={}
