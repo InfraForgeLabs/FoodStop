@@ -305,6 +305,46 @@ initLoyalty()
 
 }
 
+async function showLocationSelector(){
+
+const container=document.getElementById("mainContainer")
+
+container.innerHTML=`
+<div class="panel">
+<h2>Select Location</h2>
+<div id="locationList" style="margin-top:15px"></div>
+</div>
+`
+
+const res=await fetch(API_BASE+"/public/locations")
+const data=await res.json()
+
+const list=document.getElementById("locationList")
+
+if(!data.locations || data.locations.length===0){
+list.innerHTML="No locations available"
+return
+}
+
+data.locations.forEach(loc=>{
+
+const btn=document.createElement("button")
+
+btn.style.display="block"
+btn.style.width="100%"
+btn.style.marginBottom="10px"
+
+btn.innerText=loc.location_name
+
+btn.onclick=()=>{
+window.location.href=`/order?loc=${loc.code}`
+}
+
+list.appendChild(btn)
+
+})
+
+}  
 /* page */
 
 function renderPage(items){
