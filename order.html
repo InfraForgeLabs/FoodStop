@@ -513,7 +513,8 @@ loadMenu(items)
 /* menu */
 
 function loadMenu(items){
-
+console.log("MENU ITEMS:", items)
+  
 const grid=document.getElementById("menuGrid")
 const bar=document.getElementById("categoryBar")
 
@@ -528,7 +529,7 @@ const sections={}
 
 items.forEach(i=>{
 
-const section=i.section||"Other"
+const section = (i.section && i.section.trim()) || "Other"
 
 if(!sections[section]) sections[section]=[]
 
