@@ -20,9 +20,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setLocationFromToken();
   updateTodayDate();
-  loadKOT();
-
-  setInterval(loadKOT, 5000);
+  
+  startRealtime();
+  startRealtime(); // start live updates
 });
 
 document.addEventListener("click", initAudio, { once: true });
@@ -78,7 +78,6 @@ function setFilter(type) {
   document.getElementById(id)
     .classList.add("active-filter");
 
-  loadKOT();
 }
 
 /* ===== LOAD ORDERS ===== */
@@ -112,7 +111,7 @@ async function loadKOT() {
   div.innerHTML = "";
 
   displayOrders
-    .sort((a,b) => new Date(b.created_at) - new Date(a.created_at))
+    .sort((a,b) => a.kot_number - b.kot_number)
     .forEach(order => {
 
     const card = document.createElement("div");
@@ -120,21 +119,23 @@ async function loadKOT() {
 
     /* ===== NEW ORDER ALERT ===== */
 
-    if (!seenOrders.has(order.id) && order.status === "pending") {
+if (!seenOrders.has(order.id)) {
 
-      card.classList.add("kot-new");
+  seenOrders.add(order.id);
 
-      playKitchenBeep();
-      setTimeout(playKitchenBeep, 300);
-      setTimeout(playKitchenBeep, 600);
+  if(order.status === "pending"){
+    card.classList.add("kot-new");
 
-      setTimeout(() => {
-        card.classList.remove("kot-new");
-      }, 8000);
+    playKitchenBeep();
+    setTimeout(playKitchenBeep, 300);
+    setTimeout(playKitchenBeep, 600);
 
-      seenOrders.add(order.id);
-    }
+    setTimeout(() => {
+      card.classList.remove("kot-new");
+    }, 8000);
+  }
 
+}
     /* ===== TIME FORMAT ===== */
 
     const orderTime = new Date(
@@ -230,7 +231,6 @@ async function confirmOrder(orderId) {
     order_id: orderId
   });
 
-  loadKOT();
 }
 
 function playKitchenBeep() {
@@ -252,11 +252,35 @@ function playKitchenBeep() {
   oscillator.stop(audioCtx.currentTime + 0.25);
 }
 
+/* ===== REALTIME STREAM ===== */
+
+function startRealtime(){
+
+  const eventSource = new EventSource("/api/orders/stream");
+
+  eventSource.onmessage = function(event){
+
+    const data = JSON.parse(event.data);
+
+    if(data.type === "order_update"){
+      loadKOT();
+    }
+
+  };
+
+  eventSource.onerror = function(){
+
+    console.log("Realtime connection lost. Reconnecting...");
+
+    eventSource.close();
+
+    setTimeout(startRealtime, 3000);
+  };
+
+}
 /* ===== MARK READY ===== */
 
 async function markReady(orderId) {
   await api("/api/orders/mark-ready", "POST",
     { order_id: orderId });
-
-  loadKOT();
 }
