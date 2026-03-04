@@ -344,12 +344,17 @@ initLoyalty()
 
 loadOrderHistory()
 
-// refresh order status cards
+// recreate active order cards
 activeOrders.forEach(o=>{
+createOrderCard(o.kot,o.kot)
+
 const el=document.getElementById("order-"+o.kot)
+
 if(el){
+el.className="status-card "+o.status
 el.innerHTML=`<h2>FS-${String(o.kot).padStart(4,"0")}</h2><h3>${t(o.status)}</h3>`
 }
+
 })
 
 }
