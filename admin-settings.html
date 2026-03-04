@@ -48,10 +48,6 @@
     <button id="btnSaveLocation">
       Save Cart Location
     </button>
-
-    <button id="btnSaveLocation">
-      Save Cart Location
-    </button>
   </div>
 
   <!-- ========================= -->
@@ -116,7 +112,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
 document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
-document.getElementById("btnDetectLocation")?.addEventListener("click", detectLocation);
 document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
 
 
@@ -141,46 +136,13 @@ async function loadLocation() {
   document.getElementById("savedLng").innerText =
     res.longitude;
 
-  document.getElementById("newLat").value =
-    res.latitude;
-
-  document.getElementById("newLng").value =
-    res.longitude;
-
   document.getElementById("reviewURL").value =
     res.google_review_url || "";
 
   document.getElementById("mapURL").value =
     res.google_map_url || "";
 }
-// =====================
-// AUTO DETECT LOCATION
-// =====================
-function detectLocation() {
-
-  if (!navigator.geolocation) {
-    alert("Geolocation not supported in this browser.");
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-
-      const lat = position.coords.latitude;
-      const lng = position.coords.longitude;
-
-      document.getElementById("newLat").value = lat;
-      document.getElementById("newLng").value = lng;
-
-      alert("GPS location detected successfully!");
-
-    },
-    () => {
-      alert("Unable to detect location. Please allow GPS permission.");
-    }
-  );
-}
-
+  
 function parseGoogleMapsURL(url){
 
   try {
