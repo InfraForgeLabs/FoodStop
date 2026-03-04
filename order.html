@@ -298,6 +298,9 @@ let placingOrder = false
   
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
 
+let userLat=null
+let userLng=null
+  
 let reviewURL=null
 let mapURL=null
 
@@ -752,12 +755,23 @@ box.innerHTML=html
 
 async function checkInLoyalty(){
 
+/* get user GPS */
+
+try{
+await getUserLocation()
+}catch{
+showMessage("FoodStop Rewards","Please allow location access to check-in")
+return
+}
+
 const res=await fetch(API_BASE+"/public/loyalty-checkin",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify({
 mobile:customer.mobile,
-location_code:locationCode
+location_code:locationCode,
+latitude:userLat,
+longitude:userLng
 })
 })
 
@@ -773,7 +787,6 @@ showMessage("FoodStop Rewards","Check-in successful!")
 initLoyalty()
 
 }
-
 /* modal */
 
 function openModal(){
@@ -830,6 +843,38 @@ initLoyalty()
 
 }
 
+async function getUserLocation(){
+
+return new Promise((resolve,reject)=>{
+
+if(!navigator.geolocation){
+reject("Geolocation not supported")
+return
+}
+
+navigator.geolocation.getCurrentPosition(
+
+pos=>{
+userLat = pos.coords.latitude
+userLng = pos.coords.longitude
+resolve()
+},
+
+err=>{
+reject("Location permission denied")
+},
+
+{
+enableHighAccuracy:true,
+timeout:8000,
+maximumAge:0
+}
+
+)
+
+})
+
+}  
 /* order */
 
 async function placeOrder(){
@@ -846,12 +891,26 @@ if(cart.length===0) return
 placingOrder = true
 
 const stickyBtn = document.getElementById("stickyOrderBtn")
-
 if(stickyBtn) stickyBtn.disabled = true
+
+/* get user location first */
+
+try{
+await getUserLocation()
+}catch{
+placingOrder=false
+showMessage("FoodStop","Please allow location access to order")
+if(stickyBtn) stickyBtn.disabled=false
+return
+}
+
+/* payload with GPS */
 
 const payload={
 location_code:locationCode,
 mobile:customer?.mobile||null,
+latitude:userLat,
+longitude:userLng,
 items:cart.map(i=>({id:i.id,quantity:i.quantity}))
 }
 
@@ -872,9 +931,11 @@ if(stickyBtn) stickyBtn.disabled=false
 return
 }
 
+/* create order card */
+
 const card = createOrderCard(data.order_no,data.kot_number)
 
-/* scroll to the order card */
+/* scroll to order */
 
 setTimeout(()=>{
 card.scrollIntoView({
@@ -883,31 +944,27 @@ block:"center"
 })
 },200)
 
-/* ---- CLEAR CART COMPLETELY ---- */
+/* clear cart */
 
-cart = []
+cart=[]
 
 localStorage.removeItem("foodstop_cart")
 
-/* reset menu quantities */
-
 document.querySelectorAll("[id^='qty-']").forEach(el=>{
-el.innerText = "0"
+el.innerText="0"
 })
 
 document.querySelectorAll("[id^='minus-']").forEach(btn=>{
-btn.disabled = true
+btn.disabled=true
 })
 
 renderCart()
 
-/* -------------------------------- */
-
 showMessage("FoodStop","Order placed successfully!")
 
-if(!polling)startPolling()
+if(!polling) startPolling()
 
-placingOrder = false
+placingOrder=false
 
 }catch(err){
 
