@@ -539,26 +539,58 @@ async function toggleShift() {
 
   if (shiftOpen) {
 
-    if (!confirm("Close shift? This will block KOT generation.")) return;
+    if (!confirm(
+      "Close shift?\n\nAll unpaid KOTs will be deleted permanently."
+    )) return;
 
     const res = await api("/api/shift/close", "POST");
+
     if (!res?.success) {
       alert("Failed to close shift");
       return;
     }
 
     shiftOpen = false;
-    alert("Shift Closed");
+
+    // 🔥 CLEAR UI
+    cart = [];
+    renderCart();
+
+    document.getElementById("paymentQueue").innerHTML = "";
+
+    seenPaymentOrders.clear();
+
+    // 🔥 SHOW SHIFT SUMMARY
+    const s = res.summary || {};
+
+    alert(
+`Shift Closed
+
+Total KOT: ${s.total_kot || 0}
+Total Sales: ₹${s.total_sales || 0}
+
+Cash: ₹${s.cash_total || 0}
+UPI: ₹${s.upi_total || 0}
+
+Discounts: ₹${s.total_discounts || 0}`
+    );
 
   } else {
 
     const res = await api("/api/shift/open", "POST");
+
     if (!res?.success) {
       alert("Failed to open shift");
       return;
     }
 
     shiftOpen = true;
+
+    // refresh UI
+    await loadMenu();
+    await loadPaymentQueue();
+    await loadTodaySales();
+
     alert("Shift Opened");
   }
 
