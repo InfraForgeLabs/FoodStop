@@ -54,6 +54,8 @@
       margin-right: 10px;
     }
   </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
 </head>
 
 <body>
@@ -220,145 +222,149 @@ function renderReports(data, from, to) {
     table.innerHTML += row;
   });
 }
-function downloadPDF() {
+async function downloadPDF() {
 
-  const content = document.getElementById("reportData").innerHTML;
-
-  if (!content.trim()) {
-    alert("No report loaded");
-    return;
-  }
+  const { jsPDF } = window.jspdf;
 
   const from = document.getElementById("fromDate").value;
   const to = document.getElementById("toDate").value;
 
-  const w = window.open("", "", "width=900,height=700");
+  if (!from || !to) {
+    alert("Select date range");
+    return;
+  }
 
-  w.document.write(`
-  <html>
-  <head>
-    <title>FoodStop Sales Report</title>
+  const res = await api(`/api/reports?from=${from}&to=${to}`);
+  if (!res) return;
 
-    <style>
+  const summary = res.summary || {};
+  const orders = res.orders || [];
 
-      body{
-        font-family: Arial, Helvetica, sans-serif;
-        padding:30px;
-        color:#222;
-      }
+  const location = document
+    .getElementById("headerTitle")
+    .innerText.replace("FoodStop Reports - ", "");
 
-      .header{
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        border-bottom:2px solid #000;
-        padding-bottom:10px;
-        margin-bottom:20px;
-      }
+  const doc = new jsPDF("p", "mm", "a4");
 
-      .logo{
-        height:60px;
-      }
+  function formatDate(d) {
+    return new Date(d).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+  }
 
-      .title{
-        text-align:right;
-      }
+  const rangeText = `${formatDate(from)} - ${formatDate(to)}`;
 
-      h1{
-        margin:0;
-        font-size:22px;
-      }
+  // =========================
+  // BUILD ORDER ROWS
+  // =========================
 
-      .meta{
-        margin-top:5px;
-        font-size:13px;
-        color:#555;
-      }
+  const rows = orders.map(o => {
 
-      table{
-        width:100%;
-        border-collapse:collapse;
-        margin-top:15px;
-      }
+    let paidTime = "";
 
-      th{
-        text-align:left;
-        background:#f2f2f2;
-        padding:8px;
-        border-bottom:2px solid #999;
-      }
+    if (o.paid_at) {
+      paidTime = new Date(
+        o.paid_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+    }
 
-      td{
-        padding:8px;
-        border-bottom:1px solid #ddd;
-        font-size:13px;
-      }
+    return [
+      o.bill_number,
+      o.kot_number,
+      "₹" + Number(o.total_amount || 0).toFixed(2),
+      o.payment_type,
+      o.loyalty_discount > 0 ? "Yes" : "No",
+      paidTime
+    ];
+  });
 
-      td:nth-child(2){
-        text-align:center;
-      }
+  // =========================
+  // LOAD LOGO
+  // =========================
 
-      td:nth-child(3){
-        text-align:right;
-      }
+  const img = new Image();
+  img.src = "/logo.png";
 
-      td:nth-child(4){
-        text-align:center;
-      }
+  img.onload = function () {
 
-      .summary{
-        margin-top:20px;
-        padding:15px;
-        border:1px solid #ddd;
-        background:#fafafa;
-      }
+    doc.addImage(img, "PNG", 90, 10, 30, 30);
 
-      .summary p{
-        margin:4px 0;
-      }
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("FOODSTOP", 105, 50, { align: "center" });
 
-      .footer{
-        margin-top:30px;
-        font-size:11px;
-        color:#777;
-        text-align:center;
-      }
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "normal");
+    doc.text("Sales Report", 105, 58, { align: "center" });
 
-    </style>
+    doc.setFontSize(11);
+    doc.text(`Location: ${location}`, 105, 68, { align: "center" });
+    doc.text(`Date Range: ${rangeText}`, 105, 75, { align: "center" });
 
-  </head>
+    // =========================
+    // SUMMARY SECTION
+    // =========================
 
-  <body>
+    doc.setFontSize(12);
+    doc.text("Summary", 14, 90);
 
-    <div class="header">
+    const summaryRows = [
+      ["Total Orders", summary.total_orders || 0],
+      ["Total Sales", "₹" + Number(summary.total_sales || 0).toFixed(2)],
+      ["Cash", "₹" + Number(summary.cash_total || 0).toFixed(2)],
+      ["UPI", "₹" + Number(summary.upi_total || 0).toFixed(2)],
+      ["Loyalty Used", summary.loyalty_used || 0],
+      ["Total Food Cost", "₹" + Number(summary.total_food_cost || 0).toFixed(2)],
+      ["Gross Profit", "₹" + Number(summary.gross_profit || 0).toFixed(2)],
+      ["Food Cost %", (summary.food_cost_percent || 0) + "%"],
+      ["Gross Margin %", (summary.gross_margin_percent || 0) + "%"]
+    ];
 
-      <img src="/logo.png" class="logo">
+    doc.autoTable({
+      startY: 95,
+      head: [["Metric", "Value"]],
+      body: summaryRows,
+      theme: "grid",
+      styles: { fontSize: 10 },
+      headStyles: { fillColor: [30,30,30] }
+    });
 
-      <div class="title">
-        <h1>FoodStop Sales Report</h1>
-        <div class="meta">
-          Date Range: ${from} to ${to}
-        </div>
-      </div>
+    // =========================
+    // ORDERS TABLE
+    // =========================
 
-    </div>
+    doc.autoTable({
+      startY: doc.lastAutoTable.finalY + 10,
+      head: [["Bill #","KOT #","Amount","Payment","Loyalty","Time"]],
+      body: rows,
+      theme: "grid",
+      styles: { fontSize: 10 },
+      headStyles: { fillColor: [30,30,30] }
+    });
 
-    ${content}
+    const finalY = doc.lastAutoTable.finalY + 10;
 
-    <div class="footer">
-      Generated by FoodStop POS • ${new Date().toLocaleString("en-IN")}
-    </div>
+    doc.setFontSize(10);
+    doc.text(`Total Orders: ${orders.length}`, 14, finalY);
 
-  </body>
+    doc.text(
+      "Generated by FoodStop POS",
+      200,
+      finalY,
+      { align: "right" }
+    );
 
-  </html>
-  `);
-
-  w.document.close();
-
-  setTimeout(() => {
-    w.print();
-  }, 500);
+    doc.save(`foodstop-sales-report-${from}-${to}.pdf`);
+  };
 }
   
 </script>
