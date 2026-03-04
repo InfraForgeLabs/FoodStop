@@ -256,7 +256,11 @@ function playKitchenBeep() {
 
 function startRealtime(){
 
-  const eventSource = new EventSource("/api/orders/stream");
+  const token = localStorage.getItem("token");
+
+  const eventSource = new EventSource(
+    `/api/orders/stream?token=${token}`
+  );
 
   eventSource.onmessage = function(event){
 
