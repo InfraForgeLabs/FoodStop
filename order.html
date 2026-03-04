@@ -330,7 +330,9 @@ cartClosed:"Cart is currently closed",
 ordersClosed:"Orders are currently closed",
 notNearShop:"You must be near the shop to order",
 previousOrders:"Previous Orders",
-cartEmpty:"Cart is empty"  
+cartEmpty:"Cart is empty",
+showChef:"Please show this order number to the chef to start preparing your food.",
+orderReceived:"Order received! Please show your order number to the chef."  
 },
 
 mr:{
@@ -356,7 +358,9 @@ cartClosed:"सध्या ऑर्डर बंद आहेत",
 ordersClosed:"सध्या ऑर्डर बंद आहेत",
 notNearShop:"ऑर्डर करण्यासाठी दुकानाजवळ या",  
 previousOrders:"मागील ऑर्डर",
-cartEmpty:"कार्ट रिकामे आहे"  
+cartEmpty:"कार्ट रिकामे आहे",
+showChef:"कृपया हा ऑर्डर नंबर शेफला दाखवा. पुष्टी झाल्यावरच ऑर्डर तयार केली जाईल.",
+orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर शेफला दाखवा."  
 }
 
 }
@@ -389,7 +393,19 @@ const el=document.getElementById("order-"+o.kot)
 
 if(el){
 el.className="status-card "+o.status
-el.innerHTML=`<h2>FS-${String(o.kot).padStart(4,"0")}</h2><h3>${t(o.status)}</h3>`
+el.innerHTML=`
+<h2>FS-${String(o.kot).padStart(4,"0")}</h2>
+<h3>${t(o.status)}</h3>
+
+<div style="
+margin-top:12px;
+font-size:14px;
+color:#ffaa00;
+line-height:1.5;
+">
+${t("showChef")}
+</div>
+`
 }
 
 })
@@ -903,8 +919,8 @@ btn.disabled=true
 
 renderCart()
 
-showMessage("FoodStop","Order placed successfully!")
-
+showMessage("FoodStop", t("orderReceived"))
+  
 if(!polling) startPolling()
 
 placingOrder=false
@@ -1013,7 +1029,19 @@ const card=document.createElement("div")
 card.className="status-card pending"
 card.id="order-"+kot
 
-card.innerHTML=`<h2>FS-${String(kot).padStart(4,"0")}</h2><h3>${t("pending")}</h3>`
+card.innerHTML=`
+<h2>FS-${String(kot).padStart(4,"0")}</h2>
+<h3>${t("pending")}</h3>
+
+<div style="
+margin-top:12px;
+font-size:14px;
+color:#ffaa00;
+line-height:1.5;
+">
+${t("showChef")}
+</div>
+`
 
 container.appendChild(card)
 
