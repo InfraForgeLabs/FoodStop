@@ -49,6 +49,10 @@
       <input id="reviewURL" placeholder="Google Review URL">
       <input id="mapURL" placeholder="Google Maps URL">
 
+      <div class="gps-info">
+       Paste Google Maps link (Share → Copy Link)
+      </div>
+
       <button id="btnDetectLocation">
         📡 Auto Detect Cart Location
       </button>
@@ -159,7 +163,28 @@ function extractCoordinatesFromMap(url){
 
   try {
 
-    const match = url.match(/q=(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
+    // pattern for @LAT,LNG
+    let match = url.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+
+    if(match){
+      return {
+        lat: parseFloat(match[1]),
+        lng: parseFloat(match[2])
+      };
+    }
+
+    // pattern for ?q=LAT,LNG
+    match = url.match(/q=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+
+    if(match){
+      return {
+        lat: parseFloat(match[1]),
+        lng: parseFloat(match[2])
+      };
+    }
+
+    // fallback pattern LAT,LNG anywhere
+    match = url.match(/(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
 
     if(match){
       return {
@@ -174,7 +199,8 @@ function extractCoordinatesFromMap(url){
     return null;
   }
 
-}  
+}
+  
 async function register(username, password) {
 
   const email =
