@@ -4,13 +4,15 @@ let audioCtx = null;
 let eventSource = null;
 
 function initAudio() {
-  if (!audioCtx) 
+
+  if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   }
 
   if (audioCtx.state === "suspended") {
     audioCtx.resume();
   }
+
 }
 
 let currentFilter = "pending";
