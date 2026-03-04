@@ -229,6 +229,8 @@ loyaltyExplain:"Earn a FREE Shawarma after 10 visits.",
 join:"Join Loyalty Program",
 logout:"Logout",
 progress:"Shawarma Progress",
+freeReward:"FREE Shawarma",
+code:"Code",
 checkin:"Check-In This Visit",
 cart:"Your Cart",
 place:"Place Order",
@@ -249,6 +251,8 @@ join:"लॉयल्टी प्रोग्राममध्ये साम
 logout:"लॉगआउट",
 progress:"शावरमा प्रगती",
 checkin:"या भेटीसाठी चेक-इन",
+freeReward:"FREE शावरमा",
+code:"कोड"
 cart:"तुमचा कार्ट",
 place:"ऑर्डर करा",
 reviewTitle:"⭐ FoodStop आवडले का?",
@@ -415,8 +419,8 @@ if(data.reward_status==="available"){
 
 html+=`
 <div style="background:#003d1f;border:1px solid #00ff88;padding:10px;border-radius:8px;margin-top:10px">
-🌯 FREE Shawarma<br>
-Code: <b>${data.reward_code}</b>
+🌯 ${t("freeReward")}<br>
+${t("code")}: <b>${data.reward_code}</b>
 </div>
 `
 
