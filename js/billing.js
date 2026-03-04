@@ -288,7 +288,7 @@ async function generateKOT() {
 
   try {
 
-    const res = await api("/api/orders/create", "POST", {
+    const res = await api("/orders/create", "POST", {
       items: cart
     });
 
