@@ -13,6 +13,11 @@ document.addEventListener("DOMContentLoaded", () => {
   setInterval(loadKOT, 5000);
 });
 
+document.addEventListener("click", () => {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+}, { once: true });
+
 /* ===== LOCATION FROM JWT ===== */
 
 function setLocationFromToken() {
