@@ -125,7 +125,9 @@ async function loadMenu() {
       renderSection(section);
     };
 
-    modalCategoryBar.appendChild(btn);
+if (modalCategoryBar) {
+  modalCategoryBar.appendChild(btn);
+}
 
     if (first) {
       btn.classList.add("active");
