@@ -293,7 +293,7 @@ to{box-shadow:0 0 18px #4aa3ff;}
 <input id="loyaltyMobile" inputmode="numeric">
 
 <button id="loginBtn" onclick="submitLoyalty()"></button>
-<button style="background:#444;margin-top:8px" onclick="closeModal()">Cancel</button>
+<button id="cancelBtn" style="background:#444;margin-top:8px" onclick="closeModal()"></button>
 </div>
 </div>
 
@@ -372,6 +372,9 @@ startOrderingExplain:"Enter your name and mobile number to place orders and earn
 namePlaceholder:"Your Name",
 mobilePlaceholder:"Mobile Number",
 continueBtn:"Continue",  
+enterDetails:"Please enter your name and mobile number.",
+networkError:"Network error. Please try again.",
+paymentMsg:"Payment received. Thank you!"  
 },
 
 mr:{
@@ -414,6 +417,9 @@ startOrderingExplain:"ऑर्डर करण्यासाठी आणि �
 namePlaceholder:"तुमचे नाव",
 mobilePlaceholder:"मोबाईल नंबर",
 continueBtn:"पुढे जा",  
+enterDetails:"कृपया तुमचे नाव आणि मोबाईल नंबर टाका.",
+networkError:"नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.",
+paymentMsg:"पेमेंट मिळाले. धन्यवाद!"  
 }
 
 }
@@ -785,6 +791,9 @@ t("mobilePlaceholder")
 document.getElementById("loginBtn").innerText =
 t("continueBtn")
 
+document.getElementById("cancelBtn").innerText =
+lang==="mr" ? "रद्द करा" : "Cancel"
+
 }
   
 /* loyalty */
@@ -896,8 +905,12 @@ initLoyalty()
 
 function openModal(){
 document.getElementById("loyaltyModal").style.display="flex"
-}
 
+setTimeout(()=>{
+document.getElementById("loyaltyMobile").focus()
+},200)
+
+}
 function closeModal(){
 document.getElementById("loyaltyModal").style.display="none"
 }
@@ -923,7 +936,7 @@ const name=document.getElementById("loyaltyName").value.trim()
 const mobile=document.getElementById("loyaltyMobile").value.trim()
 
 if(!name || !mobile){
-showMessage("FoodStop","Please enter your name and mobile number.")
+showMessage(t("title"), t("enterDetails"))
 return
 }
 
@@ -959,10 +972,7 @@ async function placeOrder(){
 
 if(!customer){
 
-showMessage(
-"FoodStop",
-"Please enter your name and mobile number to place orders and earn loyalty rewards."
-)
+showMessage(t("title"), t("startOrderingExplain"))
 
 openModal()
 return
@@ -1053,7 +1063,7 @@ btn.disabled=true
 
 renderCart()
 
-showMessage("FoodStop", t("orderReceived"))
+showMessage(t("title"), t("orderReceived"))
   
 if(!polling) startPolling()
 
@@ -1062,7 +1072,7 @@ placingOrder=false
 }catch(err){
 
 placingOrder=false
-showMessage("FoodStop","Network error")
+showMessage(t("title"), t("networkError"))
 
 if(stickyBtn) stickyBtn.disabled=false
 
@@ -1164,7 +1174,7 @@ let message=""
 if(status==="pending") message=t("pendingMsg")
 if(status==="confirmed") message=t("preparingMsg")
 if(status==="ready") message=t("readyMsg")
-if(status==="paid") message="Payment received. Thank you!"
+if(status==="paid") message=t("paymentMsg")
 
 const card=document.createElement("div")
 card.className="status-card "+status
