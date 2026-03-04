@@ -1,5 +1,17 @@
 console.log("🔥 KOT JS FILE LOADED");
 
+let audioCtx = null;
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
 let currentFilter = "pending";
 let seenOrders = new Set();
 
