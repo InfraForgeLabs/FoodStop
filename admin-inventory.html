@@ -50,6 +50,9 @@
       margin-right: 8px;
     }
   </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
 </head>
 
 <body>
@@ -128,6 +131,7 @@
   <input type="date" id="movToDate">
 
   <button onclick="loadMovements()">Apply</button>
+  <button onclick="downloadMovementsPDF()">Download PDF</button>
 
 </div>
 
@@ -307,7 +311,68 @@ async function loadMovements() {
     `;
   });
 }
-  
+
+async function downloadMovementsPDF() {
+
+  const { jsPDF } = window.jspdf;
+
+  const filter = document.getElementById("movFilter").value;
+  const from = document.getElementById("movFromDate").value;
+  const to = document.getElementById("movToDate").value;
+
+  const res = await api("/api/inventory/movements");
+  if (!res?.movements) return;
+
+  let data = res.movements;
+
+  if (filter !== "ALL") {
+    data = data.filter(m => m.reference_type === filter);
+  }
+
+  if (from && to) {
+    data = data.filter(m => {
+      const date = m.created_at.split(" ")[0];
+      return date >= from && date <= to;
+    });
+  }
+
+  const doc = new jsPDF();
+
+  // LOGO
+  const logo = "/logo.png";
+
+  const img = new Image();
+  img.src = logo;
+
+  img.onload = function() {
+
+    doc.addImage(img, "PNG", 90, 10, 30, 30);
+
+    doc.setFontSize(16);
+    doc.text("FoodStop Inventory Movements", 105, 50, { align: "center" });
+
+    doc.setFontSize(10);
+    doc.text(`Filter: ${filter}`, 105, 58, { align: "center" });
+
+    const rows = data.map(m => [
+      m.item_name,
+      m.movement_type,
+      m.quantity,
+      m.reference_type,
+      new Date(m.created_at.replace(" ", "T")).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata"
+      })
+    ]);
+
+    doc.autoTable({
+      startY: 65,
+      head: [["Item", "Type", "Qty", "Reference", "Date"]],
+      body: rows
+    });
+
+    doc.save("foodstop-inventory-movements.pdf");
+  };
+}  
 // INIT
 loadInventory();
 
