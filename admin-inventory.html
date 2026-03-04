@@ -111,30 +111,37 @@
     </table>
   </div>
 
-  <!-- MOVEMENT LOG -->
-  <div class="card">
-    <h3>Inventory Movement Log</h3>
+ <!-- MOVEMENT LOG -->
+<div class="card">
+  <h3>Inventory Movement Log</h3>
 
-    <div class="form-group">
-      <input type="date" id="movFromDate">
-      <input type="date" id="movToDate">
-      <button onclick="loadMovements()">Apply</button>
-    </div>
+  <div class="form-group">
 
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Item</th>
-          <th>Type</th>
-          <th>Qty</th>
-          <th>Reference</th>
-          <th>Date (IST)</th>
-        </tr>
-      </thead>
-      <tbody id="movementTable"></tbody>
-    </table>
+    <select id="movFilter" onchange="loadMovements()">
+      <option value="ALL">All Movements</option>
+      <option value="PURCHASE">Purchases Only</option>
+    </select>
+
+    <input type="date" id="movFromDate">
+    <input type="date" id="movToDate">
+
+    <button onclick="loadMovements()">Apply</button>
+
   </div>
 
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th>Type</th>
+        <th>Qty</th>
+        <th>Reference</th>
+        <th>Date (IST)</th>
+      </tr>
+    </thead>
+    <tbody id="movementTable"></tbody>
+  </table>
+</div>
 </div>
 
 <script src="/js/api.js"></script>
@@ -248,24 +255,31 @@ async function loadMovements() {
 
   const from = document.getElementById("movFromDate").value;
   const to = document.getElementById("movToDate").value;
+  const filter = document.getElementById("movFilter").value;
 
   const res = await api("/api/inventory/movements");
   if (!res?.movements) return;
 
-  const table = document.getElementById("movementTable");
-  table.innerHTML = "";
+  let filtered = res.movements;
 
-  let filtered = res.movements.filter(m =>
-    m.movement_type === "IN" && m.reference_type === "PURCHASE"
-  );
+  // FILTER PURCHASES
+  if (filter === "PURCHASE") {
+    filtered = filtered.filter(m =>
+      m.movement_type === "IN" &&
+      m.reference_type === "PURCHASE"
+    );
+  }
 
-
+  // DATE FILTER
   if (from && to) {
-    filtered = res.movements.filter(m => {
+    filtered = filtered.filter(m => {
       const date = m.created_at.split(" ")[0];
       return date >= from && date <= to;
     });
   }
+
+  const table = document.getElementById("movementTable");
+  table.innerHTML = "";
 
   filtered.forEach(m => {
 
@@ -294,7 +308,6 @@ async function loadMovements() {
     `;
   });
 }
-
 // INIT
 loadInventory();
 
