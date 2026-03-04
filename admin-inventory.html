@@ -49,6 +49,15 @@
       padding: 6px;
       margin-right: 8px;
     }
+    .in-move {
+  color:#2ecc71;
+  font-weight:bold;
+}
+
+.out-move {
+  color:#e74c3c;
+  font-weight:bold;
+}
   </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
@@ -108,6 +117,7 @@
           <th>Unit</th>
           <th>Current Stock</th>
           <th>Cost Per Unit</th>
+          <th>Total Value</th>
         </tr>
       </thead>
       <tbody id="inventoryTable"></tbody>
@@ -141,6 +151,8 @@
         <th>Item</th>
         <th>Type</th>
         <th>Qty</th>
+        <th>Cost/Unit</th>
+        <th>Total Cost</th>
         <th>Reference</th>
         <th>Date (IST)</th>
       </tr>
@@ -190,10 +202,16 @@ async function loadInventory() {
   table.innerHTML = "";
   select.innerHTML = "";
 
+  let totalInventoryValue = 0;
+
   res.items.forEach(item => {
 
     const stock = Number(item.stock_quantity || 0);
     const costPerUnit = Number(item.avg_cost_per_unit || 0);
+
+    const stockValue = stock * costPerUnit;
+
+    totalInventoryValue += stockValue;
 
     table.innerHTML += `
       <tr>
@@ -202,7 +220,8 @@ async function loadInventory() {
         <td class="${stock <= 50 ? 'low-stock' : ''}">
           ${stock}
         </td>
-        <td>₹${costPerUnit.toFixed(2)}</td>
+        <td>₹${costPerUnit.toFixed(3)}</td>
+        <td>₹${stockValue.toFixed(2)}</td>
       </tr>
     `;
 
@@ -212,8 +231,14 @@ async function loadInventory() {
       </option>
     `;
   });
-}
 
+  table.innerHTML += `
+    <tr style="font-weight:bold;background:#111;">
+      <td colspan="4">Total Inventory Value</td>
+      <td>₹${totalInventoryValue.toFixed(2)}</td>
+    </tr>
+  `;
+}
 // CREATE ITEM
 async function createItem() {
 
@@ -268,12 +293,10 @@ async function loadMovements() {
 
   let filtered = res.movements;
 
-  // FILTER BY TYPE
   if (filter !== "ALL") {
     filtered = filtered.filter(m => m.reference_type === filter);
   }
 
-  // DATE FILTER
   if (from && to) {
     filtered = filtered.filter(m => {
       const date = m.created_at.split(" ")[0];
@@ -285,6 +308,9 @@ async function loadMovements() {
   table.innerHTML = "";
 
   filtered.forEach(m => {
+
+    const costPerUnit = Number(m.cost_per_unit || 0);
+    const totalCost = costPerUnit * Number(m.quantity || 0);
 
     const dateTime = new Date(
       m.created_at.replace(" ", "T")
@@ -305,6 +331,8 @@ async function loadMovements() {
           ${m.movement_type}
         </td>
         <td>${m.quantity}</td>
+        <td>₹${costPerUnit.toFixed(3)}</td>
+        <td>₹${totalCost.toFixed(2)}</td>
         <td>${m.reference_type}</td>
         <td>${dateTime}</td>
       </tr>
@@ -325,10 +353,12 @@ async function downloadMovementsPDF() {
 
   let data = res.movements;
 
+  // FILTER TYPE
   if (filter !== "ALL") {
     data = data.filter(m => m.reference_type === filter);
   }
 
+  // DATE FILTER
   if (from && to) {
     data = data.filter(m => {
       const date = m.created_at.split(" ")[0];
@@ -338,8 +368,26 @@ async function downloadMovementsPDF() {
 
   const doc = new jsPDF();
 
+  function formatDate(d) {
+    return new Date(d).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+  }
+
+  let rangeText = "All Dates";
+  if (from && to) {
+    rangeText = `${formatDate(from)} - ${formatDate(to)}`;
+  }
+
+  const location = document
+    .getElementById("headerTitle")
+    .innerText.replace("FoodStop Inventory - ", "");
+
   // LOAD LOGO
   const img = new Image();
+  img.crossOrigin = "anonymous";
   img.src = "/logo.png";
 
   img.onload = function () {
@@ -356,43 +404,82 @@ async function downloadMovementsPDF() {
     doc.setFont("helvetica", "normal");
     doc.text("Inventory Movement Report", 105, 58, { align: "center" });
 
-    // LOCATION
-    const location = document.getElementById("headerTitle").innerText.replace("FoodStop Inventory - ", "");
-
+    // DETAILS
     doc.setFontSize(11);
     doc.text(`Location: ${location}`, 105, 68, { align: "center" });
-
-    // DATE RANGE
-    let rangeText = "All Dates";
-    if (from && to) {
-      rangeText = `${from} to ${to}`;
-    }
-
     doc.text(`Date Range: ${rangeText}`, 105, 75, { align: "center" });
 
-    // TABLE DATA
-    const rows = data.map(m => [
-      m.item_name,
-      m.movement_type,
-      m.quantity,
-      m.reference_type,
-      new Date(m.created_at.replace(" ", "T")).toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata"
-      })
-    ]);
+    // BUILD TABLE ROWS
+    const rows = data.map(m => {
 
-    doc.autoTable({
-      startY: 85,
-      head: [["Item", "Type", "Qty", "Reference", "Date"]],
-      body: rows,
-      theme: "grid"
+      const qty = Number(m.quantity || 0);
+      const costPerUnit = Number(m.cost_per_unit || 0);
+      const totalCost = qty * costPerUnit;
+
+      const dateTime = new Date(
+        m.created_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+
+      return [
+        m.item_name,
+        m.movement_type,
+        qty,
+        "₹" + costPerUnit.toFixed(3),
+        "₹" + totalCost.toFixed(2),
+        m.reference_type,
+        dateTime
+      ];
     });
 
-    doc.save("foodstop-inventory-report.pdf");
+    // TABLE
+    doc.autoTable({
+      startY: 85,
+      head: [["Item","Type","Qty","Cost/Unit","Total Cost","Reference","Date"]],
+      body: rows,
+      theme: "grid",
+      headStyles: { fillColor: [30,30,30] },
+      styles: { fontSize: 10 }
+    });
 
+    // FOOTER
+    const finalY = doc.lastAutoTable.finalY + 10;
+
+    doc.setFontSize(10);
+    doc.text(`Total Movements: ${data.length}`, 14, finalY);
+
+    doc.text(
+      "Generated by FoodStop POS",
+      200,
+      finalY,
+      { align: "right" }
+    );
+
+    doc.save(`foodstop-${filter}-inventory-report.pdf`);
   };
-}
-  
+
+  // FALLBACK IF LOGO FAILS
+  img.onerror = function () {
+
+    doc.setFontSize(18);
+    doc.text("FoodStop", 105, 20, { align: "center" });
+
+    doc.autoTable({
+      startY: 30,
+      head: [["Item","Type","Qty","Cost/Unit","Total Cost","Reference","Date"]],
+      body: rows
+    });
+
+    doc.save(`foodstop-${filter}-inventory-report.pdf`);
+  };
+}  
 // INIT
 loadInventory();
 
