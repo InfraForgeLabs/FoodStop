@@ -793,10 +793,12 @@ data.orders.forEach(order => {
 
 createOrderCard(order.kot_number, order.kot_number)
   
+if(!activeOrders.find(o=>o.kot===order.kot_number)){
 activeOrders.push({
 kot: order.kot_number,
 status: order.status
 })
+}
 
 })
 
