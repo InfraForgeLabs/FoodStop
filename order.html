@@ -332,7 +332,8 @@ notNearShop:"You must be near the shop to order",
 previousOrders:"Previous Orders",
 cartEmpty:"Cart is empty",
 showChef:"Please show this order number to the chef to start preparing your food.",
-orderReceived:"Order received! Please show your order number to the chef."  
+orderReceived:"Order received! Please show your order number to the chef.",
+cartClosedNow:"Cart is closed right now"  
 },
 
 mr:{
@@ -360,7 +361,8 @@ notNearShop:"ऑर्डर करण्यासाठी दुकाना�
 previousOrders:"मागील ऑर्डर",
 cartEmpty:"कार्ट रिकामे आहे",
 showChef:"कृपया हा ऑर्डर नंबर शेफला दाखवा. पुष्टी झाल्यावरच ऑर्डर तयार केली जाईल.",
-orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर शेफला दाखवा."  
+orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर शेफला दाखवा.",
+cartClosedNow:"सध्या कार्ट बंद आहे"  
 }
 
 }
@@ -889,8 +891,17 @@ body:JSON.stringify(payload)
 const data=await res.json()
 
 if(!data.success){
+
 placingOrder = false
-showMessage("FoodStop", data.error || t("ordersClosed"))
+
+let msg = data.error || ""
+
+if(msg.includes("Cart")){
+msg = t("cartClosedNow")
+}
+
+showMessage("FoodStop", msg || t("ordersClosed"))
+
 if(stickyBtn) stickyBtn.disabled=false
 return
 }
