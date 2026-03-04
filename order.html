@@ -896,8 +896,11 @@ showMessage(t("loyaltyTitle"), msg)
 return
 }
   
-showMessage(t("loyaltyTitle"), data.message)
-
+showMessage(
+t("loyaltyTitle"),
+data.message || (lang === "mr" ? "चेक-इन यशस्वी!" : "Check-in successful!")
+)
+  
 initLoyalty()
 
 }
