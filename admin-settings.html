@@ -114,17 +114,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("headerTitle").innerText =
     `FoodStop Settings - ${payload.location_name}`;
 
-  document.getElementById("btnSaveLocation")
-    .addEventListener("click", updateLocation);
-
-  document.getElementById("btnChangePassword")
-    .addEventListener("click", changePassword);
-
-  document.getElementById("btnDetectLocation")
-    .addEventListener("click", detectLocation);
-
-  document.getElementById("btnDeleteAccount")
-    .addEventListener("click", deleteAccount);
+document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
+document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
+document.getElementById("btnDetectLocation")?.addEventListener("click", detectLocation);
+document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
 
 
   await loadLocation();
