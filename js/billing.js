@@ -5,6 +5,7 @@ let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
 let recentBillsVisible = false;
 let shiftOpen = false;
+let creatingOrder = false;
 
 // =====================
 // ON LOAD
@@ -268,6 +269,11 @@ function renderCart() {
 // =====================
 async function generateKOT() {
 
+  if (creatingOrder) {
+    console.log("Order already being created...");
+    return;
+  }
+
   if (!shiftOpen) {
     alert("Shift is closed. Open shift first.");
     return;
@@ -278,71 +284,42 @@ async function generateKOT() {
     return;
   }
 
-  const res = await api("/api/orders/create", "POST", {
-    items: cart
-  });
+  creatingOrder = true;
 
-if (!res || !res.success) {
-  alert(res?.error || "Failed to generate KOT");
-  console.log("KOT ERROR RESPONSE:", res);
-  return;
+  try {
+
+    const res = await api("/api/orders/create", "POST", {
+      items: cart
+    });
+
+    if (!res || !res.success) {
+      alert(res?.error || "Failed to generate KOT");
+      console.log("KOT ERROR RESPONSE:", res);
+      creatingOrder = false;
+      return;
+    }
+
+    if (localStorage.getItem("autoPrint") === "true") {
+      await printKOT(res.kot_number, cart);
+    }
+
+    cart = [];
+    renderCart();
+    closeCart();
+
+    await loadPaymentQueue();
+
+  } catch (err) {
+
+    console.error("KOT GENERATION ERROR:", err);
+    alert("Failed to generate order");
+
+  } finally {
+
+    creatingOrder = false;
+  }
 }
 
-  if (localStorage.getItem("autoPrint") === "true") {
-    await printKOT(res.kot_number, cart);
-  }
-
-  cart = [];
-  renderCart();
-  closeCart();
-  await loadPaymentQueue();
-}
-async function previewDiscount(orderId) {
-
-  const codeInput = document.getElementById(`loyalty-${orderId}`);
-  const previewBox = document.getElementById(`preview-${orderId}`);
-  const totalSpan = document.getElementById(`total-${orderId}`);
-
-  if (!totalSpan) return;
-
-  const originalAmount = Number(totalSpan.dataset.original);
-  const code = codeInput.value.trim();
-
-  // 🔁 If empty → restore original
-  if (!code) {
-    totalSpan.innerText = originalAmount;
-    totalSpan.style.color = "";
-    previewBox.innerHTML = "";
-    return;
-  }
-
-  const res = await api("/api/orders/preview-discount", "POST", {
-    order_id: orderId,
-    loyalty_code: code
-  });
-
-  if (!res || !res.success) {
-
-    totalSpan.innerText = originalAmount;
-    totalSpan.style.color = "";
-    previewBox.innerHTML = `
-      <span style="color:#ff4444;">
-        ${res?.error || "Invalid Code"}
-      </span>
-    `;
-    return;
-  }
-
-  // ✅ Apply Preview
-  totalSpan.innerText = res.final_amount;
-  totalSpan.style.color = "#00ff88";
-
-  previewBox.innerHTML = `
-    <div style="color:#00ff88;">
-      Classic Shawarma Free (-₹${res.loyalty_discount})
-    </div>
-  `;
-}
 // =====================
 // LOAD PAYMENT QUEUE
 // =====================
@@ -519,7 +496,7 @@ async function finalizeOrder(orderId, kotNumber) {
   const finalAmount = res.final_amount;
 
   // 🔥 Bill number same as KOT
-  const billNumber = kotNumber;
+  const billNumber = res.bill_number || kotNumber;
 
   if (localStorage.getItem("autoPrint") === "true") {
     await printBill(billNumber, kotNumber, finalAmount, "");
