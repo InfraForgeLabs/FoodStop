@@ -102,7 +102,9 @@ async function loadKOT() {
   const div = document.getElementById("kotList");
   div.innerHTML = "";
 
-  displayOrders.forEach(order => {
+  displayOrders
+    .sort((a,b) => new Date(b.created_at) - new Date(a.created_at))
+    .forEach(order => {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
