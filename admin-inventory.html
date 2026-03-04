@@ -115,19 +115,21 @@
 <div class="card">
   <h3>Inventory Movement Log</h3>
 
-  <div class="form-group">
+ <div class="form-group">
 
-    <select id="movFilter" onchange="loadMovements()">
-      <option value="ALL">All Movements</option>
-      <option value="PURCHASE">Purchases Only</option>
-    </select>
+  <select id="movFilter" onchange="loadMovements()">
+    <option value="ALL">All Movements</option>
+    <option value="PURCHASE">Purchases</option>
+    <option value="PRODUCTION">Production</option>
+    <option value="SALE">Sales</option>
+  </select>
 
-    <input type="date" id="movFromDate">
-    <input type="date" id="movToDate">
+  <input type="date" id="movFromDate">
+  <input type="date" id="movToDate">
 
-    <button onclick="loadMovements()">Apply</button>
+  <button onclick="loadMovements()">Apply</button>
 
-  </div>
+</div>
 
   <table class="table">
     <thead>
@@ -262,12 +264,9 @@ async function loadMovements() {
 
   let filtered = res.movements;
 
-  // FILTER PURCHASES
-  if (filter === "PURCHASE") {
-    filtered = filtered.filter(m =>
-      m.movement_type === "IN" &&
-      m.reference_type === "PURCHASE"
-    );
+  // FILTER BY TYPE
+  if (filter !== "ALL") {
+    filtered = filtered.filter(m => m.reference_type === filter);
   }
 
   // DATE FILTER
@@ -308,6 +307,7 @@ async function loadMovements() {
     `;
   });
 }
+  
 // INIT
 loadInventory();
 
