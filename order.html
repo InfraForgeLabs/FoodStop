@@ -501,8 +501,8 @@ ${t("previousOrders")} ▼
 <div class="panel">
 <h3>${t("reviewTitle")}</h3>
 <p>${t("reviewExplain")}</p>
-<a class="review-btn" href="${reviewURL}" target="_blank">${t("reviewBtn")}</a>
-<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>
+${reviewURL ? `<a class="review-btn" href="${reviewURL}" target="_blank">${t("reviewBtn")}</a>` : ""}
+${mapURL ? `<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>` : ""}
 </div>
 `
 
