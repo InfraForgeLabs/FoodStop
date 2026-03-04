@@ -93,49 +93,53 @@ async function loadMenu() {
   // only active items
   const activeItems = res.items.filter(i => i.is_active == 1);
 
-  const grouped = {};
+  // group by section
+  const sections = {};
 
   activeItems.forEach(item => {
 
     const section = item.section || "Other";
 
-    if (!grouped[section]) grouped[section] = [];
+    if (!sections[section]) sections[section] = [];
 
-    grouped[section].push(item);
+    sections[section].push(item);
 
   });
 
-  Object.keys(grouped).forEach(section => {
+  let first = true;
+
+  Object.keys(sections).forEach(section => {
 
     // CATEGORY BUTTON
-    if (modalCategoryBar) {
+    const btn = document.createElement("div");
+    btn.className = "category-btn";
+    btn.innerText = section;
 
-      const btn = document.createElement("div");
-      btn.className = "category-btn";
-      btn.innerText = section;
+    btn.onclick = () => {
 
-      btn.onclick = () => {
-        document
-          .getElementById(`modal-section-${section}`)
-          ?.scrollIntoView({ behavior: "smooth" });
-      };
+      document.querySelectorAll("#modalCategoryBar .category-btn")
+        .forEach(b => b.classList.remove("active"));
 
-      modalCategoryBar.appendChild(btn);
+      btn.classList.add("active");
+
+      renderSection(section);
+    };
+
+    modalCategoryBar.appendChild(btn);
+
+    if (first) {
+      btn.classList.add("active");
+      renderSection(section);
+      first = false;
     }
 
-    // SECTION
-    const sectionDiv = document.createElement("div");
-    sectionDiv.className = "menu-section";
-    sectionDiv.id = `modal-section-${section}`;
+  });
 
-    sectionDiv.innerHTML = `
-      <div class="section-title">${section}</div>
-      <div class="grid"></div>
-    `;
+  function renderSection(section) {
 
-    const grid = sectionDiv.querySelector(".grid");
+    modalGrid.innerHTML = "";
 
-    grouped[section].forEach(item => {
+    sections[section].forEach(item => {
 
       const div = document.createElement("div");
       div.className = "menu-item";
@@ -149,13 +153,11 @@ async function loadMenu() {
         addToCart(item);
       };
 
-      grid.appendChild(div);
+      modalGrid.appendChild(div);
 
     });
 
-    modalGrid.appendChild(sectionDiv);
-
-  });
+  }
 
 }
 
