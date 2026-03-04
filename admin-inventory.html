@@ -255,7 +255,10 @@ async function loadMovements() {
   const table = document.getElementById("movementTable");
   table.innerHTML = "";
 
-  let filtered = res.movements;
+  let filtered = res.movements.filter(m =>
+    m.movement_type === "IN" && m.reference_type === "PURCHASE"
+  );
+
 
   if (from && to) {
     filtered = res.movements.filter(m => {
