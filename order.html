@@ -242,6 +242,18 @@ padding-bottom:90px;
 </div>
 </div>
 
+<!-- Message Modal -->
+
+<div class="modal" id="messageModal">
+<div class="modal-box">
+<h3 id="modalTitle">Notice</h3>
+
+<p id="modalText" style="margin-top:10px"></p>
+
+<button onclick="closeMessageModal()">OK</button>
+</div>
+</div>
+  
 <script>
 
 const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
@@ -619,11 +631,11 @@ location_code:locationCode
 const data=await res.json()
 
 if(!data.success){
-alert(data.error || data.message)
+showMessage("FoodStop Rewards", data.error || data.message)
 return
 }
 
-alert("Check-in successful!")
+showMessage("FoodStop Rewards","Check-in successful!")
 
 initLoyalty()
 
@@ -639,6 +651,21 @@ function closeModal(){
 document.getElementById("loyaltyModal").style.display="none"
 }
 
+function showMessage(title,text){
+
+document.getElementById("modalTitle").innerText = title
+document.getElementById("modalText").innerText = text
+
+document.getElementById("messageModal").style.display = "flex"
+
+}
+
+function closeMessageModal(){
+
+document.getElementById("messageModal").style.display = "none"
+
+}
+  
 async function submitLoyalty(){
 
 const name=document.getElementById("loyaltyName").value
