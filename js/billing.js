@@ -90,9 +90,7 @@ async function loadMenu() {
     const sectionDivModal = document.createElement("div");
 
     sectionDivMain.innerHTML = `
-      <h3 style="color:#00ff88;margin:15px 0 10px;">
-        ${section}
-      </h3>
+      <div class="section-title">${section}</div>
       <div class="grid"></div>
     `;
 
@@ -147,6 +145,10 @@ function openCart() {
 }
 
 function closeCart() {
+
+  cart = [];
+  renderCart();
+
   document.getElementById("cartModal").style.display = "none";
 }
 
