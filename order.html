@@ -1017,7 +1017,7 @@ const data = await res.json()
 
 data.orders.forEach(order => {
 
-createOrderCard(order.kot_number, order.kot_number)
+createOrderCard(order.kot_number, order.kot_number, order.status)
   
 if(!activeOrders.find(o=>o.kot===order.kot_number)){
 activeOrders.push({
@@ -1090,17 +1090,24 @@ el.style.display = "none"
 
 }
   
-function createOrderCard(orderNo,kot){
+function createOrderCard(orderNo,kot,status="pending"){
 
 const container=document.getElementById("ordersContainer")
 
+let message=""
+
+if(status==="pending") message=t("pendingMsg")
+if(status==="confirmed") message=t("preparingMsg")
+if(status==="ready") message=t("readyMsg")
+if(status==="paid") message="Payment received. Thank you!"
+
 const card=document.createElement("div")
-card.className="status-card pending"
+card.className="status-card "+status
 card.id="order-"+kot
 
 card.innerHTML=`
 <h2>FS-${String(kot).padStart(4,"0")}</h2>
-<h3>${t("pending")}</h3>
+<h3>${t(status)}</h3>
 
 <div style="
 margin-top:12px;
@@ -1108,18 +1115,17 @@ font-size:14px;
 color:#ffaa00;
 line-height:1.5;
 ">
-${t("showChef")}
+${message}
 </div>
 `
 
 container.appendChild(card)
 
 if(!activeOrders.find(o=>o.kot===kot)){
-activeOrders.push({kot,status:"pending"})
+activeOrders.push({kot,status})
 }
 
 return card
-
 }
   
 function reorder(items){
@@ -1199,7 +1205,6 @@ if(data.status === "pending"){
 }
 
 if(data.status === "confirmed"){
-  displayStatus = "preparing"
   message = t("preparingMsg")
 }
 
@@ -1211,7 +1216,7 @@ el.className = "status-card " + displayStatus
 
 el.innerHTML = `
 <h2>FS-${String(order.kot).padStart(4,"0")}</h2>
-<h3>${displayStatus === "preparing" ? t("preparing") : t(data.status)}</h3>
+<h3>${t(data.status)}</h3>
 
 <div style="
 margin-top:12px;
