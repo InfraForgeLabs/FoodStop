@@ -429,8 +429,11 @@ c.innerHTML=`
 <div id="ordersContainer"></div>
 
 <div class="panel">
-<h2>Previous Orders</h2>
-<div id="historyOrders"></div>
+<h2 style="cursor:pointer" onclick="toggleHistory()">
+Previous Orders ▼
+</h2>
+
+<div id="historyOrders" style="display:none"></div>
 </div>
 
 <div class="panel">
@@ -760,8 +763,8 @@ const data = await res.json()
 
 data.orders.forEach(order => {
 
-createOrderCard(locationCode + "-" + order.kot_number, order.kot_number)
-
+createOrderCard(order.kot_number, order.kot_number)
+  
 activeOrders.push({
 kot: order.kot_number,
 status: order.status
@@ -801,13 +804,25 @@ itemsHTML += `${i.item_name} x ${i.quantity}<br>`
 
 container.innerHTML += `
 <div class="panel">
-<h3>FS-${order.kot_number}</h3>
+<h3>FS-${String(order.kot_number).padStart(4,"0")}</h3>
 <b>${order.status.toUpperCase()}</b><br><br>
 ${itemsHTML}
 </div>
 `
 
 })
+
+}
+
+function toggleHistory(){
+
+const el = document.getElementById("historyOrders")
+
+if(el.style.display === "none"){
+el.style.display = "block"
+}else{
+el.style.display = "none"
+}
 
 }
   
@@ -819,7 +834,7 @@ const card=document.createElement("div")
 card.className="status-card pending"
 card.id="order-"+kot
 
-card.innerHTML=`<h2>${orderNo}</h2><h3>${t("pending")}</h3>`
+card.innerHTML=`<h2>FS-${String(kot).padStart(4,"0")}</h2><h3>${t("pending")}</h3>`
 
 container.appendChild(card)
 
@@ -862,7 +877,7 @@ if(data.status!==order.status){
 const el=document.getElementById("order-"+order.kot)
 
 el.className="status-card "+data.status
-el.innerHTML=`<h2>${locationCode}-${order.kot}</h2><h3>${t(data.status)}</h3>`
+el.innerHTML=`<h2>FS-${String(order.kot).padStart(4,"0")}</h2><h3>${t(data.status)}</h3>`
 
 if(data.status==="ready"){
 document.getElementById("readySound").play()
