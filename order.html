@@ -297,7 +297,9 @@ ready:"READY",
 paid:"PAID",
 cartClosed:"Cart is currently closed",
 ordersClosed:"Orders are currently closed",
-notNearShop:"You must be near the shop to order"  
+notNearShop:"You must be near the shop to order",
+previousOrders:"Previous Orders",
+cartEmpty:"Cart is empty"  
 },
 
 mr:{
@@ -321,7 +323,9 @@ ready:"तयार",
 paid:"पेड",
 cartClosed:"सध्या ऑर्डर बंद आहेत",
 ordersClosed:"सध्या ऑर्डर बंद आहेत",
-notNearShop:"ऑर्डर करण्यासाठी दुकानाजवळ या"  
+notNearShop:"ऑर्डर करण्यासाठी दुकानाजवळ या",  
+previousOrders:"मागील ऑर्डर",
+cartEmpty:"कार्ट रिकामे आहे"  
 }
 
 }
@@ -331,9 +335,23 @@ function t(k){return TEXT[lang][k]}
 /* language toggle */
 
 function toggleLang(){
+
 lang = lang==="en" ? "mr" : "en"
+
 renderPage(lastMenu)
+
 initLoyalty()
+
+loadOrderHistory()
+
+// refresh order status cards
+activeOrders.forEach(o=>{
+const el=document.getElementById("order-"+o.kot)
+if(el){
+el.innerHTML=`<h2>FS-${String(o.kot).padStart(4,"0")}</h2><h3>${t(o.status)}</h3>`
+}
+})
+
 }
 
 /* load page */
@@ -430,7 +448,7 @@ c.innerHTML=`
 
 <div class="panel">
 <h2 style="cursor:pointer" onclick="toggleHistory()">
-Previous Orders ▼
+${t("previousOrders")} ▼
 </h2>
 
 <div id="historyOrders" style="display:none"></div>
@@ -542,7 +560,7 @@ let total=0
 list.innerHTML=""
 
 if(cart.length===0){
-list.innerHTML="<i>Cart is empty</i>"
+list.innerHTML="<i>"+t("cartEmpty")+"</i>"
 }
 
 cart.forEach(i=>{
@@ -807,7 +825,7 @@ container.innerHTML += `
 
 <h3>FS-${String(order.kot_number).padStart(4,"0")}</h3>
 
-<b>${order.status.toUpperCase()}</b><br><br>
+<b>${t(order.status)}</b><br><br>
 
 ${itemsHTML}
 
