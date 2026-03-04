@@ -212,6 +212,32 @@ border-radius:12px;
 .container{
 padding-bottom:90px;
 }
+
+.category-bar{
+display:flex;
+gap:10px;
+overflow-x:auto;
+margin-bottom:12px;
+padding-bottom:6px;
+}
+
+.category-btn{
+background:#141414;
+border:1px solid #333;
+padding:8px 14px;
+border-radius:20px;
+cursor:pointer;
+white-space:nowrap;
+font-weight:bold;
+}
+
+.category-btn:hover{
+background:#e50914;
+}
+
+.category-btn.active{
+background:#e50914;
+}  
 </style>
 </head>
   
@@ -445,7 +471,11 @@ c.innerHTML=`
 </div>
 
 <div class="panel">
+
+<div id="categoryBar" class="category-bar"></div>
+
 <div id="menuGrid" class="menu-grid"></div>
+
 </div>
 
 <div class="panel">
@@ -481,20 +511,77 @@ loadMenu(items)
 function loadMenu(items){
 
 const grid=document.getElementById("menuGrid")
+const bar=document.getElementById("categoryBar")
+
 grid.innerHTML=""
+if(bar) bar.innerHTML=""
+
+// hide disabled
+items = items.filter(i=>i.is_active==1)
+
+// group sections
+const sections={}
 
 items.forEach(i=>{
+
+const section=i.section||"Other"
+
+if(!sections[section]) sections[section]=[]
+
+sections[section].push(i)
+
+})
+
+let first=true
+
+Object.keys(sections).forEach(section=>{
+
+// category button
+const btn=document.createElement("div")
+btn.className="category-btn"
+btn.innerText=section
+
+btn.onclick=()=>{
+
+// active highlight
+document.querySelectorAll(".category-btn")
+.forEach(b=>b.classList.remove("active"))
+
+btn.classList.add("active")
+
+renderSection(section)
+
+}
+
+if(bar) bar.appendChild(btn)
+
+if(first){
+btn.classList.add("active")
+renderSection(section)
+first=false
+}
+
+})
+
+function renderSection(section){
+
+grid.innerHTML=""
+
+sections[section].forEach(i=>{
 
 const d=document.createElement("div")
 d.className="menu-item"
 
 d.innerHTML=`
 <strong>${i.item_name}</strong>
+
 <div class="price">₹${i.price}</div>
 
 <div class="qty-control">
 <button class="small-btn" id="minus-${i.id}" onclick='decreaseQty(${i.id})' disabled>−</button>
+
 <span id="qty-${i.id}">0</span>
+
 <button class="small-btn" onclick='increaseQty(${i.id},"${i.item_name}",${i.price})'>+</button>
 </div>
 `
@@ -502,18 +589,21 @@ d.innerHTML=`
 grid.appendChild(d)
 
 })
-/* restore quantities if cart exists */
+
+/* restore quantities */
 
 cart.forEach(item=>{
 
-const qty = document.getElementById("qty-"+item.id)
-const minus = document.getElementById("minus-"+item.id)
+const qty=document.getElementById("qty-"+item.id)
+const minus=document.getElementById("minus-"+item.id)
 
-if(qty) qty.innerText = item.quantity
-if(minus && item.quantity > 0) minus.disabled = false
+if(qty) qty.innerText=item.quantity
+if(minus && item.quantity>0) minus.disabled=false
 
 })
-  
+
+}
+
 }
 
 /* cart */
