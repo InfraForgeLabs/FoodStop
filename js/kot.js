@@ -205,6 +205,7 @@ async function loadKOT() {
 
     card.innerHTML = `
       <h3>
+        ${order.customer_mobile ? "Public" : "POS"}  
         KOT #${order.kot_number}
         <small>${orderTime}</small>
       </h3>
