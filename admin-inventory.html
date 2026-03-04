@@ -338,22 +338,39 @@ async function downloadMovementsPDF() {
 
   const doc = new jsPDF();
 
-  // LOGO
-  const logo = "/logo.png";
-
+  // LOAD LOGO
   const img = new Image();
-  img.src = logo;
+  img.src = "/logo.png";
 
-  img.onload = function() {
+  img.onload = function () {
 
+    // LOGO
     doc.addImage(img, "PNG", 90, 10, 30, 30);
 
-    doc.setFontSize(16);
-    doc.text("FoodStop Inventory Movements", 105, 50, { align: "center" });
+    // TITLE
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("FOODSTOP", 105, 50, { align: "center" });
 
-    doc.setFontSize(10);
-    doc.text(`Filter: ${filter}`, 105, 58, { align: "center" });
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "normal");
+    doc.text("Inventory Movement Report", 105, 58, { align: "center" });
 
+    // LOCATION
+    const location = document.getElementById("headerTitle").innerText.replace("FoodStop Inventory - ", "");
+
+    doc.setFontSize(11);
+    doc.text(`Location: ${location}`, 105, 68, { align: "center" });
+
+    // DATE RANGE
+    let rangeText = "All Dates";
+    if (from && to) {
+      rangeText = `${from} to ${to}`;
+    }
+
+    doc.text(`Date Range: ${rangeText}`, 105, 75, { align: "center" });
+
+    // TABLE DATA
     const rows = data.map(m => [
       m.item_name,
       m.movement_type,
@@ -365,14 +382,17 @@ async function downloadMovementsPDF() {
     ]);
 
     doc.autoTable({
-      startY: 65,
+      startY: 85,
       head: [["Item", "Type", "Qty", "Reference", "Date"]],
-      body: rows
+      body: rows,
+      theme: "grid"
     });
 
-    doc.save("foodstop-inventory-movements.pdf");
+    doc.save("foodstop-inventory-report.pdf");
+
   };
-}  
+}
+  
 // INIT
 loadInventory();
 
