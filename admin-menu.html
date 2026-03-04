@@ -238,6 +238,12 @@ async function loadMenu() {
               Delete
             </button>
 
+            <button class="secondary"
+              onclick="toggleItem(${item.id})"
+              style="background:${item.is_active ? '#ff9800' : '#00b894'};">
+              ${item.is_active ? "Out of Stock" : "Make Available"}
+            </button>
+
           </div>
 
           <div style="margin-top:8px;color:#aaa;font-size:12px;">
@@ -317,6 +323,23 @@ async function deleteMenuItem(id) {
 
   if (!res?.success) {
     alert("Failed to delete menu item");
+    return;
+  }
+
+  await loadMenu();
+}  
+
+// =====================
+// TOGGLE MENU ITEM ACTIVE
+// =====================
+async function toggleItem(id) {
+
+  const res = await api("/api/menu/toggle-active", "POST", {
+    id
+  });
+
+  if (!res?.success) {
+    alert("Failed to update item status");
     return;
   }
 
