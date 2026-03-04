@@ -96,7 +96,9 @@ async function loadKOT() {
     orders.length;
 
   document.getElementById("pendingCount").innerText =
-    orders.filter(o => o.status === "pending").length;
+    orders.filter(o =>
+      o.status === "pending" || o.status === "confirmed"
+    ).length;
 
   document.getElementById("readyCount").innerText =
     orders.filter(o => o.status === "ready").length;
