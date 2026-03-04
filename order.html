@@ -349,7 +349,10 @@ cartClosedNow:"Ordering is currently closed. Please visit during opening hours."
 loyaltyCustomerNotFound:"Customer not found",
 loyaltyRewardAvailable:"Reward already available. Please redeem it first.",
 loyaltyVisitLimit:"Next check-in allowed tomorrow",
-genericError:"Something went wrong"
+genericError:"Something went wrong",
+pendingMsg:"Please show this order number to the chef.",
+preparingMsg:"Your food is being prepared.",
+readyMsg:"Your order is ready. Please collect it.",  
 },
 
 mr:{
@@ -383,7 +386,10 @@ cartClosedNow:"सध्या ऑर्डर बंद आहेत. कृप
 loyaltyCustomerNotFound:"ग्राहक सापडला नाही",
 loyaltyRewardAvailable:"रिवॉर्ड आधी वापरा",
 loyaltyVisitLimit:"पुढील चेक-इन उद्या करता येईल",
-genericError:"काहीतरी चूक झाली" 
+genericError:"काहीतरी चूक झाली",
+pendingMsg:"कृपया हा ऑर्डर नंबर शेफला दाखवा.",
+preparingMsg:"तुमचा ऑर्डर तयार होत आहे.",
+readyMsg:"तुमचा ऑर्डर तयार आहे. कृपया काउंटरवरून घ्या.",  
 }
 
 }
@@ -1186,9 +1192,19 @@ if(data.status!==order.status){
 const el=document.getElementById("order-"+order.kot)
 
 let displayStatus = data.status
+let message = ""
+
+if(data.status === "pending"){
+  message = t("pendingMsg")
+}
 
 if(data.status === "confirmed"){
   displayStatus = "preparing"
+  message = t("preparingMsg")
+}
+
+if(data.status === "ready"){
+  message = t("readyMsg")
 }
 
 el.className = "status-card " + displayStatus
@@ -1196,23 +1212,16 @@ el.className = "status-card " + displayStatus
 el.innerHTML = `
 <h2>FS-${String(order.kot).padStart(4,"0")}</h2>
 <h3>${displayStatus === "preparing" ? t("preparing") : t(data.status)}</h3>
+
+<div style="
+margin-top:12px;
+font-size:14px;
+color:#ffaa00;
+line-height:1.5;
+">
+${message}
+</div>
 `
-
-if(data.status==="ready"){
-  document.getElementById("readySound").play()
-}
-
-if(data.status==="paid"){
-
-  setTimeout(()=>el.remove(),3000)
-
-  activeOrders = activeOrders.filter(o=>o.kot !== order.kot)
-
-  localStorage.setItem("foodstop_orders",JSON.stringify(activeOrders))
-}
-
-order.status=data.status
-
 </script>
 <div class="sticky-order">
 <button id="stickyOrderBtn" onclick="placeOrder()" disabled>
