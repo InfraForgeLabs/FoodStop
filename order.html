@@ -1,51 +1,40 @@
 <!DOCTYPE html>
 <html>
 <head>
-
 <title>FoodStop Order</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
 <style>
 
-body{
-margin:0;
-background:#0f0f0f;
-color:white;
-font-family:"Segoe UI",Arial;
-}
+body{margin:0;background:#0f0f0f;color:white;font-family:"Segoe UI",Arial,sans-serif;}
 
 .top-bar{
 background:#e50914;
-padding:15px;
+padding:18px;
 display:flex;
 justify-content:space-between;
 align-items:center;
 font-weight:bold;
-font-size:18px;
 }
 
 .lang-btn{
 background:white;
 color:black;
 border:none;
-padding:6px 10px;
+padding:6px 12px;
 border-radius:8px;
 cursor:pointer;
 font-weight:bold;
 }
 
-.container{
-max-width:850px;
-margin:auto;
-padding:25px;
-}
+.container{max-width:850px;margin:auto;padding:25px;}
 
 .panel{
 background:#1a1a1a;
 border:1px solid #2c2c2c;
 border-radius:16px;
-padding:20px;
-margin-bottom:20px;
+padding:22px;
+margin-bottom:22px;
 }
 
 .menu-grid{
@@ -58,72 +47,81 @@ gap:15px;
 background:#141414;
 border:1px solid #2c2c2c;
 border-radius:12px;
-padding:15px;
+padding:16px;
 text-align:center;
 }
 
-.price{
-color:#ff3b3b;
-font-weight:bold;
-margin:6px 0;
-}
+.price{color:#ff3b3b;font-weight:bold;margin:6px 0;}
 
 button{
 background:#e50914;
 color:white;
 border:none;
-padding:8px 12px;
+padding:8px 14px;
 border-radius:8px;
 cursor:pointer;
 font-weight:bold;
 }
 
-.small-btn{
-font-size:13px;
-padding:6px 10px;
-}
+.small-btn{font-size:13px;padding:6px 10px;}
 
 .status-card{
-padding:15px;
-border-radius:12px;
+padding:20px;
+border-radius:14px;
 margin-top:10px;
 text-align:center;
 font-weight:bold;
 }
 
-.pending{
-background:#332800;
-border:2px solid #ffaa00;
-}
+.pending{background:#332800;border:2px solid #ffaa00;}
 
 .ready{
 background:#003d1f;
 border:2px solid #00ff88;
-animation:glow 1s infinite alternate;
+animation:glow 1.2s infinite alternate;
 }
 
-.paid{
-background:#001f3f;
-border:2px solid #00c3ff;
-}
+.paid{background:#001f3f;border:2px solid #00c3ff;}
 
 @keyframes glow{
 from{box-shadow:0 0 6px #00ff88;}
-to{box-shadow:0 0 18px #00ff88;}
+to{box-shadow:0 0 20px #00ff88;}
 }
 
-.progress{
+/* Shawarma Progress */
+
+.shawarma-wrapper{
+width:100%;
+height:26px;
 background:#222;
-height:20px;
-border-radius:20px;
+border-radius:30px;
 overflow:hidden;
-margin-top:6px;
+border:1px solid #333;
+margin-top:10px;
 }
 
-.fill{
-background:linear-gradient(90deg,#ff7a00,#ff3b3b);
+.shawarma-fill{
 height:100%;
+background:linear-gradient(
+90deg,
+#ffb347,
+#ff7a00,
+#ff3b3b,
+#ff7a00
+);
+background-size:200% 100%;
+animation:shawarmaFlow 3s linear infinite;
+transition:width .7s ease;
 }
+
+@keyframes shawarmaFlow{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+.shawarma-text{text-align:center;margin-top:8px;font-weight:bold;}
+
+/* review buttons */
 
 .review-btn{
 background:#4285F4;
@@ -143,6 +141,8 @@ text-decoration:none;
 color:white;
 }
 
+/* modal */
+
 .modal{
 display:none;
 position:fixed;
@@ -150,19 +150,17 @@ top:0;
 left:0;
 width:100%;
 height:100%;
-background:rgba(0,0,0,0.7);
+background:rgba(0,0,0,.7);
 justify-content:center;
 align-items:center;
-z-index:999;
 }
 
 .modal-box{
 background:#1a1a1a;
-padding:25px;
+padding:24px;
 border-radius:12px;
 width:280px;
 border:1px solid #333;
-text-align:center;
 }
 
 .modal-box input{
@@ -174,17 +172,13 @@ border:none;
 }
 
 </style>
-
 </head>
 
 <body>
 
 <div class="top-bar">
-
 <span id="headerTitle">FoodStop Order</span>
-
 <button class="lang-btn" onclick="toggleLang()">EN / मराठी</button>
-
 </div>
 
 <div class="container" id="mainContainer"></div>
@@ -193,41 +187,38 @@ border:none;
 <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg">
 </audio>
 
+<!-- Loyalty Modal -->
+
 <div class="modal" id="loyaltyModal">
-
 <div class="modal-box">
-
 <h3>Join FoodStop Rewards</h3>
 
 <input id="loyaltyName" placeholder="Your Name">
-
 <input id="loyaltyMobile" placeholder="Mobile Number">
 
 <button onclick="submitLoyalty()">Join</button>
-
-<button style="background:#444;margin-top:8px"
-onclick="closeModal()">Cancel</button>
-
+<button style="background:#444;margin-top:8px" onclick="closeModal()">Cancel</button>
 </div>
-
 </div>
 
 <script>
 
-const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api";
+const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
 
-let locationCode=new URLSearchParams(window.location.search).get("loc");
+let locationCode=new URLSearchParams(window.location.search).get("loc")
 
-let cart=[];
-let activeOrders=[];
-let polling=null;
+let cart=[]
+let activeOrders=[]
+let polling=null
 
-let customer=JSON.parse(localStorage.getItem("loyaltyUser"));
+let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
 
-let reviewURL=null;
-let mapURL=null;
+let reviewURL=null
+let mapURL=null
 
-let lang="en";
+let lang="en"
+
+/* translations */
 
 const TEXT={
 
@@ -237,10 +228,12 @@ loyaltyTitle:"FoodStop Rewards",
 loyaltyExplain:"Earn a FREE Shawarma after 10 visits.",
 join:"Join Loyalty Program",
 logout:"Logout",
+progress:"Shawarma Progress",
+checkin:"Check-In This Visit",
 cart:"Your Cart",
 place:"Place Order",
 reviewTitle:"⭐ Love FoodStop?",
-reviewExplain:"Leave a Google review and show it at counter for FREE garlic dip.",
+reviewExplain:"Leave a quick Google review.",
 reviewBtn:"Leave Review",
 mapBtn:"Open Maps",
 pending:"PENDING",
@@ -254,10 +247,12 @@ loyaltyTitle:"FoodStop रिवॉर्ड्स",
 loyaltyExplain:"१० भेटींनंतर FREE शावरमा मिळवा.",
 join:"लॉयल्टी प्रोग्राममध्ये सामील व्हा",
 logout:"लॉगआउट",
+progress:"शावरमा प्रगती",
+checkin:"या भेटीसाठी चेक-इन",
 cart:"तुमचा कार्ट",
 place:"ऑर्डर करा",
 reviewTitle:"⭐ FoodStop आवडले का?",
-reviewExplain:"Google Review द्या आणि काउंटरवर दाखवा.",
+reviewExplain:"Google Review द्या.",
 reviewBtn:"Review द्या",
 mapBtn:"Google Maps",
 pending:"प्रलंबित",
@@ -265,266 +260,298 @@ ready:"तयार",
 paid:"पेड"
 }
 
-};
+}
 
 function t(k){return TEXT[lang][k]}
 
+/* language toggle */
+
 function toggleLang(){
-lang=lang==="en"?"mr":"en";
-loadLocation(locationCode);
+lang=lang==="en"?"mr":"en"
+loadLocation(locationCode)
 }
 
+/* load page */
+
 document.addEventListener("DOMContentLoaded",async()=>{
-if(!locationCode)return;
-await loadLocation(locationCode);
-});
+
+if(!locationCode)return
+
+await loadLocation(locationCode)
+
+})
 
 async function loadLocation(code){
 
-const res=await fetch(API_BASE+"/public/menu/"+code);
-const data=await res.json();
+const res=await fetch(API_BASE+"/public/menu/"+code)
+const data=await res.json()
 
-reviewURL=data.google_review_url;
-mapURL=data.google_map_url;
+reviewURL=data.google_review_url
+mapURL=data.google_map_url
 
 document.getElementById("headerTitle").innerText=
-t("title")+" - "+data.location_name;
+t("title")+" - "+data.location_name
 
-renderPage(data.items);
+renderPage(data.items)
 
-initLoyalty();
+initLoyalty()
 
 }
 
+/* page */
+
 function renderPage(items){
 
-const c=document.getElementById("mainContainer");
+const c=document.getElementById("mainContainer")
 
 c.innerHTML=`
 
 <div class="panel">
-
 <h2>${t("loyaltyTitle")}</h2>
-
 <p>${t("loyaltyExplain")}</p>
-
 <div id="loyaltyBox"></div>
-
 </div>
 
 <div class="panel">
-
 <div id="menuGrid" class="menu-grid"></div>
-
 </div>
 
 <div class="panel">
-
 <h2>${t("cart")}</h2>
-
 <div id="cartList"></div>
-
 <h3 id="cartTotal">₹0</h3>
-
 <button onclick="placeOrder()">${t("place")}</button>
-
 </div>
 
 <div id="ordersContainer"></div>
 
 <div class="panel">
-
 <h3>${t("reviewTitle")}</h3>
-
 <p>${t("reviewExplain")}</p>
-
-<a class="review-btn" href="${reviewURL}" target="_blank">
-${t("reviewBtn")}
-</a>
-
-<a class="map-btn" href="${mapURL}" target="_blank">
-📍 ${t("mapBtn")}
-</a>
-
+<a class="review-btn" href="${reviewURL}" target="_blank">${t("reviewBtn")}</a>
+<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>
 </div>
+`
 
-`;
-
-loadMenu(items);
-
-}
-
-function initLoyalty(){
-
-const box=document.getElementById("loyaltyBox");
-
-if(!customer){
-
-box.innerHTML=
-`<button onclick="openModal()">${t("join")}</button>`;
-
-return;
+loadMenu(items)
 
 }
 
-box.innerHTML=`
-Welcome ${customer.name}<br><br>
-<button onclick="logout()">${t("logout")}</button>
-`;
-
-}
-
-function openModal(){
-document.getElementById("loyaltyModal").style.display="flex";
-}
-
-function closeModal(){
-document.getElementById("loyaltyModal").style.display="none";
-}
-
-async function submitLoyalty(){
-
-const name=document.getElementById("loyaltyName").value;
-const mobile=document.getElementById("loyaltyMobile").value;
-
-if(!name||!mobile)return alert("Enter details");
-
-await fetch(API_BASE+"/public/loyalty-register",{
-
-method:"POST",
-
-headers:{"Content-Type":"application/json"},
-
-body:JSON.stringify({name,mobile})
-
-});
-
-customer={name,mobile};
-
-localStorage.setItem("loyaltyUser",JSON.stringify(customer));
-
-closeModal();
-
-initLoyalty();
-
-}
-
-function logout(){
-
-localStorage.removeItem("loyaltyUser");
-
-customer=null;
-
-initLoyalty();
-
-}
+/* menu */
 
 function loadMenu(items){
 
-const grid=document.getElementById("menuGrid");
-
-grid.innerHTML="";
+const grid=document.getElementById("menuGrid")
+grid.innerHTML=""
 
 items.forEach(i=>{
 
-const d=document.createElement("div");
-
-d.className="menu-item";
+const d=document.createElement("div")
+d.className="menu-item"
 
 d.innerHTML=`
 <strong>${i.item_name}</strong>
 <div class="price">₹${i.price}</div>
-<button onclick='addToCart(${i.id},"${i.item_name}",${i.price})'>
-Add
-</button>
-`;
+<button onclick='addToCart(${i.id},"${i.item_name}",${i.price})'>Add</button>
+`
 
-grid.appendChild(d);
+grid.appendChild(d)
 
-});
+})
 
 }
 
+/* cart */
+
 function addToCart(id,name,price){
 
-const e=cart.find(x=>x.id===id);
+const e=cart.find(x=>x.id===id)
 
-if(e)e.quantity++;
-else cart.push({id,name,price,quantity:1});
+if(e)e.quantity++
+else cart.push({id,name,price,quantity:1})
 
-renderCart();
+renderCart()
 
 }
 
 function renderCart(){
 
-const list=document.getElementById("cartList");
+const list=document.getElementById("cartList")
+let total=0
 
-let total=0;
-
-list.innerHTML="";
+list.innerHTML=""
 
 cart.forEach(i=>{
+total+=i.price*i.quantity
+list.innerHTML+=`${i.name} x ${i.quantity}<br>`
+})
 
-total+=i.price*i.quantity;
-
-list.innerHTML+=`${i.name} x ${i.quantity}<br>`;
-
-});
-
-document.getElementById("cartTotal").innerText="₹"+total;
+document.getElementById("cartTotal").innerText="₹"+total
 
 }
 
+/* loyalty */
+
+async function initLoyalty(){
+
+const box=document.getElementById("loyaltyBox")
+
+if(!customer){
+
+box.innerHTML=`<button onclick="openModal()">${t("join")}</button>`
+return
+
+}
+
+const res=await fetch(API_BASE+"/public/loyalty-status/"+customer.mobile)
+const data=await res.json()
+
+const visits=data.visits||0
+const percent=Math.min((visits/10)*100,100)
+
+let html=`👋 Welcome <strong>${customer.name}</strong><br>`
+
+if(data.reward_status==="available"){
+
+html+=`
+<div style="background:#003d1f;border:1px solid #00ff88;padding:10px;border-radius:8px;margin-top:10px">
+🌯 FREE Shawarma<br>
+Code: <b>${data.reward_code}</b>
+</div>
+`
+
+}else{
+
+html+=`
+
+<div style="margin-top:10px">${t("progress")}</div>
+
+<div class="shawarma-wrapper">
+<div class="shawarma-fill" style="width:${percent}%"></div>
+</div>
+
+<div class="shawarma-text">${visits} / 10</div>
+
+<br>
+
+<button onclick="checkInLoyalty()">${t("checkin")}</button>
+
+`
+
+}
+
+html+=`<br><br><button onclick="logout()">${t("logout")}</button>`
+
+box.innerHTML=html
+
+}
+
+async function checkInLoyalty(){
+
+const res=await fetch(API_BASE+"/public/loyalty-checkin",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({mobile:customer.mobile,location_code:locationCode})
+})
+
+const data=await res.json()
+
+if(!data.success){
+alert(data.error||"Check-in failed")
+return
+}
+
+initLoyalty()
+
+}
+
+/* modal */
+
+function openModal(){
+document.getElementById("loyaltyModal").style.display="flex"
+}
+
+function closeModal(){
+document.getElementById("loyaltyModal").style.display="none"
+}
+
+async function submitLoyalty(){
+
+const name=document.getElementById("loyaltyName").value
+const mobile=document.getElementById("loyaltyMobile").value
+
+await fetch(API_BASE+"/public/loyalty-register",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({name,mobile})
+})
+
+customer={name,mobile}
+
+localStorage.setItem("loyaltyUser",JSON.stringify(customer))
+
+closeModal()
+
+initLoyalty()
+
+}
+
+function logout(){
+
+localStorage.removeItem("loyaltyUser")
+
+customer=null
+
+initLoyalty()
+
+}
+
+/* order */
+
 async function placeOrder(){
 
-if(cart.length===0)return;
+if(cart.length===0)return
 
 const payload={
-
 location_code:locationCode,
 mobile:customer?.mobile||null,
-items:cart.map(i=>({id:i.id,quantity:1}))
-
-};
+items:cart.map(i=>({id:i.id,quantity:i.quantity}))
+}
 
 const res=await fetch(API_BASE+"/public/order",{
-
 method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify(payload)
+})
 
-});
+const data=await res.json()
 
-const data=await res.json();
+createOrderCard(data.order_no,data.kot_number)
 
-createOrderCard(data.order_no,data.kot_number);
+cart=[]
+renderCart()
 
-cart=[];
-
-renderCart();
-
-if(!polling)startPolling();
+if(!polling)startPolling()
 
 }
 
 function createOrderCard(orderNo,kot){
 
-const container=document.getElementById("ordersContainer");
+const container=document.getElementById("ordersContainer")
 
-const card=document.createElement("div");
+const card=document.createElement("div")
+card.className="status-card pending"
+card.id="order-"+kot
 
-card.className="status-card pending";
+card.innerHTML=`<h2>${orderNo}</h2><h3>${t("pending")}</h3>`
 
-card.id="order-"+kot;
+container.appendChild(card)
 
-card.innerHTML=`<h2>${orderNo}</h2><h3>${t("pending")}</h3>`;
-
-container.appendChild(card);
-
-activeOrders.push({kot,status:"pending"});
+activeOrders.push({kot,status:"pending"})
 
 }
+
+/* polling */
 
 function startPolling(){
 
@@ -532,37 +559,32 @@ polling=setInterval(async()=>{
 
 for(const order of activeOrders){
 
-const res=await fetch(
-API_BASE+"/public/order-status/"+locationCode+"/"+order.kot
-);
+const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
 
-const data=await res.json();
+const data=await res.json()
 
 if(data.status!==order.status){
 
-const el=document.getElementById("order-"+order.kot);
+const el=document.getElementById("order-"+order.kot)
 
-el.className="status-card "+data.status;
-
-el.innerHTML=
-`<h2>${locationCode}-${order.kot}</h2>
-<h3>${t(data.status)}</h3>`;
+el.className="status-card "+data.status
+el.innerHTML=`<h2>${locationCode}-${order.kot}</h2><h3>${t(data.status)}</h3>`
 
 if(data.status==="ready"){
-document.getElementById("readySound").play();
+document.getElementById("readySound").play()
 }
 
 if(data.status==="paid"){
-setTimeout(()=>el.remove(),3000);
+setTimeout(()=>el.remove(),3000)
 }
 
-order.status=data.status;
+order.status=data.status
 
 }
 
 }
 
-},4000);
+},4000)
 
 }
 
