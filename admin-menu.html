@@ -229,7 +229,13 @@ async function loadMenu() {
 
             <button class="secondary"
               onclick="updateRecipe(${item.id})">
-              Save
+              Save Recipe
+            </button>
+
+            <button class="secondary"
+              onclick="deleteMenuItem(${item.id})"
+              style="margin-top:8px;background:#b30000;">
+              Delete
             </button>
 
           </div>
@@ -298,12 +304,31 @@ async function updateRecipe(menuId) {
   await loadMenu();
 }
 
+// =====================
+// DELETE MENU ITEM
+// =====================
+async function deleteMenuItem(id) {
+
+  if (!confirm("Delete this menu item?")) return;
+
+  const res = await api("/api/menu/delete", "POST", {
+    id
+  });
+
+  if (!res?.success) {
+    alert("Failed to delete menu item");
+    return;
+  }
+
+  await loadMenu();
+}  
 // INIT
 (async function() {
   await loadRecipeOptions();
   await loadMenu();
 })();
 
+  
 </script>
 
 </body>
