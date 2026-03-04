@@ -285,12 +285,14 @@ to{box-shadow:0 0 18px #4aa3ff;}
 
 <div class="modal" id="loyaltyModal">
 <div class="modal-box">
-<h3>Join FoodStop Rewards</h3>
+<h3 id="loginTitle"></h3>
 
-<input id="loyaltyName" placeholder="Your Name">
-<input id="loyaltyMobile" placeholder="Mobile Number">
+<p id="loginExplain" style="font-size:13px;color:#aaa;margin-bottom:10px"></p>
 
-<button onclick="submitLoyalty()">Join</button>
+<input id="loyaltyName">
+<input id="loyaltyMobile" inputmode="numeric">
+
+<button id="loginBtn" onclick="submitLoyalty()"></button>
 <button style="background:#444;margin-top:8px" onclick="closeModal()">Cancel</button>
 </div>
 </div>
@@ -364,7 +366,12 @@ loyaltyVisitLimit:"Next check-in allowed tomorrow",
 genericError:"Something went wrong",
 pendingMsg:"Please show this order number to the chef.",
 preparingMsg:"Your food is being prepared.",
-readyMsg:"Your order is ready. Please collect it.",  
+readyMsg:"Your order is ready. Please collect it.", 
+startOrdering:"Start Ordering",
+startOrderingExplain:"Enter your name and mobile number to place orders and earn loyalty rewards.",
+namePlaceholder:"Your Name",
+mobilePlaceholder:"Mobile Number",
+continueBtn:"Continue",  
 },
 
 mr:{
@@ -401,7 +408,12 @@ loyaltyVisitLimit:"पुढील चेक-इन उद्या करता
 genericError:"काहीतरी चूक झाली",
 pendingMsg:"कृपया हा ऑर्डर नंबर शेफला दाखवा.",
 preparingMsg:"तुमचा ऑर्डर तयार होत आहे.",
-readyMsg:"तुमचा ऑर्डर तयार आहे. कृपया काउंटरवरून घ्या.",  
+readyMsg:"तुमचा ऑर्डर तयार आहे. कृपया काउंटरवरून घ्या.", 
+startOrdering:"ऑर्डर सुरू करा",
+startOrderingExplain:"ऑर्डर करण्यासाठी आणि लॉयल्टी रिवॉर्ड मिळवण्यासाठी तुमचे नाव आणि मोबाईल नंबर टाका.",
+namePlaceholder:"तुमचे नाव",
+mobilePlaceholder:"मोबाईल नंबर",
+continueBtn:"पुढे जा",  
 }
 
 }
@@ -414,6 +426,7 @@ function toggleLang(){
 
 lang = lang==="en" ? "mr" : "en"
 
+updateLoginModal()  
 renderPage(lastMenu)
 
 initLoyalty()
@@ -469,6 +482,11 @@ return
 }
 
 await loadLocation(locationCode)
+  
+updateLoginModal()
+if(!customer){
+openModal()
+}  
 
 await loadCustomerOrders()
 await loadOrderHistory()  
@@ -750,6 +768,24 @@ sticky.disabled = false
 localStorage.setItem("foodstop_cart",JSON.stringify(cart))
 
 }
+
+function updateLoginModal(){
+
+document.getElementById("loginTitle").innerText = t("startOrdering")
+
+document.getElementById("loginExplain").innerText =
+t("startOrderingExplain")
+
+document.getElementById("loyaltyName").placeholder =
+t("namePlaceholder")
+
+document.getElementById("loyaltyMobile").placeholder =
+t("mobilePlaceholder")
+
+document.getElementById("loginBtn").innerText =
+t("continueBtn")
+
+}
   
 /* loyalty */
 
@@ -883,8 +919,13 @@ document.getElementById("messageModal").style.display = "none"
   
 async function submitLoyalty(){
 
-const name=document.getElementById("loyaltyName").value
-const mobile=document.getElementById("loyaltyMobile").value
+const name=document.getElementById("loyaltyName").value.trim()
+const mobile=document.getElementById("loyaltyMobile").value.trim()
+
+if(!name || !mobile){
+showMessage("FoodStop","Please enter your name and mobile number.")
+return
+}
 
 await fetch(API_BASE+"/public/loyalty-register",{
 method:"POST",
@@ -916,6 +957,18 @@ initLoyalty()
 
 async function placeOrder(){
 
+if(!customer){
+
+showMessage(
+"FoodStop",
+"Please enter your name and mobile number to place orders and earn loyalty rewards."
+)
+
+openModal()
+return
+
+}
+  
 if(placingOrder) return
 
 if(!shiftOpen){
