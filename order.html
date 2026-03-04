@@ -333,7 +333,11 @@ previousOrders:"Previous Orders",
 cartEmpty:"Cart is empty",
 showChef:"Please show this order number to the chef to start preparing your food.",
 orderReceived:"Order received! Please show your order number to the chef.",
-cartClosedNow:"Ordering is currently closed. Please visit during opening hours."  
+cartClosedNow:"Ordering is currently closed. Please visit during opening hours.",
+loyaltyCustomerNotFound:"Customer not found",
+loyaltyRewardAvailable:"Reward already available. Please redeem it first.",
+loyaltyVisitLimit:"Next check-in allowed tomorrow",
+genericError:"Something went wrong"  
 },
 
 mr:{
@@ -362,7 +366,11 @@ previousOrders:"मागील ऑर्डर",
 cartEmpty:"कार्ट रिकामे आहे",
 showChef:"कृपया हा ऑर्डर नंबर शेफला दाखवा. पुष्टी झाल्यावरच ऑर्डर तयार केली जाईल.",
 orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर शेफला दाखवा.",
-cartClosedNow:"सध्या ऑर्डर बंद आहेत. कृपया कार्ट उघडल्यावर पुन्हा प्रयत्न करा."  
+cartClosedNow:"सध्या ऑर्डर बंद आहेत. कृपया कार्ट उघडल्यावर पुन्हा प्रयत्न करा.",
+loyaltyCustomerNotFound:"ग्राहक सापडला नाही",
+loyaltyRewardAvailable:"रिवॉर्ड आधी वापरा",
+loyaltyVisitLimit:"पुढील चेक-इन उद्या करता येईल",
+genericError:"काहीतरी चूक झाली"  
 }
 
 }
@@ -796,16 +804,16 @@ if(data.error_code==="CART_CLOSED")
 msg = t("cartClosedNow")
 
 else if(data.error_code==="CUSTOMER_NOT_FOUND")
-msg = "Customer not found"
+msg = t("loyaltyCustomerNotFound")
 
 else if(data.error_code==="REWARD_AVAILABLE")
-msg = "Reward already available"
+msg = t("loyaltyRewardAvailable")
 
 else if(data.error_code==="VISIT_LIMIT")
-msg = "Next check-in allowed tomorrow"
+msg = t("loyaltyVisitLimit")
 
 else
-msg = "Something went wrong"
+msg = t("genericError")
 
 showMessage(t("loyaltyTitle"), msg)
 
