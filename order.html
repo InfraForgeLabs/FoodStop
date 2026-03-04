@@ -10,12 +10,12 @@ body{
 margin:0;
 background:#0f0f0f;
 color:white;
-font-family:"Segoe UI",Arial,sans-serif;
+font-family:"Segoe UI",Arial;
 }
 
 .top-bar{
 background:#e50914;
-padding:16px;
+padding:15px;
 display:flex;
 justify-content:space-between;
 align-items:center;
@@ -42,7 +42,7 @@ padding:20px;
 .panel{
 background:#1a1a1a;
 border:1px solid #2c2c2c;
-border-radius:16px;
+border-radius:14px;
 padding:20px;
 margin-bottom:20px;
 }
@@ -50,14 +50,14 @@ margin-bottom:20px;
 .menu-grid{
 display:grid;
 grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
-gap:16px;
+gap:15px;
 }
 
 .menu-item{
 background:#141414;
 border:1px solid #2c2c2c;
 border-radius:12px;
-padding:14px;
+padding:15px;
 text-align:center;
 }
 
@@ -78,7 +78,7 @@ font-weight:bold;
 }
 
 .status-card{
-padding:18px;
+padding:15px;
 border-radius:12px;
 margin-top:10px;
 text-align:center;
@@ -93,7 +93,7 @@ border:2px solid #ffaa00;
 .ready{
 background:#003d1f;
 border:2px solid #00ff88;
-animation:glow 1.2s infinite alternate;
+animation:glow 1s infinite alternate;
 }
 
 .paid{
@@ -103,48 +103,40 @@ border:2px solid #00c3ff;
 
 @keyframes glow{
 from{box-shadow:0 0 6px #00ff88;}
-to{box-shadow:0 0 16px #00ff88;}
+to{box-shadow:0 0 18px #00ff88;}
 }
 
-.shawarma-wrapper{
-width:100%;
-height:20px;
+.progress{
 background:#222;
+height:20px;
 border-radius:20px;
 overflow:hidden;
 margin-top:6px;
 }
 
-.shawarma-fill{
-height:100%;
+.fill{
 background:linear-gradient(90deg,#ff7a00,#ff3b3b);
-width:0%;
-}
-
-.review-box{
-text-align:center;
+height:100%;
 }
 
 .review-btn{
 background:#4285F4;
-margin-top:10px;
 display:inline-block;
 padding:8px 14px;
 border-radius:8px;
 text-decoration:none;
 color:white;
-font-weight:bold;
+margin-top:10px;
 }
 
 .map-btn{
 background:#00a86b;
-margin-top:10px;
 display:inline-block;
 padding:8px 14px;
 border-radius:8px;
 text-decoration:none;
 color:white;
-font-weight:bold;
+margin-top:10px;
 }
 
 </style>
@@ -154,7 +146,7 @@ font-weight:bold;
 
 <div class="top-bar">
 
-<span id="titleText">FoodStop Order</span>
+<span id="headerTitle">FoodStop Order</span>
 
 <button class="lang-btn" onclick="toggleLang()">EN / मराठी</button>
 
@@ -168,33 +160,35 @@ font-weight:bold;
 
 <script>
 
-const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
+const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api";
 
-let locationCode=new URLSearchParams(window.location.search).get("loc")
+let locationCode=new URLSearchParams(window.location.search).get("loc");
 
-let cart=[]
-let activeOrders=[]
-let polling=null
+let cart=[];
+let activeOrders=[];
+let polling=null;
 
-let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
+let customer=JSON.parse(localStorage.getItem("loyaltyUser"));
 
-let currentGoogleReviewURL=null
-let currentMapURL=null
+let reviewURL=null;
+let mapURL=null;
 
-let lang="en"
+let lang="en";
 
-const T={
+const TEXT={
 
 en:{
 title:"FoodStop Order",
-loyalty:"FoodStop Rewards",
+loyaltyTitle:"FoodStop Rewards",
+loyaltyExplain:"Earn a FREE Shawarma after 10 visits. Track your progress and redeem your reward.",
 join:"Join Loyalty Program",
 cart:"Your Cart",
 place:"Place Order",
-progress:"Shawarma Reward Progress",
-checkin:"Check-In This Visit",
+progress:"Shawarma Progress",
+checkin:"Check-In Visit",
 logout:"Logout",
-reviewTitle:"Enjoyed your food?",
+reviewTitle:"Love FoodStop?",
+reviewExplain:"If you enjoyed our food please leave a quick Google Review. Show it at counter for a FREE garlic dip.",
 reviewBtn:"Leave Google Review",
 mapBtn:"Open Location in Google Maps",
 pending:"PENDING",
@@ -204,67 +198,64 @@ paid:"PAID"
 
 mr:{
 title:"FoodStop ऑर्डर",
-loyalty:"FoodStop रिवॉर्ड्स",
+loyaltyTitle:"FoodStop रिवॉर्ड्स",
+loyaltyExplain:"१० भेटींनंतर FREE शावरमा मिळवा. तुमची प्रगती ट्रॅक करा.",
 join:"लॉयल्टी प्रोग्राममध्ये सामील व्हा",
 cart:"तुमचा कार्ट",
 place:"ऑर्डर करा",
-progress:"शावरमा रिवॉर्ड प्रगती",
-checkin:"या भेटीसाठी चेक-इन करा",
+progress:"शावरमा प्रगती",
+checkin:"या भेटीसाठी चेक-इन",
 logout:"लॉगआउट",
-reviewTitle:"तुम्हाला आमचे जेवण आवडले का?",
+reviewTitle:"FoodStop आवडले का?",
+reviewExplain:"तुम्हाला आमचे जेवण आवडले असेल तर कृपया Google Review द्या. काउंटरवर दाखवा आणि FREE गार्लिक डिप मिळवा.",
 reviewBtn:"Google Review द्या",
-mapBtn:"Google Maps मध्ये लोकेशन",
+mapBtn:"Google Maps मध्ये उघडा",
 pending:"प्रलंबित",
 ready:"तयार",
 paid:"पेड"
 }
 
-}
+};
 
-function t(k){return T[lang][k]}
+function t(k){return TEXT[lang][k];}
 
 function toggleLang(){
-
-lang=lang==="en"?"mr":"en"
-
-if(locationCode) loadLocation(locationCode)
-
+lang=lang==="en"?"mr":"en";
+loadLocation(locationCode);
 }
 
 document.addEventListener("DOMContentLoaded",async()=>{
-
-if(!locationCode) return
-
-await loadLocation(locationCode)
-
-})
+if(!locationCode) return;
+await loadLocation(locationCode);
+});
 
 async function loadLocation(code){
 
-const res=await fetch(API_BASE+"/public/menu/"+code)
+const res=await fetch(API_BASE+"/public/menu/"+code);
+const data=await res.json();
 
-const data=await res.json()
+reviewURL=data.google_review_url;
+mapURL=data.google_map_url;
 
-document.getElementById("titleText").innerText=t("title")+" - "+data.location_name
+document.getElementById("headerTitle").innerText=t("title")+" - "+data.location_name;
 
-currentGoogleReviewURL=data.google_review_url
-currentMapURL=data.google_map_url
+renderPage(data.items);
 
-renderPage(data.items)
-
-initLoyalty()
+initLoyalty();
 
 }
 
 function renderPage(items){
 
-const c=document.getElementById("mainContainer")
+const c=document.getElementById("mainContainer");
 
 c.innerHTML=`
 
 <div class="panel">
 
-<h2>${t("loyalty")}</h2>
+<h2>${t("loyaltyTitle")}</h2>
+
+<p>${t("loyaltyExplain")}</p>
 
 <div id="loyaltyBox"></div>
 
@@ -290,247 +281,121 @@ c.innerHTML=`
 
 <div id="ordersContainer"></div>
 
-<div class="panel review-box">
+<div class="panel">
 
-<h3>${t("reviewTitle")}</h3>
+<h2>⭐ ${t("reviewTitle")}</h2>
 
-<div id="reviewLinkBox"></div>
+<p>${t("reviewExplain")}</p>
 
-<div id="mapBox"></div>
+<a class="review-btn" href="${reviewURL}" target="_blank">${t("reviewBtn")}</a>
 
-</div>
+<br>
 
-`
-
-loadMenu(items)
-
-renderReview()
-
-}
-
-function renderReview(){
-
-const box=document.getElementById("reviewLinkBox")
-
-if(currentGoogleReviewURL){
-
-box.innerHTML=`<a class="review-btn" href="${currentGoogleReviewURL}" target="_blank">${t("reviewBtn")}</a>`
-
-}
-
-const map=document.getElementById("mapBox")
-
-if(currentMapURL){
-
-map.innerHTML=`<br><a class="map-btn" href="${currentMapURL}" target="_blank">${t("mapBtn")}</a>`
-
-}
-
-}
-
-async function initLoyalty(){
-
-const box=document.getElementById("loyaltyBox")
-
-if(!customer){
-
-box.innerHTML=`<button onclick="joinLoyalty()">${t("join")}</button>`
-
-return
-
-}
-
-const res=await fetch(API_BASE+"/public/loyalty-status/"+customer.mobile)
-
-const data=await res.json()
-
-const visits=data.visits||0
-
-const percent=Math.min((visits/10)*100,100)
-
-let html=`${data.name}<br><br>`
-
-if(data.reward_status==="available"){
-
-html+=`FREE Shawarma Code: <b>${data.reward_code}</b>`
-
-}else{
-
-html+=`
-
-${t("progress")}
-
-<div class="shawarma-wrapper">
-
-<div class="shawarma-fill" style="width:${percent}%"></div>
+<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>
 
 </div>
 
-${visits}/10
+`;
 
-<br><br>
-
-<button onclick="checkInLoyalty()">${t("checkin")}</button>
-
-`
-
-}
-
-html+=`<br><br><button onclick="logout()">${t("logout")}</button>`
-
-box.innerHTML=html
-
-}
-
-function joinLoyalty(){
-
-const name=prompt("Name")
-
-const mobile=prompt("Mobile")
-
-fetch(API_BASE+"/public/loyalty-register",{
-
-method:"POST",
-
-headers:{"Content-Type":"application/json"},
-
-body:JSON.stringify({name,mobile})
-
-}).then(()=>{
-
-customer={name,mobile}
-
-localStorage.setItem("loyaltyUser",JSON.stringify(customer))
-
-initLoyalty()
-
-})
-
-}
-
-function logout(){
-
-localStorage.removeItem("loyaltyUser")
-
-customer=null
-
-initLoyalty()
+loadMenu(items);
 
 }
 
 function loadMenu(items){
 
-const grid=document.getElementById("menuGrid")
+const grid=document.getElementById("menuGrid");
 
-grid.innerHTML=""
+grid.innerHTML="";
 
-items.forEach(i=>{
+items.forEach(item=>{
 
-const d=document.createElement("div")
+const div=document.createElement("div");
 
-d.className="menu-item"
+div.className="menu-item";
 
-d.innerHTML=`
+div.innerHTML=`
+<strong>${item.item_name}</strong>
+<div class="price">₹${item.price}</div>
+<button onclick='addToCart(${item.id},"${item.item_name}",${item.price})'>Add</button>
+`;
 
-<strong>${i.item_name}</strong>
+grid.appendChild(div);
 
-<div class="price">₹${i.price}</div>
-
-<button onclick='addToCart(${i.id},"${i.item_name}",${i.price})'>Add</button>
-
-`
-
-grid.appendChild(d)
-
-})
+});
 
 }
 
 function addToCart(id,name,price){
 
-const e=cart.find(x=>x.id===id)
+const e=cart.find(i=>i.id===id);
 
-if(e)e.quantity++
+if(e)e.quantity++;
+else cart.push({id,name,price,quantity:1});
 
-else cart.push({id,name,price,quantity:1})
-
-renderCart()
+renderCart();
 
 }
 
 function renderCart(){
 
-const list=document.getElementById("cartList")
+const list=document.getElementById("cartList");
 
-let total=0
+let total=0;
 
-list.innerHTML=""
+list.innerHTML="";
 
 cart.forEach(i=>{
+total+=i.price*i.quantity;
+list.innerHTML+=`${i.name} x ${i.quantity}<br>`;
+});
 
-total+=i.price*i.quantity
-
-list.innerHTML+=`${i.name} x ${i.quantity}<br>`
-
-})
-
-document.getElementById("cartTotal").innerText="₹"+total
+document.getElementById("cartTotal").innerText="₹"+total;
 
 }
 
 async function placeOrder(){
 
-if(cart.length===0)return
+if(cart.length===0)return;
 
 const payload={
-
 location_code:locationCode,
-
 mobile:customer?.mobile||null,
-
 items:cart.map(i=>({id:i.id,quantity:i.quantity}))
-
-}
+};
 
 const res=await fetch(API_BASE+"/public/order",{
-
 method:"POST",
-
 headers:{"Content-Type":"application/json"},
-
 body:JSON.stringify(payload)
+});
 
-})
+const data=await res.json();
 
-const data=await res.json()
+if(!data.success) return alert("Order failed");
 
-if(!data.success)return alert("Order failed")
+createOrderCard(data.order_no,data.kot_number);
 
-createOrderCard(data.order_no,data.kot_number)
+cart=[];
+renderCart();
 
-cart=[]
-
-renderCart()
-
-if(!polling)startPolling()
+if(!polling) startPolling();
 
 }
 
 function createOrderCard(orderNo,kot){
 
-const container=document.getElementById("ordersContainer")
+const container=document.getElementById("ordersContainer");
 
-const card=document.createElement("div")
+const card=document.createElement("div");
 
-card.className="status-card pending"
+card.className="status-card pending";
+card.id="order-"+kot;
 
-card.id="order-"+kot
+card.innerHTML=`<h2>${orderNo}</h2><h3>${t("pending")}</h3>`;
 
-card.innerHTML=`<h2>${orderNo}</h2><h3>${t("pending")}</h3>`
+container.appendChild(card);
 
-container.appendChild(card)
-
-activeOrders.push({kot,status:"pending"})
+activeOrders.push({kot,status:"pending"});
 
 }
 
@@ -540,51 +405,37 @@ polling=setInterval(async()=>{
 
 for(const order of activeOrders){
 
-const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
+const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot);
 
-const data=await res.json()
+const data=await res.json();
 
 if(data.status!==order.status){
 
-const el=document.getElementById("order-"+order.kot)
+const el=document.getElementById("order-"+order.kot);
 
-el.className="status-card "+data.status
+el.className="status-card "+data.status;
 
-el.innerHTML=`<h2>${locationCode}-${order.kot}</h2><h3>${t(data.status)}</h3>`
+el.innerHTML=`<h2>${locationCode}-${order.kot}</h2><h3>${t(data.status)}</h3>`;
 
 if(data.status==="ready"){
-
-document.getElementById("readySound").play()
-
-if(currentGoogleReviewURL){
+document.getElementById("readySound").play();
 
 setTimeout(()=>{
-
-if(confirm(t("reviewTitle"))){
-
-window.open(currentGoogleReviewURL)
-
-}
-
-},4000)
-
-}
-
+alert(t("reviewTitle"));
+},3000);
 }
 
 if(data.status==="paid"){
+setTimeout(()=>el.remove(),3000);
+}
 
-setTimeout(()=>el.remove(),3000)
+order.status=data.status;
 
 }
 
-order.status=data.status
-
 }
 
-}
-
-},4000)
+},4000);
 
 }
 
