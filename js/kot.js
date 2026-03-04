@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setLocationFromToken();
   updateTodayDate();
   
-  startRealtime();
+  loadKOT();
   startRealtime(); // start live updates
 });
 
