@@ -53,6 +53,8 @@
        Paste Google Maps link (Share → Copy Link)
       </div>
 
+      <div id="coordsPreview" class="gps-info"></div>
+      
       <hr>
     </div>
 
@@ -68,8 +70,6 @@
 
 <script>
 let mode = "login";
-let detectedLatitude = null;
-let detectedLongitude = null;
 
 const registerFields = document.getElementById("registerFields");
 
@@ -127,8 +127,8 @@ function extractCoordinatesFromMap(url){
 
   try {
 
-    // pattern for @LAT,LNG
-    let match = url.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+    // pattern: @LAT,LNG
+    let match = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
 
     if(match){
       return {
@@ -137,8 +137,8 @@ function extractCoordinatesFromMap(url){
       };
     }
 
-    // pattern for ?q=LAT,LNG
-    match = url.match(/q=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+    // pattern: q=LAT,LNG
+    match = url.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
 
     if(match){
       return {
@@ -147,8 +147,8 @@ function extractCoordinatesFromMap(url){
       };
     }
 
-    // fallback pattern LAT,LNG anywhere
-    match = url.match(/(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
+    // fallback LAT,LNG anywhere
+    match = url.match(/(-?\d+\.\d+),(-?\d+\.\d+)/);
 
     if(match){
       return {
@@ -164,7 +164,21 @@ function extractCoordinatesFromMap(url){
   }
 
 }
-  
+
+document.getElementById("mapURL").addEventListener("input", function(){
+
+  const coords = extractCoordinatesFromMap(this.value);
+
+  const preview = document.getElementById("coordsPreview");
+
+  if(coords){
+    preview.innerText =
+      "Detected coordinates: " + coords.lat + ", " + coords.lng;
+  }else{
+    preview.innerText = "";
+  }
+
+});  
 async function register(username, password) {
 
   const email =
