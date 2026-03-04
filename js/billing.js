@@ -61,82 +61,87 @@ async function loadMenu() {
 
   const mainGrid = document.getElementById("menuGrid");
   const modalGrid = document.getElementById("modalMenuGrid");
+  const categoryBar = document.getElementById("categoryBar");
 
-  if (mainGrid) mainGrid.innerHTML = "";
-  if (modalGrid) modalGrid.innerHTML = "";
+  mainGrid.innerHTML = "";
+  modalGrid.innerHTML = "";
+  categoryBar.innerHTML = "";
 
-  // 🔥 FILTER OUT OUT-OF-STOCK
   const activeItems = res.items.filter(item => item.is_active == 1);
 
-  // 🔥 GROUP BY SECTION
   const grouped = {};
 
   activeItems.forEach(item => {
 
     const section = item.section || "Other";
 
-    if (!grouped[section]) {
-      grouped[section] = [];
-    }
+    if (!grouped[section]) grouped[section] = [];
 
     grouped[section].push(item);
 
   });
 
-  // 🔥 RENDER SECTIONS
   Object.keys(grouped).forEach(section => {
 
-    const sectionDivMain = document.createElement("div");
-    const sectionDivModal = document.createElement("div");
+    // CREATE CATEGORY BUTTON
+    const btn = document.createElement("div");
+    btn.className = "category-btn";
+    btn.innerText = section;
 
-    sectionDivMain.innerHTML = `
+    btn.onclick = () => {
+      document.getElementById(`section-${section}`).scrollIntoView({
+        behavior: "smooth"
+      });
+    };
+
+    categoryBar.appendChild(btn);
+
+    // CREATE SECTION
+    const sectionDiv = document.createElement("div");
+    sectionDiv.className = "menu-section";
+    sectionDiv.id = `section-${section}`;
+
+    sectionDiv.innerHTML = `
       <div class="section-title">${section}</div>
       <div class="grid"></div>
     `;
 
-    sectionDivModal.innerHTML = `
-      <h3 style="color:#00ff88;margin:15px 0 10px;">
-        ${section}
-      </h3>
-      <div class="grid"></div>
-    `;
-
-    const mainSectionGrid = sectionDivMain.querySelector(".grid");
-    const modalSectionGrid = sectionDivModal.querySelector(".grid");
+    const grid = sectionDiv.querySelector(".grid");
 
     grouped[section].forEach(item => {
 
       const div = document.createElement("div");
-      div.classList.add("menu-item");
+      div.className = "menu-item";
 
       div.innerHTML = `
         <div class="menu-name">${item.item_name}</div>
         <div class="menu-price">₹${item.price}</div>
       `;
 
-      div.addEventListener("click", () => {
+      div.onclick = () => {
         addToCart(item);
         openCart();
-      });
+      };
+
+      grid.appendChild(div);
 
       const modalDiv = div.cloneNode(true);
 
-      modalDiv.addEventListener("click", () => {
+      modalDiv.onclick = () => {
         addToCart(item);
         openCart();
-      });
+      };
 
-      mainSectionGrid.appendChild(div);
-      modalSectionGrid.appendChild(modalDiv);
+      modalGrid.appendChild(modalDiv);
 
     });
 
-    if (mainGrid) mainGrid.appendChild(sectionDivMain);
-    if (modalGrid) modalGrid.appendChild(sectionDivModal);
+    mainGrid.appendChild(sectionDiv);
 
   });
 
 }
+
 // =====================
 // MODAL CONTROL
 // =====================
