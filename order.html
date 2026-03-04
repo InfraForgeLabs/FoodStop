@@ -1010,7 +1010,7 @@ async function loadCustomerOrders(){
 if(!customer) return
 
 const res = await fetch(
-API_BASE + "/public/customer-active-orders/" + customer.mobile
+API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
 )
 
 const data = await res.json()
