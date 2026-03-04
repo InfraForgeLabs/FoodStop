@@ -723,7 +723,10 @@ return
 
 }
 
-const res=await fetch(API_BASE+"/public/loyalty-status/"+customer.mobile)
+const res=await fetch(
+API_BASE+"/public/loyalty-status/"+customer.mobile+"?lang="+lang
+)
+  
 const data=await res.json()
 
 const visits=data.visits||0
@@ -777,17 +780,18 @@ headers:{"Content-Type":"application/json"},
 body:JSON.stringify({
 mobile:customer.mobile,
 location_code:locationCode,
+lang: lang  
 })
 })
 
 const data=await res.json()
 
 if(!data.success){
-showMessage("FoodStop Rewards", data.error || data.message)
+showMessage(t("loyaltyTitle"), data.message || data.error)
 return
 }
-
-showMessage("FoodStop Rewards","Check-in successful!")
+  
+showMessage(t("loyaltyTitle"), data.message)
 
 initLoyalty()
 
@@ -870,7 +874,8 @@ if(stickyBtn) stickyBtn.disabled = true
 const payload={
 location_code:locationCode,
 mobile:customer?.mobile||null,
-items:cart.map(i=>({id:i.id,quantity:i.quantity}))
+lang: lang,  
+items:cart.map(i=>({id:i.id,quantity:i.quantity}))  
 }
 
 try{
@@ -885,7 +890,7 @@ const data=await res.json()
 
 if(!data.success){
 placingOrder = false
-showMessage("FoodStop", data.error || "Order failed")
+showMessage("FoodStop", data.error || t("ordersClosed"))
 if(stickyBtn) stickyBtn.disabled=false
 return
 }
