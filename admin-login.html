@@ -46,6 +46,9 @@
       <input id="locationName" placeholder="Location Name">
       <input id="email" type="email" placeholder="Email">
 
+      <input id="reviewURL" placeholder="Google Review URL">
+      <input id="mapURL" placeholder="Google Maps URL">
+
       <button id="btnDetectLocation">
         📡 Auto Detect Cart Location
       </button>
@@ -160,6 +163,12 @@ async function register(username, password) {
   const location_name =
     document.getElementById("locationName").value.trim();
 
+  const google_review_url =
+    document.getElementById("reviewURL").value.trim();
+
+  const google_map_url =
+    document.getElementById("mapURL").value.trim();
+
   if (!email || !location_name) {
     alert("Email and Location Name required");
     return;
@@ -176,7 +185,9 @@ async function register(username, password) {
     email,
     location_name,
     latitude: detectedLatitude,
-    longitude: detectedLongitude
+    longitude: detectedLongitude,
+    google_review_url,
+    google_map_url
   });
 
   if (!res || !res.token) {
