@@ -155,6 +155,26 @@ async function login(username, password) {
   window.location.href = "admin-billing.html";
 }
 
+function extractCoordinatesFromMap(url){
+
+  try {
+
+    const match = url.match(/q=(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
+
+    if(match){
+      return {
+        lat: parseFloat(match[1]),
+        lng: parseFloat(match[2])
+      };
+    }
+
+    return null;
+
+  } catch(e){
+    return null;
+  }
+
+}  
 async function register(username, password) {
 
   const email =
@@ -169,23 +189,28 @@ async function register(username, password) {
   const google_map_url =
     document.getElementById("mapURL").value.trim();
 
-  if (!email || !location_name) {
-    alert("Email and Location Name required");
+  if (!email || !location_name || !google_map_url) {
+    alert("Email, Location Name and Google Maps URL required");
     return;
   }
 
-  if (!detectedLatitude || !detectedLongitude) {
-    alert("Please auto-detect cart location first.");
+  const coords = extractCoordinatesFromMap(google_map_url);
+
+  if (!coords) {
+    alert("Invalid Google Maps URL.\nExample:\nhttps://www.google.com/maps?q=18.6280,73.7997");
     return;
   }
+
+  const latitude = coords.lat;
+  const longitude = coords.lng;
 
   const res = await api("/api/signup", "POST", {
     username,
     password,
     email,
     location_name,
-    latitude: detectedLatitude,
-    longitude: detectedLongitude,
+    latitude,
+    longitude,
     google_review_url,
     google_map_url
   });
