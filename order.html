@@ -342,6 +342,8 @@ return
 
 await loadLocation(locationCode)
 
+await loadCustomerOrders()
+  
 const savedCart = localStorage.getItem("foodstop_cart")
 
 if(savedCart){
@@ -719,6 +721,33 @@ localStorage.removeItem("foodstop_cart")
 if(stickyBtn) stickyBtn.disabled = true
 
 if(!polling)startPolling()
+
+}
+
+async function loadCustomerOrders(){
+
+if(!customer) return
+
+const res = await fetch(
+API_BASE + "/public/customer-active-orders/" + customer.mobile
+)
+
+const data = await res.json()
+
+data.orders.forEach(order => {
+
+createOrderCard(locationCode + "-" + order.kot_number, order.kot_number)
+
+activeOrders.push({
+kot: order.kot_number,
+status: order.status
+})
+
+})
+
+if(data.orders.length > 0 && !polling){
+startPolling()
+}
 
 }
   
