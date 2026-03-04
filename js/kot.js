@@ -124,7 +124,6 @@ async function loadKOT() {
 
       card.classList.add("kot-new");
 
-      // 🔔 Kitchen alert (3 beeps)
       playKitchenBeep();
       setTimeout(playKitchenBeep, 300);
       setTimeout(playKitchenBeep, 600);
@@ -155,6 +154,53 @@ async function loadKOT() {
       </div>
     `).join("");
 
+    /* ===== ACTION BUTTON LOGIC ===== */
+
+    let actionButton = "";
+
+    // POS order → cook immediately
+    if (order.status === "pending" && !order.customer_mobile) {
+
+      actionButton = `
+        <button class="btn-ready"
+          onclick="markReady(${order.id})">
+          ✓ Mark Ready
+        </button>
+      `;
+
+    }
+
+    // QR order → require confirmation
+    else if (order.status === "pending" && order.customer_mobile) {
+
+      actionButton = `
+        <button class="btn-confirm"
+          onclick="confirmOrder(${order.id})">
+          👁 Confirm Customer
+        </button>
+      `;
+
+    }
+
+    // confirmed QR order → cook
+    else if (order.status === "confirmed") {
+
+      actionButton = `
+        <button class="btn-ready"
+          onclick="markReady(${order.id})">
+          ✓ Mark Ready
+        </button>
+      `;
+
+    }
+
+    // ready
+    else if (order.status === "ready") {
+
+      actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
+
+    }
+
     /* ===== CARD HTML ===== */
 
     card.innerHTML = `
@@ -168,18 +214,22 @@ async function loadKOT() {
       <div style="display:flex;justify-content:space-between;margin-top:10px;">
         <strong>₹${order.total_amount}</strong>
 
-        ${order.status === "pending" ? `
-          <button class="btn-ready"
-            onclick="markReady(${order.id})">
-            ✓ Mark Ready
-          </button>
-        ` : `<span style="color:#00ff88;">✓ Ready</span>`}
+        ${actionButton}
       </div>
     `;
 
     div.appendChild(card);
 
   });
+}
+
+async function confirmOrder(orderId) {
+
+  await api("/api/orders/confirm", "POST", {
+    order_id: orderId
+  });
+
+  loadKOT();
 }
 
 function playKitchenBeep() {
