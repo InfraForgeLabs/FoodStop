@@ -25,10 +25,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setInterval(loadKOT, 5000);
 });
 
-document.addEventListener("click", () => {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  ctx.resume();
-}, { once: true });
+document.addEventListener("click", initAudio, { once: true });
 
 /* ===== LOCATION FROM JWT ===== */
 
@@ -186,7 +183,8 @@ async function loadKOT() {
 }
 
 function playKitchenBeep() {
-  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  if (!audioCtx) return; // audio not unlocked yet
 
   const oscillator = audioCtx.createOscillator();
   const gainNode = audioCtx.createGain();
