@@ -423,7 +423,6 @@ c.innerHTML=`
 <h2>${t("cart")}</h2>
 <div id="cartList"></div>
 <h3 id="cartTotal">₹0</h3>
-<button id="orderBtn" onclick="placeOrder()">${t("place")}</button>
 </div>
 
 <div id="ordersContainer"></div>
@@ -694,10 +693,8 @@ return
 
 if(cart.length===0) return
 
-const orderBtn = document.getElementById("orderBtn")
 const stickyBtn = document.getElementById("stickyOrderBtn")
 
-orderBtn.disabled = true
 if(stickyBtn) stickyBtn.disabled = true
 
 const payload={
@@ -719,7 +716,6 @@ createOrderCard(data.order_no,data.kot_number)
 cart=[]
 renderCart()
 localStorage.removeItem("foodstop_cart")  
-orderBtn.disabled = false
 if(stickyBtn) stickyBtn.disabled = true
 
 if(!polling)startPolling()
