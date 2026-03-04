@@ -191,21 +191,58 @@ function detectLocation() {
   );
 }
 
+function parseGoogleMapsURL(url){
+
+  try {
+
+    const match = url.match(/q=(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
+
+    if(match){
+      return {
+        lat: parseFloat(match[1]),
+        lng: parseFloat(match[2])
+      };
+    }
+
+    return null;
+
+  } catch(e){
+    return null;
+  }
+
+}  
 // =====================
 // UPDATE LOCATION
 // =====================
 async function updateLocation() {
 
-  const latitude =
-    document.getElementById("newLat").value;
+let latitude =
+  document.getElementById("newLat").value;
 
-  const longitude =
-    document.getElementById("newLng").value;
+let longitude =
+  document.getElementById("newLng").value;
 
-  if (!latitude || !longitude) {
-    alert("Please enter both latitude and longitude.");
-    return;
+const mapURL =
+  document.getElementById("mapURL").value.trim();
+
+// If admin pasted Google Maps URL, extract coordinates
+if(mapURL){
+
+  const coords = parseGoogleMapsURL(mapURL);
+
+  if(coords){
+    latitude = coords.lat;
+    longitude = coords.lng;
+
+    document.getElementById("newLat").value = latitude;
+    document.getElementById("newLng").value = longitude;
   }
+}
+
+if (!latitude || !longitude) {
+  alert("Please enter coordinates or paste Google Maps URL.");
+  return;
+}
 
 const google_review_url =
   document.getElementById("reviewURL").value.trim();
