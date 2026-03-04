@@ -335,7 +335,7 @@ reviewExplain:"Leave a quick Google review.",
 reviewBtn:"Leave Review",
 mapBtn:"Open Maps",
 pending:"PENDING",
-preparing:"PREPARING",  
+confirmed:"PREPARING",  
 ready:"READY",
 paid:"PAID",
 cartClosed:"Cart is currently closed",
@@ -372,7 +372,7 @@ reviewExplain:"Google Review द्या.",
 reviewBtn:"Review द्या",
 mapBtn:"Google Maps",
 pending:"प्रलंबित",
-preparing:"तयार होत आहे",  
+confirmed:"तयार होत आहे",  
 ready:"तयार",
 paid:"पेड",
 cartClosed:"सध्या ऑर्डर बंद आहेत",
@@ -1007,10 +1007,8 @@ if(stickyBtn) stickyBtn.disabled=false
 
 async function loadCustomerOrders(){
 
-if(!customer) return
-
 const res = await fetch(
-API_BASE + "/public/customer-active-orders/" + customer.mobile
+API_BASE + "/public/location-active-orders/" + locationCode
 )
 
 const data = await res.json()
@@ -1018,7 +1016,7 @@ const data = await res.json()
 data.orders.forEach(order => {
 
 createOrderCard(order.kot_number, order.kot_number, order.status)
-  
+
 if(!activeOrders.find(o=>o.kot===order.kot_number)){
 activeOrders.push({
 kot: order.kot_number,
@@ -1033,7 +1031,6 @@ startPolling()
 }
 
 }
-
 async function loadOrderHistory(){
 
 if(!customer) return
