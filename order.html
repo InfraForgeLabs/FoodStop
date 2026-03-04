@@ -1007,8 +1007,10 @@ if(stickyBtn) stickyBtn.disabled=false
 
 async function loadCustomerOrders(){
 
+if(!customer) return
+
 const res = await fetch(
-API_BASE + "/public/location-active-orders/" + locationCode
+API_BASE + "/public/customer-active-orders/" + customer.mobile
 )
 
 const data = await res.json()
@@ -1031,6 +1033,7 @@ startPolling()
 }
 
 }
+  
 async function loadOrderHistory(){
 
 if(!customer) return
