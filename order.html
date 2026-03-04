@@ -297,9 +297,6 @@ let lastMenu = []
 let placingOrder = false
   
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
-
-let userLat=null
-let userLng=null
   
 let reviewURL=null
 let mapURL=null
@@ -770,8 +767,6 @@ headers:{"Content-Type":"application/json"},
 body:JSON.stringify({
 mobile:customer.mobile,
 location_code:locationCode,
-latitude:userLat,
-longitude:userLng
 })
 })
 
@@ -843,39 +838,6 @@ initLoyalty()
 
 }
 
-async function getUserLocation(){
-
-return new Promise((resolve,reject)=>{
-
-if(!navigator.geolocation){
-reject("Geolocation not supported")
-return
-}
-
-navigator.geolocation.getCurrentPosition(
-
-pos=>{
-userLat = pos.coords.latitude
-userLng = pos.coords.longitude
-resolve()
-},
-
-err=>{
-reject(err)
-},
-
-{
-enableHighAccuracy:true,
-timeout:10000,
-maximumAge:0
-}
-
-)
-
-})
-
-}
-  
 /* order */
 
 async function placeOrder(){
@@ -910,8 +872,6 @@ return
 const payload={
 location_code:locationCode,
 mobile:customer?.mobile||null,
-latitude:userLat,
-longitude:userLng,
 items:cart.map(i=>({id:i.id,quantity:i.quantity}))
 }
 
