@@ -335,6 +335,7 @@ reviewExplain:"Leave a quick Google review.",
 reviewBtn:"Leave Review",
 mapBtn:"Open Maps",
 pending:"PENDING",
+preparing:"PREPARING",  
 ready:"READY",
 paid:"PAID",
 cartClosed:"Cart is currently closed",
@@ -368,6 +369,7 @@ reviewExplain:"Google Review द्या.",
 reviewBtn:"Review द्या",
 mapBtn:"Google Maps",
 pending:"प्रलंबित",
+preparing:"तयार होत आहे",  
 ready:"तयार",
 paid:"पेड",
 cartClosed:"सध्या ऑर्डर बंद आहेत",
@@ -1193,32 +1195,23 @@ el.className = "status-card " + displayStatus
 
 el.innerHTML = `
 <h2>FS-${String(order.kot).padStart(4,"0")}</h2>
-<h3>${displayStatus === "preparing" ? "PREPARING" : t(data.status)}</h3>
+<h3>${displayStatus === "preparing" ? t("preparing") : t(data.status)}</h3>
 `
 
 if(data.status==="ready"){
-document.getElementById("readySound").play()
+  document.getElementById("readySound").play()
 }
 
 if(data.status==="paid"){
 
-setTimeout(()=>el.remove(),3000)
+  setTimeout(()=>el.remove(),3000)
 
-activeOrders = activeOrders.filter(o=>o.kot !== order.kot)
+  activeOrders = activeOrders.filter(o=>o.kot !== order.kot)
 
-localStorage.setItem("foodstop_orders",JSON.stringify(activeOrders))
-
+  localStorage.setItem("foodstop_orders",JSON.stringify(activeOrders))
 }
 
 order.status=data.status
-
-}
-
-}
-
-},4000)
-
-}
 
 </script>
 <div class="sticky-order">
