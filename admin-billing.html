@@ -237,6 +237,64 @@
   transform: translateY(-4px);
   border-color: #00ff88;
 }
+
+  /* LEFT PANEL */
+.order-left{
+  width:60%;
+  display:flex;
+  flex-direction:column;
+}
+
+/* CATEGORY BAR */
+.category-bar{
+  display:flex;
+  gap:10px;
+  overflow-x:auto;
+  padding:10px 0;
+  border-bottom:1px solid #333;
+  position:sticky;
+  top:0;
+  background:#141414;
+  z-index:5;
+}
+
+/* CATEGORY BUTTON */
+.category-btn{
+  background:#1a1a1a;
+  border:1px solid #333;
+  border-radius:8px;
+  padding:8px 14px;
+  cursor:pointer;
+  white-space:nowrap;
+}
+
+.category-btn.active{
+  background:#e50914;
+  border-color:#e50914;
+}
+
+/* MENU GRID SCROLL */
+.menu-grid{
+  flex:1;
+  overflow-y:auto;
+  padding-top:12px;
+
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  gap:12px;
+}
+  .order-modal{
+  display:flex;
+  gap:20px;
+  width:900px;
+  max-height:85vh;
+}
+
+.order-right{
+  width:40%;
+  border-left:1px solid #333;
+  padding-left:20px;
+}  
   </style>
 </head>
 
@@ -322,13 +380,18 @@
   <div class="order-modal">
 
     <!-- LEFT: MENU -->
-    <div class="order-left">
-      <h3>Take Order</h3>
-      <div id="modalCategoryBar" class="category-bar"></div>
+  <div class="order-left">
 
-      <div id="modalMenuGrid" class="grid"></div>
-    </div>
+    <h3>Take Order</h3>
 
+    <!-- CATEGORY BAR -->
+    <div id="modalCategoryBar" class="category-bar"></div>
+
+    <!-- SCROLLABLE MENU -->
+    <div id="modalMenuGrid" class="menu-grid"></div>
+
+  </div>
+    
     <!-- RIGHT: CART -->
     <div class="order-right">
 
