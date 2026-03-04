@@ -524,17 +524,6 @@ box.innerHTML=html
 
 async function checkInLoyalty(){
 
-if(!shiftOpen){
-
-alert(
-lang==="mr"
-? "सध्या शिफ्ट बंद आहे"
-: "Shift is currently closed"
-)
-
-return
-}
-
 navigator.geolocation.getCurrentPosition(async(pos)=>{
 
 const userLat=pos.coords.latitude
@@ -566,7 +555,7 @@ location_code:locationCode
 const data=await res.json()
 
 if(!data.success){
-alert(data.message)
+alert(data.error || data.message)
 return
 }
 
