@@ -357,3 +357,33 @@ header img {
   color: #00ff88;
   margin-bottom: 8px;
 }
+
+/* CATEGORY BAR */
+
+.category-bar {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin-bottom: 15px;
+  padding-bottom: 5px;
+}
+
+.category-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.category-btn {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 13px;
+  transition: 0.2s;
+}
+
+.category-btn:hover {
+  background: #ff3b3b;
+}
