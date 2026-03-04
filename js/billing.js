@@ -52,7 +52,7 @@ setInterval(() => {
 });
 
 // =====================
-// LOAD MENU
+// LOAD MENU (SECTIONED + STOCK FILTER)
 // =====================
 async function loadMenu() {
 
@@ -65,32 +65,80 @@ async function loadMenu() {
   if (mainGrid) mainGrid.innerHTML = "";
   if (modalGrid) modalGrid.innerHTML = "";
 
-  res.items.forEach(item => {
+  // 🔥 FILTER OUT OUT-OF-STOCK
+  const activeItems = res.items.filter(item => item.is_active == 1);
 
-    const modalDiv = document.createElement("div");
-    modalDiv.classList.add("menu-item");
+  // 🔥 GROUP BY SECTION
+  const grouped = {};
 
-    modalDiv.innerHTML = `
-      <div class="menu-name">${item.item_name}</div>
-      <div class="menu-price">₹${item.price}</div>
+  activeItems.forEach(item => {
+
+    const section = item.section || "Other";
+
+    if (!grouped[section]) {
+      grouped[section] = [];
+    }
+
+    grouped[section].push(item);
+
+  });
+
+  // 🔥 RENDER SECTIONS
+  Object.keys(grouped).forEach(section => {
+
+    const sectionDivMain = document.createElement("div");
+    const sectionDivModal = document.createElement("div");
+
+    sectionDivMain.innerHTML = `
+      <h3 style="color:#00ff88;margin:15px 0 10px;">
+        ${section}
+      </h3>
+      <div class="grid"></div>
     `;
 
-    modalDiv.addEventListener("click", () => {
-      addToCart(item);
-      openCart();
+    sectionDivModal.innerHTML = `
+      <h3 style="color:#00ff88;margin:15px 0 10px;">
+        ${section}
+      </h3>
+      <div class="grid"></div>
+    `;
+
+    const mainSectionGrid = sectionDivMain.querySelector(".grid");
+    const modalSectionGrid = sectionDivModal.querySelector(".grid");
+
+    grouped[section].forEach(item => {
+
+      const div = document.createElement("div");
+      div.classList.add("menu-item");
+
+      div.innerHTML = `
+        <div class="menu-name">${item.item_name}</div>
+        <div class="menu-price">₹${item.price}</div>
+      `;
+
+      div.addEventListener("click", () => {
+        addToCart(item);
+        openCart();
+      });
+
+      const modalDiv = div.cloneNode(true);
+
+      modalDiv.addEventListener("click", () => {
+        addToCart(item);
+        openCart();
+      });
+
+      mainSectionGrid.appendChild(div);
+      modalSectionGrid.appendChild(modalDiv);
+
     });
 
-    const mainDiv = modalDiv.cloneNode(true);
-    mainDiv.addEventListener("click", () => {
-      addToCart(item);
-      openCart();
-    });
+    if (mainGrid) mainGrid.appendChild(sectionDivMain);
+    if (modalGrid) modalGrid.appendChild(sectionDivModal);
 
-    if (mainGrid) mainGrid.appendChild(mainDiv);
-    if (modalGrid) modalGrid.appendChild(modalDiv);
   });
-}
 
+}
 // =====================
 // MODAL CONTROL
 // =====================
