@@ -355,7 +355,7 @@ return
 await loadLocation(locationCode)
 
 await loadCustomerOrders()
-await loadCustomerOrders()  
+await loadOrderHistory()  
   
 const savedCart = localStorage.getItem("foodstop_cart")
 
@@ -828,6 +828,7 @@ activeOrders.push({kot,status:"pending"})
 }
 
 }
+
   
 /* polling */
 
