@@ -789,7 +789,26 @@ lang: lang
 const data=await res.json()
 
 if(!data.success){
-showMessage(t("loyaltyTitle"), data.message || data.error)
+
+let msg=""
+
+if(data.error_code==="CART_CLOSED")
+msg = t("cartClosedNow")
+
+else if(data.error_code==="CUSTOMER_NOT_FOUND")
+msg = "Customer not found"
+
+else if(data.error_code==="REWARD_AVAILABLE")
+msg = "Reward already available"
+
+else if(data.error_code==="VISIT_LIMIT")
+msg = "Next check-in allowed tomorrow"
+
+else
+msg = "Something went wrong"
+
+showMessage(t("loyaltyTitle"), msg)
+
 return
 }
   
