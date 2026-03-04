@@ -49,6 +49,9 @@
     <input id="newLat" placeholder="Enter Latitude Manually">
     <input id="newLng" placeholder="Enter Longitude Manually">
 
+    <input id="reviewURL" placeholder="Google Review URL">
+    <input id="mapURL" placeholder="Google Maps URL">
+
     <button id="btnSaveLocation">
       Save Cart Location
     </button>
@@ -126,6 +129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnDeleteAccount")
     .addEventListener("click", deleteAccount);
 
+
   await loadLocation();
 });
 
@@ -146,8 +150,19 @@ async function loadLocation() {
 
   document.getElementById("savedLng").innerText =
     res.longitude;
-}
 
+  document.getElementById("newLat").value =
+    res.latitude;
+
+  document.getElementById("newLng").value =
+    res.longitude;
+
+  document.getElementById("reviewURL").value =
+    res.google_review_url || "";
+
+  document.getElementById("mapURL").value =
+    res.google_map_url || "";
+}
 // =====================
 // AUTO DETECT LOCATION
 // =====================
@@ -192,11 +207,22 @@ async function updateLocation() {
     return;
   }
 
-  const res = await api(
-    "/api/location/update",
-    "POST",
-    { latitude, longitude }
-  );
+const google_review_url =
+  document.getElementById("reviewURL").value.trim();
+
+const google_map_url =
+  document.getElementById("mapURL").value.trim();
+
+const res = await api(
+  "/api/location/update",
+  "POST",
+  {
+    latitude,
+    longitude,
+    google_review_url,
+    google_map_url
+  }
+);
 
   if (res && res.success) {
     alert("Cart location updated successfully. Please login again.");
