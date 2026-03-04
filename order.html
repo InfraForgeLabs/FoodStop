@@ -294,6 +294,7 @@ let cart=[]
 let activeOrders=[]
 let polling=null
 let lastMenu = []
+let placingOrder = false
   
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
 
@@ -832,13 +833,17 @@ initLoyalty()
 /* order */
 
 async function placeOrder(){
-  
+
+if(placingOrder) return
+
 if(!shiftOpen){
 showMessage("FoodStop", t("ordersClosed"))
 return
 }
 
 if(cart.length===0) return
+
+placingOrder = true
 
 const stickyBtn = document.getElementById("stickyOrderBtn")
 
@@ -850,6 +855,8 @@ mobile:customer?.mobile||null,
 items:cart.map(i=>({id:i.id,quantity:i.quantity}))
 }
 
+try{
+
 const res=await fetch(API_BASE+"/public/order",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
@@ -859,18 +866,29 @@ body:JSON.stringify(payload)
 const data=await res.json()
 
 if(!data.success){
+placingOrder = false
 showMessage("FoodStop", data.error || "Order failed")
+if(stickyBtn) stickyBtn.disabled=false
 return
 }
 
 createOrderCard(data.order_no,data.kot_number)
-  
+
 cart=[]
 renderCart()
-localStorage.removeItem("foodstop_cart")  
-if(stickyBtn) stickyBtn.disabled = true
+
+localStorage.removeItem("foodstop_cart")
 
 if(!polling)startPolling()
+
+}catch(err){
+
+placingOrder=false
+showMessage("FoodStop","Network error")
+
+if(stickyBtn) stickyBtn.disabled=false
+
+}
 
 }
 
