@@ -1,7 +1,6 @@
 console.log("🔥 KOT JS FILE LOADED");
 
-let audioCtx = null;
-let eventSource = null;
+let audioCtx = null
 
 function initAudio() {
 
@@ -25,7 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
   updateTodayDate();
   
   loadKOT();
-  startRealtime(); // start live updates
+  setInterval(loadKOT, 4000);
 });
 
 document.addEventListener("click", initAudio, { once: true });
@@ -80,6 +79,8 @@ function setFilter(type) {
 
   document.getElementById(id)
     .classList.add("active-filter");
+
+  loadKOT();
 
 }
 
@@ -180,7 +181,7 @@ if (!seenOrders.has(order.id)) {
       actionButton = `
         <button class="btn-confirm"
           onclick="confirmOrder(${order.id})">
-          👁 Confirm Customer
+          Confirm Customer
         </button>
       `;
 
@@ -255,29 +256,6 @@ function playKitchenBeep() {
   oscillator.stop(audioCtx.currentTime + 0.25);
 }
 
-/* ===== REALTIME STREAM ===== */
-
-function startRealtime(){
-
-  const token = localStorage.getItem("token");
-
-  eventSource = new EventSource(
-    `/api/orders/stream?token=${token}`
-  );
-
-  eventSource.onmessage = function(event){
-
-    const data = JSON.parse(event.data);
-
-    if(data.type === "ping") return;
-
-    if(data.type === "order_update"){
-      loadKOT();
-    }
-
-  };
-
-}
 
 /* ===== MARK READY ===== */
 
