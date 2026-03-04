@@ -53,15 +53,6 @@
        Paste Google Maps link (Share → Copy Link)
       </div>
 
-      <button id="btnDetectLocation">
-        📡 Auto Detect Cart Location
-      </button>
-
-      <div class="gps-info">
-        Latitude: <span id="detectedLat">Not detected</span><br>
-        Longitude: <span id="detectedLng">Not detected</span>
-      </div>
-
       <hr>
     </div>
 
@@ -92,33 +83,6 @@ document.getElementById("btnRegisterMode").addEventListener("click", () => {
   registerFields.style.display = "block";
 });
 
-document.getElementById("btnDetectLocation")
-  .addEventListener("click", detectLocation);
-
-function detectLocation() {
-  if (!navigator.geolocation) {
-    alert("Geolocation not supported in this browser.");
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-      detectedLatitude = position.coords.latitude;
-      detectedLongitude = position.coords.longitude;
-
-      document.getElementById("detectedLat").innerText =
-        detectedLatitude;
-
-      document.getElementById("detectedLng").innerText =
-        detectedLongitude;
-
-      alert("Cart location detected successfully!");
-    },
-    () => {
-      alert("Please allow GPS permission.");
-    }
-  );
-}
 
 document.getElementById("btnSubmit")
   .addEventListener("click", handleSubmit);
