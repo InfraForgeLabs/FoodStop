@@ -52,22 +52,23 @@ setInterval(() => {
 });
 
 // =====================
-// LOAD MENU (SECTIONED + STOCK FILTER)
+// LOAD MENU (MODAL ONLY + SECTIONED + STOCK FILTER)
 // =====================
 async function loadMenu() {
 
   const res = await api("/api/menu");
   if (!res || !res.items) return;
 
-  const mainGrid = document.getElementById("menuGrid");
   const modalGrid = document.getElementById("modalMenuGrid");
-  const categoryBar = document.getElementById("categoryBar");
+  const modalCategoryBar = document.getElementById("modalCategoryBar");
 
-  mainGrid.innerHTML = "";
+  if (!modalGrid) return;
+
   modalGrid.innerHTML = "";
-  categoryBar.innerHTML = "";
+  if (modalCategoryBar) modalCategoryBar.innerHTML = "";
 
-  const activeItems = res.items.filter(item => item.is_active == 1);
+  // only active items
+  const activeItems = res.items.filter(i => i.is_active == 1);
 
   const grouped = {};
 
@@ -83,23 +84,26 @@ async function loadMenu() {
 
   Object.keys(grouped).forEach(section => {
 
-    // CREATE CATEGORY BUTTON
-    const btn = document.createElement("div");
-    btn.className = "category-btn";
-    btn.innerText = section;
+    // CATEGORY BUTTON
+    if (modalCategoryBar) {
 
-    btn.onclick = () => {
-      document.getElementById(`section-${section}`).scrollIntoView({
-        behavior: "smooth"
-      });
-    };
+      const btn = document.createElement("div");
+      btn.className = "category-btn";
+      btn.innerText = section;
 
-    categoryBar.appendChild(btn);
+      btn.onclick = () => {
+        document
+          .getElementById(`modal-section-${section}`)
+          ?.scrollIntoView({ behavior: "smooth" });
+      };
 
-    // CREATE SECTION
+      modalCategoryBar.appendChild(btn);
+    }
+
+    // SECTION
     const sectionDiv = document.createElement("div");
     sectionDiv.className = "menu-section";
-    sectionDiv.id = `section-${section}`;
+    sectionDiv.id = `modal-section-${section}`;
 
     sectionDiv.innerHTML = `
       <div class="section-title">${section}</div>
@@ -120,27 +124,26 @@ async function loadMenu() {
 
       div.onclick = () => {
         addToCart(item);
-        openCart();
       };
 
       grid.appendChild(div);
 
-      const modalDiv = div.cloneNode(true);
-
-      modalDiv.onclick = () => {
-        addToCart(item);
-        openCart();
-      };
-
-      modalGrid.appendChild(modalDiv);
-
     });
 
-    mainGrid.appendChild(sectionDiv);
+    modalGrid.appendChild(sectionDiv);
 
   });
 
 }
+
+document.getElementById("takeOrderBtn")?.addEventListener("click", () => {
+
+  cart = [];
+  renderCart();
+
+  document.getElementById("cartModal").style.display = "flex";
+
+});
 
 // =====================
 // MODAL CONTROL
