@@ -104,7 +104,9 @@ async function loadKOT() {
   let displayOrders = orders;
 
   if (currentFilter === "pending") {
-    displayOrders = orders.filter(o => o.status === "pending");
+    displayOrders = orders.filter(o =>
+      o.status === "pending" || o.status === "confirmed"
+    );
   }
 
   if (currentFilter === "ready") {
