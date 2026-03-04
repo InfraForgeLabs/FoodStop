@@ -344,8 +344,14 @@ initLoyalty()
 
 loadOrderHistory()
 
-// recreate active order cards
+const container = document.getElementById("ordersContainer")
+
+// clear existing order cards
+container.innerHTML = ""
+
+// recreate active orders
 activeOrders.forEach(o=>{
+
 createOrderCard(o.kot,o.kot)
 
 const el=document.getElementById("order-"+o.kot)
@@ -358,7 +364,6 @@ el.innerHTML=`<h2>FS-${String(o.kot).padStart(4,"0")}</h2><h3>${t(o.status)}</h3
 })
 
 }
-
 /* load page */
 
 document.addEventListener("DOMContentLoaded", async () => {
