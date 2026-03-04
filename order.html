@@ -702,7 +702,7 @@ initLoyalty()
 async function placeOrder(){
   
 if(!shiftOpen){
-alert(t("ordersClosed"))
+showMessage("FoodStop", t("ordersClosed"))
 return
 }
 
@@ -726,8 +726,13 @@ body:JSON.stringify(payload)
 
 const data=await res.json()
 
-createOrderCard(data.order_no,data.kot_number)
+if(!data.success){
+showMessage("FoodStop", data.error || "Order failed")
+return
+}
 
+createOrderCard(data.order_no,data.kot_number)
+  
 cart=[]
 renderCart()
 localStorage.removeItem("foodstop_cart")  
