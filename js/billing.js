@@ -23,32 +23,55 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnGenerateKOT")
     ?.addEventListener("click", generateKOT);
 
+  // 🔥 TAKE ORDER BUTTON
+  const takeOrderBtn = document.getElementById("takeOrderBtn");
+
+  if (takeOrderBtn) {
+    takeOrderBtn.addEventListener("click", () => {
+
+      // reset order
+      cart = [];
+      renderCart();
+
+      // open modal
+      document.getElementById("cartModal").style.display = "flex";
+
+      // scroll menu to top
+      document.getElementById("modalMenuGrid")?.scrollTo(0, 0);
+    });
+  }
+
   const toggle = document.getElementById("autoPrintToggle");
+
   if (toggle) {
+
     toggle.checked = localStorage.getItem("autoPrint") === "true";
 
     toggle.addEventListener("change", () => {
       localStorage.setItem("autoPrint", toggle.checked);
     });
+
   }
 
   setInterval(liveSalesUpdater, 5000);
-setInterval(() => {
 
-  let typing = false;
+  setInterval(() => {
 
-  document.querySelectorAll("#paymentQueue input")
-    .forEach(input => {
-      if (input === document.activeElement) {
-        typing = true;
-      }
-    });
+    let typing = false;
 
-  if (!typing) {
-    loadPaymentQueue();
-  }
+    document.querySelectorAll("#paymentQueue input")
+      .forEach(input => {
+        if (input === document.activeElement) {
+          typing = true;
+        }
+      });
 
-}, 3000);
+    if (!typing) {
+      loadPaymentQueue();
+    }
+
+  }, 3000);
+
 });
 
 // =====================
@@ -135,15 +158,6 @@ async function loadMenu() {
   });
 
 }
-
-document.getElementById("takeOrderBtn")?.addEventListener("click", () => {
-
-  cart = [];
-  renderCart();
-
-  document.getElementById("cartModal").style.display = "flex";
-
-});
 
 // =====================
 // MODAL CONTROL
