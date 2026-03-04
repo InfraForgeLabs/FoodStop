@@ -442,15 +442,18 @@ async function finalizeOrder(orderId, kotNumber) {
 
   const finalAmount = res.final_amount;
 
+  // 🔥 Bill number same as KOT
+  const billNumber = kotNumber;
+
   if (localStorage.getItem("autoPrint") === "true") {
-    await printBill(res.bill_number, kotNumber, finalAmount, "");
+    await printBill(billNumber, kotNumber, finalAmount, "");
   }
 
-  alert(`Bill ${res.bill_number} | ₹${finalAmount} Finalized`);
+  alert(`Bill ${billNumber} | ₹${finalAmount} Finalized`);
+    await loadTodaySales();
+    await loadPaymentQueue();
+  }
 
-  await loadTodaySales();
-  await loadPaymentQueue();
-}
 // =====================
 // SHIFT CONTROL
 // =====================
