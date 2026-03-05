@@ -310,6 +310,13 @@ to{box-shadow:0 0 18px #4aa3ff;}
 </div>
   
 <script>
+/* prevent multiple tabs */
+if(localStorage.getItem("foodstop_tab_open")){
+alert("FoodStop is already open in another tab.")
+window.location.href="about:blank"
+}
+localStorage.setItem("foodstop_tab_open","1")
+window.addEventListener("beforeunload",()=>localStorage.removeItem("foodstop_tab_open"))  
 
 const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
 
@@ -377,7 +384,10 @@ networkError:"Network error. Please try again.",
 paymentMsg:"Payment received. Thank you!",
 checkinSuccess:"Visit recorded! Shawarma progress updated",
 loginExplain:"Get FREE Shawarma after 10 visits.\n\nWe use your mobile number only to:\n• track your order\n• give loyalty rewards\n• prevent fake orders", 
-keepOpen:"Please keep this page open to receive live order updates."  
+keepOpen:"Please keep this page open to receive live order updates.",  
+loginOrder:"Login to Order & Loyalty",
+loginToOrder:"Login to Order",
+sessionExpired:"Session expired. Please scan the QR code again."  
 },
 
 mr:{
@@ -413,7 +423,6 @@ loyaltyRewardAvailable:"रिवॉर्ड आधी वापरा",
 loyaltyVisitLimit:"पुढील चेक-इन उद्या करता येईल",
 genericError:"काहीतरी चूक झाली",
 pendingMsg:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा.",
-showChef:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा. त्यानंतर तुमचा ऑर्डर तयार केला जाईल.",
 preparingMsg:"तुमचा ऑर्डर तयार होत आहे.",
 readyMsg:"तुमचा ऑर्डर तयार आहे. कृपया काउंटरवरून घ्या.", 
 startOrdering:"ऑर्डर आणि लॉयल्टी",
@@ -426,7 +435,10 @@ networkError:"नेटवर्क त्रुटी. कृपया पु�
 paymentMsg:"पेमेंट मिळाले. धन्यवाद!",
 checkinSuccess:"व्हिजिट नोंदवली! शावरमा प्रगती वाढली",
 loginExplain:"१० भेटींनंतर FREE शावरमा मिळवा.\n\nतुमचा मोबाईल नंबर फक्त या कारणांसाठी वापरला जाईल:\n• तुमचा ऑर्डर ट्रॅक करण्यासाठी\n• लॉयल्टी रिवॉर्ड देण्यासाठी\n• खोटे ऑर्डर टाळण्यासाठी",
-keepOpen:"ऑर्डर अपडेट मिळण्यासाठी कृपया ही पेज बंद करू नका."  
+keepOpen:"ऑर्डर अपडेट मिळण्यासाठी कृपया ही पेज बंद करू नका.",
+loginOrder:"ऑर्डर आणि लॉयल्टीसाठी लॉगिन करा",
+loginToOrder:"ऑर्डर करण्यासाठी लॉगिन करा",
+sessionExpired:"सेशन संपले. कृपया पुन्हा QR स्कॅन करा."  
 }
 
 }
@@ -497,10 +509,8 @@ return
 await loadLocation(locationCode)
   
 updateLoginModal()
-if(!customer){
-openModal()
-}  
-
+renderCart()
+  
 await loadCustomerOrders()
 await loadOrderHistory()  
   
@@ -526,11 +536,29 @@ if(minus && item.quantity>0) minus.disabled=false
 }
 
 })
+
+function isSessionValid(){
+
+const visitTime = localStorage.getItem("visitSession")
+
+if(!visitTime) return false
+
+const now = Date.now()
+
+const diff = now - visitTime
+
+/* 1 hour session */
+return diff < (60 * 60 * 1000)
+
+}
   
 async function loadLocation(code){
 
 const res=await fetch(API_BASE+"/public/menu/"+code)
 const data=await res.json()
+  
+/* start visit session */
+localStorage.setItem("visitSession", Date.now())  
 
 reviewURL=data.google_review_url
 mapURL=data.google_map_url
@@ -678,11 +706,15 @@ d.innerHTML=`
 <div class="price">₹${i.price}</div>
 
 <div class="qty-control">
+${customer ? `
 <button class="small-btn" id="minus-${i.id}" onclick='decreaseQty(${i.id})' disabled>−</button>
 
 <span id="qty-${i.id}">0</span>
 
 <button class="small-btn" onclick='increaseQty(${i.id},"${i.item_name}",${i.price})'>+</button>
+` : `
+<button onclick="openModal()" class="small-btn">${t("loginToOrder")}</button>
+`}
 </div>
 `
 
@@ -774,6 +806,19 @@ const sticky = document.getElementById("stickyOrderBtn")
 
 if(sticky){
 
+if(!customer){
+
+sticky.innerText = t("loginOrder")
+sticky.disabled = false
+sticky.onclick = () => {
+showMessage(t("title"), t("startOrderingExplain"))
+openModal()
+}
+
+return
+}
+
+sticky.onclick = placeOrder
 sticky.innerText = t("place") + " ₹" + total
 
 if(cart.length===0){
@@ -870,7 +915,16 @@ box.innerHTML=html
 
 async function checkInLoyalty(){
 
-/* get user GPS */
+if(!isSessionValid()){
+
+showMessage(
+t("loyaltyTitle"),
+t("sessionExpired")
+)
+
+return
+
+}
 
 
 const res=await fetch(API_BASE+"/public/loyalty-checkin",{
@@ -923,7 +977,7 @@ function openModal(){
 document.getElementById("loyaltyModal").style.display="flex"
 
 setTimeout(()=>{
-document.getElementById("loyaltyMobile").focus()
+document.getElementById("loyaltyName").focus()
 },200)
 
 }
@@ -969,7 +1023,8 @@ localStorage.setItem("loyaltyUser",JSON.stringify(customer))
 closeModal()
 
 initLoyalty()
-
+renderPage(lastMenu)
+renderCart()
 }
 
 function logout(){
@@ -979,6 +1034,8 @@ localStorage.removeItem("loyaltyUser")
 customer=null
 
 initLoyalty()
+renderPage(lastMenu)
+renderCart()
 
 }
 
@@ -994,7 +1051,17 @@ openModal()
 return
 
 }
-  
+
+if(!isSessionValid()){
+
+showMessage(
+t("title"),
+"Session expired. Please scan the QR code again."
+)
+
+return
+
+}  
 if(placingOrder) return
 
 if(!shiftOpen){
@@ -1373,8 +1440,7 @@ activeOrders = activeOrders.filter(o=>o.kot!==order.kot)
 } 
 </script>
 <div class="sticky-order">
-<button id="stickyOrderBtn" onclick="placeOrder()" disabled>
-Place Order ₹0
+<button id="stickyOrderBtn" onclick="openModal()">
 </button>
 </div>
   
