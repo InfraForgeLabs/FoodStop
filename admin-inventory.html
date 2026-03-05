@@ -233,7 +233,7 @@
   </table>
 </div>
 </div>
-
+    
 <script src="/js/api.js"></script>
 
 <script>
@@ -635,9 +635,10 @@ async function loadMovements() {
 
     table.innerHTML += `
       <tr style="font-weight:bold;background:#111;">
-        <td colspan="4">Total Purchase Cost</td>
+        <td colspan="4" style="text-align:right;">Total Purchase Cost</td>
         <td>₹${purchaseTotal.toFixed(2)}</td>
-        <td colspan="2"></td>
+        <td></td>
+        <td></td>
       </tr>
     `;
 
