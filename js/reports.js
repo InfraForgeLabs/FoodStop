@@ -102,7 +102,7 @@ function renderOrders(orders) {
       <tr>
         <td>${o.bill_number}</td>
         <td>${o.kot_number}</td>
-        <td>₹${o.total_amount}</td>
+        <td>₹${Number(o.total_amount || 0).toFixed(2)}</td>
         <td>${o.payment_type}</td>
         <td>${o.loyalty_discount > 0 ? "Yes" : "No"}</td>
         <td>${o.promo_discount > 0 ? "Yes" : "No"}</td>
