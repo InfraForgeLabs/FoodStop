@@ -356,7 +356,7 @@ let reviewURL=null
 let mapURL=null
 
 let lang="en"
-
+let currentVisits = 0
 /* translations */
 
 const TEXT={
@@ -948,6 +948,7 @@ API_BASE+"/public/loyalty-status/"+customer.mobile+"?lang="+lang
 const data=await res.json()
 
 const visits=data.visits||0
+currentVisits = visits
 const percent=Math.min((visits/10)*100,100)
 
 let html=`👋 Welcome <strong>${customer.name}</strong><br>`
@@ -1000,8 +1001,7 @@ return
 
 }
 
-
-const res=await fetch(API_BASE+"/public/loyalty-checkin",{
+const res = await fetch(API_BASE+"/public/loyalty-checkin",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify({
@@ -1011,7 +1011,7 @@ lang: lang
 })
 })
 
-const data=await res.json()
+const data = await res.json()
 
 if(!data.success){
 
@@ -1064,20 +1064,31 @@ showMessage(t("loyaltyTitle"), msg)
 
 return
 }
-  
+
+/* success */
+
 showMessage(
 t("loyaltyTitle"),
 data.message || t("checkinSuccess")
 )
-  
+
 initLoyalty()
+
+/* ⭐ show review only on first visit */
+
+if(data.show_review && reviewURL){
+
+setTimeout(()=>{
+showReviewPrompt(currentVisits > 1)
+},1500)
+
+}
 
 }
 
 async function autoCheckIn(){
 
 if(!customer) return
-
 if(!isSessionValid()) return
 
 /* prevent multiple auto check-ins in same session */
@@ -1097,7 +1108,6 @@ lang:lang
 
 const data = await res.json()
 
-/* ignore errors like VISIT_LIMIT */
 if(data.success){
 
 localStorage.setItem("autoCheckinDone","1")
@@ -1105,16 +1115,122 @@ localStorage.setItem("autoCheckinDone","1")
 initLoyalty()
 
 showMessage(
-  t("loyaltyTitle"),
-  data.message || t("checkinSuccess")
+t("loyaltyTitle"),
+data.message || t("checkinSuccess")
 )
+
+/* show review prompt only when backend allows */
+
+if(data.show_review && reviewURL){
+
+setTimeout(()=>{
+showReviewPrompt(currentVisits > 1)
 },1500)
-  
+
+}
+
 }
 
 }catch(e){
 /* ignore network errors */
 }
+
+}
+  
+function showReviewPrompt(isReminder = false){
+
+let skipBtn = ""
+
+/* show Skip only if reminder popup */
+if(isReminder){
+skipBtn = `
+<br><br>
+<button onclick="closeMessageModal()"
+style="
+background:#222;
+padding:6px 10px;
+border-radius:6px;
+border:none;
+color:#aaa;
+cursor:pointer;
+font-size:12px;
+">
+Skip
+</button>
+`
+}
+
+const html = `
+${t("reviewExplain")}
+
+<br><br>
+
+<a class="review-btn"
+   href="${reviewURL}"
+   target="_blank"
+   onclick="markReviewDone()">
+ ${t("reviewBtn")}
+</a>
+
+<br><br>
+
+<button onclick="remindReviewLater()"
+style="
+background:#444;
+padding:8px 12px;
+border-radius:6px;
+border:none;
+color:white;
+cursor:pointer;
+">
+Remind Me Later
+</button>
+
+${skipBtn}
+`
+
+document.getElementById("modalTitle").innerText = t("reviewTitle")
+document.getElementById("modalText").innerHTML = html
+document.getElementById("messageModal").style.display = "flex"
+
+}
+  
+async function markReviewDone(){
+
+if(!customer) return
+
+try{
+
+await fetch(API_BASE+"/public/review-done",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+mobile: customer.mobile
+})
+})
+
+}catch(e){}
+
+}
+
+async function remindReviewLater(){
+
+if(!customer) return
+
+try{
+
+await fetch(API_BASE+"/public/review-remind",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+mobile:customer.mobile,
+visits:currentVisits
+})
+})
+
+}catch(e){}
+
+closeMessageModal()
 
 }
   
