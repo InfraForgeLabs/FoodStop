@@ -1058,7 +1058,7 @@ msg = t("loyaltyVisitLimit")
 }
 
 else
-msg = tBoth("genericError")
+msg = t("genericError")
 
 showMessage(t("loyaltyTitle"), msg)
 
@@ -1214,7 +1214,7 @@ if(!isSessionValid()){
 
 showMessage(
 "FoodStop",
-tBoth("sessionExpired")
+t("sessionExpired")
 )
 
 return
@@ -1227,7 +1227,7 @@ return
 }
 
 if(!shiftOpen){
-showMessage("FoodStop", tBoth("ordersClosed"))
+showMessage("FoodStop", t("ordersClosed"))
 return
 }
 
@@ -1284,7 +1284,7 @@ msg = t("sessionExpired")
 }
 
 else if(data.error_code === "CART_CLOSED"){
-msg = tBoth("cartClosedNow")
+msg = t("cartClosedNow")
 }
 
 else if(data.error_code === "INVALID_ITEMS"){
