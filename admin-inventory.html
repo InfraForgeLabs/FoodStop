@@ -134,7 +134,11 @@
 
 <!-- OVERHEAD EXPENSE LOG -->
 <div class="card">
-  <h3>Overhead Expense Log</h3>
+  <h3 style="cursor:pointer;" onclick="toggleSection('overheadLogSection', this)">
+     ▶ Overhead Expense Log
+  </h3>
+
+  <div id="overheadLogSection" style="display:none;">
 
   <div class="form-group">
 
@@ -165,10 +169,15 @@
     <tbody id="overheadTable"></tbody>
   </table>
 </div>
+</div>
   
   <!-- CURRENT STOCK -->
   <div class="card">
-    <h3>Current Raw Inventory</h3>
+    <h3 style="cursor:pointer;" onclick="toggleSection('inventorySection', this)">
+       ▶ Current Raw Inventory
+    </h3>
+
+    <div id="inventorySection" style="display:none;">
     <table class="table">
       <thead>
         <tr>
@@ -185,7 +194,11 @@
 
  <!-- MOVEMENT LOG -->
 <div class="card">
-  <h3>Inventory Movement Log</h3>
+  <h3 style="cursor:pointer;" onclick="toggleSection('movementSection', this)">
+    ▶ Inventory Movement Log
+  </h3>
+
+  <div id="movementSection" style="display:none;">
 
  <div class="form-group">
 
@@ -682,6 +695,30 @@ async function downloadMovementsPDF() {
     doc.save(`foodstop-${filter}-inventory-report.pdf`);
   };
 }  
+
+function toggleSection(id, header) {
+
+  const section = document.getElementById(id);
+  const isHidden =
+    section.style.display === "none" || section.style.display === "";
+
+  if (isHidden) {
+
+    section.style.display = "block";
+    header.innerText = header.innerText.replace("▶","▼");
+
+    if (id === "movementSection") loadMovements();
+    if (id === "overheadLogSection") loadOverhead();
+
+  } else {
+
+    section.style.display = "none";
+    header.innerText = header.innerText.replace("▼","▶");
+
+  }
+
+}
+  
 // INIT
 loadInventory();
 loadMovements();
