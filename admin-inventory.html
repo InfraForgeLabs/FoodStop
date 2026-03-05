@@ -96,37 +96,76 @@
     </div>
   </div>
 
-  <!-- ADD PURCHASE -->
-  <div class="card">
-    <h3>Add Purchase (Stock In)</h3>
-    <div class="form-group">
-      <select id="purchaseItem"></select>
-      <input type="number" id="purchaseQty" placeholder="Quantity">
-      <input type="number" id="purchaseCost" placeholder="Total Cost ₹">
-      <button onclick="addPurchase()">Add</button>
-    </div>
-  </div>
-  
-<!-- ADD EXPENSE -->
+<!-- ADD PURCHASE -->
 <div class="card">
-  <h3>Add Expense (Overhead)</h3>
+  <h3>Add Purchase (Stock In)</h3>
+  <div class="form-group">
+    <select id="purchaseItem"></select>
+    <input type="number" id="purchaseQty" placeholder="Quantity">
+    <input type="number" id="purchaseCost" placeholder="Total Cost ₹">
+    <button onclick="addPurchase()">Add</button>
+  </div>
+</div>
+
+<!-- OVERHEAD EXPENSES -->
+<div class="card">
+  <h3>Overhead Expenses</h3>
 
   <div class="form-group">
 
-    <select id="expenseCategory">
+    <select id="overheadCategory">
       <option value="Utility">Utility</option>
       <option value="Operating">Operating</option>
       <option value="Fixed">Fixed</option>
     </select>
 
-    <input type="text" id="expenseName" placeholder="Expense Name (Gas, Rent etc)">
+    <input type="text" id="overheadName"
+      placeholder="Expense Name (Gas, Rent etc)">
 
-    <input type="number" id="expenseAmount" placeholder="Amount ₹">
+    <input type="number" id="overheadAmount"
+      placeholder="Amount ₹">
 
-    <button onclick="addExpense()">Add</button>
+    <input type="date" id="overheadDate">
+
+    <button onclick="addOverhead()">Add Expense</button>
 
   </div>
 </div>
+
+<!-- OVERHEAD EXPENSE LOG -->
+<div class="card">
+  <h3>Overhead Expense Log</h3>
+
+  <div class="form-group">
+
+    <select id="overheadFilter">
+      <option value="ALL">All Categories</option>
+      <option value="Utility">Utility</option>
+      <option value="Operating">Operating</option>
+      <option value="Fixed">Fixed</option>
+    </select>
+
+    <input type="date" id="overheadFromDate">
+    <input type="date" id="overheadToDate">
+
+    <button onclick="loadOverhead()">Apply</button>
+    <button onclick="downloadOverheadPDF()">Download PDF</button>
+
+  </div>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Category</th>
+        <th>Name</th>
+        <th>Amount</th>
+        <th>Date</th>
+      </tr>
+    </thead>
+    <tbody id="overheadTable"></tbody>
+  </table>
+</div>
+  
   <!-- CURRENT STOCK -->
   <div class="card">
     <h3>Current Raw Inventory</h3>
@@ -301,6 +340,149 @@ async function addPurchase() {
   loadMovements();
 }
 
+async function addOverhead() {
+
+  const category =
+    document.getElementById("overheadCategory").value;
+
+  const name =
+    document.getElementById("overheadName").value.trim();
+
+  const amount =
+    parseFloat(document.getElementById("overheadAmount").value);
+
+  const expense_date =
+    document.getElementById("overheadDate").value;
+
+  if (!name || amount <= 0)
+    return alert("Enter valid expense");
+
+  const res = await api("/api/overhead/add", "POST", {
+    category,
+    name,
+    amount,
+    expense_date
+  });
+
+  if (!res || res.error)
+    return alert(res?.error || "Failed");
+
+  document.getElementById("overheadName").value = "";
+  document.getElementById("overheadAmount").value = "";
+
+  document.getElementById("overheadDate").value =
+    new Date().toISOString().split("T")[0];
+
+  alert("Expense added");
+}
+
+async function loadOverhead() {
+
+  const filter = document.getElementById("overheadFilter").value;
+  const from = document.getElementById("overheadFromDate").value;
+  const to = document.getElementById("overheadToDate").value;
+
+  const res = await api("/api/overhead/list?limit=500");
+  if (!res?.expenses) return;
+
+  let data = res.expenses;
+
+  if (filter !== "ALL") {
+    data = data.filter(e => e.category === filter);
+  }
+
+  if (from && to) {
+    data = data.filter(e => {
+      return e.expense_date >= from && e.expense_date <= to;
+    });
+  }
+
+  const table = document.getElementById("overheadTable");
+  table.innerHTML = "";
+
+  let total = 0;
+
+  data.forEach(e => {
+
+    total += Number(e.amount || 0);
+
+    const date = new Date(e.expense_date)
+      .toLocaleDateString("en-IN");
+
+    table.innerHTML += `
+      <tr>
+        <td>${e.category}</td>
+        <td>${e.name}</td>
+        <td>₹${Number(e.amount).toFixed(2)}</td>
+        <td>${date}</td>
+      </tr>
+    `;
+  });
+
+  table.innerHTML += `
+    <tr style="font-weight:bold;background:#111;">
+      <td colspan="2">Total</td>
+      <td colspan="2">₹${total.toFixed(2)}</td>
+    </tr>
+  `;
+}
+
+async function downloadOverheadPDF() {
+
+  const { jsPDF } = window.jspdf;
+
+  const filter = document.getElementById("overheadFilter").value;
+  const from = document.getElementById("overheadFromDate").value;
+  const to = document.getElementById("overheadToDate").value;
+
+  const res = await api("/api/overhead/list?limit=1000");
+  if (!res?.expenses) return;
+
+  let data = res.expenses;
+
+  if (filter !== "ALL") {
+    data = data.filter(e => e.category === filter);
+  }
+
+  if (from && to) {
+    data = data.filter(e =>
+      e.expense_date >= from && e.expense_date <= to
+    );
+  }
+
+  const doc = new jsPDF();
+
+  const location = document
+    .getElementById("headerTitle")
+    .innerText.replace("FoodStop Inventory - ", "");
+
+  doc.setFontSize(18);
+  doc.text("FoodStop", 105, 20, { align: "center" });
+
+  doc.setFontSize(14);
+  doc.text("Overhead Expense Report", 105, 30, { align: "center" });
+
+  doc.setFontSize(11);
+  doc.text(`Location: ${location}`, 105, 40, { align: "center" });
+
+  const rows = data.map(e => [
+    e.category,
+    e.name,
+    "₹" + Number(e.amount).toFixed(2),
+    new Date(e.expense_date).toLocaleDateString("en-IN")
+  ]);
+
+  doc.autoTable({
+    startY: 50,
+    head: [["Category","Name","Amount","Date"]],
+    body: rows,
+    theme: "grid",
+    headStyles: { fillColor: [30,30,30] }
+  });
+
+  doc.save("foodstop-overhead-report.pdf");
+}
+  
 // LOAD MOVEMENTS
 async function loadMovements() {
 
@@ -502,6 +684,11 @@ async function downloadMovementsPDF() {
 }  
 // INIT
 loadInventory();
+loadMovements();
+loadOverhead();  
+
+document.getElementById("overheadDate").value =
+  new Date().toISOString().split("T")[0];
 
 </script>
 
