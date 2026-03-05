@@ -345,7 +345,8 @@ let activeOrders=[]
 let polling=null
 let lastMenu = []
 let placingOrder = false
-
+let sessionToken = localStorage.getItem("foodstop_session") || null
+  
 let pendingOrder = JSON.parse(localStorage.getItem("foodstop_pending_order")) || null
   
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
@@ -595,12 +596,38 @@ async function loadLocation(code){
 const res = await fetch(API_BASE+"/public/menu/"+code)
 const data = await res.json()
 
+/* start backend QR session ONLY if none exists */
+
+if(!sessionToken || !isSessionValid()){
+
+try{
+
+const sessionRes = await fetch(
+API_BASE + "/public/start-session/" + code,
+{ method:"POST" }
+)
+
+const sessionData = await sessionRes.json()
+
+if(sessionData.session_token){
+
+sessionToken = sessionData.session_token
+localStorage.setItem("foodstop_session", sessionToken)
+
+}
+
+}catch(e){
+console.warn("Session start failed")
+}
+
+}
 /* start visit session only if not already started */
 if(!localStorage.getItem("visitSession")){
 localStorage.setItem("visitSession", Date.now())
 }
+
 localStorage.removeItem("autoCheckinDone")
-  
+
 reviewURL = data.google_review_url
 mapURL = data.google_map_url
 
@@ -1031,7 +1058,7 @@ msg = t("loyaltyVisitLimit")
 }
 
 else
-msg = t("genericError")
+msg = tBoth("genericError")
 
 showMessage(t("loyaltyTitle"), msg)
 
@@ -1178,7 +1205,6 @@ async function placeOrder(){
 if(!customer){
 
 showMessage(t("title"), t("startOrderingExplain"))
-
 openModal()
 return
 
@@ -1187,21 +1213,21 @@ return
 if(!isSessionValid()){
 
 showMessage(
-t("title"),
-t("sessionExpired")
+"FoodStop",
+tBoth("sessionExpired")
 )
 
 return
 
-}  
+}
 
 if(placingOrder){
 showMessage(t("title"), t("orderProcessing"))
 return
-}  
-  
+}
+
 if(!shiftOpen){
-showMessage("FoodStop", t("ordersClosed"))
+showMessage("FoodStop", tBoth("ordersClosed"))
 return
 }
 
@@ -1213,26 +1239,33 @@ const stickyBtn = document.getElementById("stickyOrderBtn")
 
 if(stickyBtn){
 stickyBtn.disabled = true
-stickyBtn.innerText = lang==="mr" ? "ऑर्डर पाठवत आहे..." : "Sending Order..."
+stickyBtn.innerText = lang==="mr"
+? "ऑर्डर पाठवत आहे..."
+: "Sending Order..."
 }
 
-
-const payload={
-location_code:locationCode,
-mobile:customer?.mobile||null,
-lang: lang,  
-items:cart.map(i=>({id:i.id,quantity:i.quantity}))  
+const payload = {
+location_code: locationCode,
+mobile: customer?.mobile || null,
+session_token: sessionToken,
+lang: lang,
+items: cart.map(i => ({
+id: i.id,
+quantity: i.quantity
+}))
 }
 
 try{
 
-const res=await fetch(API_BASE+"/public/order",{
+const res = await fetch(API_BASE+"/public/order",{
 method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify(payload)
+headers:{
+"Content-Type":"application/json"
+},
+body: JSON.stringify(payload)
 })
 
-const data=await res.json()
+const data = await res.json()
 
 if(!data.success){
 
@@ -1240,16 +1273,26 @@ placingOrder = false
 
 let msg = t("ordersClosed")
 
-if(data.error_code === "CART_CLOSED"){
-    msg = t("cartClosedNow")
+if(data.error_code === "INVALID_SESSION"){  
+
+localStorage.removeItem("foodstop_session")
+localStorage.removeItem("visitSession")  
+sessionToken = null
+
+msg = t("sessionExpired")
+
+}
+
+else if(data.error_code === "CART_CLOSED"){
+msg = tBoth("cartClosedNow")
 }
 
 else if(data.error_code === "INVALID_ITEMS"){
-    msg = "Invalid items in cart"
+msg = "Invalid items in cart"
 }
 
 else if(data.error_code === "SERVER_ERROR"){
-    msg = "Server error. Please try again."
+msg = "Server error. Please try again."
 }
 
 showMessage(t("title"), msg)
@@ -1257,9 +1300,13 @@ showMessage(t("title"), msg)
 if(stickyBtn) stickyBtn.disabled=false
 return
 }
+
 /* create order card */
 
-const card = createOrderCard(data.order_no,data.kot_number)
+const card = createOrderCard(
+data.order_no,
+data.kot_number
+)
 
 /* scroll to order */
 
@@ -1292,19 +1339,24 @@ t("orderReceived") + "\n\n" + t("keepOpen")
 )
 
 autoCheckIn()
-  
+
 if(!polling) startPolling()
 
 placingOrder=false
 renderCart()
-  
+
 }catch(err){
 
 placingOrder=false
 
 /* save order locally */
+
 pendingOrder = payload
-localStorage.setItem("foodstop_pending_order", JSON.stringify(payload))
+
+localStorage.setItem(
+"foodstop_pending_order",
+JSON.stringify(payload)
+)
 
 showMessage(
 t("title"),
@@ -1318,7 +1370,6 @@ if(stickyBtn) stickyBtn.disabled=false
 }
 
 }
-
 async function loadCustomerOrders(){
 
 if(!customer) return
