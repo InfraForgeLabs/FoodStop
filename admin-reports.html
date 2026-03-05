@@ -382,7 +382,22 @@ async function downloadPDF() {
     doc.save(`foodstop-sales-report-${from}-${to}.pdf`);
   };
 }
-  
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  // Get today's date in IST
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata"
+  });
+
+  // Set date inputs
+  document.getElementById("fromDate").value = today;
+  document.getElementById("toDate").value = today;
+
+  // Auto load today's report
+  loadReports();
+
+});  
 </script>
 
 </body>
