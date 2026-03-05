@@ -1104,13 +1104,19 @@ localStorage.setItem("autoCheckinDone","1")
 
 initLoyalty()
 
+showMessage(
+  t("loyaltyTitle"),
+  data.message || t("checkinSuccess")
+)
+
 }
 
 }catch(e){
 /* ignore network errors */
 }
 
-}  
+}
+  
 /* modal */
 
 function openModal(){
