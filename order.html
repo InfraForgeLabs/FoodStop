@@ -287,7 +287,7 @@ to{box-shadow:0 0 18px #4aa3ff;}
 <div class="modal-box">
 <h3 id="loginTitle"></h3>
 
-<p id="loginExplain" style="font-size:13px;color:#aaa;margin-bottom:10px"></p>
+<p id="loginExplain" style="font-size:14px;color:#ddd;margin-bottom:14px;line-height:1.5"></p>
 
 <input id="loyaltyName">
 <input id="loyaltyMobile" inputmode="numeric">
@@ -357,17 +357,17 @@ ordersClosed:"Orders are currently closed",
 notNearShop:"You must be near the shop to order",
 previousOrders:"Previous Orders",
 cartEmpty:"Cart is empty",
-showChef:"Please show this order number to the chef to start preparing your food.",
 orderReceived:"Order received! Please show your order number to the chef.",
 cartClosedNow:"Ordering is currently closed. Please visit during opening hours.",
 loyaltyCustomerNotFound:"Customer not found",
 loyaltyRewardAvailable:"Reward already available. Please redeem it first.",
 loyaltyVisitLimit:"Next check-in allowed tomorrow",
 genericError:"Something went wrong",
-pendingMsg:"Please show this order number to the chef.",
+pendingMsg:"Please show this order number on counter.",
+showChef:"Please show this order number at the counter to start preparing your food.",
 preparingMsg:"Your food is being prepared.",
 readyMsg:"Your order is ready. Please collect it.", 
-startOrdering:"Start Ordering",
+startOrdering:"Start Order & Rewards"
 startOrderingExplain:"Enter your name and mobile number to place orders and earn loyalty rewards.",
 namePlaceholder:"Your Name",
 mobilePlaceholder:"Mobile Number",
@@ -375,7 +375,10 @@ continueBtn:"Continue",
 enterDetails:"Please enter your name and mobile number.",
 networkError:"Network error. Please try again.",
 paymentMsg:"Payment received. Thank you!",
-checkinSuccess:"Visit recorded! Shawarma progress updated"
+checkinSuccess:"Visit recorded! Shawarma progress updated",
+loginExplain:"Get FREE Shawarma after 10 visits.\n\nWe use your mobile number only to:\n• track your order\n• give loyalty rewards\n• prevent fake orders",
+pendingMsg:"Please show this order number at the counter.",
+orderReceived:"Order received! Please show your order number at the counter.",  
 },
 
 mr:{
@@ -410,10 +413,11 @@ loyaltyCustomerNotFound:"ग्राहक सापडला नाही",
 loyaltyRewardAvailable:"रिवॉर्ड आधी वापरा",
 loyaltyVisitLimit:"पुढील चेक-इन उद्या करता येईल",
 genericError:"काहीतरी चूक झाली",
-pendingMsg:"कृपया हा ऑर्डर नंबर शेफला दाखवा.",
+pendingMsg:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा.",
+showChef:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा. त्यानंतर तुमचा ऑर्डर तयार केला जाईल.",  
 preparingMsg:"तुमचा ऑर्डर तयार होत आहे.",
 readyMsg:"तुमचा ऑर्डर तयार आहे. कृपया काउंटरवरून घ्या.", 
-startOrdering:"ऑर्डर सुरू करा",
+startOrdering:"ऑर्डर आणि रिवॉर्ड सुरू करा"
 startOrderingExplain:"ऑर्डर करण्यासाठी आणि लॉयल्टी रिवॉर्ड मिळवण्यासाठी तुमचे नाव आणि मोबाईल नंबर टाका.",
 namePlaceholder:"तुमचे नाव",
 mobilePlaceholder:"मोबाईल नंबर",
@@ -421,7 +425,10 @@ continueBtn:"पुढे जा",
 enterDetails:"कृपया तुमचे नाव आणि मोबाईल नंबर टाका.",
 networkError:"नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.",
 paymentMsg:"पेमेंट मिळाले. धन्यवाद!",
-checkinSuccess:"व्हिजिट नोंदवली! शावरमा प्रगती वाढली"  
+checkinSuccess:"व्हिजिट नोंदवली! शावरमा प्रगती वाढली",
+loginExplain:"१० भेटींनंतर FREE शावरमा मिळवा.\n\nतुमचा मोबाईल नंबर फक्त या कारणांसाठी वापरला जाईल:\n• तुमचा ऑर्डर ट्रॅक करण्यासाठी\n• लॉयल्टी रिवॉर्ड देण्यासाठी\n• खोटे ऑर्डर टाळण्यासाठी",
+pendingMsg:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा.",
+orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर काउंटरवर दाखवा.",  
 }
 
 }
@@ -782,7 +789,7 @@ function updateLoginModal(){
 document.getElementById("loginTitle").innerText = t("startOrdering")
 
 document.getElementById("loginExplain").innerText =
-t("startOrderingExplain")
+t("loginExplain")
 
 document.getElementById("loyaltyName").placeholder =
 t("namePlaceholder")
