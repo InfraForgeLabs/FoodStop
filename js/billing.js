@@ -58,25 +58,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   setInterval(liveSalesUpdater, 5000);
 
-  setInterval(() => {
+ setInterval(() => {
 
-    let typing = false;
+  let interacting = false;
 
-    document.querySelectorAll("#paymentQueue input")
-      .forEach(input => {
-        if (input === document.activeElement) {
-          typing = true;
-        }
-      });
+  document
+    .querySelectorAll("#paymentQueue input, #paymentQueue select")
+    .forEach(el => {
+      if (el === document.activeElement) {
+        interacting = true;
+      }
+    });
 
-    if (!typing) {
-      loadPaymentQueue();
-    }
+  if (!interacting) {
+    loadPaymentQueue();
+  }
 
-  }, 3000);
-
-});
-
+}, 3000);
+  
 // =====================
 // LOAD MENU (MODAL ONLY + SECTIONED + STOCK FILTER)
 // =====================
