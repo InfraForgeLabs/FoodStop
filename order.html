@@ -742,6 +742,11 @@ sections[section].forEach(i=>{
 const d=document.createElement("div")
 d.className="menu-item"
 
+if(!customer){
+d.style.cursor="pointer"
+d.onclick=openModal
+}
+
 d.innerHTML=`
 <strong>${i.item_name}</strong>
 
