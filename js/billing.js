@@ -265,6 +265,74 @@ function renderCart() {
 }
 
 // =====================
+// PREVIEW DISCOUNT
+// =====================
+async function previewDiscount(orderId) {
+
+  const loyaltyCode =
+    document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
+
+  const promoCode =
+    document.getElementById(`promo-${orderId}`)?.value.trim() || null;
+
+  const previewBox = document.getElementById(`preview-${orderId}`);
+  const totalSpan = document.getElementById(`total-${orderId}`);
+  const original = totalSpan?.dataset?.original;
+
+  // restore original if no codes
+  if (!loyaltyCode && !promoCode) {
+
+    if (previewBox) previewBox.innerHTML = "";
+
+    if (totalSpan && original) {
+      totalSpan.innerText = original;
+    }
+
+    return;
+  }
+
+  const res = await api("/api/orders/preview-discount", "POST", {
+    order_id: orderId,
+    loyalty_code: loyaltyCode,
+    promo_code: promoCode
+  });
+
+  if (!res || !res.success) {
+
+    if (previewBox)
+      previewBox.innerHTML =
+        `<span style="color:#ff6666">${res?.error || "Invalid code"}</span>`;
+
+    return;
+  }
+
+  const html = `
+    <div style="color:#00ff88;">
+      Original: ₹${res.original_amount}
+    </div>
+    ${res.loyalty_discount > 0 ? `
+      <div style="color:#ffaa00;">
+        Loyalty: -₹${res.loyalty_discount}
+      </div>` : ""}
+    ${res.promo_discount > 0 ? `
+      <div style="color:#ffaa00;">
+        Promo: -₹${res.promo_discount}
+      </div>` : ""}
+    <div style="font-weight:bold;margin-top:4px;">
+      Final: ₹${res.final_amount}
+    </div>
+  `;
+
+  if (previewBox) previewBox.innerHTML = html;
+
+  // update visible total
+  if (totalSpan) {
+    totalSpan.innerText = res.final_amount;
+  }
+
+}
+
+// =====================
 // GENERATE KOT
 // =====================
 async function generateKOT() {
@@ -396,7 +464,8 @@ card.innerHTML = `
 
 <input id="promo-${order.id}" 
        placeholder="Promo Code"
-       value="${saved.promo || ""}">
+       value="${saved.promo || ""}"
+       oninput="previewDiscount(${order.id})">
 
 ${
   order.money_collected == 0
@@ -444,6 +513,9 @@ async function collectMoney(orderId) {
   const loyaltyCode =
     document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
 
+  const promoCode =
+    document.getElementById(`promo-${orderId}`)?.value.trim() || null;
+
   const customerMobile =
     document.getElementById(`mobile-${orderId}`)?.value.trim() || null;
 
@@ -453,6 +525,7 @@ async function collectMoney(orderId) {
     order_id: orderId,
     payment_type: paymentType,
     loyalty_code: loyaltyCode,
+    promo_code: promoCode
   });
 
   if (!res?.success) {
