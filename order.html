@@ -327,6 +327,8 @@ let activeOrders=[]
 let polling=null
 let lastMenu = []
 let placingOrder = false
+
+let pendingOrder = JSON.parse(localStorage.getItem("foodstop_pending_order")) || null
   
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
 if(!customer) customer=null
@@ -499,10 +501,11 @@ ${t("showChef")}
 /* load page */
 
 document.addEventListener("DOMContentLoaded", async () => {
-  
+
 if (!locationCode) {
 
 document.getElementById("mainContainer").innerHTML = `
+
 <div class="panel">
 <h2>📷 ${lang==="mr" ? "दुकानाचा QR स्कॅन करा" : "Scan Shop QR"}</h2>
 <p>${lang==="mr"
@@ -515,13 +518,13 @@ return
 }
 
 await loadLocation(locationCode)
-  
+
 updateLoginModal()
 renderCart()
-  
+
 await loadCustomerOrders()
-await loadOrderHistory()  
-  
+await loadOrderHistory()
+
 const savedCart = localStorage.getItem("foodstop_cart")
 
 if(savedCart){
@@ -541,9 +544,15 @@ if(qty) qty.innerText = item.quantity
 if(minus && item.quantity>0) minus.disabled=false
 
 })
+
 }
 
+/* retry offline order once on page load */
+retryPendingOrder()
+
 })
+
+/* session check */
 
 function isSessionValid(){
 
@@ -555,27 +564,29 @@ const now = Date.now()
 
 const diff = now - visitTime
 
-/* 1 hour session */
-return diff < (60 * 60 * 1000)
+/* 2 hour session */
+return diff < (2 * 60 * 60 * 1000)
 
 }
-  
+
+/* load location */
+
 async function loadLocation(code){
 
-const res=await fetch(API_BASE+"/public/menu/"+code)
-const data=await res.json()
-  
+const res = await fetch(API_BASE+"/public/menu/"+code)
+const data = await res.json()
+
 /* start visit session */
-localStorage.setItem("visitSession", Date.now())  
+localStorage.setItem("visitSession", Date.now())
 
-reviewURL=data.google_review_url
-mapURL=data.google_map_url
+reviewURL = data.google_review_url
+mapURL = data.google_map_url
 
-locationLat=data.latitude
-locationLng=data.longitude
-shiftOpen=data.shift_open
+locationLat = data.latitude
+locationLng = data.longitude
+shiftOpen = data.shift_open
 
-document.getElementById("headerTitle").innerText=
+document.getElementById("headerTitle").innerText =
 t("title")+" - "+data.location_name
 
 lastMenu = data.items
@@ -584,6 +595,7 @@ renderPage(lastMenu)
 initLoyalty()
 
 }
+
   
 /* page */
 
@@ -1194,7 +1206,17 @@ renderCart()
 }catch(err){
 
 placingOrder=false
-showMessage(t("title"), t("networkError"))
+
+/* save order locally */
+pendingOrder = payload
+localStorage.setItem("foodstop_pending_order", JSON.stringify(payload))
+
+showMessage(
+t("title"),
+lang==="mr"
+? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे. इंटरनेट आल्यावर ती आपोआप पाठवली जाईल."
+: "Network issue. Your order was saved and will send automatically when connection returns."
+)
 
 if(stickyBtn) stickyBtn.disabled=false
 
@@ -1408,6 +1430,7 @@ const data=await res.json()
 if(data.status!==order.status){
 
 const el=document.getElementById("order-"+order.kot)
+if(!el) continue
 
 let displayStatus = data.status
 let message = ""
@@ -1421,13 +1444,17 @@ if(data.status === "confirmed"){
 }
 
 if(data.status === "ready"){
-  message = t("readyMsg")
+message = t("readyMsg")
 
-  document.getElementById("readySound").play()
+const snd = document.getElementById("readySound")
+if(snd){
+snd.currentTime = 0
+snd.play().catch(()=>{})
+}
 
-  if(navigator.vibrate){
-    navigator.vibrate(200)
-  }
+if(navigator.vibrate){
+navigator.vibrate(200)
+}
 
   const card = document.getElementById("order-"+order.kot)
 
@@ -1482,15 +1509,60 @@ activeOrders = activeOrders.filter(o=>o.kot!==order.kot)
 
 } 
 
+async function retryPendingOrder(){
+
+if(!pendingOrder) return
+
+try{
+
+const res = await fetch(API_BASE+"/public/order",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify(pendingOrder)
+})
+
+const data = await res.json()
+
+if(data.success){
+
+localStorage.removeItem("foodstop_pending_order")
+pendingOrder=null
+
+createOrderCard(data.order_no,data.kot_number)
+
+showMessage(
+t("title"),
+lang==="mr"
+? "सेव्ह केलेली ऑर्डर आता पाठवली गेली आहे."
+: "Your saved order has now been sent."
+)
+
+if(!polling) startPolling()
+
+}
+
+}catch(e){
+/* still offline */
+}
+
+}
+
+/* retry when internet returns */
+
+window.addEventListener("online", retryPendingOrder)  
 document.addEventListener("visibilitychange", async () => {
 
 if(document.visibilityState === "visible" && customer){
 
 await loadCustomerOrders()
 
+if(activeOrders.length>0 && !polling){
+startPolling()
 }
 
-})  
+}
+
+})
 </script>
 <div class="sticky-order">
 <button id="stickyOrderBtn" onclick="openModal()">
