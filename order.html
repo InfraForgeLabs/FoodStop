@@ -1545,7 +1545,8 @@ if(minus) minus.disabled = false
 
 })
 
-window.scrollTo({ top: 0, behavior: "smooth" })
+document.getElementById("cartList")
+  .scrollIntoView({ behavior: "smooth", block: "center" })
 
 }  
 /* polling */
