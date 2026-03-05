@@ -451,6 +451,9 @@ function toggleLang(){
 
 lang = lang==="en" ? "mr" : "en"
 
+document.getElementById("headerTitle").innerText =
+t("title")
+  
 updateLoginModal()  
 renderPage(lastMenu)
 
@@ -498,8 +501,10 @@ if (!locationCode) {
 
 document.getElementById("mainContainer").innerHTML = `
 <div class="panel">
-<h2>📷 Scan Shop QR</h2>
-<p>Please scan the QR code at the shop to place your order.</p>
+<h2>📷 ${lang==="mr" ? "दुकानाचा QR स्कॅन करा" : "Scan Shop QR"}</h2>
+<p>${lang==="mr"
+? "ऑर्डर करण्यासाठी दुकानातील QR स्कॅन करा."
+: "Please scan the QR code at the shop to place your order."}</p>
 </div>
 `
 
@@ -1056,7 +1061,7 @@ if(!isSessionValid()){
 
 showMessage(
 t("title"),
-"Session expired. Please scan the QR code again."
+t("sessionExpired")
 )
 
 return
