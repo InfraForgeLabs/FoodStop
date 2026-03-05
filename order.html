@@ -747,17 +747,17 @@ d.innerHTML=`
 
 <div class="price">₹${i.price}</div>
 
-<div class="qty-control">
 ${customer ? `
+<div class="qty-control">
+
 <button class="small-btn" id="minus-${i.id}" onclick='decreaseQty(${i.id})' disabled>−</button>
 
 <span id="qty-${i.id}">0</span>
 
 <button class="small-btn" onclick='increaseQty(${i.id},"${i.item_name}",${i.price})'>+</button>
-` : `
-<button onclick="openModal()" class="small-btn">${t("loginToOrder")}</button>
-`}
+
 </div>
+` : ``}
 `
 
 grid.appendChild(d)
