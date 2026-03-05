@@ -469,15 +469,6 @@ async function downloadOverheadPDF() {
     .getElementById("headerTitle")
     .innerText.replace("FoodStop Inventory - ", "");
 
-  doc.setFontSize(18);
-  doc.text("FoodStop", 105, 20, { align: "center" });
-
-  doc.setFontSize(14);
-  doc.text("Overhead Expense Report", 105, 30, { align: "center" });
-
-  doc.setFontSize(11);
-  doc.text(`Location: ${location}`, 105, 40, { align: "center" });
-
   const rows = data.map(e => [
     e.category,
     e.name,
@@ -485,15 +476,56 @@ async function downloadOverheadPDF() {
     new Date(e.expense_date).toLocaleDateString("en-IN")
   ]);
 
-  doc.autoTable({
-    startY: 50,
-    head: [["Category","Name","Amount","Date"]],
-    body: rows,
-    theme: "grid",
-    headStyles: { fillColor: [30,30,30] }
-  });
+  // LOAD LOGO
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = "/logo.png";
 
-  doc.save("foodstop-overhead-report.pdf");
+  img.onload = function () {
+
+    // LOGO
+    doc.addImage(img, "PNG", 90, 10, 30, 30);
+
+    // TITLE
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("FOODSTOP", 105, 50, { align: "center" });
+
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "normal");
+    doc.text("Overhead Expense Report", 105, 58, { align: "center" });
+
+    // LOCATION
+    doc.setFontSize(11);
+    doc.text(`Location: ${location}`, 105, 68, { align: "center" });
+
+    // TABLE
+    doc.autoTable({
+      startY: 80,
+      head: [["Category","Name","Amount","Date"]],
+      body: rows,
+      theme: "grid",
+      headStyles: { fillColor: [30,30,30] }
+    });
+
+    doc.save("foodstop-overhead-report.pdf");
+  };
+
+  // FALLBACK IF LOGO FAILS
+  img.onerror = function () {
+
+    doc.setFontSize(18);
+    doc.text("FoodStop", 105, 20, { align: "center" });
+
+    doc.autoTable({
+      startY: 30,
+      head: [["Category","Name","Amount","Date"]],
+      body: rows
+    });
+
+    doc.save("foodstop-overhead-report.pdf");
+  };
+
 }
   
 // LOAD MOVEMENTS
