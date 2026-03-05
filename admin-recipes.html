@@ -148,6 +148,7 @@
           <th>Ingredient</th>
           <th>Type</th>
           <th>Quantity</th>
+          <th>Cost</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -310,12 +311,19 @@ async function loadIngredients() {
 
   table.innerHTML = "";
 
+  let totalCost = 0;
+
   res.ingredients.forEach(i => {
+
+    const cost = Number(i.cost || 0);
+    totalCost += cost;
+
     table.innerHTML += `
       <tr>
         <td>${i.name}</td>
         <td>${i.ingredient_type}</td>
         <td>${i.quantity_required}</td>
+        <td>₹${cost.toFixed(2)}</td>
         <td>
           <button class="danger"
             onclick="deleteIngredient(${i.id})">
@@ -326,12 +334,20 @@ async function loadIngredients() {
     `;
   });
 
+  // Total Recipe Cost Row
+  table.innerHTML += `
+    <tr style="font-weight:bold;background:#111;">
+      <td colspan="3">Total Recipe Cost</td>
+      <td>₹${totalCost.toFixed(2)}</td>
+      <td></td>
+    </tr>
+  `;
+
   // 🔥 Always auto-recalculate cost
   await api("/api/production/recalculate-cost", "POST", {
     recipe_id: recipeId
   });
 }
-
 /* =========================
    CREATE RECIPE
 ========================= */
