@@ -243,6 +243,7 @@ async function loadIngredientOptions() {
   }
 
   if (type === "raw") {
+
     const res = await api("/api/inventory/items");
     if (!res?.items) return;
 
@@ -260,11 +261,20 @@ async function loadIngredientOptions() {
     if (!res?.recipes) return;
 
     res.recipes.forEach(r => {
+
+      let label = r.name;
+
+      // Show portion output for sub recipes
+      if (r.output_quantity && r.output_unit) {
+        label += ` (${r.output_quantity} ${r.output_unit} / portion)`;
+      }
+
       select.innerHTML += `
         <option value="${r.id}">
-          ${r.name}
+          ${label}
         </option>
       `;
+
     });
 
   }
