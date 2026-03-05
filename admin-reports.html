@@ -163,6 +163,7 @@ function renderReports(data, from, to) {
       <p>Cash: ₹${cashTotal.toFixed(2)}</p>
       <p>UPI: ₹${upiTotal.toFixed(2)}</p>
       <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
+      <p>Promo Used: ${summary.promo_used || 0}</p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
@@ -180,6 +181,8 @@ function renderReports(data, from, to) {
             <th>Bill #</th>
             <th>KOT #</th>
             <th>Amount</th>
+            <th>Loyalty</th>
+            <th>Promo</th>
             <th>Payment</th>
             <th>Time (IST)</th>
           </tr>
@@ -215,6 +218,8 @@ function renderReports(data, from, to) {
         <td>${o.kot_number}</td>
         <td>₹${Number(o.total_amount || 0).toFixed(2)}</td>
         <td>${o.payment_type}</td>
+        <td>${o.loyalty_discount > 0 ? "Yes" : "No"}</td>
+        <td>${o.promo_discount > 0 ? "Yes" : "No"}</td>
         <td>${paidTime}</td>
       </tr>
     `;
@@ -283,6 +288,7 @@ async function downloadPDF() {
       "₹" + Number(o.total_amount || 0).toFixed(2),
       o.payment_type,
       o.loyalty_discount > 0 ? "Yes" : "No",
+      o.promo_discount > 0 ? "Yes" : "No",
       paidTime
     ];
   });
@@ -344,7 +350,7 @@ async function downloadPDF() {
 
     doc.autoTable({
       startY: doc.lastAutoTable.finalY + 10,
-      head: [["Bill #","KOT #","Amount","Payment","Loyalty","Time"]],
+      head: [["Bill #","KOT #","Amount","Payment","Loyalty","Promo","Time"]],
       body: rows,
       theme: "grid",
       styles: { fontSize: 10 },
