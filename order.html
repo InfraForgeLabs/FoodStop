@@ -1219,7 +1219,9 @@ const data = await res.json()
 
 data.orders.forEach(order => {
 
+if(!document.getElementById("order-"+order.kot_number)){
 createOrderCard(order.kot_number, order.kot_number, order.status)
+}
 
 if(!activeOrders.find(o=>o.kot===order.kot_number)){
 activeOrders.push({
@@ -1479,6 +1481,16 @@ activeOrders = activeOrders.filter(o=>o.kot!==order.kot)
 },2000)
 
 } 
+
+document.addEventListener("visibilitychange", async () => {
+
+if(document.visibilityState === "visible" && customer){
+
+await loadCustomerOrders()
+
+}
+
+})  
 </script>
 <div class="sticky-order">
 <button id="stickyOrderBtn" onclick="openModal()">
