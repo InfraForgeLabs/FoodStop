@@ -357,17 +357,17 @@ ordersClosed:"Orders are currently closed",
 notNearShop:"You must be near the shop to order",
 previousOrders:"Previous Orders",
 cartEmpty:"Cart is empty",
-orderReceived:"Order received! Please show your order number to the chef.",
+orderReceived:"Order received! Please show your order number at the counter.", 
 cartClosedNow:"Ordering is currently closed. Please visit during opening hours.",
 loyaltyCustomerNotFound:"Customer not found",
 loyaltyRewardAvailable:"Reward already available. Please redeem it first.",
 loyaltyVisitLimit:"Next check-in allowed tomorrow",
 genericError:"Something went wrong",
-pendingMsg:"Please show this order number on counter.",
+pendingMsg:"Please show this order number at the counter.",
 showChef:"Please show this order number at the counter to start preparing your food.",
 preparingMsg:"Your food is being prepared.",
 readyMsg:"Your order is ready. Please collect it.", 
-startOrdering:"Start Order & Rewards"
+startOrdering:"Order & Loyalty",
 startOrderingExplain:"Enter your name and mobile number to place orders and earn loyalty rewards.",
 namePlaceholder:"Your Name",
 mobilePlaceholder:"Mobile Number",
@@ -376,9 +376,8 @@ enterDetails:"Please enter your name and mobile number.",
 networkError:"Network error. Please try again.",
 paymentMsg:"Payment received. Thank you!",
 checkinSuccess:"Visit recorded! Shawarma progress updated",
-loginExplain:"Get FREE Shawarma after 10 visits.\n\nWe use your mobile number only to:\n• track your order\n• give loyalty rewards\n• prevent fake orders",
-pendingMsg:"Please show this order number at the counter.",
-orderReceived:"Order received! Please show your order number at the counter.",  
+loginExplain:"Get FREE Shawarma after 10 visits.\n\nWe use your mobile number only to:\n• track your order\n• give loyalty rewards\n• prevent fake orders", 
+keepOpen:"Please keep this page open to receive live order updates."  
 },
 
 mr:{
@@ -406,18 +405,18 @@ ordersClosed:"सध्या ऑर्डर बंद आहेत",
 notNearShop:"ऑर्डर करण्यासाठी दुकानाजवळ या",  
 previousOrders:"मागील ऑर्डर",
 cartEmpty:"कार्ट रिकामे आहे",
-showChef:"कृपया हा ऑर्डर नंबर शेफला दाखवा. पुष्टी झाल्यावरच ऑर्डर तयार केली जाईल.",
-orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर शेफला दाखवा.",
+showChef:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा. त्यानंतर तुमचा ऑर्डर तयार केला जाईल.",
+orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर काउंटरवर दाखवा.",
 cartClosedNow:"सध्या ऑर्डर बंद आहेत. कृपया कार्ट उघडल्यावर पुन्हा प्रयत्न करा.",
 loyaltyCustomerNotFound:"ग्राहक सापडला नाही",
 loyaltyRewardAvailable:"रिवॉर्ड आधी वापरा",
 loyaltyVisitLimit:"पुढील चेक-इन उद्या करता येईल",
 genericError:"काहीतरी चूक झाली",
 pendingMsg:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा.",
-showChef:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा. त्यानंतर तुमचा ऑर्डर तयार केला जाईल.",  
+showChef:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा. त्यानंतर तुमचा ऑर्डर तयार केला जाईल.",
 preparingMsg:"तुमचा ऑर्डर तयार होत आहे.",
 readyMsg:"तुमचा ऑर्डर तयार आहे. कृपया काउंटरवरून घ्या.", 
-startOrdering:"ऑर्डर आणि रिवॉर्ड सुरू करा"
+startOrdering:"ऑर्डर आणि लॉयल्टी",
 startOrderingExplain:"ऑर्डर करण्यासाठी आणि लॉयल्टी रिवॉर्ड मिळवण्यासाठी तुमचे नाव आणि मोबाईल नंबर टाका.",
 namePlaceholder:"तुमचे नाव",
 mobilePlaceholder:"मोबाईल नंबर",
@@ -427,8 +426,7 @@ networkError:"नेटवर्क त्रुटी. कृपया पु�
 paymentMsg:"पेमेंट मिळाले. धन्यवाद!",
 checkinSuccess:"व्हिजिट नोंदवली! शावरमा प्रगती वाढली",
 loginExplain:"१० भेटींनंतर FREE शावरमा मिळवा.\n\nतुमचा मोबाईल नंबर फक्त या कारणांसाठी वापरला जाईल:\n• तुमचा ऑर्डर ट्रॅक करण्यासाठी\n• लॉयल्टी रिवॉर्ड देण्यासाठी\n• खोटे ऑर्डर टाळण्यासाठी",
-pendingMsg:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा.",
-orderReceived:"ऑर्डर मिळाली आहे. कृपया तुमचा ऑर्डर नंबर काउंटरवर दाखवा.",  
+keepOpen:"ऑर्डर अपडेट मिळण्यासाठी कृपया ही पेज बंद करू नका."  
 }
 
 }
@@ -562,6 +560,12 @@ c.innerHTML=`
 <div class="panel">
 <h2>${t("loyaltyTitle")}</h2>
 <p>${t("loyaltyExplain")}</p>
+
+<p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
+📍 ${lang==="mr"
+? "प्रत्येक भेटीत हा QR स्कॅन करून तुमची लॉयल्टी भेट नोंदवा.<br><br>तुम्ही:<br>• मेनूमधून ऑर्डर करू शकता<br>• किंवा थेट काउंटरवरून ऑर्डर करू शकता"
+: "Scan this QR every visit to record your loyalty visit.<br><br>You can:<br>• Order from the menu<br>• Or order directly at the counter"}
+</p>
 <div id="loyaltyBox"></div>
 </div>
 
@@ -788,8 +792,8 @@ function updateLoginModal(){
 
 document.getElementById("loginTitle").innerText = t("startOrdering")
 
-document.getElementById("loginExplain").innerText =
-t("loginExplain")
+document.getElementById("loginExplain").innerHTML =
+t("loginExplain").replace(/\n/g,"<br>")
 
 document.getElementById("loyaltyName").placeholder =
 t("namePlaceholder")
@@ -1075,7 +1079,10 @@ btn.disabled=true
 
 renderCart()
 
-showMessage(t("title"), t("orderReceived"))
+showMessage(
+t("title"),
+t("orderReceived") + "\n\n" + t("keepOpen")
+)
   
 if(!polling) startPolling()
 
@@ -1204,6 +1211,14 @@ line-height:1.5;
 ">
 ${message}
 </div>
+
+<div style="
+margin-top:10px;
+font-size:12px;
+color:#bbb;
+">
+  ${t("keepOpen")}
+</div>
 `
 
 container.appendChild(card)
@@ -1297,6 +1312,19 @@ if(data.status === "confirmed"){
 
 if(data.status === "ready"){
   message = t("readyMsg")
+
+  document.getElementById("readySound").play()
+
+  if(navigator.vibrate){
+    navigator.vibrate(200)
+  }
+
+  const card = document.getElementById("order-"+order.kot)
+
+  card.scrollIntoView({
+    behavior:"smooth",
+    block:"center"
+  })
 }
 
 el.className = "status-card " + displayStatus
@@ -1312,6 +1340,14 @@ color:#ffaa00;
 line-height:1.5;
 ">
 ${message}
+</div>
+
+<div style="
+margin-top:10px;
+font-size:12px;
+color:#bbb;
+">
+${t("keepOpen")}
 </div>
 `
 order.status=data.status
