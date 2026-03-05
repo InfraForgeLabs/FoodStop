@@ -106,7 +106,27 @@
       <button onclick="addPurchase()">Add</button>
     </div>
   </div>
+  
+<!-- ADD EXPENSE -->
+<div class="card">
+  <h3>Add Expense (Overhead)</h3>
 
+  <div class="form-group">
+
+    <select id="expenseCategory">
+      <option value="Utility">Utility</option>
+      <option value="Operating">Operating</option>
+      <option value="Fixed">Fixed</option>
+    </select>
+
+    <input type="text" id="expenseName" placeholder="Expense Name (Gas, Rent etc)">
+
+    <input type="number" id="expenseAmount" placeholder="Amount ₹">
+
+    <button onclick="addExpense()">Add</button>
+
+  </div>
+</div>
   <!-- CURRENT STOCK -->
   <div class="card">
     <h3>Current Raw Inventory</h3>
