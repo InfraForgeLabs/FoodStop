@@ -389,7 +389,7 @@ orderReceived:"Order received! Please show your order number at the counter.",
 cartClosedNow:"Ordering is currently closed. Please visit during opening hours.",
 loyaltyCustomerNotFound:"Customer not found",
 loyaltyRewardAvailable:"Reward already available. Please redeem it first.",
-loyaltyVisitLimit:"Next check-in allowed tomorrow",
+loyaltyVisitLimit:"Check-in not available yet",
 genericError:"Something went wrong",
 pendingMsg:"Please show this order number at the counter.",
 showChef:"Please show this order number at the counter to start preparing your food.",
@@ -442,7 +442,7 @@ orderReceived:"ऑर्डर मिळाली आहे. कृपया त
 cartClosedNow:"सध्या ऑर्डर बंद आहेत. कृपया कार्ट उघडल्यावर पुन्हा प्रयत्न करा.",
 loyaltyCustomerNotFound:"ग्राहक सापडला नाही",
 loyaltyRewardAvailable:"रिवॉर्ड आधी वापरा",
-loyaltyVisitLimit:"पुढील चेक-इन उद्या करता येईल",
+loyaltyVisitLimit:"चेक-इन अजून उपलब्ध नाही",
 genericError:"काहीतरी चूक झाली",
 pendingMsg:"कृपया हा ऑर्डर नंबर काउंटरवर दाखवा.",
 preparingMsg:"तुमचा ऑर्डर तयार होत आहे.",
@@ -999,8 +999,36 @@ msg = t("loyaltyCustomerNotFound")
 else if(data.error_code==="REWARD_AVAILABLE")
 msg = t("loyaltyRewardAvailable")
 
-else if(data.error_code==="VISIT_LIMIT")
+else if(data.error_code==="VISIT_LIMIT"){
+
+if(data.next_visit_at){
+
+const now = new Date()
+const next = new Date(data.next_visit_at.replace(" ","T")+"+05:30")
+
+const diff = next - now
+
+const mins = Math.floor(diff / 60000)
+const hours = Math.floor(mins / 60)
+const minutes = mins % 60
+
+if(lang==="mr"){
+
+msg = `पुढील चेक-इन ${hours} तास ${minutes} मिनिटांनंतर करता येईल`
+
+}else{
+
+msg = `Next check-in allowed in ${hours}h ${minutes}m`
+
+}
+
+}else{
+
 msg = t("loyaltyVisitLimit")
+
+}
+
+}
 
 else
 msg = t("genericError")
