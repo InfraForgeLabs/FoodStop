@@ -52,6 +52,7 @@ function renderSummary(summary) {
             <th>Amount</th>
             <th>Payment</th>
             <th>Loyalty</th>
+            <th>Promo</th>
             <th>Time (IST)</th>
           </tr>
         </thead>
@@ -99,6 +100,7 @@ function renderOrders(orders) {
         <td>₹${o.total_amount}</td>
         <td>${o.payment_type}</td>
         <td>${o.loyalty_discount > 0 ? "Yes" : "No"}</td>
+        <td>${o.promo_discount > 0 ? "Yes" : "No"}</td>
         <td>${paidTime}</td>
       </tr>
     `;
