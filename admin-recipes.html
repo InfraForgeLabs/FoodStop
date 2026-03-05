@@ -132,8 +132,9 @@
 
     <select id="ingredientSelect"></select>
     <input type="number" id="ingredientQty"
-           placeholder="Quantity Required">
-
+           placeholder="Quantity Required"
+          step="0.01">
+    
     <button class="primary" onclick="addIngredient()">Add</button>
   </div>
 
@@ -212,9 +213,18 @@ async function loadRecipes() {
 ========================= */
 
 async function loadIngredientOptions() {
+
   const type = document.getElementById("ingredientType").value;
   const select = document.getElementById("ingredientSelect");
+  const qtyInput = document.getElementById("ingredientQty");
+
   select.innerHTML = "";
+
+  if (type === "recipe") {
+    qtyInput.placeholder = "Portions Required";
+  } else {
+    qtyInput.placeholder = "Quantity Required (g/ml/pcs)";
+  }
 
   if (type === "raw") {
     const res = await api("/api/inventory/items");
@@ -227,7 +237,9 @@ async function loadIngredientOptions() {
         </option>
       `;
     });
+
   } else {
+
     const res = await api("/api/production/recipes?type=sub");
     if (!res?.recipes) return;
 
@@ -238,6 +250,7 @@ async function loadIngredientOptions() {
         </option>
       `;
     });
+
   }
 }
 
