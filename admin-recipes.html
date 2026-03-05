@@ -291,6 +291,11 @@ async function loadIngredients() {
   const recipeId = recipeSelect.value;
   if (!recipeId) return;
 
+  // 🔥 Recalculate cost FIRST
+  await api("/api/production/recalculate-cost", "POST", {
+    recipe_id: recipeId
+  });
+
   const selectedType =
     recipeSelect.selectedOptions[0].dataset.type;
 
@@ -342,12 +347,8 @@ async function loadIngredients() {
       <td></td>
     </tr>
   `;
-
-  // 🔥 Always auto-recalculate cost
-  await api("/api/production/recalculate-cost", "POST", {
-    recipe_id: recipeId
-  });
 }
+  
 /* =========================
    CREATE RECIPE
 ========================= */
