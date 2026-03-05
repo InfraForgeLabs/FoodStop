@@ -576,9 +576,11 @@ async function loadLocation(code){
 const res = await fetch(API_BASE+"/public/menu/"+code)
 const data = await res.json()
 
-/* start visit session */
+/* start visit session only if not already started */
+if(!localStorage.getItem("visitSession")){
 localStorage.setItem("visitSession", Date.now())
-
+}
+  
 reviewURL = data.google_review_url
 mapURL = data.google_map_url
 
