@@ -132,6 +132,28 @@
   </div>
 </div>
 
+  <!-- CURRENT STOCK -->
+  <div class="card">
+    <h3 style="cursor:pointer;" onclick="toggleSection('inventorySection', this)">
+       ▶ Current Raw Inventory
+    </h3>
+
+    <div id="inventorySection" style="display:none;">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Unit</th>
+          <th>Current Stock</th>
+          <th>Cost Per Unit</th>
+          <th>Total Value</th>
+        </tr>
+      </thead>
+      <tbody id="inventoryTable"></tbody>
+    </table>
+  </div>
+ </div>    
+  
 <!-- EXPENSE & PURCHASE LOG -->
 <div class="card">
 
@@ -175,27 +197,6 @@
 
 </div>
 </div>
-  
-  <!-- CURRENT STOCK -->
-  <div class="card">
-    <h3 style="cursor:pointer;" onclick="toggleSection('inventorySection', this)">
-       ▶ Current Raw Inventory
-    </h3>
-
-    <div id="inventorySection" style="display:none;">
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Unit</th>
-          <th>Current Stock</th>
-          <th>Cost Per Unit</th>
-          <th>Total Value</th>
-        </tr>
-      </thead>
-      <tbody id="inventoryTable"></tbody>
-    </table>
-  </div>
 
  <!-- MOVEMENT LOG -->
 <div class="card">
