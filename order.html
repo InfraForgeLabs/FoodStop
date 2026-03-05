@@ -329,6 +329,7 @@ let lastMenu = []
 let placingOrder = false
   
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
+if(!customer) customer=null
   
 let reviewURL=null
 let mapURL=null
@@ -387,7 +388,8 @@ loginExplain:"Get FREE Shawarma after 10 visits.\n\nWe use your mobile number on
 keepOpen:"Please keep this page open to receive live order updates.",  
 loginOrder:"Login to Order & Loyalty",
 loginToOrder:"Login to Order",
-sessionExpired:"Session expired. Please scan the QR code again."  
+sessionExpired:"Session expired. Please scan the QR code again.",
+orderProcessing:"Order already being processed. Please wait..."  
 },
 
 mr:{
@@ -438,7 +440,8 @@ loginExplain:"१० भेटींनंतर FREE शावरमा मि�
 keepOpen:"ऑर्डर अपडेट मिळण्यासाठी कृपया ही पेज बंद करू नका.",
 loginOrder:"ऑर्डर आणि लॉयल्टीसाठी लॉगिन करा",
 loginToOrder:"ऑर्डर करण्यासाठी लॉगिन करा",
-sessionExpired:"सेशन संपले. कृपया पुन्हा QR स्कॅन करा."  
+sessionExpired:"सेशन संपले. कृपया पुन्हा QR स्कॅन करा.",
+orderProcessing:"ऑर्डर आधीच प्रक्रिया होत आहे. कृपया थांबा..."
 }
 
 }
@@ -452,7 +455,7 @@ function toggleLang(){
 lang = lang==="en" ? "mr" : "en"
 
 document.getElementById("headerTitle").innerText =
-t("title")
+t("title")+" - "+(locationCode ? locationCode : "")
   
 updateLoginModal()  
 renderPage(lastMenu)
@@ -1027,9 +1030,27 @@ localStorage.setItem("loyaltyUser",JSON.stringify(customer))
 
 closeModal()
 
-initLoyalty()
 renderPage(lastMenu)
 renderCart()
+
+initLoyalty()
+
+/* NEW: load active orders immediately */
+await loadCustomerOrders()
+await loadOrderHistory()
+
+if(activeOrders.length>0 && !polling){
+startPolling()
+}
+  
+if(activeOrders.length>0){
+
+setTimeout(()=>{
+document.getElementById("ordersContainer")
+.scrollIntoView({behavior:"smooth"})
+},300)
+
+}  
 }
 
 function logout(){
@@ -1038,9 +1059,10 @@ localStorage.removeItem("loyaltyUser")
 
 customer=null
 
-initLoyalty()
 renderPage(lastMenu)
 renderCart()
+
+initLoyalty()
 
 }
 
@@ -1067,8 +1089,12 @@ t("sessionExpired")
 return
 
 }  
-if(placingOrder) return
 
+if(placingOrder){
+showMessage(t("title"), t("orderProcessing"))
+return
+}  
+  
 if(!shiftOpen){
 showMessage("FoodStop", t("ordersClosed"))
 return
@@ -1079,7 +1105,11 @@ if(cart.length===0) return
 placingOrder = true
 
 const stickyBtn = document.getElementById("stickyOrderBtn")
-if(stickyBtn) stickyBtn.disabled = true
+
+if(stickyBtn){
+stickyBtn.disabled = true
+stickyBtn.innerText = lang==="mr" ? "ऑर्डर पाठवत आहे..." : "Sending Order..."
+}
 
 
 const payload={
@@ -1159,7 +1189,8 @@ t("orderReceived") + "\n\n" + t("keepOpen")
 if(!polling) startPolling()
 
 placingOrder=false
-
+renderCart()
+  
 }catch(err){
 
 placingOrder=false
