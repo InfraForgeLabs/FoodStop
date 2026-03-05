@@ -479,12 +479,12 @@ card.innerHTML = `
 
 <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
 
-  <option value="">Promo Code</option>
+  <option value="">Promo</option>
 
   ${
     availablePromos.map(p => `
       <option value="${p.code}" ${saved.promo === p.code ? "selected" : ""}>
-        ${p.code}
+        ${p.title || p.code}
       </option>
     `).join("")
   }
