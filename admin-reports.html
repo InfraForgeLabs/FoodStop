@@ -151,7 +151,9 @@ function renderReports(data, from, to) {
   const grossProfit = Number(summary.gross_profit || 0);
   const foodCostPercent = Number(summary.food_cost_percent || 0);
   const grossMarginPercent = Number(summary.gross_margin_percent || 0);
-
+  const overheads = Number(summary.total_overheads || 0);
+  const netProfit = grossProfit - overheads;
+  
   const div = document.getElementById("reportData");
 
   div.innerHTML = `
@@ -176,8 +178,16 @@ function renderReports(data, from, to) {
 
       <p><strong>Total Food Cost:</strong> ₹${totalFoodCost.toFixed(2)}</p>
       <p><strong>Gross Profit:</strong> ₹${grossProfit.toFixed(2)}</p>
-      <p><strong>Food Cost %:</strong> ${foodCostPercent.toFixed(2)}%</p>
-      <p><strong>Gross Margin %:</strong> ${grossMarginPercent.toFixed(2)}%</p>
+      <p><strong>Overheads:</strong> ₹${overheads.toFixed(2)}</p>
+
+      <hr style="margin:12px 0;border-color:#2c2c2c;">
+
+      <p style="font-size:16px;">
+      <strong>Net Profit:</strong> ₹${netProfit.toFixed(2)}
+      </p>
+
+     <p><strong>Food Cost %:</strong> ${foodCostPercent.toFixed(2)}%</p>
+     <p><strong>Gross Margin %:</strong> ${grossMarginPercent.toFixed(2)}%</p>
     </div>
 
     <div class="card">
@@ -341,6 +351,8 @@ async function downloadPDF() {
       ["Promo Discount Total", "₹" + Number(summary.total_promo_discount || 0).toFixed(2)],
       ["Total Food Cost", "₹" + Number(summary.total_food_cost || 0).toFixed(2)],
       ["Gross Profit", "₹" + Number(summary.gross_profit || 0).toFixed(2)],
+      ["Overheads", "₹" + Number(summary.total_overheads || 0).toFixed(2)],
+      ["Net Profit", "₹" + (Number(summary.gross_profit || 0) - Number(summary.total_overheads || 0)).toFixed(2)],
       ["Food Cost %", (summary.food_cost_percent || 0) + "%"],
       ["Gross Margin %", (summary.gross_margin_percent || 0) + "%"]
     ];
