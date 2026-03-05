@@ -1206,6 +1206,11 @@ async function loadCustomerOrders(){
 
 if(!customer) return
 
+activeOrders = []
+
+const container = document.getElementById("ordersContainer")
+if(container) container.innerHTML = ""
+  
 const res = await fetch(
 API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
 )
