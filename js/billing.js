@@ -75,6 +75,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 }, 3000);
+
+});  
   
 // =====================
 // LOAD MENU (MODAL ONLY + SECTIONED + STOCK FILTER)
