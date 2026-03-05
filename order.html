@@ -311,12 +311,30 @@ to{box-shadow:0 0 18px #4aa3ff;}
   
 <script>
 /* prevent multiple tabs */
+const tabId = Date.now()
+
+/* clean stale tab locks older than 5 minutes */
+const tabData = localStorage.getItem("foodstop_tab_open_time")
+
+if(tabData && (Date.now() - tabData > 300000)){
+localStorage.removeItem("foodstop_tab_open")
+localStorage.removeItem("foodstop_tab_open_time")
+}
+  
 if(localStorage.getItem("foodstop_tab_open")){
 alert("FoodStop is already open in another tab.")
 window.location.href="about:blank"
 }
-localStorage.setItem("foodstop_tab_open","1")
-window.addEventListener("beforeunload",()=>localStorage.removeItem("foodstop_tab_open"))  
+
+localStorage.setItem("foodstop_tab_open", tabId)
+localStorage.setItem("foodstop_tab_open_time", Date.now())
+
+window.addEventListener("beforeunload",()=>{
+if(localStorage.getItem("foodstop_tab_open") == tabId){
+localStorage.removeItem("foodstop_tab_open")
+}
+})
+
 
 const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
 
@@ -468,8 +486,9 @@ loadOrderHistory()
 
 const container = document.getElementById("ordersContainer")
 
-// clear existing order cards
+if(container){
 container.innerHTML = ""
+}
 
 // recreate active orders
 activeOrders.forEach(o=>{
@@ -580,6 +599,7 @@ const data = await res.json()
 if(!localStorage.getItem("visitSession")){
 localStorage.setItem("visitSession", Date.now())
 }
+localStorage.removeItem("autoCheckinDone")
   
 reviewURL = data.google_review_url
 mapURL = data.google_map_url
@@ -1000,6 +1020,9 @@ if(!customer) return
 
 if(!isSessionValid()) return
 
+/* prevent multiple auto check-ins in same session */
+if(localStorage.getItem("autoCheckinDone")) return
+
 try{
 
 const res = await fetch(API_BASE+"/public/loyalty-checkin",{
@@ -1016,7 +1039,11 @@ const data = await res.json()
 
 /* ignore errors like VISIT_LIMIT */
 if(data.success){
+
+localStorage.setItem("autoCheckinDone","1")
+
 initLoyalty()
+
 }
 
 }catch(e){
@@ -1353,8 +1380,6 @@ el.style.display = "none"
   
 function createOrderCard(orderNo,kot,status="pending"){
 
-const container=document.getElementById("ordersContainer")
-
 let message=""
 
 if(status==="pending") message=t("pendingMsg")
@@ -1384,11 +1409,15 @@ margin-top:10px;
 font-size:12px;
 color:#bbb;
 ">
-  ${t("keepOpen")}
+${t("keepOpen")}
 </div>
 `
 
+const container=document.getElementById("ordersContainer")
+
+if(container){
 container.appendChild(card)
+}
 
 if(!activeOrders.find(o=>o.kot===kot)){
 activeOrders.push({kot,status})
