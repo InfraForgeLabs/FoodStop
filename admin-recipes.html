@@ -191,23 +191,39 @@ function toggleRecipeType() {
 ========================= */
 
 async function loadRecipes() {
+
   const res = await api("/api/production/recipes");
   if (!res?.recipes) return;
 
   const select = document.getElementById("recipeSelect");
-  select.innerHTML = "";
+
+  let html = "";
 
   res.recipes.forEach(r => {
-    select.innerHTML += `
+
+    let label = r.name;
+
+    // Show portion size for sub recipes
+    if (r.recipe_type === "sub" && r.output_quantity && r.output_unit) {
+      label += ` (${r.output_quantity} ${r.output_unit} / portion)`;
+    }
+
+    // Show tag for final recipes
+    if (r.recipe_type === "final") {
+      label += ` (final)`;
+    }
+
+    html += `
       <option value="${r.id}" data-type="${r.recipe_type}">
-        ${r.name} (${r.recipe_type})
+        ${label}
       </option>
     `;
   });
 
+  select.innerHTML = html;
+
   loadIngredients();
 }
-
 /* =========================
    LOAD INGREDIENT OPTIONS
 ========================= */
