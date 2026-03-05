@@ -6,6 +6,7 @@ let seenPaymentOrders = new Set();
 let recentBillsVisible = false;
 let shiftOpen = false;
 let creatingOrder = false;
+let availablePromos = [];
 
 // =====================
 // ON LOAD
@@ -14,6 +15,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await loadShiftStatus();
   await loadMenu();
+  await loadPromos();
   await loadTodaySales();
   await loadPaymentQueue();
 
@@ -177,6 +179,19 @@ function closeCart() {
   renderCart();
 
   document.getElementById("cartModal").style.display = "none";
+}
+
+// =====================
+// LOAD PROMOS
+// =====================
+async function loadPromos() {
+
+  const res = await api("/api/promotions/active");
+
+  if (!res || !res.promotions) return;
+
+  availablePromos = res.promotions;
+
 }
 
 // =====================
@@ -462,10 +477,19 @@ card.innerHTML = `
 <div id="preview-${order.id}" 
      style="margin-top:6px;font-size:13px;"></div>
 
-<input id="promo-${order.id}" 
-       placeholder="Promo Code"
-       value="${saved.promo || ""}"
-       oninput="previewDiscount(${order.id})">
+<select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
+
+  <option value="">Promo Code</option>
+
+  ${
+    availablePromos.map(p => `
+      <option value="${p.code}" ${saved.promo === p.code ? "selected" : ""}>
+        ${p.code}
+      </option>
+    `).join("")
+  }
+
+</select>
 
 ${
   order.money_collected == 0
