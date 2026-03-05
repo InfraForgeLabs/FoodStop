@@ -993,6 +993,37 @@ data.message || t("checkinSuccess")
 initLoyalty()
 
 }
+
+async function autoCheckIn(){
+
+if(!customer) return
+
+if(!isSessionValid()) return
+
+try{
+
+const res = await fetch(API_BASE+"/public/loyalty-checkin",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+mobile:customer.mobile,
+location_code:locationCode,
+lang:lang
+})
+})
+
+const data = await res.json()
+
+/* ignore errors like VISIT_LIMIT */
+if(data.success){
+initLoyalty()
+}
+
+}catch(e){
+/* ignore network errors */
+}
+
+}  
 /* modal */
 
 function openModal(){
@@ -1199,6 +1230,8 @@ showMessage(
 t("title"),
 t("orderReceived") + "\n\n" + t("keepOpen")
 )
+
+autoCheckIn()
   
 if(!polling) startPolling()
 
