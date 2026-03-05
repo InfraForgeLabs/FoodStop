@@ -1074,12 +1074,16 @@ data.message || t("checkinSuccess")
 
 initLoyalty()
 
-/* ⭐ show review only on first visit */
+/* ⭐ show review prompt when backend allows */
 
 if(data.show_review && reviewURL){
 
 setTimeout(()=>{
-showReviewPrompt(currentVisits > 1)
+
+const isReminder = (data.visits && data.visits > 1)
+
+showReviewPrompt(isReminder)
+
 },1500)
 
 }
@@ -1124,7 +1128,11 @@ data.message || t("checkinSuccess")
 if(data.show_review && reviewURL){
 
 setTimeout(()=>{
-showReviewPrompt(currentVisits > 1)
+
+const isReminder = (data.visits && data.visits > 1)
+
+showReviewPrompt(isReminder)
+
 },1500)
 
 }
@@ -1136,6 +1144,7 @@ showReviewPrompt(currentVisits > 1)
 }
 
 }
+  
   
 function showReviewPrompt(isReminder = false){
 
