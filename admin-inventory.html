@@ -132,42 +132,47 @@
   </div>
 </div>
 
-<!-- OVERHEAD EXPENSE LOG -->
+<!-- EXPENSE & PURCHASE LOG -->
 <div class="card">
-  <h3 style="cursor:pointer;" onclick="toggleSection('overheadLogSection', this)">
-     ▶ Overhead Expense Log
-  </h3>
 
-  <div id="overheadLogSection" style="display:none;">
+<h3 style="cursor:pointer;" onclick="toggleSection('expenseSection', this)">
+▶ Expense & Purchase Log
+</h3>
 
-  <div class="form-group">
+<div id="expenseSection" style="display:none;">
 
-    <select id="overheadFilter">
-      <option value="ALL">All Categories</option>
-      <option value="Utility">Utility</option>
-      <option value="Operating">Operating</option>
-      <option value="Fixed">Fixed</option>
-    </select>
+<div class="form-group">
 
-    <input type="date" id="overheadFromDate">
-    <input type="date" id="overheadToDate">
+<select id="expenseFilter">
+<option value="ALL">All</option>
+<option value="PURCHASE">Purchases</option>
+<option value="OVERHEAD">Overhead</option>
+</select>
 
-    <button onclick="loadOverhead()">Apply</button>
-    <button onclick="downloadOverheadPDF()">Download PDF</button>
+<input type="date" id="expenseFromDate">
+<input type="date" id="expenseToDate">
 
-  </div>
+<button onclick="loadExpenses()">Apply</button>
+<button onclick="downloadExpensesPDF()">Download PDF</button>
 
-  <table class="table">
-    <thead>
-      <tr>
-        <th>Category</th>
-        <th>Name</th>
-        <th>Amount</th>
-        <th>Date</th>
-      </tr>
-    </thead>
-    <tbody id="overheadTable"></tbody>
-  </table>
+</div>
+
+<table class="table">
+
+<thead>
+<tr>
+<th>Type</th>
+<th>Item / Category</th>
+<th>Qty</th>
+<th>Amount</th>
+<th>Date</th>
+</tr>
+</thead>
+
+<tbody id="expenseTable"></tbody>
+
+</table>
+
 </div>
 </div>
   
@@ -440,6 +445,189 @@ async function loadOverhead() {
   `;
 }
 
+async function loadExpenses() {
+
+  const filter = document.getElementById("expenseFilter").value;
+  const from = document.getElementById("expenseFromDate").value;
+  const to = document.getElementById("expenseToDate").value;
+
+  const res = await api("/api/expenses/log");
+
+  if (!res?.logs) return;
+
+  let data = res.logs;
+
+  if (filter !== "ALL") {
+    data = data.filter(e => e.type === filter);
+  }
+
+  if (from && to) {
+    data = data.filter(e => {
+      const date = e.date.split(" ")[0];
+      return date >= from && date <= to;
+    });
+  }
+
+  const table = document.getElementById("expenseTable");
+  table.innerHTML = "";
+
+  let total = 0;
+
+  data.forEach(e => {
+
+    total += Number(e.amount || 0);
+
+    const date = new Date(
+      e.date.replace(" ", "T")
+    ).toLocaleDateString("en-IN");
+
+    table.innerHTML += `
+      <tr>
+        <td>${e.type}</td>
+        <td>${e.label}</td>
+        <td>${e.qty || "-"}</td>
+        <td>₹${Number(e.amount).toFixed(2)}</td>
+        <td>${date}</td>
+      </tr>
+    `;
+  });
+
+  table.innerHTML += `
+    <tr style="font-weight:bold;background:#111;">
+      <td colspan="3">Total</td>
+      <td colspan="2">₹${total.toFixed(2)}</td>
+    </tr>
+  `;
+}
+
+async function downloadExpensesPDF() {
+
+  const { jsPDF } = window.jspdf;
+
+  const filter = document.getElementById("expenseFilter").value;
+  const from = document.getElementById("expenseFromDate").value;
+  const to = document.getElementById("expenseToDate").value;
+
+  const res = await api("/api/expenses/log");
+  if (!res?.logs) return;
+
+  let data = res.logs;
+
+  if (filter !== "ALL") {
+    data = data.filter(e => e.type === filter);
+  }
+
+  if (from && to) {
+    data = data.filter(e => {
+      const date = e.date.split(" ")[0];
+      return date >= from && date <= to;
+    });
+  }
+
+  const doc = new jsPDF();
+
+  const location = document
+    .getElementById("headerTitle")
+    .innerText.replace("FoodStop Inventory - ", "");
+
+  function formatDate(d) {
+    return new Date(d).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+  }
+
+  let rangeText = "All Dates";
+  if (from && to) {
+    rangeText = `${formatDate(from)} - ${formatDate(to)}`;
+  }
+
+  let total = 0;
+
+  const rows = data.map(e => {
+
+    const amount = Number(e.amount || 0);
+    total += amount;
+
+    const date = new Date(
+      e.date.replace(" ", "T")
+    ).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+
+    return [
+      e.type,
+      e.label,
+      e.qty || "-",
+      "₹" + amount.toFixed(2),
+      date
+    ];
+
+  });
+
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = "/logo.png";
+
+  img.onload = function () {
+
+    doc.addImage(img, "PNG", 90, 10, 30, 30);
+
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("FOODSTOP", 105, 50, { align: "center" });
+
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "normal");
+    doc.text("Expense & Purchase Report", 105, 58, { align: "center" });
+
+    doc.setFontSize(11);
+    doc.text(`Location: ${location}`, 105, 68, { align: "center" });
+    doc.text(`Date Range: ${rangeText}`, 105, 75, { align: "center" });
+
+    doc.autoTable({
+      startY: 85,
+      head: [["Type","Item","Qty","Amount","Date"]],
+      body: rows,
+      theme: "grid",
+      headStyles: { fillColor: [30,30,30] },
+      styles: { fontSize: 10 }
+    });
+
+    const finalY = doc.lastAutoTable.finalY + 10;
+
+    doc.setFontSize(10);
+    doc.text(`Total Expenses: ₹${total.toFixed(2)}`, 14, finalY);
+
+    doc.text(
+      "Generated by FoodStop POS",
+      200,
+      finalY,
+      { align: "right" }
+    );
+
+    doc.save(`foodstop-expense-report.pdf`);
+  };
+
+  img.onerror = function () {
+
+    doc.setFontSize(18);
+    doc.text("FoodStop", 105, 20, { align: "center" });
+
+    doc.autoTable({
+      startY: 30,
+      head: [["Type","Item","Qty","Amount","Date"]],
+      body: rows
+    });
+
+    doc.save(`foodstop-expense-report.pdf`);
+  };
+
+}  
 async function downloadOverheadPDF() {
 
   const { jsPDF } = window.jspdf;
@@ -800,7 +988,7 @@ function toggleSection(id, header) {
     header.innerText = header.innerText.replace("▶","▼");
 
     if (id === "movementSection") loadMovements();
-    if (id === "overheadLogSection") loadOverhead();
+    if (id === "expenseSection") loadExpenses();
 
   } else {
 
@@ -814,7 +1002,6 @@ function toggleSection(id, header) {
 // INIT
 loadInventory();
 loadMovements();
-loadOverhead();  
 
 document.getElementById("overheadDate").value =
   new Date().toISOString().split("T")[0];
