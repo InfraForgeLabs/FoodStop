@@ -33,6 +33,7 @@ function renderSummary(summary) {
       <p>Cash: ₹${Number(summary.cash_total || 0).toFixed(2)}</p>
       <p>UPI: ₹${Number(summary.upi_total || 0).toFixed(2)}</p>
       <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
+      <p>Promo Used: ${summary.promo_used || 0}</p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
