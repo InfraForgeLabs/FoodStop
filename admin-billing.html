@@ -551,15 +551,24 @@ body{
 })();
 </script>
 <script>
+document.addEventListener("DOMContentLoaded", () => {
 
-document.getElementById("takeOrderFloating")
-?.addEventListener("click", () => {
+  const floatingBtn = document.getElementById("takeOrderFloating");
 
-  document.getElementById("takeOrderBtn")?.click();
+  if (floatingBtn) {
+    floatingBtn.addEventListener("click", () => {
+
+      const mainBtn = document.getElementById("takeOrderBtn");
+
+      if (mainBtn) {
+        mainBtn.click();
+      }
+
+    });
+  }
 
 });
-
-</script>  
+</script>
 <button id="takeOrderFloating" class="floating-order-btn">
   Take Order
 </button>
