@@ -442,6 +442,16 @@ async function loadPaymentQueue() {
     const card = document.createElement("div");
     card.classList.add("kot-card");
 
+    if(order.status === "ready"){
+      card.classList.add("kot-ready");
+    }
+    else if(order.money_collected == 0){
+      card.classList.add("kot-payment");
+    }
+    else{
+      card.classList.add("kot-waiting");
+    }
+
     if (!seenPaymentOrders.has(order.id)) {
       card.classList.add("payment-new");
       seenPaymentOrders.add(order.id);
