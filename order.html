@@ -10,10 +10,34 @@ body{margin:0;background:#0f0f0f;color:white;font-family:"Segoe UI",Arial,sans-s
 
 .top-bar{
 background:#e50914;
-padding:18px;
+padding:14px 18px;
 display:flex;
-justify-content:space-between;
+justify-content:center;
 align-items:center;
+position:relative;
+font-weight:bold;
+}
+
+.header-center{
+display:flex;
+align-items:center;
+gap:10px;
+font-size:20px;
+}
+
+.header-logo{
+height:34px;
+}
+
+.lang-btn{
+position:absolute;
+right:18px;
+background:white;
+color:black;
+border:none;
+padding:6px 12px;
+border-radius:8px;
+cursor:pointer;
 font-weight:bold;
 }
 
@@ -277,6 +301,7 @@ font-size:13px;
 padding:6px 10px;
 background:#333;
 }
+
   
 </style>
 </head>
@@ -284,8 +309,14 @@ background:#333;
 <body>
 
 <div class="top-bar">
-<span id="headerTitle">FoodStop Order</span>
+
+<div class="header-center">
+<img src="/logo.png" class="header-logo">
+<span id="headerTitle">FoodStop</span>
+</div>
+
 <button class="lang-btn" onclick="toggleLang()">EN / मराठी</button>
+
 </div>
 
 <div class="container" id="mainContainer"></div>
@@ -361,6 +392,7 @@ let polling=null
 let lastMenu = []
 let placingOrder = false
 let sessionToken = localStorage.getItem("foodstop_session") || null
+let currentLocationName = ""
   
 let pendingOrder = JSON.parse(localStorage.getItem("foodstop_pending_order")) || null
   
@@ -497,7 +529,7 @@ function toggleLang(){
 lang = lang==="en" ? "mr" : "en"
 
 document.getElementById("headerTitle").innerText =
-t("title")+" - "+(locationCode ? locationCode : "")
+t("title")+" - "+currentLocationName
   
 updateLoginModal()  
 renderPage(lastMenu)
@@ -656,8 +688,10 @@ locationLat = data.latitude
 locationLng = data.longitude
 shiftOpen = data.shift_open
 
+currentLocationName = data.location_name
+
 document.getElementById("headerTitle").innerText =
-t("title")+" - "+data.location_name
+t("title")+" - "+currentLocationName
 
 lastMenu = data.items
 renderPage(lastMenu)
