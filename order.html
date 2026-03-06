@@ -352,29 +352,44 @@ background:#333;
 </div>
   
 <script>
-/* prevent multiple tabs */
+/* SINGLE TAB CONTROL */
+
 const tabId = Date.now()
+const channel = new BroadcastChannel("foodstop_tabs")
 
-/* clean stale tab locks older than 5 minutes */
-const tabData = localStorage.getItem("foodstop_tab_open_time")
+let isPrimary = true
 
-if(tabData && (Date.now() - tabData > 300000)){
-localStorage.removeItem("foodstop_tab_open")
-localStorage.removeItem("foodstop_tab_open_time")
+channel.postMessage({ type:"check", tabId })
+
+channel.onmessage = (event) => {
+
+if(event.data.type === "check" && event.data.tabId !== tabId){
+channel.postMessage({ type:"active", tabId })
 }
-  
-if(localStorage.getItem("foodstop_tab_open")){
-alert("FoodStop is already open in another tab.")
+
+if(event.data.type === "active" && event.data.tabId !== tabId){
+
+if(isPrimary){
+
+isPrimary = false
+
+showMessage(
+"FoodStop",
+"FoodStop is already open in another tab. This tab will close."
+)
+
+setTimeout(()=>{
 window.location.href="about:blank"
+},1500)
+
 }
 
-localStorage.setItem("foodstop_tab_open", tabId)
-localStorage.setItem("foodstop_tab_open_time", Date.now())
+}
+
+}
 
 window.addEventListener("beforeunload",()=>{
-if(localStorage.getItem("foodstop_tab_open") == tabId){
-localStorage.removeItem("foodstop_tab_open")
-}
+channel.close()
 })
 
 
