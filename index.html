@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
   <title>FoodStop</title>
   <link rel="stylesheet" href="css/styles.css">
@@ -23,20 +24,30 @@
 
 </div>
 
+<!-- API helper -->
+<script src="js/api.js"></script>
+
 <script>
 
 async function loadLocations() {
 
+  const container = document.getElementById("locations");
+
   try {
 
-    const res = await fetch("/public/locations");
-    const data = await res.json();
+    const data = await api("/public/locations");
 
-    const locations = data.locations || [];
+    if (!data || !data.locations || data.locations.length === 0) {
 
-    const container = document.getElementById("locations");
+      container.innerHTML = `
+        <div class="card">
+          <p>No locations available.</p>
+        </div>
+      `;
+      return;
+    }
 
-    locations.forEach(loc => {
+    data.locations.forEach(loc => {
 
       const card = document.createElement("div");
       card.className = "card";
@@ -53,9 +64,8 @@ async function loadLocations() {
 
   } catch (err) {
 
-    console.error("LOCATION LOAD ERROR:", err);
+    console.error("Location load error:", err);
 
-    const container = document.getElementById("locations");
     container.innerHTML = `
       <div class="card">
         <p>Unable to load locations.</p>
