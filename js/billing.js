@@ -70,7 +70,8 @@ function startOrder(){
   document.getElementById("cartModal").style.display = "flex";
   document.getElementById("modalMenuGrid")?.scrollTo(0,0);
 
-  document.querySelector(".category-btn")?.click();
+  const firstCategory = document.querySelector(".category-btn");
+  if (firstCategory) firstCategory.click();
 
   const floatingBtn = document.getElementById("takeOrderFloating");
   if (floatingBtn) floatingBtn.classList.add("hide-float");
