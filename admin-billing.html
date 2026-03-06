@@ -193,19 +193,36 @@
       gap: 20px;
     }
 
-    .kot-card {
-      background: #141414;
-      border: 1px solid #2c2c2c;
-      border-radius: 14px;
-      padding: 16px;
-      transition: 0.2s;
-    }
+.kot-card{
+  position:relative;
+  padding-left:16px;
+}
 
+.kot-card::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:0;
+  bottom:0;
+  width:6px;
+  border-radius:6px 0 0 6px;
+}
     .kot-card:hover {
       transform: translateY(-4px);
       border-color: #00ff88;
     }
 
+.kot-waiting::before{
+  background:#ffaa00;
+}
+
+.kot-ready::before{
+  background:#00ff88;
+}
+
+.kot-payment::before{
+  background:#ff5252;
+}    
     /* Blink */
 
     @keyframes blinkPayment {
@@ -424,7 +441,8 @@ body{
     max-height:260px;
   }
 
-}    
+} 
+    
     
   </style>
  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"> 
