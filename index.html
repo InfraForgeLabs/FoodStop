@@ -1,88 +1,57 @@
 <!DOCTYPE html>
 <html>
-
 <head>
   <title>FoodStop</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+
+  body{
+    margin:0;
+    background:#0f0f0f;
+    color:white;
+    font-family:"Segoe UI",Arial,sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    text-align:center;
+  }
+
+  .box{
+    max-width:400px;
+    padding:30px;
+  }
+
+  img{
+    height:60px;
+    margin-bottom:20px;
+  }
+
+  h1{
+    margin:10px 0;
+  }
+
+  p{
+    color:#bbb;
+    line-height:1.6;
+  }
+
+  </style>
 </head>
 
 <body>
 
-<header>
-  <img src="logo.png" alt="FoodStop Logo">
-  <span>FoodStop</span>
-</header>
+<div class="box">
 
-<div class="container">
+<img src="/logo.png">
 
-  <div class="card">
-    <h2>Choose Your Location</h2>
-    <p>Select a FoodStop outlet</p>
-  </div>
+<h1>FoodStop</h1>
 
-  <div id="locations"></div>
+<p>
+Scan the QR code at the outlet to view the menu and place your order.
+</p>
 
 </div>
-
-<!-- API helper -->
-<script src="js/api.js"></script>
-
-<script>
-
-async function loadLocations() {
-
-  const container = document.getElementById("locations");
-
-  try {
-
-    const data = await api("/api/public/locations");
-
-    if (!data || !data.locations || data.locations.length === 0) {
-
-      container.innerHTML = `
-        <div class="card">
-          <p>No locations available.</p>
-        </div>
-      `;
-      return;
-    }
-
-    data.locations.forEach(loc => {
-
-      const card = document.createElement("div");
-      card.className = "card";
-
-      card.innerHTML = `
-        <button onclick="goToLocation('${loc.code}')">
-          📍 ${loc.location_name}
-        </button>
-      `;
-
-      container.appendChild(card);
-
-    });
-
-  } catch (err) {
-
-    console.error("Location load error:", err);
-
-    container.innerHTML = `
-      <div class="card">
-        <p>Unable to load locations.</p>
-      </div>
-    `;
-
-  }
-
-}
-
-function goToLocation(code) {
-  window.location.href = "/order?loc=" + code;
-}
-
-loadLocations();
-
-</script>
 
 </body>
 </html>
