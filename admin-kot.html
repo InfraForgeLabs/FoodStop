@@ -123,19 +123,26 @@
   display:flex;
   justify-content:space-between;
   align-items:center;
-  font-size:16px;
-  padding:4px 0;
+  font-size:17px;
+  padding:6px 0;
 }
 
 .kot-name{
   font-weight:500;
+  flex:1;
+  padding-right:10px;
+  word-break:break-word;
 }
 
 .kot-qty{
-  font-size:18px;
-  font-weight:700;
+  font-size:20px;
+  font-weight:800;
   color:#ffcc00;
-}    
+  min-width:40px;
+  text-align:right;
+}
+
+    
 .kot-pending {
   border-left:6px solid #ff3b3b;
   background:rgba(255,59,59,0.05);
@@ -156,9 +163,10 @@
       border-color: #ff3b3b;
     }
 
-.kot-card h3 {
-  margin:0 0 8px 0;
-  font-size:15px;
+.kot-card h3{
+  margin:0 0 10px 0;
+  font-size:16px;
+  font-weight:600;
   display:flex;
   justify-content:space-between;
   align-items:center;
