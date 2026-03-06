@@ -16,143 +16,84 @@ align-items:center;
 justify-content:center;
 height:100vh;
 text-align:center;
-overflow:hidden;
 }
-
-/* background glow */
-
-.bg-glow{
-position:absolute;
-width:600px;
-height:600px;
-background:radial-gradient(circle,#ff3b3b55,transparent 70%);
-filter:blur(120px);
-animation:floatGlow 6s ease-in-out infinite alternate;
-}
-
-@keyframes floatGlow{
-from{transform:translateY(-40px)}
-to{transform:translateY(40px)}
-}
-
-/* main card */
 
 .card{
-position:relative;
 background:#141414;
-border:1px solid #2c2c2c;
-border-radius:18px;
-padding:40px 30px;
+border:1px solid #333;
+padding:30px;
+border-radius:16px;
 max-width:420px;
 width:90%;
-box-shadow:0 20px 40px rgba(0,0,0,.6);
 }
-
-/* logo animation */
 
 .logo{
 height:70px;
-margin-bottom:15px;
-animation:logoFloat 3s ease-in-out infinite;
+margin-bottom:10px;
 }
 
-@keyframes logoFloat{
-0%{transform:translateY(0)}
-50%{transform:translateY(-6px)}
-100%{transform:translateY(0)}
-}
-
-h1{
-margin:6px 0;
-font-size:28px;
-}
-
-.tagline{
-color:#bbb;
-font-size:14px;
-margin-bottom:20px;
-}
-
-/* shawarma progress style bar */
-
-.shawarma-bar{
-width:100%;
-height:18px;
-background:#222;
-border-radius:20px;
-overflow:hidden;
-border:1px solid #333;
-margin:20px 0;
-}
-
-.shawarma-fill{
-height:100%;
-background:linear-gradient(
-90deg,
-#ffb347,
-#ff7a00,
-#ff3b3b,
-#ff7a00
-);
-background-size:200% 100%;
-animation:shawarmaFlow 3s linear infinite;
-}
-
-@keyframes shawarmaFlow{
-0%{background-position:0%}
-100%{background-position:200%}
-}
-
-.scan-text{
+button{
+background:#e50914;
+color:white;
+border:none;
+padding:14px 20px;
 font-size:16px;
-font-weight:bold;
-margin-top:10px;
+border-radius:10px;
+cursor:pointer;
+margin-top:15px;
 }
 
-.subtext{
-font-size:13px;
-color:#888;
-margin-top:6px;
-line-height:1.5;
-}
-
-.footer{
+#reader{
 margin-top:20px;
-font-size:12px;
-color:#666;
 }
 
 </style>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
 </head>
 
 <body>
-
-<div class="bg-glow"></div>
 
 <div class="card">
 
 <img src="/logo.png" class="logo">
 
-<h1>FoodStop</h1>
+<h2>FoodStop</h2>
 
-<div class="tagline">Fresh Shawarma • Fast Service</div>
+<p>Scan the QR at the outlet to open the menu</p>
 
-<div class="shawarma-bar">
-<div class="shawarma-fill"></div>
-</div>
+<button onclick="startScanner()">📷 Scan QR</button>
 
-<div class="scan-text">📷 Scan the QR at the outlet</div>
-
-<div class="subtext">
-Scan the FoodStop QR code at the shop to<br>
-view the menu and place your order.
-</div>
-
-<div class="footer">
-© FoodStop
-</div>
+<div id="reader"></div>
 
 </div>
+
+<script>
+
+function startScanner(){
+
+const scanner = new Html5Qrcode("reader")
+
+scanner.start(
+{ facingMode:"environment" },
+{ fps:10, qrbox:250 },
+
+(decodedText)=>{
+
+scanner.stop()
+
+/* redirect to scanned URL */
+
+window.location.href = decodedText
+
+}
+
+)
+
+}
+
+</script>
 
 </body>
 </html>
