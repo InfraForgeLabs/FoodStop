@@ -67,11 +67,16 @@ function startOrder(){
   cart = [];
   renderCart();
 
-  document.getElementById("cartModal").style.display = "flex";
+  const modal = document.getElementById("cartModal");
+  if (modal) modal.style.display = "flex";
+
   document.getElementById("modalMenuGrid")?.scrollTo(0,0);
 
-  const firstCategory = document.querySelector(".category-btn");
-  if (firstCategory) firstCategory.click();
+  // wait for categories to exist
+  setTimeout(() => {
+    const firstCategory = document.querySelector(".category-btn");
+    if (firstCategory) firstCategory.click();
+  }, 100);
 
   const floatingBtn = document.getElementById("takeOrderFloating");
   if (floatingBtn) floatingBtn.classList.add("hide-float");
