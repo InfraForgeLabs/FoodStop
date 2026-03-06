@@ -43,26 +43,25 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   setInterval(liveSalesUpdater, 5000);
 
-  setInterval(() => {
+setInterval(() => {
 
-    let interacting = false;
+  if (searching) return;
 
-    document
-      .querySelectorAll("#paymentQueue input, #paymentQueue select, #kotSearch")
-      .forEach(el => {
-        if (el === document.activeElement) {
-          interacting = true;
-        }
-      });
+  let interacting = false;
 
-    if (!interacting) {
-      loadPaymentQueue();
-    }
+  document
+    .querySelectorAll("#paymentQueue input, #paymentQueue select")
+    .forEach(el => {
+      if (el === document.activeElement) {
+        interacting = true;
+      }
+    });
 
-  }, 3000);
+  if (!interacting) {
+    loadPaymentQueue();
+  }
 
-});
-
+}, 3000);
 function startOrder(){
 
   cart = [];
