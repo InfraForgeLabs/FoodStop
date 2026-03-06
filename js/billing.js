@@ -539,7 +539,7 @@ ${
   filterPaymentQueue();
 }
 
-function filterPaymentQueue() {
+function filterPaymentQueue(){
 
   const search = document
     .getElementById("kotSearch")
@@ -550,16 +550,9 @@ function filterPaymentQueue() {
 
   cards.forEach(card => {
 
-    const title = card.querySelector("h3");
+    const kotNumber = card.dataset.kot || "";
 
-    if (!title) return;
-
-    // extract number safely
-    const text = title.textContent || "";
-    const match = text.match(/(\d+)/);
-    const kotNumber = match ? match[1] : "";
-
-    if (!search || kotNumber.includes(search)) {
+    if (!search || kotNumber.includes(search)){
       card.style.display = "";
     } else {
       card.style.display = "none";
