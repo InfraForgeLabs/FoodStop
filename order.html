@@ -1151,7 +1151,6 @@ function showReviewPrompt(isReminder = false){
 
 let skipBtn = ""
 
-/* show Skip only if reminder popup */
 if(isReminder){
 skipBtn = `
 <br><br>
@@ -1176,10 +1175,10 @@ ${t("reviewExplain")}
 <br><br>
 
 <a class="review-btn"
-   href="${reviewURL}"
-   target="_blank"
-   onclick="markReviewDone()">
- ${t("reviewBtn")}
+href="${reviewURL}"
+target="_blank"
+onclick="markReviewDone()">
+${t("reviewBtn")}
 </a>
 
 <br><br>
@@ -1201,6 +1200,10 @@ ${skipBtn}
 
 document.getElementById("modalTitle").innerText = t("reviewTitle")
 document.getElementById("modalText").innerHTML = html
+
+/* hide default OK button */
+document.getElementById("modalOkBtn").style.display = "none"
+
 document.getElementById("messageModal").style.display = "flex"
 
 }
