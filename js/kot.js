@@ -116,14 +116,22 @@ async function loadKOT() {
   }
 
   const div = document.getElementById("kotList");
+
+  // remember scroll position
+  const scrollPos = window.scrollY;
+
   div.innerHTML = "";
+
+  // restore scroll
+  window.scrollTo(0, scrollPos);
 
   displayOrders
     .sort((a,b) => a.kot_number - b.kot_number)
     .forEach(order => {
 
-    const card = document.createElement("div");
-    card.classList.add("kot-card");
+   const card = document.createElement("div");
+   card.classList.add("kot-card");
+   card.dataset.orderId = order.id;
 
     /* ===== NEW ORDER ALERT ===== */
 
@@ -157,9 +165,8 @@ if (!seenOrders.has(order.id)) {
     /* ===== ITEMS HTML ===== */
 
     const itemsHtml = (order.items || []).map(item => `
-      <div style="display:flex;justify-content:space-between;padding:4px 0;">
-        <span>${item.item_name}</span>
-        <strong>x${item.quantity}</strong>
+      <div class="kot-item">
+        ${item.item_name} x${item.quantity}
       </div>
     `).join("");
 
