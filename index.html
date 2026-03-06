@@ -35,7 +35,7 @@ async function loadLocations() {
 
   try {
 
-    const data = await api("/public/locations");
+    const data = await api("/api/public/locations");
 
     if (!data || !data.locations || data.locations.length === 0) {
 
