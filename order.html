@@ -998,7 +998,6 @@ t("sessionExpired")
 )
 
 return
-
 }
 
 const res = await fetch(API_BASE+"/public/loyalty-checkin",{
@@ -1012,6 +1011,8 @@ lang: lang
 })
 
 const data = await res.json()
+
+console.log("CHECKIN FRONTEND:", data, reviewURL)
 
 if(!data.success){
 
@@ -1040,13 +1041,9 @@ const hours = Math.floor(mins / 60)
 const minutes = mins % 60
 
 if(lang==="mr"){
-
 msg = `पुढील चेक-इन ${hours} तास ${minutes} मिनिटांनंतर करता येईल`
-
 }else{
-
 msg = `Next check-in allowed in ${hours}h ${minutes}m`
-
 }
 
 }else{
@@ -1055,13 +1052,13 @@ msg = t("loyaltyVisitLimit")
 
 }
 
-}
+}else{
 
-else
 msg = t("genericError")
 
-showMessage(t("loyaltyTitle"), msg)
+}
 
+showMessage(t("loyaltyTitle"), msg)
 return
 }
 
@@ -1072,11 +1069,12 @@ t("loyaltyTitle"),
 data.message || t("checkinSuccess")
 )
 
+/* refresh loyalty UI */
 initLoyalty()
 
-/* ⭐ show review prompt when backend allows */
+/* show review prompt */
 
-if(data.show_review && reviewURL){
+if(data.show_review){
 
 setTimeout(()=>{
 
@@ -1112,6 +1110,8 @@ lang:lang
 
 const data = await res.json()
 
+console.log("AUTO CHECKIN:", data)
+
 if(data.success){
 
 localStorage.setItem("autoCheckinDone","1")
@@ -1123,9 +1123,9 @@ t("loyaltyTitle"),
 data.message || t("checkinSuccess")
 )
 
-/* show review prompt only when backend allows */
+/* show review prompt */
 
-if(data.show_review && reviewURL){
+if(data.show_review){
 
 setTimeout(()=>{
 
@@ -1140,11 +1140,12 @@ showReviewPrompt(isReminder)
 }
 
 }catch(e){
-/* ignore network errors */
-}
+
+console.warn("Auto check-in failed", e)
 
 }
-  
+
+}  
   
 function showReviewPrompt(isReminder = false){
 
