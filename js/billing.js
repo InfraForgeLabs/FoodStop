@@ -68,10 +68,10 @@ function startOrder(){
   renderCart();
 
   document.getElementById("cartModal").style.display = "flex";
-
   document.getElementById("modalMenuGrid")?.scrollTo(0,0);
 
-  // hide floating button
+  document.querySelector(".category-btn")?.click();
+
   const floatingBtn = document.getElementById("takeOrderFloating");
   if (floatingBtn) floatingBtn.classList.add("hide-float");
 
