@@ -548,14 +548,14 @@ function filterPaymentQueue() {
 
   cards.forEach(card => {
 
-    const kotText = card.querySelector("h3")?.innerText || "";
+    const title = card.querySelector("h3")?.innerText || "";
 
-    // extract number from "KOT #12"
-    const match = kotText.match(/KOT\s*#?(\d+)/i);
+    // extract KOT number from "KOT #123"
+    const match = title.match(/(\d+)/);
     const kotNumber = match ? match[1] : "";
 
     if (!search || kotNumber.includes(search)) {
-      card.style.display = "block";
+      card.style.display = "";
     } else {
       card.style.display = "none";
     }
