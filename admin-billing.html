@@ -405,7 +405,7 @@
   font-size:17px;
   box-shadow:0 4px 15px rgba(0,0,0,0.5);
   cursor:pointer;
-  z-index:999;
+  z-index:9999;
   display:none;
   touch-action: manipulation;
 }
@@ -605,9 +605,27 @@ input, select {
   } catch {}
 })();
 </script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const btn = document.getElementById("takeOrderFloating");
+
+  if (!btn) return;
+
+  const triggerOrder = (e) => {
+    e.preventDefault();
+    if (typeof startOrder === "function") {
+      startOrder();
+    }
+  };
+
+  btn.addEventListener("click", triggerOrder);
+  btn.addEventListener("touchstart", triggerOrder);
+
+});
+</script>  
 <button id="takeOrderFloating"
-        class="floating-order-btn"
-        onclick="startOrder(); return false;">
+        class="floating-order-btn">
   Take Order
 </button>
 </body>
