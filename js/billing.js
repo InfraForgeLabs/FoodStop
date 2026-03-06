@@ -8,6 +8,7 @@ let shiftOpen = false;
 let creatingOrder = false;
 let availablePromos = [];
 let paymentOrders = [];
+let searching = false;
 
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -541,10 +542,10 @@ ${
 
 function filterPaymentQueue(){
 
-  const search = document
-    .getElementById("kotSearch")
-    ?.value
-    .trim();
+  const searchInput = document.getElementById("kotSearch");
+  const search = searchInput?.value.trim();
+
+  searching = search.length > 0;
 
   const cards = document.querySelectorAll("#paymentQueue .kot-card");
 
@@ -553,7 +554,7 @@ function filterPaymentQueue(){
     const kotNumber = String(card.dataset.kot || "");
 
     if (!search || kotNumber.includes(search)){
-      card.style.display = "block";
+      card.style.display = "";
     } else {
       card.style.display = "none";
     }
