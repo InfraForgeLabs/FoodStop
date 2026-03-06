@@ -261,6 +261,7 @@
   width:60%;
   display:flex;
   flex-direction:column;
+  overflow:hidden;
 }
 
 /* CATEGORY BAR */
@@ -442,7 +443,9 @@ body{
   }
 
 } 
-    
+input, select {
+  font-size:16px;
+}    
     
   </style>
  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"> 
@@ -522,7 +525,7 @@ body{
       oninput="filterPaymentQueue()"
     />
 
-    <div id="paymentQueue"></div>
+    <div id="paymentQueue" class="panel-scroll"></div>
   </div>
 
   <!-- RECENT BILLS -->
