@@ -47,7 +47,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let interacting = false;
 
     document
-      .querySelectorAll("#paymentQueue input, #paymentQueue select")
+      .querySelectorAll("#paymentQueue input, #paymentQueue select, #kotSearch")
       .forEach(el => {
         if (el === document.activeElement) {
           interacting = true;
