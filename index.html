@@ -1,55 +1,156 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>FoodStop</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
+<title>FoodStop</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-  body{
-    margin:0;
-    background:#0f0f0f;
-    color:white;
-    font-family:"Segoe UI",Arial,sans-serif;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    height:100vh;
-    text-align:center;
-  }
+<style>
 
-  .box{
-    max-width:400px;
-    padding:30px;
-  }
+body{
+margin:0;
+background:#0f0f0f;
+color:white;
+font-family:"Segoe UI",Arial,sans-serif;
+display:flex;
+align-items:center;
+justify-content:center;
+height:100vh;
+text-align:center;
+overflow:hidden;
+}
 
-  img{
-    height:60px;
-    margin-bottom:20px;
-  }
+/* background glow */
 
-  h1{
-    margin:10px 0;
-  }
+.bg-glow{
+position:absolute;
+width:600px;
+height:600px;
+background:radial-gradient(circle,#ff3b3b55,transparent 70%);
+filter:blur(120px);
+animation:floatGlow 6s ease-in-out infinite alternate;
+}
 
-  p{
-    color:#bbb;
-    line-height:1.6;
-  }
+@keyframes floatGlow{
+from{transform:translateY(-40px)}
+to{transform:translateY(40px)}
+}
 
-  </style>
+/* main card */
+
+.card{
+position:relative;
+background:#141414;
+border:1px solid #2c2c2c;
+border-radius:18px;
+padding:40px 30px;
+max-width:420px;
+width:90%;
+box-shadow:0 20px 40px rgba(0,0,0,.6);
+}
+
+/* logo animation */
+
+.logo{
+height:70px;
+margin-bottom:15px;
+animation:logoFloat 3s ease-in-out infinite;
+}
+
+@keyframes logoFloat{
+0%{transform:translateY(0)}
+50%{transform:translateY(-6px)}
+100%{transform:translateY(0)}
+}
+
+h1{
+margin:6px 0;
+font-size:28px;
+}
+
+.tagline{
+color:#bbb;
+font-size:14px;
+margin-bottom:20px;
+}
+
+/* shawarma progress style bar */
+
+.shawarma-bar{
+width:100%;
+height:18px;
+background:#222;
+border-radius:20px;
+overflow:hidden;
+border:1px solid #333;
+margin:20px 0;
+}
+
+.shawarma-fill{
+height:100%;
+background:linear-gradient(
+90deg,
+#ffb347,
+#ff7a00,
+#ff3b3b,
+#ff7a00
+);
+background-size:200% 100%;
+animation:shawarmaFlow 3s linear infinite;
+}
+
+@keyframes shawarmaFlow{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+.scan-text{
+font-size:16px;
+font-weight:bold;
+margin-top:10px;
+}
+
+.subtext{
+font-size:13px;
+color:#888;
+margin-top:6px;
+line-height:1.5;
+}
+
+.footer{
+margin-top:20px;
+font-size:12px;
+color:#666;
+}
+
+</style>
 </head>
 
 <body>
 
-<div class="box">
+<div class="bg-glow"></div>
 
-<img src="/logo.png">
+<div class="card">
+
+<img src="/logo.png" class="logo">
 
 <h1>FoodStop</h1>
 
-<p>
-Scan the QR code at the outlet to view the menu and place your order.
-</p>
+<div class="tagline">Fresh Shawarma • Fast Service</div>
+
+<div class="shawarma-bar">
+<div class="shawarma-fill"></div>
+</div>
+
+<div class="scan-text">📷 Scan the QR at the outlet</div>
+
+<div class="subtext">
+Scan the FoodStop QR code at the shop to<br>
+view the menu and place your order.
+</div>
+
+<div class="footer">
+© FoodStop
+</div>
 
 </div>
 
