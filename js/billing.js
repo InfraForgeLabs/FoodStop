@@ -535,6 +535,7 @@ ${
 `;
     container.appendChild(card);
   });
+  filterPaymentQueue();
 }
 
 function filterPaymentQueue() {
