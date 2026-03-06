@@ -7,6 +7,7 @@ import accountDeleteRoutes from "./accountDelete.js";
 import shiftRoutes from "./shift.js";
 import inventoryRoutes from "./inventory.js";
 import productionRoutes from "./production.js";
+import publicRoutes from "./public.js";
 
 const app = new Hono();
 
@@ -46,5 +47,6 @@ app.route("/api", accountDeleteRoutes);
 app.route("/api", shiftRoutes);
 app.route("/api", inventoryRoutes);
 app.route("/api", productionRoutes);
+app.route("/api", publicRoutes);
 
 export default app;

@@ -15,7 +15,7 @@ app.get("/production/recipes", async (c) => {
   const type = c.req.query("type");
 
   let query = `
-    SELECT id, name, output_quantity, recipe_type, inventory_item_id
+    SELECT id, name, output_quantity, output_unit, recipe_type, inventory_item_id
     FROM production_recipes
     WHERE location_id = ?
   `;
@@ -131,28 +131,44 @@ app.get("/production/ingredients/:id", async (c) => {
   const recipeId = c.req.param("id");
 
   const ingredients = await c.env.DB.prepare(`
-    SELECT pi.id,
-           pi.ingredient_type,
-           pi.quantity_required,
-           CASE
-             WHEN pi.ingredient_type = 'raw'
-             THEN i.name
-             ELSE pr.name
-           END as name
+    SELECT 
+      pi.id,
+      pi.ingredient_type,
+      pi.quantity_required,
+
+      CASE 
+        WHEN pi.ingredient_type = 'raw' 
+        THEN i.name
+        ELSE pr.name
+      END AS name,
+
+      CASE
+        WHEN pi.ingredient_type = 'raw'
+        THEN ROUND(pi.quantity_required * COALESCE(i.avg_cost_per_unit,0), 4)
+
+        WHEN pi.ingredient_type = 'recipe'
+        THEN ROUND(pi.quantity_required * COALESCE(pr.calculated_cost_per_unit,0), 4)
+
+        ELSE 0
+      END AS cost
+
     FROM production_ingredients pi
+
     LEFT JOIN inventory_items i
       ON pi.ingredient_id = i.id
-      AND pi.ingredient_type = 'raw'
+
     LEFT JOIN production_recipes pr
       ON pi.ingredient_id = pr.id
-      AND pi.ingredient_type = 'recipe'
+
     WHERE pi.location_id = ?
     AND pi.recipe_id = ?
   `)
-    .bind(payload.location_id, recipeId)
-    .all();
+  .bind(payload.location_id, recipeId)
+  .all();
 
-  return c.json({ ingredients: ingredients.results });
+  return c.json({
+    ingredients: ingredients.results || []
+  });
 });
 
 /* ============================================================
@@ -206,7 +222,7 @@ app.post("/production/delete", async (c) => {
 });
 
 /* ============================================================
-   RUN PRODUCTION (INCREMENT STOCK CORRECTLY)
+   RUN PRODUCTION (INCREMENT STOCK + UPDATE AVG COST)
 ============================================================ */
 
 app.post("/production/run", async (c) => {
@@ -236,7 +252,7 @@ app.post("/production/run", async (c) => {
     }
 
     const multiplier =
-      Number(quantity) / Number(recipe.output_quantity);
+      Number(quantity);
 
     // 1️⃣ Deduct raw ingredients recursively
     const cost = await processRecipe(
@@ -248,18 +264,62 @@ app.post("/production/run", async (c) => {
       recipe_id
     );
 
-    // 2️⃣ If sub recipe → increase stock
+    // 2️⃣ If sub recipe → increase stock + update avg cost
     if (recipe.recipe_type === "sub" && recipe.inventory_item_id) {
 
+      // 🔹 Get existing stock + cost
+      const existing = await c.env.DB.prepare(`
+        SELECT stock_quantity, avg_cost_per_unit
+        FROM inventory_items
+        WHERE id = ? AND location_id = ?
+      `)
+      .bind(recipe.inventory_item_id, payload.location_id)
+      .first();
+
+      const oldStock = Number(existing?.stock_quantity || 0);
+      const oldCost = Number(existing?.avg_cost_per_unit || 0);
+
+      const newStock = oldStock + quantity;
+
+      /* --------------------------------------------------------
+         Portion cost logic
+         Example:
+           Garlic Sauce
+           Portion cost = ₹1.43
+           If 5 portions produced:
+           Stock = 5
+           Avg cost per portion = ₹1.43
+      -------------------------------------------------------- */
+
+      const portionCost = cost;
+
+      // 🔹 Weighted average formula using portion cost
+      const newAvg =
+        ((oldStock * oldCost) + (quantity * portionCost)) / newStock;
+
+      // 🔹 Update stock + avg cost
       await c.env.DB.prepare(`
         UPDATE inventory_items
-        SET stock_quantity = stock_quantity + ?
-        WHERE id = ?
-        AND location_id = ?
+        SET stock_quantity = ?, avg_cost_per_unit = ?
+        WHERE id = ? AND location_id = ?
       `)
       .bind(
-        quantity,
+        newStock,
+        newAvg,
         recipe.inventory_item_id,
+        payload.location_id
+      )
+      .run();
+
+      // 🔹 Update recipe cost per portion
+      await c.env.DB.prepare(`
+        UPDATE production_recipes
+        SET calculated_cost_per_unit = ?
+        WHERE id = ? AND location_id = ?
+      `)
+      .bind(
+        cost,
+        recipe_id,
         payload.location_id
       )
       .run();
@@ -267,7 +327,8 @@ app.post("/production/run", async (c) => {
       // 3️⃣ Insert IN movement
       await c.env.DB.prepare(`
         INSERT INTO inventory_movements
-        (location_id, item_id, movement_type, quantity, reference_type, reference_id, created_at)
+        (location_id, item_id, movement_type, quantity,
+         reference_type, reference_id, created_at)
         VALUES (?, ?, 'IN', ?, 'PRODUCTION', ?,
           datetime('now', '+5 hours', '+30 minutes'))
       `)
@@ -290,6 +351,148 @@ app.post("/production/run", async (c) => {
     console.error("Production error:", err);
     return c.json({ error: err.message }, 500);
   }
+});
+
+/* ============================================================
+   CALCULATE RECIPE COST
+============================================================ */
+
+async function calculateRecipeCost(c, recipe_id, location_id) {
+
+  const ingredients = await c.env.DB.prepare(`
+    SELECT *
+    FROM production_ingredients
+    WHERE recipe_id = ?
+    AND location_id = ?
+  `)
+  .bind(recipe_id, location_id)
+  .all();
+
+  if (!ingredients?.results) return 0;
+
+  let totalCost = 0;
+
+  for (const ing of ingredients.results) {
+
+    let ingredientCost = 0;
+
+    if (ing.ingredient_type === "raw") {
+
+      const item = await c.env.DB.prepare(`
+        SELECT avg_cost_per_unit
+        FROM inventory_items
+        WHERE id = ? AND location_id = ?
+      `)
+      .bind(ing.ingredient_id, location_id)
+      .first();
+
+      const unitCost = Number(item?.avg_cost_per_unit || 0);
+
+      ingredientCost =
+        unitCost * Number(ing.quantity_required);
+
+    }
+
+    if (ing.ingredient_type === "recipe") {
+
+      const sub = await c.env.DB.prepare(`
+        SELECT calculated_cost_per_unit
+        FROM production_recipes
+        WHERE id = ? AND location_id = ?
+      `)
+      .bind(ing.ingredient_id, location_id)
+      .first();
+
+      const portionCost =
+        Number(sub?.calculated_cost_per_unit || 0);
+
+      ingredientCost =
+        portionCost * Number(ing.quantity_required);
+
+    }
+
+    totalCost += ingredientCost;
+  }
+
+  return totalCost;
+}
+
+/* ============================================================
+   RECALCULATE COST
+============================================================ */
+
+app.post("/production/recalculate-cost", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  const { recipe_id } = await c.req.json();
+
+  console.log("----- RECIPE COST RECALCULATION -----");
+  console.log("Recipe ID:", recipe_id);
+  console.log("Location ID:", payload.location_id);
+
+  const recipe = await c.env.DB.prepare(`
+    SELECT output_quantity
+    FROM production_recipes
+    WHERE id = ? AND location_id = ?
+  `)
+  .bind(recipe_id, payload.location_id)
+  .first();
+
+  console.log("Recipe DB result:", recipe);
+
+  if (!recipe) {
+    console.log("❌ Recipe not found");
+    return c.json({ error: "Recipe not found" }, 400);
+  }
+
+  const totalCost = await calculateRecipeCost(
+    c,
+    recipe_id,
+    payload.location_id
+  );
+
+  console.log("Calculated total ingredient cost:", totalCost);
+
+  /* ------------------------------------------------------------
+     Store FULL PORTION COST in production_recipes
+     Example:
+       Garlic Sauce
+       Output: 50 g
+       Cost: ₹2.79 (per portion)
+  ------------------------------------------------------------ */
+
+  const portionCost = Number(totalCost || 0);
+
+  console.log("Portion Cost (to store):", portionCost);
+
+  const updateResult = await c.env.DB.prepare(`
+    UPDATE production_recipes
+    SET calculated_cost_per_unit = ?
+    WHERE id = ? AND location_id = ?
+  `)
+  .bind(portionCost, recipe_id, payload.location_id)
+  .run();
+
+  console.log("Update Result:", updateResult);
+
+  if (!updateResult.success) {
+    console.log("⚠️ Update did not succeed");
+  }
+
+  if (updateResult.meta && updateResult.meta.changes === 0) {
+    console.log("⚠️ No rows updated - possible location mismatch");
+  }
+
+  console.log("----- RECALCULATION COMPLETE -----");
+
+  return c.json({
+    success: true,
+    cost_per_portion: portionCost,
+    output_quantity: recipe.output_quantity
+  });
+
 });
 
 export default app;

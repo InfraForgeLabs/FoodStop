@@ -9,7 +9,16 @@ const app = new Hono();
 // =====================
 app.post("/signup", async (c) => {
 
-  const { username, email, password, location_name, latitude, longitude } = await c.req.json();
+  const {
+    username,
+    email,
+    password,
+    location_name,
+    latitude,
+    longitude,
+    google_review_url,
+    google_map_url
+  } = await c.req.json();
 
   if (!username || !password || !email || !location_name || !latitude || !longitude) {
     return c.json({ error: "All fields required" }, 400);
@@ -52,6 +61,8 @@ app.post("/signup", async (c) => {
       password_hash,
       latitude,
       longitude,
+      google_review_url,
+      google_map_url,
       code
     )
     VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -63,6 +74,8 @@ app.post("/signup", async (c) => {
       hashed,
       latitude,
       longitude,
+      google_review_url || null,
+      google_map_url || null,
       finalCode
     )
     .run();
@@ -170,7 +183,12 @@ app.get("/location/get", async (c) => {
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
   const location = await c.env.DB.prepare(`
-    SELECT location_name, latitude, longitude
+    SELECT
+    location_name,
+    latitude,
+    longitude,
+    google_review_url,
+    google_map_url
     FROM locations
     WHERE id = ?
   `)
@@ -199,10 +217,18 @@ app.post("/location/update", async (c) => {
 
   await c.env.DB.prepare(`
     UPDATE locations
-    SET latitude = ?, longitude = ?
-    WHERE id = ?
-  `)
-    .bind(latitude, longitude, payload.location_id)
+    SET latitude = ?,
+        longitude = ?,
+        google_review_url = ?,
+        google_map_url = ?
+    WHERE id = ?  `)
+    .bind(
+      latitude,
+      longitude,
+      google_review_url || null,
+      google_map_url || null,
+      payload.location_id
+    )
     .run();
 
   return c.json({ success: true });

@@ -94,7 +94,7 @@ app.post("/shift/open", async (c) => {
 
 
 // =====================
-// CLOSE SHIFT (WITH SUMMARY)
+// CLOSE SHIFT (WITH SUMMARY + CLEANUP)
 // =====================
 app.post("/shift/close", async (c) => {
 
@@ -107,6 +107,9 @@ app.post("/shift/close", async (c) => {
 
   try {
 
+    // =====================
+    // GET OPEN SHIFT
+    // =====================
     const shift = await c.env.DB.prepare(`
       SELECT id
       FROM shifts
@@ -126,6 +129,9 @@ app.post("/shift/close", async (c) => {
 
     const shiftId = shift.id;
 
+    // =====================
+    // SHIFT SUMMARY
+    // =====================
     const summary = await c.env.DB.prepare(`
       SELECT
         COUNT(*) as total_kot,
@@ -146,6 +152,34 @@ app.post("/shift/close", async (c) => {
     const upiTotal = summary?.upi_total || 0;
     const totalDiscounts = summary?.total_discounts || 0;
 
+    // =====================
+    // DELETE UNPAID ORDER ITEMS
+    // =====================
+    await c.env.DB.prepare(`
+      DELETE FROM order_items
+      WHERE order_id IN (
+        SELECT id FROM orders
+        WHERE shift_id = ?
+        AND status != 'paid'
+      )
+    `)
+    .bind(shiftId)
+    .run();
+
+    // =====================
+    // DELETE UNPAID ORDERS
+    // =====================
+    await c.env.DB.prepare(`
+      DELETE FROM orders
+      WHERE shift_id = ?
+      AND status != 'paid'
+    `)
+    .bind(shiftId)
+    .run();
+
+    // =====================
+    // CLOSE SHIFT
+    // =====================
     await c.env.DB.prepare(`
       UPDATE shifts
       SET is_open = 0,
@@ -167,12 +201,16 @@ app.post("/shift/close", async (c) => {
     });
 
   } catch (err) {
+
     console.error("SHIFT CLOSE ERROR:", err);
+
     return c.json({
       success: false,
       error: err.message
     }, 500);
+
   }
+
 });
 
 export default app;

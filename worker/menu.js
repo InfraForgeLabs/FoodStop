@@ -13,10 +13,12 @@ app.get("/menu", async (c) => {
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
   const items = await c.env.DB.prepare(`
-    SELECT 
+    SELECT
       m.id,
       m.item_name,
       m.price,
+      m.section,
+      m.is_active,
       m.recipe_id,
 
       r.name as recipe_name,
@@ -40,7 +42,6 @@ app.get("/menu", async (c) => {
       AND m.location_id = r.location_id
 
     WHERE m.location_id = ?
-    AND m.is_active = 1
 
     ORDER BY m.id DESC
   `)
@@ -58,10 +59,10 @@ app.post("/menu/add", async (c) => {
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const { name, price, recipe_id } = await c.req.json();
+  const { name, price, section, recipe_id } = await c.req.json();
 
-  if (!name || typeof price !== "number") {
-    return c.json({ error: "Missing or invalid fields" }, 400);
+  if (!name || typeof price !== "number" || !section) {
+    return c.json({ error: "Missing fields" }, 400);
   }
 
   if (recipe_id) {
@@ -85,11 +86,12 @@ app.post("/menu/add", async (c) => {
       location_id,
       item_name,
       price,
+      section,
       recipe_id,
       is_active,
       created_at
     )
-    VALUES (?, ?, ?, ?, 1,
+    VALUES (?, ?, ?, ?, ?, 1,
       datetime('now', '+5 hours', '+30 minutes')
     )
   `)
@@ -97,6 +99,7 @@ app.post("/menu/add", async (c) => {
     payload.location_id,
     name.trim(),
     price,
+    section,
     recipe_id || null
   )
   .run();
@@ -113,7 +116,7 @@ app.post("/menu/update", async (c) => {
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const { id, name, price, recipe_id } = await c.req.json();
+  const { id, name, price, section, recipe_id } = await c.req.json();
 
   if (!id || !name || typeof price !== "number") {
     return c.json({ error: "Invalid input data" }, 400);
@@ -139,6 +142,7 @@ app.post("/menu/update", async (c) => {
     UPDATE menu_items
     SET item_name = ?,
         price = ?,
+        section = ?,
         recipe_id = ?
     WHERE id = ?
     AND location_id = ?
@@ -147,6 +151,7 @@ app.post("/menu/update", async (c) => {
   .bind(
     name.trim(),
     price,
+    section,
     recipe_id || null,
     id,
     payload.location_id
@@ -207,7 +212,7 @@ app.post("/menu/update-recipe", async (c) => {
 });
 
 // =====================
-// SOFT DELETE MENU ITEM
+// DELETE MENU ITEM (PERMANENT)
 // =====================
 app.post("/menu/delete", async (c) => {
 
@@ -221,8 +226,7 @@ app.post("/menu/delete", async (c) => {
   }
 
   await c.env.DB.prepare(`
-    UPDATE menu_items
-    SET is_active = 0
+    DELETE FROM menu_items
     WHERE id = ?
     AND location_id = ?
   `)
@@ -230,6 +234,51 @@ app.post("/menu/delete", async (c) => {
   .run();
 
   return c.json({ success: true });
+});
+
+// =====================
+// TOGGLE MENU ITEM ACTIVE STATUS
+// =====================
+app.post("/menu/toggle-active", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  const { id } = await c.req.json();
+
+  if (!id) {
+    return c.json({ error: "Menu ID required" }, 400);
+  }
+
+  // get current status
+  const item = await c.env.DB.prepare(`
+    SELECT is_active
+    FROM menu_items
+    WHERE id = ?
+    AND location_id = ?
+  `)
+  .bind(id, payload.location_id)
+  .first();
+
+  if (!item) {
+    return c.json({ error: "Menu item not found" }, 404);
+  }
+
+  const newStatus = item.is_active ? 0 : 1;
+
+  await c.env.DB.prepare(`
+    UPDATE menu_items
+    SET is_active = ?
+    WHERE id = ?
+    AND location_id = ?
+  `)
+  .bind(newStatus, id, payload.location_id)
+  .run();
+
+  return c.json({
+    success: true,
+    is_active: newStatus
+  });
 });
 
 export default app;
