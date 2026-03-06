@@ -519,8 +519,8 @@ function toggleLang(){
 
 lang = lang==="en" ? "mr" : "en"
 
-document.getElementById("headerTitle").innerText =
-t("title")+" - "+currentLocationName
+document.getElementById("headerTitle").innerHTML =
+`FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
   
 updateLoginModal()  
 renderPage(lastMenu)
@@ -681,9 +681,9 @@ shiftOpen = data.shift_open
 
 currentLocationName = data.location_name
 
-document.getElementById("headerTitle").innerText =
-t("title")+" - "+currentLocationName
-
+document.getElementById("headerTitle").innerHTML =
+`FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
+  
 lastMenu = data.items
 renderPage(lastMenu)
 
