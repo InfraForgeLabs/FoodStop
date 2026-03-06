@@ -605,30 +605,5 @@ input, select {
 })();
 </script>
 
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-
-  const btn = document.getElementById("takeOrderFloating");
-  if (!btn) return;
-
-  const trigger = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (typeof startOrder === "function") {
-      startOrder();
-    }
-  };
-
-  btn.addEventListener("click", trigger);
-  btn.addEventListener("touchstart", trigger);
-
-});
-</script>
-
-<button id="takeOrderFloating" class="floating-order-btn">
-  Take Order
-</button>
-
 </body>
 </html>
