@@ -9,9 +9,6 @@ let creatingOrder = false;
 let availablePromos = [];
 let paymentOrders = [];
 
-// =====================
-// ON LOAD
-// =====================
 document.addEventListener("DOMContentLoaded", async () => {
 
   await loadShiftStatus();
@@ -27,58 +24,59 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnGenerateKOT")
     ?.addEventListener("click", generateKOT);
 
-  // 🔥 TAKE ORDER BUTTON
   const takeOrderBtn = document.getElementById("takeOrderBtn");
 
   if (takeOrderBtn) {
-    takeOrderBtn.addEventListener("click", () => {
-
-      // reset order
-      cart = [];
-      renderCart();
-
-      // open modal
-      document.getElementById("cartModal").style.display = "flex";
-
-      // scroll menu to top
-      document.getElementById("modalMenuGrid")?.scrollTo(0, 0);
-    });
+    takeOrderBtn.addEventListener("click", startOrder);
   }
 
   const toggle = document.getElementById("autoPrintToggle");
 
   if (toggle) {
-
     toggle.checked = localStorage.getItem("autoPrint") === "true";
 
     toggle.addEventListener("change", () => {
       localStorage.setItem("autoPrint", toggle.checked);
     });
-
   }
 
   setInterval(liveSalesUpdater, 5000);
 
- setInterval(() => {
+  setInterval(() => {
 
-  let interacting = false;
+    let interacting = false;
 
-  document
-    .querySelectorAll("#paymentQueue input, #paymentQueue select")
-    .forEach(el => {
-      if (el === document.activeElement) {
-        interacting = true;
-      }
-    });
+    document
+      .querySelectorAll("#paymentQueue input, #paymentQueue select")
+      .forEach(el => {
+        if (el === document.activeElement) {
+          interacting = true;
+        }
+      });
 
-  if (!interacting) {
-    loadPaymentQueue();
-  }
+    if (!interacting) {
+      loadPaymentQueue();
+    }
 
-}, 3000);
+  }, 3000);
 
-});  
-  
+});
+
+function startOrder(){
+
+  cart = [];
+  renderCart();
+
+  document.getElementById("cartModal").style.display = "flex";
+
+  document.getElementById("modalMenuGrid")?.scrollTo(0,0);
+
+  // hide floating button
+  const floatingBtn = document.getElementById("takeOrderFloating");
+  if (floatingBtn) floatingBtn.classList.add("hide-float");
+
+}
+
 // =====================
 // LOAD MENU (MODAL ONLY + SECTIONED + STOCK FILTER)
 // =====================
