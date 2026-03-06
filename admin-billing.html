@@ -100,15 +100,15 @@
       gap: 15px;
     }
 
-    .menu-item {
-      background: #141414;
-      border: 1px solid #2c2c2c;
-      border-radius: 12px;
-      padding: 16px;
-      text-align: center;
-      cursor: pointer;
-      transition: 0.2s;
-    }
+.menu-item{
+  background:#141414;
+  border:1px solid #2c2c2c;
+  border-radius:12px;
+  padding:20px;
+  text-align:center;
+  cursor:pointer;
+  transition:0.2s;
+}
 
     .menu-item:hover {
       transform: translateY(-4px);
@@ -283,10 +283,11 @@
   grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
   gap:12px;
 }
-  .order-modal{
+.order-modal{
   display:flex;
   gap:20px;
-  width:900px;
+  width:90%;
+  max-width:900px;
   max-height:85vh;
 }
 
@@ -295,6 +296,113 @@
   border-left:1px solid #333;
   padding-left:20px;
 }  
+
+   
+/* ================= MOBILE OPTIMIZATION ================= */
+
+@media (max-width: 700px){
+
+  /* NAV STACK */
+  .nav-bar{
+    flex-direction:column;
+    gap:10px;
+    align-items:flex-start;
+  }
+
+  .nav-buttons{
+    flex-wrap:wrap;
+  }
+
+  .nav-buttons button{
+    font-size:12px;
+    padding:6px 10px;
+  }
+
+  /* ORDER MODAL FULLSCREEN */
+  .order-modal{
+    flex-direction:column;
+    width:100%;
+    height:100%;
+    max-height:none;
+    border-radius:0;
+  }
+
+  .order-left{
+    width:100%;
+    height:50%;
+  }
+
+  .order-right{
+    width:100%;
+    border-left:none;
+    border-top:1px solid #333;
+    padding-left:0;
+    padding-top:12px;
+  }
+
+  /* MENU GRID SMALLER */
+  .menu-grid{
+    grid-template-columns:repeat(2,1fr);
+  }
+
+  /* CATEGORY BAR SCROLL */
+  .category-bar{
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+
+  /* PAYMENT QUEUE STACK */
+  #paymentQueue{
+    grid-template-columns:1fr;
+  }
+
+  /* RECENT BILLS STACK */
+  .recent-grid{
+    grid-template-columns:1fr;
+  }
+
+}
+
+.cart-actions button{
+  padding:8px 10px;
+  font-size:16px;
+}  
+.modal-overlay{
+  overflow-y:auto;
+} 
+
+/* ================= FLOATING TAKE ORDER BUTTON ================= */
+
+.floating-order-btn{
+  position:fixed;
+  bottom:20px;
+  right:20px;
+  background:#e50914;
+  color:white;
+  border:none;
+  padding:16px 20px;
+  border-radius:50px;
+  font-weight:bold;
+  font-size:16px;
+  box-shadow:0 4px 15px rgba(0,0,0,0.5);
+  cursor:pointer;
+  z-index:999;
+  display:none;
+}
+
+/* Show floating button on mobile */
+@media (max-width:700px){
+
+  .floating-order-btn{
+    display:block;
+  }
+
+  /* hide center button */
+  #takeOrderBtn{
+    display:none;
+  }
+
+}    
   </style>
 </head>
 
@@ -435,6 +543,23 @@
   } catch {}
 })();
 </script>
+<script>
 
+document.getElementById("takeOrderFloating")
+?.addEventListener("click", () => {
+
+  cart = [];
+  renderCart();
+
+  document.getElementById("cartModal").style.display = "flex";
+
+  document.getElementById("modalMenuGrid")?.scrollTo(0,0);
+
+});
+
+</script>  
+<button id="takeOrderFloating" class="floating-order-btn">
+  Take Order
+</button>
 </body>
 </html>
