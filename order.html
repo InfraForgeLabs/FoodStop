@@ -271,6 +271,12 @@ to{box-shadow:0 0 18px #4aa3ff;}
 transform:scale(1.03);
 transition:.15s;
 }
+
+.small-btn{
+font-size:13px;
+padding:6px 10px;
+background:#333;
+}
   
 </style>
 </head>
@@ -1635,7 +1641,7 @@ container.innerHTML += `
 ${itemsHTML}
 
 <button class="small-btn" onclick='reorder(${JSON.stringify(order.items)})'>
-🔁 ${t("reorder")}
+${t("reorder")}
 </button>
 
 </div>
