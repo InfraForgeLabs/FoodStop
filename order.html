@@ -421,7 +421,8 @@ loginToOrder:"Login to Order",
 sessionExpired:"Session expired. Please scan the QR code again.",
 orderProcessing:"Order already being processed. Please wait...",
 reviewLater:"Remind Me Later",
-skip:"Skip"  
+skip:"Skip",
+reorder:"Reorder"
 },
 
 mr:{
@@ -475,7 +476,8 @@ loginToOrder:"ऑर्डर करण्यासाठी लॉगिन क
 sessionExpired:"सेशन संपले. कृपया पुन्हा QR स्कॅन करा.",
 orderProcessing:"ऑर्डर आधीच प्रक्रिया होत आहे. कृपया थांबा...",
 reviewLater:"नंतर आठवण करून द्या",
-skip:"वगळा"  
+skip:"वगळा",
+reorder:"पुन्हा ऑर्डर करा"  
 }
 
 }
@@ -1193,7 +1195,7 @@ ${t("reviewExplain")}
 
 <a href="${reviewURL}"
 target="_blank"
-onclick="markReviewDone()"
+onclick="markReviewDone(); closeMessageModal();"
 style="
 display:block;
 width:100%;
@@ -1595,6 +1597,26 @@ if(!container) return
 
 container.innerHTML=""
 
+/* show message if no previous orders */
+
+if(!data.orders || data.orders.length === 0){
+
+container.innerHTML = `
+<div style="
+text-align:center;
+color:#aaa;
+padding:20px;
+font-size:14px;
+">
+${lang==="mr" 
+? "अजून ऑर्डर नाहीत. आज पहिली ऑर्डर करा!" 
+: "No orders yet. Place your first order!"}
+</div>
+`
+
+return
+}
+
 data.orders.forEach(order=>{
 
 let itemsHTML=""
@@ -1613,7 +1635,7 @@ container.innerHTML += `
 ${itemsHTML}
 
 <button class="small-btn" onclick='reorder(${JSON.stringify(order.items)})'>
-🔁 Reorder
+🔁 ${t("reorder")}
 </button>
 
 </div>
@@ -1622,7 +1644,6 @@ ${itemsHTML}
 })
 
 }
-
 function toggleHistory(){
 
 const el = document.getElementById("historyOrders")
