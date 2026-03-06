@@ -107,9 +107,9 @@
     .total { color: #00bfff; }
 
 #kotList {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
 }
 
 .kot-card {
@@ -234,26 +234,77 @@
 
 @media (max-width: 768px) {
 
-  .container{
-    padding:12px;
+  body{
+    overflow-x:hidden;
   }
 
+  /* CONTAINER */
+  .container{
+    padding:10px;
+  }
+
+  /* QUEUE FILTER BAR */
   .queue-bar{
     display:grid;
     grid-template-columns:1fr 1fr 1fr;
+    gap:6px;
+    margin-bottom:12px;
+  }
+
+  .queue-box{
+    padding:10px 4px;
+    min-width:0;
+    font-size:13px;
+    font-weight:700;
+  }
+
+  /* KOT GRID (2 CARDS PER ROW) */
+  #kotList{
+    display:grid;
+    grid-template-columns:1fr 1fr;
     gap:8px;
   }
 
-.queue-box{
-  padding:12px 6px;
-  min-width:0;
-  font-size:14px;
-  font-weight:700;
-}
-body{
-  overflow-x:hidden;
-}
-  
+  /* CARD */
+  .kot-card{
+    padding:8px;
+    border-radius:10px;
+  }
+
+  /* HEADER */
+  .kot-card h3{
+    font-size:13px;
+    margin-bottom:6px;
+  }
+
+  .kot-card small{
+    font-size:11px;
+  }
+
+  /* ITEMS */
+  .kot-item{
+    font-size:14px;
+    padding:3px 0;
+  }
+
+  .kot-name{
+    flex:1;
+    padding-right:6px;
+  }
+
+  .kot-qty{
+    font-size:16px;
+    font-weight:800;
+  }
+
+  /* READY BUTTON */
+  .kot-card button{
+    height:40px;
+    font-size:14px;
+    margin-top:6px;
+    border-radius:10px;
+  }
+
 }
 
   </style>
