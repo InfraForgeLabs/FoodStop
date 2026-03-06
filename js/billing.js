@@ -7,6 +7,7 @@ let recentBillsVisible = false;
 let shiftOpen = false;
 let creatingOrder = false;
 let availablePromos = [];
+let paymentOrders = [];
 
 // =====================
 // ON LOAD
@@ -417,6 +418,8 @@ async function loadPaymentQueue() {
   const res = await api("/api/orders/for-payment");
   if (!res || !res.orders) return;
 
+  paymentOrders = res.orders;
+  
   const container = document.getElementById("paymentQueue");
   if (!container) return;
 
@@ -537,6 +540,66 @@ ${
   });
 }
 
+function filterPaymentQueue() {
+
+  const search = document
+    .getElementById("kotSearch")
+    ?.value
+    .trim();
+
+  if (!search) {
+    loadPaymentQueue();
+    return;
+  }
+
+  const container = document.getElementById("paymentQueue");
+  if (!container) return;
+
+  const matched = paymentOrders.filter(order =>
+    String(order.kot_number).includes(search)
+  );
+
+  const others = paymentOrders.filter(order =>
+    !String(order.kot_number).includes(search)
+  );
+
+  const sorted = [...matched, ...others];
+
+  renderPaymentQueue(sorted);
+}
+
+function renderPaymentQueue(orders){
+
+  const container = document.getElementById("paymentQueue");
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  orders.forEach(order => {
+
+    const card = document.createElement("div");
+    card.classList.add("kot-card");
+
+    if(order.status === "ready"){
+      card.classList.add("kot-ready");
+    }
+    else if(order.money_collected == 0){
+      card.classList.add("kot-payment");
+    }
+    else{
+      card.classList.add("kot-waiting");
+    }
+
+    card.innerHTML = `
+      <h3>KOT #${order.kot_number}</h3>
+      <div>Total ₹${order.total_amount}</div>
+    `;
+
+    container.appendChild(card);
+
+  });
+
+}
 // =====================
 // COLLECT MONEY
 // =====================
