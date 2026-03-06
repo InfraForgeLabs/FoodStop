@@ -1017,6 +1017,30 @@ const visits=data.visits||0
 currentVisits = visits
 const percent=Math.min((visits/10)*100,100)
 
+/* NEW: remaining visits logic */
+
+const remaining = Math.max(10 - visits, 0)
+
+let rewardMessage=""
+
+if(remaining > 0){
+
+if(remaining <= 3){
+
+rewardMessage = lang==="mr"
+? `🔥 जवळ आलात! अजून ${remaining} भेटीत FREE शावरमा`
+: `🔥 Almost there! Only ${remaining} visits left for FREE Shawarma`
+
+}else{
+
+rewardMessage = lang==="mr"
+? `🌯 अजून ${remaining} भेटीत FREE शावरमा`
+: `🌯 Only ${remaining} visits left for FREE Shawarma`
+
+}
+
+}
+
 let html=`👋 Welcome <strong>${customer.name}</strong><br>`
 
 if(data.reward_status==="available"){
@@ -1039,6 +1063,16 @@ html+=`
 </div>
 
 <div class="shawarma-text">${visits} / 10</div>
+
+<div style="
+margin-top:8px;
+font-size:14px;
+color:#ffb347;
+font-weight:bold;
+text-align:center;
+">
+${rewardMessage}
+</div>
 
 <br>
 
