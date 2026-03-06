@@ -180,8 +180,13 @@ function closeCart() {
   renderCart();
 
   document.getElementById("cartModal").style.display = "none";
-}
 
+  const floatingBtn = document.getElementById("takeOrderFloating");
+  if (floatingBtn) {
+    floatingBtn.classList.remove("hide-float");
+  }
+
+}
 // =====================
 // LOAD PROMOS
 // =====================
