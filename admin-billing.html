@@ -604,26 +604,9 @@ input, select {
   } catch {}
 })();
 </script>
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-
-  const floatingBtn = document.getElementById("takeOrderFloating");
-
-  if (floatingBtn) {
-
-    floatingBtn.addEventListener("click", () => {
-
-      if (typeof startOrder === "function") {
-        startOrder();
-      }
-
-    });
-
-  }
-
-});
-</script>
-<button id="takeOrderFloating" class="floating-order-btn">
+<button id="takeOrderFloating"
+        class="floating-order-btn"
+        onclick="startOrder()">
   Take Order
 </button>
 </body>
