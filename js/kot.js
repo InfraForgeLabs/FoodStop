@@ -166,7 +166,8 @@ if (!seenOrders.has(order.id)) {
 
     const itemsHtml = (order.items || []).map(item => `
       <div class="kot-item">
-        ${item.item_name} x${item.quantity}
+        <span class="kot-name">${item.item_name}</span>
+        <span class="kot-qty">x${item.quantity}</span>
       </div>
     `).join("");
 
@@ -228,9 +229,7 @@ if (!seenOrders.has(order.id)) {
 
       ${itemsHtml}
 
-      <div style="display:flex;justify-content:space-between;margin-top:10px;">
-        <strong>₹${order.total_amount}</strong>
-
+      <div style="margin-top:10px;">
         ${actionButton}
       </div>
     `;
