@@ -544,59 +544,26 @@ function filterPaymentQueue() {
     ?.value
     .trim();
 
-  if (!search) {
-    loadPaymentQueue();
-    return;
-  }
+  const cards = document.querySelectorAll("#paymentQueue .kot-card");
 
-  const container = document.getElementById("paymentQueue");
-  if (!container) return;
+  cards.forEach(card => {
 
-  const matched = paymentOrders.filter(order =>
-    String(order.kot_number).includes(search)
-  );
+    const kotText = card.querySelector("h3")?.innerText || "";
 
-  const others = paymentOrders.filter(order =>
-    !String(order.kot_number).includes(search)
-  );
+    // extract number from "KOT #12"
+    const match = kotText.match(/KOT\s*#?(\d+)/i);
+    const kotNumber = match ? match[1] : "";
 
-  const sorted = [...matched, ...others];
-
-  renderPaymentQueue(sorted);
-}
-
-function renderPaymentQueue(orders){
-
-  const container = document.getElementById("paymentQueue");
-  if (!container) return;
-
-  container.innerHTML = "";
-
-  orders.forEach(order => {
-
-    const card = document.createElement("div");
-    card.classList.add("kot-card");
-
-    if(order.status === "ready"){
-      card.classList.add("kot-ready");
+    if (!search || kotNumber.includes(search)) {
+      card.style.display = "block";
+    } else {
+      card.style.display = "none";
     }
-    else if(order.money_collected == 0){
-      card.classList.add("kot-payment");
-    }
-    else{
-      card.classList.add("kot-waiting");
-    }
-
-    card.innerHTML = `
-      <h3>KOT #${order.kot_number}</h3>
-      <div>Total ₹${order.total_amount}</div>
-    `;
-
-    container.appendChild(card);
 
   });
 
 }
+
 // =====================
 // COLLECT MONEY
 // =====================
