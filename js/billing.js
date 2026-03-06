@@ -415,7 +415,7 @@ async function loadPaymentQueue() {
   const res = await api("/api/orders/for-payment");
   if (!res || !res.orders) return;
 
-  paymentOrders = res.orders;
+  paymentOrders = res.orders.sort((a,b) => b.id - a.id);
   
   const container = document.getElementById("paymentQueue");
   if (!container) return;
