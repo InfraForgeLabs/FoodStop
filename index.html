@@ -8,7 +8,7 @@
 <body>
 
 <header>
-  <img src="logo.png">
+  <img src="logo.png" alt="FoodStop Logo">
   <span>FoodStop</span>
 </header>
 
@@ -27,24 +27,42 @@
 
 async function loadLocations() {
 
-  const res = await fetch("/public/locations");
-  const locations = await res.json();
+  try {
 
-  const container = document.getElementById("locations");
+    const res = await fetch("/public/locations");
+    const data = await res.json();
 
-  locations.forEach(loc => {
+    const locations = data.locations || [];
 
-    const card = document.createElement("div");
-    card.className = "card";
+    const container = document.getElementById("locations");
 
-    card.innerHTML = `
-      <button onclick="goToLocation('${loc.code}')">
-        📍 ${loc.location_name}
-      </button>
+    locations.forEach(loc => {
+
+      const card = document.createElement("div");
+      card.className = "card";
+
+      card.innerHTML = `
+        <button onclick="goToLocation('${loc.code}')">
+          📍 ${loc.location_name}
+        </button>
+      `;
+
+      container.appendChild(card);
+
+    });
+
+  } catch (err) {
+
+    console.error("LOCATION LOAD ERROR:", err);
+
+    const container = document.getElementById("locations");
+    container.innerHTML = `
+      <div class="card">
+        <p>Unable to load locations.</p>
+      </div>
     `;
 
-    container.appendChild(card);
-  });
+  }
 
 }
 
