@@ -103,20 +103,32 @@
     .ready { color: #00ff88; }
     .total { color: #00bfff; }
 
-    #kotList {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 20px;
-    }
+#kotList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
-    .kot-card {
-      background: #1a1a1a;
-      border: 1px solid #2c2c2c;
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-      transition: 0.2s ease;
-    }
+.kot-card {
+  background: #1a1a1a;
+  border: 1px solid #2c2c2c;
+  border-radius: 14px;
+  padding: 16px;
+  min-height: 110px;
+}
+
+.kot-pending {
+  border-left: 6px solid #ff3b3b;
+}
+
+.kot-confirmed {
+  border-left: 6px solid #ffaa00;
+}
+
+.kot-ready {
+  border-left: 6px solid #00e676;
+}
+    
 
     .kot-card:hover {
       transform: translateY(-4px);
@@ -141,15 +153,13 @@
       color: #fff;
     }
 
-    .kot-card button {
-      margin-top: 8px;
-      padding: 6px 12px;
-      border-radius: 6px;
-      border: none;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-    }
+.kot-card button {
+  width: 100%;
+  height: 46px;
+  font-size: 16px;
+  border-radius: 10px;
+  font-weight: 700;
+}
 
 .btn-ready {
   background: linear-gradient(135deg, #00e676, #00c853);
