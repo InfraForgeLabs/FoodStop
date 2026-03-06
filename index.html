@@ -27,7 +27,7 @@
 
 async function loadLocations() {
 
-  const res = await fetch("/api/locations");
+  const res = await fetch("/public/locations");
   const locations = await res.json();
 
   const container = document.getElementById("locations");
