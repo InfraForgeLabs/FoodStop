@@ -608,17 +608,13 @@ input, select {
 document.addEventListener("DOMContentLoaded", () => {
 
   const floatingBtn = document.getElementById("takeOrderFloating");
-  const modal = document.getElementById("cartModal");
 
   if (floatingBtn) {
 
     floatingBtn.addEventListener("click", () => {
 
-      floatingBtn.classList.add("hide-float");
-
-      const mainBtn = document.getElementById("takeOrderBtn");
-      if (mainBtn) {
-        mainBtn.click();
+      if (typeof startOrder === "function") {
+        startOrder();
       }
 
     });
