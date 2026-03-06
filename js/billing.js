@@ -62,6 +62,9 @@ setInterval(() => {
   }
 
 }, 3000);
+
+}); // ✅ CLOSE DOMContentLoaded
+
 function startOrder(){
 
   cart = [];
