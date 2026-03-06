@@ -411,7 +411,21 @@ body{
 
 .hide-float{
   display:none !important;
+}  
+
+.panel-scroll{
+  max-height:350px;
+  overflow-y:auto;
+}
+
+@media (max-width:700px){
+
+  .panel-scroll{
+    max-height:260px;
+  }
+
 }    
+    
   </style>
  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"> 
 </head>
@@ -474,7 +488,7 @@ body{
   <!-- PAYMENT QUEUE -->
   <div class="card">
     <h3>Payment Queue</h3>
-    <div id="paymentQueue"></div>
+    <div id="paymentQueue" class="panel-scroll"></div>
   </div>
 
   <!-- RECENT BILLS -->
@@ -486,7 +500,7 @@ body{
 
     <div id="recentBillsContainer"
          style="display:none;"
-         class="recent-grid">
+         class="recent-grid panel-scroll">
     </div>
   </div>
 
