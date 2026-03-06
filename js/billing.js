@@ -441,7 +441,7 @@ async function loadPaymentQueue() {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
-    card.dataset.kot = order.kot_number;
+    card.dataset.kot = String(order.kot_number);
 
     if(order.status === "ready"){
       card.classList.add("kot-ready");
@@ -550,10 +550,10 @@ function filterPaymentQueue(){
 
   cards.forEach(card => {
 
-    const kotNumber = card.dataset.kot || "";
+    const kotNumber = String(card.dataset.kot || "");
 
     if (!search || kotNumber.includes(search)){
-      card.style.display = "";
+      card.style.display = "block";
     } else {
       card.style.display = "none";
     }
