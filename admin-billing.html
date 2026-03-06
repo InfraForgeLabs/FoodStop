@@ -82,6 +82,7 @@
 
     .container {
       padding: 24px;
+      padding-bottom:80px;
     }
 
     .card {
@@ -319,13 +320,13 @@
   }
 
   /* ORDER MODAL FULLSCREEN */
-  .order-modal{
-    flex-direction:column;
-    width:100%;
-    height:100%;
-    max-height:none;
-    border-radius:0;
-  }
+.order-modal{
+  flex-direction:column;
+  width:100%;
+  height:100vh;
+  max-height:none;
+  border-radius:0;
+}
 
   .order-left{
     width:100%;
@@ -380,10 +381,10 @@
   background:#e50914;
   color:white;
   border:none;
-  padding:16px 20px;
+  padding:18px 22px;
   border-radius:50px;
   font-weight:bold;
-  font-size:16px;
+  font-size:17px;
   box-shadow:0 4px 15px rgba(0,0,0,0.5);
   cursor:pointer;
   z-index:999;
@@ -402,8 +403,14 @@
     display:none;
   }
 
-}    
+} 
+
+body{
+  overflow-x:hidden;
+}
+    
   </style>
+ <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"> 
 </head>
 
 <body>
