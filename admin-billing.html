@@ -555,12 +555,7 @@ body{
 document.getElementById("takeOrderFloating")
 ?.addEventListener("click", () => {
 
-  cart = [];
-  renderCart();
-
-  document.getElementById("cartModal").style.display = "flex";
-
-  document.getElementById("modalMenuGrid")?.scrollTo(0,0);
+  document.getElementById("takeOrderBtn")?.click();
 
 });
 
