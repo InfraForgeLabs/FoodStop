@@ -506,7 +506,23 @@ body{
   <!-- PAYMENT QUEUE -->
   <div class="card">
     <h3>Payment Queue</h3>
-    <div id="paymentQueue" class="panel-scroll"></div>
+
+    <input 
+      id="kotSearch"
+      placeholder="Search KOT #..."
+      style="
+        width:100%;
+        padding:8px;
+        margin-bottom:12px;
+        border-radius:6px;
+        border:1px solid #333;
+        background:#111;
+        color:#fff;
+      "
+      oninput="filterPaymentQueue()"
+    />
+
+    <div id="paymentQueue"></div>
   </div>
 
   <!-- RECENT BILLS -->
