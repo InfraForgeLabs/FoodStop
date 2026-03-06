@@ -549,10 +549,13 @@ function filterPaymentQueue() {
 
   cards.forEach(card => {
 
-    const title = card.querySelector("h3")?.innerText || "";
+    const title = card.querySelector("h3");
 
-    // extract KOT number from "KOT #123"
-    const match = title.match(/(\d+)/);
+    if (!title) return;
+
+    // extract number safely
+    const text = title.textContent || "";
+    const match = text.match(/(\d+)/);
     const kotNumber = match ? match[1] : "";
 
     if (!search || kotNumber.includes(search)) {
