@@ -441,6 +441,7 @@ async function loadPaymentQueue() {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
+    card.dataset.kot = order.kot_number;
 
     if(order.status === "ready"){
       card.classList.add("kot-ready");
