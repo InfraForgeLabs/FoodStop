@@ -15,8 +15,11 @@
     /* ================= HEADER ================= */
 
     .top-bar {
-      background: #e50914;
-      padding: 14px 24px;
+      background:#e50914;
+      padding:14px 12px;
+      position:sticky;
+      top:0;
+      z-index:100;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -110,13 +113,18 @@
 }
 
 .kot-card {
-  background: #1a1a1a;
-  border: 1px solid #2c2c2c;
-  border-radius: 14px;
-  padding: 16px;
-  min-height: 110px;
+  background:#1a1a1a;
+  border:1px solid #2c2c2c;
+  border-radius:12px;
+  padding:12px;
 }
 
+.kot-item{
+  display:flex;
+  justify-content:space-between;
+  font-size:14px;
+  padding:2px 0;
+}    
 .kot-pending {
   border-left: 6px solid #ff3b3b;
 }
@@ -154,11 +162,12 @@
     }
 
 .kot-card button {
-  width: 100%;
-  height: 46px;
-  font-size: 16px;
-  border-radius: 10px;
-  font-weight: 700;
+  width:100%;
+  height:50px;
+  font-size:17px;
+  border-radius:12px;
+  font-weight:700;
+  margin-top:8px;
 }
 
 .btn-ready {
@@ -203,12 +212,25 @@
       animation: blinkBorder 1s infinite;
     }
 
-    @media (max-width: 768px) {
-      .queue-bar {
-        flex-direction: column;
-        align-items: center;
-      }
-    }
+@media (max-width: 768px) {
+
+  .container{
+    padding:12px;
+  }
+
+  .queue-bar{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:8px;
+  }
+
+  .queue-box{
+    padding:10px 6px;
+    min-width:0;
+    font-size:14px;
+  }
+
+}
 
   </style>
 </head>
