@@ -1356,6 +1356,15 @@ initLoyalty()
 
 }
 
+function canShowReview(){
+
+return (
+!localStorage.getItem("reviewPromptShown") &&
+!localStorage.getItem("reviewLater")
+)
+
+}
+  
 async function autoCheckIn(){
 
 if(!customer) return
@@ -1390,19 +1399,6 @@ showMessage(
 t("loyaltyTitle"),
 data.message || t("checkinSuccess")
 )
-
-/* show review prompt */
-
-if(data.show_review && canShowReview()){
-
-localStorage.setItem("reviewPromptShown","1")
-
-setTimeout(()=>{
-const isReminder = (data.visits && data.visits > 1)
-showReviewPrompt(isReminder)
-},1500)
-
-}
 
 }catch(e){
 
