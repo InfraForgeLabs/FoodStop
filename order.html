@@ -786,6 +786,8 @@ if(sessionData.session_token){
 
 sessionToken = sessionData.session_token
 
+/* force replace token */
+localStorage.removeItem("foodstop_session")
 localStorage.setItem("foodstop_session", sessionToken)
 
 localStorage.setItem("visitSession", Date.now())
@@ -818,7 +820,15 @@ const data = await res.json()
 /* create session only when QR scan happens */
 
 if(scan){
+
+/* Always reset session on QR scan */
+localStorage.removeItem("foodstop_session")
+localStorage.removeItem("visitSession")
+
+sessionToken = null
+
 await startSession(code)
+
 }
 
 localStorage.removeItem("autoCheckinDone")
