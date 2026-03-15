@@ -834,7 +834,7 @@ const data = await res.json()
 
 /* create session only when QR scan happens */
 
-if(!sessionToken || !isSessionValid()){
+if(scan || !sessionToken || !isSessionValid()){
   await startSession(code)
 }
 
