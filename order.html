@@ -842,10 +842,10 @@ const data = await res.json()
 
 /* create session only when QR scan happens */
 
-if(!sessionToken){
-
-await startSession(code)
-
+if(scan){
+  await startSession(code)
+}else if(!sessionToken){
+  await startSession(code)
 }
 
 localStorage.removeItem("autoCheckinDone")
