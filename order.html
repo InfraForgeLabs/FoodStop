@@ -721,6 +721,19 @@ return
 
 await loadLocation(locationCode)
 
+/* block access only if no session after load */
+
+if(!sessionToken){
+
+showMessage(
+"FoodStop",
+"Please scan the shop QR code to start ordering."
+)
+
+return
+
+}
+
 updateLoginModal()
 renderCart()
 
