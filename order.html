@@ -2082,11 +2082,7 @@ block:"center"
 })
 
 /* Review prompt after food ready */
-if(
-reviewURL &&
-!localStorage.getItem("reviewPromptShown") &&
-!localStorage.getItem("reviewLater")
-){
+if(reviewURL && canShowReview()){
 
 localStorage.setItem("reviewPromptShown","1")
 
