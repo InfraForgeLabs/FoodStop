@@ -2036,7 +2036,13 @@ console.warn("Order status API error")
 continue
 }
 
-const data=await res.json()
+let data
+try{
+data = await res.json()
+}catch(e){
+console.warn("Invalid order status response")
+continue
+}
 
 if(data.status!==order.status){
 
