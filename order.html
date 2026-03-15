@@ -612,10 +612,8 @@ initLoyalty()
 loadOrderHistory()
 
 const container = document.getElementById("ordersContainer")
-
-if(container){
+if(!container) return
 container.innerHTML = ""
-}
 
 // recreate active orders
 activeOrders.forEach(o=>{
@@ -2022,7 +2020,7 @@ cart = []
 
 items.forEach(i => {
 
-let menuItem = lastMenu.find(m => m.item_name === i.item_name)
+let menuItem = lastMenu.find(m => m.id === i.item_id)
 
 if(menuItem){
 
