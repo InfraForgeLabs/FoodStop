@@ -777,9 +777,7 @@ const data = await res.json()
 
 /* start backend QR session ONLY if none exists */
 
-if(!sessionToken || !isSessionValid()){
-
-try{
+try {
 
 const sessionRes = await fetch(
 API_BASE + "/public/start-session/" + code,
@@ -791,15 +789,20 @@ const sessionData = await sessionRes.json()
 if(sessionData.session_token){
 
 sessionToken = sessionData.session_token
+
 localStorage.setItem("foodstop_session", sessionToken)
 
+/* reset visit session */
+localStorage.setItem("visitSession", Date.now())
+
 }
 
-}catch(e){
+} catch(e){
+
 console.warn("Session start failed")
-}
 
 }
+  
 /* start visit session only if not already started */
 if(!localStorage.getItem("visitSession")){
 localStorage.setItem("visitSession", Date.now())
