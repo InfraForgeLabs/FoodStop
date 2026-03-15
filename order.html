@@ -578,16 +578,17 @@ function t(k){return TEXT[lang][k]}
 function toggleLang(){
 
 lang = lang==="en" ? "mr" : "en"
-localStorage.setItem("foodstop_lang", lang)  
+localStorage.setItem("foodstop_lang", lang)
+
+updateLangButton()
 
 document.getElementById("headerTitle").innerHTML =
 `FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
-  
-updateLoginModal()  
+
+updateLoginModal()
 renderPage(lastMenu)
 
 initLoyalty()
-
 loadOrderHistory()
 
 const container = document.getElementById("ordersContainer")
@@ -686,7 +687,9 @@ document.getElementById("messageModal").style.display="flex"
 function switchToMarathi(){
 
 lang = "mr"
-localStorage.setItem("foodstop_lang", lang)  
+localStorage.setItem("foodstop_lang", lang)
+
+updateLangButton()
 
 closeMessageModal()
 
@@ -705,6 +708,8 @@ function switchToEnglish(){
 lang = "en"
 localStorage.setItem("foodstop_lang", lang)
 
+updateLangButton()
+
 closeMessageModal()
 
 document.getElementById("headerTitle").innerHTML =
@@ -715,7 +720,7 @@ renderPage(lastMenu)
 initLoyalty()
 loadOrderHistory()
 
-}  
+}
 
 function updateLangButton(){
 const btn = document.getElementById("langBtn")
@@ -727,7 +732,8 @@ btn.innerText = lang === "en" ? "मराठी" : "EN"
 /* load page */
 
 document.addEventListener("DOMContentLoaded", async () => {
-  
+
+updateLangButton()  
 showLanguagePrompt()
   
 if (!locationCode) {
