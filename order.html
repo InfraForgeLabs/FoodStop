@@ -311,6 +311,7 @@ padding:10px 14px;
 background:#333;
 min-width:36px;
 }
+
   
 .menu-item{
 background:#141414;
@@ -1392,17 +1393,14 @@ data.message || t("checkinSuccess")
 
 /* show review prompt */
 
-if(data.show_review){
+if(data.show_review && canShowReview()){
+
+localStorage.setItem("reviewPromptShown","1")
 
 setTimeout(()=>{
-
 const isReminder = (data.visits && data.visits > 1)
-
 showReviewPrompt(isReminder)
-
 },1500)
-
-}
 
 }
 
