@@ -452,7 +452,8 @@ if(!customer) customer=null
 let reviewURL=null
 let mapURL=null
 
-let lang="en"
+let lang = localStorage.getItem("foodstop_lang") || "en"
+  
 let currentVisits = 0
 /* translations */
 
@@ -577,6 +578,7 @@ function t(k){return TEXT[lang][k]}
 function toggleLang(){
 
 lang = lang==="en" ? "mr" : "en"
+localStorage.setItem("foodstop_lang", lang)  
 
 document.getElementById("headerTitle").innerHTML =
 `FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
@@ -625,7 +627,7 @@ ${t("showChef")}
 function showLanguagePrompt(){
 
 /* show only once per session */
-if(localStorage.getItem("langPromptShown")) return
+if(localStorage.getItem("foodstop_lang")) return
 
 localStorage.setItem("langPromptShown","1")
 
@@ -654,7 +656,7 @@ cursor:pointer;
 
 <br><br>
 
-<button onclick="closeMessageModal()"
+<button onclick="switchToEnglish()"
 style="
 width:100%;
 background:#2c2c2c;
@@ -684,6 +686,7 @@ document.getElementById("messageModal").style.display="flex"
 function switchToMarathi(){
 
 lang = "mr"
+localStorage.setItem("foodstop_lang", lang)  
 
 closeMessageModal()
 
@@ -697,6 +700,22 @@ loadOrderHistory()
 
 }
 
+function switchToEnglish(){
+
+lang = "en"
+localStorage.setItem("foodstop_lang", lang)
+
+closeMessageModal()
+
+document.getElementById("headerTitle").innerHTML =
+`FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
+
+updateLoginModal()
+renderPage(lastMenu)
+initLoyalty()
+loadOrderHistory()
+
+}  
   
 /* load page */
 
