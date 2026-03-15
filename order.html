@@ -2,12 +2,12 @@
 <html>
 <head>
 <title>FoodStop Order</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">  
 
 <style>
 
-body{margin:0;background:#0f0f0f;color:white;font-family:"Segoe UI",Arial,sans-serif;}
-
+body{margin:0;background:#0f0f0f;color:white;font-family:"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased;}
+  
 .top-bar{
 background:#e50914;
 padding:14px 18px;
@@ -32,6 +32,7 @@ line-height:1.1;
 
 .header-logo{
 height:34px;
+width:auto;
 }
 
 .lang-btn{
@@ -59,18 +60,31 @@ margin-bottom:22px;
 
 .menu-grid{
 display:grid;
-grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
-gap:12px;
+grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+gap:14px;
 }
 
-.menu-item{
-background:#141414;
-border:1px solid #2c2c2c;
-border-radius:12px;
-padding:16px;
-text-align:center;
+button:active{
+transform:scale(.96);
 }
 
+.menu-item:active{
+transform:scale(.98);
+}
+  
+.category-bar{
+display:flex;
+gap:10px;
+overflow-x:auto;
+margin-bottom:12px;
+padding-bottom:6px;
+scroll-snap-type:x mandatory;
+-webkit-overflow-scrolling:touch;
+}
+
+.category-bar::-webkit-scrollbar{
+display:none;
+}  
 .price{color:#ff3b3b;font-weight:bold;margin:6px 0;}
 
 button{
@@ -82,16 +96,17 @@ font-size:16px;
 border-radius:8px;
 cursor:pointer;
 font-weight:bold;
+touch-action:manipulation;  
 }
 
-.small-btn{font-size:13px;padding:6px 10px;}
-
 .status-card{
-padding:20px;
+padding:24px;
 border-radius:14px;
 margin-top:10px;
 text-align:center;
 font-weight:bold;
+font-size:18px;
+word-break:break-word;
 }
 
 .pending{background:#332800;border:2px solid #ffaa00;}
@@ -181,12 +196,17 @@ justify-content:center;
 align-items:center;
 }
 
+img{
+max-width:100%;
+height:auto;
+}
+  
 .modal-box{
 background:#1a1a1a;
 padding:24px;
 border-radius:12px;
 width:92%;
-max-width:320px;
+max-width:360px;
 border:1px solid #333;
 box-sizing:border-box;
 }
@@ -211,7 +231,7 @@ font-weight:bold;
 min-width:20px;
 text-align:center;
 }
-  .sticky-order{
+ .sticky-order{
 position:fixed;
 bottom:0;
 left:0;
@@ -219,6 +239,7 @@ right:0;
 background:#0f0f0f;
 border-top:1px solid #333;
 padding:12px;
+padding-bottom:calc(12px + env(safe-area-inset-bottom));
 display:flex;
 justify-content:center;
 z-index:1000;
@@ -227,22 +248,13 @@ z-index:1000;
 .sticky-order button{
 width:100%;
 max-width:500px;
-font-size:18px;
-padding:14px;
-border-radius:12px;
+font-size:20px;
+padding:16px;
+border-radius:14px;
 }
 
 .container{
 padding-bottom:90px;
-}
-
-.category-bar{
-display:flex;
-gap:10px;
-overflow-x:auto;
-margin-bottom:12px;
-padding-bottom:6px;
-scroll-snap-type:x mandatory;
 }
 
 .category-btn{
@@ -294,11 +306,23 @@ transition:.15s;
 }
 
 .small-btn{
-font-size:13px;
-padding:6px 10px;
+font-size:16px;
+padding:10px 14px;
 background:#333;
+min-width:36px;
 }
-
+  
+.menu-item{
+background:#141414;
+border:1px solid #2c2c2c;
+border-radius:12px;
+padding:18px;
+min-height:100px;
+display:flex;
+flex-direction:column;
+justify-content:center;
+text-align:center;
+}
 .shawarma-wrapper{
 position:relative;
 }
@@ -594,10 +618,89 @@ ${t("showChef")}
 })
 
 }
+
+function showLanguagePrompt(){
+
+/* show only once per session */
+if(localStorage.getItem("langPromptShown")) return
+
+localStorage.setItem("langPromptShown","1")
+
+const html = `
+
+<div style="text-align:center">
+
+<div style="font-size:18px;margin-bottom:12px">
+मराठीत पाहायचे आहे का?
+</div>
+
+<button onclick="switchToMarathi()"
+style="
+width:100%;
+background:#e50914;
+padding:14px;
+border-radius:10px;
+border:none;
+color:white;
+font-weight:bold;
+font-size:16px;
+cursor:pointer;
+">
+मराठी
+</button>
+
+<br><br>
+
+<button onclick="closeMessageModal()"
+style="
+width:100%;
+background:#2c2c2c;
+padding:12px;
+border-radius:10px;
+border:none;
+color:#ddd;
+font-size:14px;
+cursor:pointer;
+">
+Continue in English
+</button>
+
+</div>
+`
+
+document.getElementById("modalTitle").innerText="Language"
+document.getElementById("modalText").innerHTML=html
+
+const ok=document.getElementById("modalOkBtn")
+if(ok) ok.style.display="none"
+
+document.getElementById("messageModal").style.display="flex"
+
+}
+
+function switchToMarathi(){
+
+lang = "mr"
+
+closeMessageModal()
+
+document.getElementById("headerTitle").innerHTML =
+`FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
+
+updateLoginModal()
+renderPage(lastMenu)
+initLoyalty()
+loadOrderHistory()
+
+}
+
+  
 /* load page */
 
 document.addEventListener("DOMContentLoaded", async () => {
-
+  
+showLanguagePrompt()
+  
 if (!locationCode) {
 
 document.getElementById("mainContainer").innerHTML = `
@@ -1856,7 +1959,7 @@ polling = null
 return
 }
   
-for(const order of activeOrders){
+for (const order of [...activeOrders]) {
 
 const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
 
