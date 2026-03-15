@@ -832,7 +832,12 @@ const data = await res.json()
 
 /* create session only when QR scan happens */
 
-if(!sessionToken){
+if(scan || !sessionToken){
+
+localStorage.removeItem("foodstop_session")
+localStorage.removeItem("visitSession")
+
+sessionToken = null
 
 await startSession(code)
 
