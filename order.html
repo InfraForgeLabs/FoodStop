@@ -844,7 +844,7 @@ const data = await res.json()
 
 if(scan){
   await startSession(code)
-}else if(!sessionToken){
+}else if(!sessionToken || !isSessionValid()){
   await startSession(code)
 }
 
