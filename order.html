@@ -721,14 +721,6 @@ return
 
 /* Force new session if QR scan */
 
-if(scan){
-
-localStorage.removeItem("foodstop_session")
-localStorage.removeItem("visitSession")
-sessionToken = null
-
-}
-
 await loadLocation(locationCode)
 
 /* block access only if no session after load */
@@ -842,9 +834,7 @@ const data = await res.json()
 
 /* create session only when QR scan happens */
 
-if(scan){
-  await startSession(code)
-}else if(!sessionToken || !isSessionValid()){
+if(!sessionToken || !isSessionValid()){
   await startSession(code)
 }
 
@@ -2150,6 +2140,7 @@ startPolling()
 }
 
 })
+
 </script>
 <div class="sticky-order">
 <button id="stickyOrderBtn" onclick="openModal()">
