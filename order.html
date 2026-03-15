@@ -431,8 +431,11 @@ channel.close()
 
 const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
 
-let locationCode=new URLSearchParams(window.location.search).get("loc")
+const params = new URLSearchParams(window.location.search)
 
+let locationCode = params.get("loc")
+const scan = params.get("scan")
+  
 let cart=[]
 let activeOrders=[]
 let polling=null
@@ -768,14 +771,7 @@ return diff < (2 * 60 * 60 * 1000)
 
 }
 
-/* load location */
-
-async function loadLocation(code){
-
-const res = await fetch(API_BASE+"/public/menu/"+code)
-const data = await res.json()
-
-/* start backend QR session ONLY if none exists */
+async function startSession(code){
 
 try {
 
@@ -792,8 +788,15 @@ sessionToken = sessionData.session_token
 
 localStorage.setItem("foodstop_session", sessionToken)
 
-/* reset visit session */
 localStorage.setItem("visitSession", Date.now())
+
+localStorage.removeItem("foodstop_pending_order")
+localStorage.removeItem("foodstop_cart")
+
+cart = []
+
+/* remove scan param so refresh doesn't reset session */
+history.replaceState({}, "", "?loc=" + code)
 
 }
 
@@ -802,10 +805,20 @@ localStorage.setItem("visitSession", Date.now())
 console.warn("Session start failed")
 
 }
+
+}
   
-/* start visit session only if not already started */
-if(!localStorage.getItem("visitSession")){
-localStorage.setItem("visitSession", Date.now())
+/* load location */
+
+async function loadLocation(code){
+
+const res = await fetch(API_BASE+"/public/menu/"+code)
+const data = await res.json()
+
+/* create session only when QR scan happens */
+
+if(scan){
+await startSession(code)
 }
 
 localStorage.removeItem("autoCheckinDone")
@@ -821,14 +834,13 @@ currentLocationName = data.location_name
 
 document.getElementById("headerTitle").innerHTML =
 `FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
-  
+
 lastMenu = data.items
 renderPage(lastMenu)
 
 initLoyalty()
 
 }
-
   
 /* page */
 
