@@ -347,7 +347,7 @@ pointer-events:none;
 <span id="headerTitle">FoodStop</span>
 </div>
 
-<button class="lang-btn" onclick="toggleLang()">EN / मराठी</button>
+<button class="lang-btn" onclick="toggleLang()" id="langBtn"></button>
 
 </div>
 
@@ -716,6 +716,13 @@ initLoyalty()
 loadOrderHistory()
 
 }  
+
+function updateLangButton(){
+const btn = document.getElementById("langBtn")
+if(!btn) return
+
+btn.innerText = lang === "en" ? "मराठी" : "EN"
+}
   
 /* load page */
 
