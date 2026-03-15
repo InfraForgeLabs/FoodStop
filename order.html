@@ -838,6 +838,8 @@ localStorage.removeItem("foodstop_session")
 localStorage.setItem("foodstop_session", sessionToken)
 
 localStorage.setItem("visitSession", Date.now())
+localStorage.removeItem("reviewPromptShown")  
+localStorage.removeItem("reviewLater")  
 
 localStorage.removeItem("foodstop_pending_order")
 localStorage.removeItem("foodstop_cart")
@@ -1351,20 +1353,6 @@ data.message || t("checkinSuccess")
 /* refresh loyalty UI */
 initLoyalty()
 
-/* show review prompt */
-
-if(data.show_review){
-
-setTimeout(()=>{
-
-const isReminder = (data.visits && data.visits > 1)
-
-showReviewPrompt(isReminder)
-
-},1500)
-
-}
-
 }
 
 async function autoCheckIn(){
@@ -1529,6 +1517,7 @@ mobile: customer.mobile
 async function remindReviewLater(){
 
 if(!customer) return
+localStorage.setItem("reviewLater","1")  
 
 try{
 
@@ -2022,7 +2011,7 @@ clearInterval(polling)
 polling = null
 return
 }
-  
+
 for (const order of [...activeOrders]) {
 
 const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
@@ -2045,14 +2034,15 @@ let displayStatus = data.status
 let message = ""
 
 if(data.status === "pending"){
-  message = t("pendingMsg")
+message = t("pendingMsg")
 }
 
 if(data.status === "confirmed"){
-  message = t("preparingMsg")
+message = t("preparingMsg")
 }
 
 if(data.status === "ready"){
+
 message = t("readyMsg")
 
 const snd = document.getElementById("readySound")
@@ -2065,12 +2055,27 @@ if(navigator.vibrate){
 navigator.vibrate(200)
 }
 
-  const card = document.getElementById("order-"+order.kot)
+const card = document.getElementById("order-"+order.kot)
 
-  card.scrollIntoView({
-    behavior:"smooth",
-    block:"center"
-  })
+card.scrollIntoView({
+behavior:"smooth",
+block:"center"
+})
+
+/* Review prompt after food ready */
+if(
+!localStorage.getItem("reviewPromptShown") &&
+!localStorage.getItem("reviewLater")
+){
+
+localStorage.setItem("reviewPromptShown","1")
+
+setTimeout(()=>{
+showReviewPrompt(true)
+},20000)
+
+}
+
 }
 
 el.className = "status-card " + displayStatus
@@ -2096,6 +2101,7 @@ color:#bbb;
 ${t("keepOpen")}
 </div>
 `
+
 order.status=data.status
 
 if(data.status==="paid"){
@@ -2108,7 +2114,7 @@ activeOrders = activeOrders.filter(o=>o.kot!==order.kot)
 
 },10000)
 
-}  
+}
 
 }
 
@@ -2116,7 +2122,7 @@ activeOrders = activeOrders.filter(o=>o.kot!==order.kot)
 
 },3000)
 
-} 
+}
 
 async function retryPendingOrder(){
 
