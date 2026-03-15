@@ -572,7 +572,9 @@ reorder:"पुन्हा ऑर्डर करा"
 
 }
 
-function t(k){return TEXT[lang][k]}
+function t(k){
+return TEXT[lang][k] || k
+}
 
 /* language toggle */
 
