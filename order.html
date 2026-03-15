@@ -1356,6 +1356,18 @@ data.message || t("checkinSuccess")
 /* refresh loyalty UI */
 initLoyalty()
 
+/* show review prompt after manual check-in */
+if(data.show_review && reviewURL && canShowReview()){
+
+localStorage.setItem("reviewPromptShown","1")
+
+setTimeout(()=>{
+const isReminder = (data.visits && data.visits > 1)
+showReviewPrompt(isReminder)
+},1500)
+
+}
+
 }
 
 function canShowReview(){
@@ -1387,6 +1399,11 @@ lang:lang
 })
 })
 
+if(!res.ok){
+console.warn("Auto check-in API error")
+return
+}
+
 const data = await res.json()
 
 console.log("AUTO CHECKIN:", data)
@@ -1402,13 +1419,15 @@ t("loyaltyTitle"),
 data.message || t("checkinSuccess")
 )
 
+}
+
 }catch(e){
 
 console.warn("Auto check-in failed", e)
 
 }
 
-}  
+}
   
 function showReviewPrompt(isReminder = false){
 
@@ -2013,10 +2032,8 @@ for (const order of [...activeOrders]) {
 const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
 
 if(!res.ok){
-console.error("Order status API error")
-clearInterval(polling)
-polling = null
-return
+console.warn("Order status API error")
+continue
 }
 
 const data=await res.json()
@@ -2047,9 +2064,9 @@ snd.currentTime = 0
 snd.play().catch(()=>{})
 }
 
-if(navigator.vibrate){
-navigator.vibrate(200)
-}
+try{
+if(navigator.vibrate) navigator.vibrate(200)
+}catch(e){}
 
 const card = document.getElementById("order-"+order.kot)
 
@@ -2060,6 +2077,7 @@ block:"center"
 
 /* Review prompt after food ready */
 if(
+reviewURL &&
 !localStorage.getItem("reviewPromptShown") &&
 !localStorage.getItem("reviewLater")
 ){
@@ -2133,6 +2151,7 @@ body:JSON.stringify(pendingOrder)
 })
 
 const data = await res.json()
+  
 
 if(data.success){
 
