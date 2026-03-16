@@ -1127,10 +1127,11 @@ d.onclick=openModal
 
 /* extract variant */
 
-let variantName=i.item_name
+let variantName = i.item_name
 
 if(i.item_name.includes("(")){
-variantName=i.item_name.split("(")[1].replace(")","").trim()
+const parts = i.item_name.split("(")
+variantName = parts[1].replace(")","").trim()
 }
 
 /* badge logic */
