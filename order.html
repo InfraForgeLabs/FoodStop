@@ -361,6 +361,12 @@ transform:translateX(-50%);
 transition:left .7s ease;
 pointer-events:none;
 }
+
+.menu-name{
+font-weight:bold;
+font-size:15px;
+}
+  
 </style>
 </head>
   
@@ -1172,7 +1178,7 @@ d.innerHTML=`
 ${badgeHTML}
 ${recommendedHTML}
 
-<strong>${variantName}</strong>
+<div class="menu-name">${variantName}</div>
 
 <div class="price">₹${i.price}</div>
 
@@ -1183,7 +1189,7 @@ ${customer ? `
 
 <span id="qty-${i.id}">0</span>
 
-<button class="small-btn" onclick="increaseQty(${i.id},'${i.item_name}',${i.price})">+</button>
+<button class="small-btn" onclick="increaseQty(${i.id},\`${i.item_name}\`,${i.price})">+</button>
 
 </div>
 ` : ``}
