@@ -1072,10 +1072,10 @@ d.onclick=openModal
 
 /* extract variant safely */
 
-let variantName = i.item_name
+let variantName = i.item_name || ""
 
-if(i.item_name.includes("(")){
-const parts = i.item_name.split("(")
+if(variantName.includes("(")){
+const parts = variantName.split("(")
 variantName = parts[1].replace(")","").trim()
 }
 
@@ -1097,7 +1097,7 @@ else if(i.badge === "most_loved"){
 badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
 }
 
-/* Recommended logic (Rumali only if no other badge) */
+/* Recommended logic */
 
 let recommendedHTML=""
 
@@ -1124,11 +1124,11 @@ ${recommendedHTML}
 ${customer ? `
 <div class="qty-control">
 
-<button class="small-btn" id="minus-${i.id}" onclick='decreaseQty(${i.id})' disabled>−</button>
+<button class="small-btn" id="minus-${i.id}" onclick="decreaseQty(${i.id})" disabled>−</button>
 
 <span id="qty-${i.id}">0</span>
 
-<button class="small-btn" onclick='increaseQty(${i.id},"${i.item_name}",${i.price})'>+</button>
+<button class="small-btn" onclick="increaseQty(${i.id},'${i.item_name}',${i.price})">+</button>
 
 </div>
 ` : ``}
@@ -1149,6 +1149,8 @@ if(qty) qty.innerText=item.quantity
 if(minus && item.quantity>0) minus.disabled=false
 
 })
+
+}
 
 }
   
