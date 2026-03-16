@@ -68,6 +68,9 @@
   padding: 14px;
   transition: 0.2s;
 }
+.menu-card.loss-card {
+  border-color: #ff5252;
+}
 
 .menu-card:hover {
   border-color: #00e676;
@@ -211,12 +214,15 @@ async function loadMenu() {
       .replace(/\s+/g, "-")
       .toLowerCase();
 
-    list.innerHTML += `
-      <div class="menu-section">
-        <h3>${section}</h3>
-        <div id="section-${safeSection}"></div>
-      </div>
+    const sectionWrapper = document.createElement("div");
+    sectionWrapper.className = "menu-section";
+
+    sectionWrapper.innerHTML = `
+      <h3>${section}</h3>
+      <div id="section-${safeSection}"></div>
     `;
+
+    list.appendChild(sectionWrapper);
 
     const sectionDiv = document.getElementById(`section-${safeSection}`);
 
@@ -262,12 +268,12 @@ async function loadMenu() {
 
       // ---------------------
       // SORT VARIANTS
-      // Saj Bread first (recommended)
+      // Rumali Roti first
       // ---------------------
       variantGroups[base].sort((a, b) => {
 
-        if (a.item_name.includes("Rumali Roti")) return -1;
-        if (b.item_name.includes("Rumali Roti")) return 1;
+        const aRecommended = a.item_name.includes("Rumali Roti");
+        const bRecommended = b.item_name.includes("Rumali Roti");
 
         if (aRecommended && !bRecommended) return -1;
         if (!aRecommended && bRecommended) return 1;
@@ -281,9 +287,8 @@ async function loadMenu() {
       // ---------------------
       variantGroups[base].forEach(item => {
 
-        const recipeName =
-          finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
-          || "Not Linked";
+        const recipe = finalRecipes.find(r => r.id === item.recipe_id);
+        const recipeName = recipe ? recipe.name : "Not Linked";
 
         const cost = Number(item.cost_per_unit || 0);
         const margin = Number(item.margin || 0);
@@ -293,62 +298,66 @@ async function loadMenu() {
         if (margin > 0) marginClass = "profit";
         if (margin < 0) marginClass = "loss";
 
-        grid.innerHTML += `
-          <div class="menu-card">
+        const card = document.createElement("div");
+        card.className = `menu-card ${margin < 0 ? "loss-card" : ""}`;
 
-            <strong>
-              ${item.item_name}
-              ${item.item_name.includes("Rumali Roti") ? '<span class="variant-badge">Recommended</span>' : ''}
-            </strong>
-            <div style="margin-top:4px;">₹${item.price}</div>
+        card.innerHTML = `
+          <strong>
+            ${item.item_name}
+            ${item.item_name.includes("Rumali Roti") 
+              ? '<span class="variant-badge">Recommended</span>' 
+              : ''}
+          </strong>
 
-            <div style="margin-top:8px;">
-              Cost: ₹${cost.toFixed(2)}
-            </div>
+          <div style="margin-top:4px;">₹${item.price}</div>
 
-            <div>
-              Margin:
-              <span class="${marginClass}">
-                ₹${margin.toFixed(2)} (${marginPercent}%)
-              </span>
-            </div>
+          <div style="margin-top:8px;">
+            Cost: ₹${cost.toFixed(2)}
+          </div>
 
-            <div style="margin-top:10px;">
+          <div>
+            Margin:
+            <span class="${marginClass}">
+              ₹${margin.toFixed(2)} (${marginPercent}%)
+            </span>
+          </div>
 
-              <select id="recipe-${item.id}">
-                <option value="">-- No Recipe --</option>
-                ${finalRecipes.map(r =>
-                  `<option value="${r.id}" ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
-                    ${r.name}
-                  </option>`
-                ).join("")}
-              </select>
+          <div style="margin-top:10px;">
 
-              <button class="secondary"
-                onclick="updateRecipe(${item.id})">
-                Save Recipe
-              </button>
+            <select id="recipe-${item.id}">
+              <option value="">-- No Recipe --</option>
+              ${finalRecipes.map(r =>
+                `<option value="${r.id}" ${r.id === item.recipe_id ? "selected" : ""}>
+                  ${r.name}
+                </option>`
+              ).join("")}
+            </select>
 
-              <button class="secondary"
-                onclick="deleteMenuItem(${item.id})"
-                style="margin-top:8px;background:#b30000;">
-                Delete
-              </button>
+            <button class="secondary"
+              onclick="updateRecipe(${item.id})">
+              Save Recipe
+            </button>
 
-              <button class="secondary"
-                onclick="toggleItem(${item.id})"
-                style="background:${item.is_active ? '#ff9800' : '#00b894'};">
-                ${item.is_active ? "Out of Stock" : "Make Available"}
-              </button>
+            <button class="secondary"
+              onclick="deleteMenuItem(${item.id})"
+              style="margin-top:8px;background:#b30000;">
+              Delete
+            </button>
 
-            </div>
-
-            <div style="margin-top:8px;color:#aaa;font-size:12px;">
-              Recipe: ${recipeName}
-            </div>
+            <button class="secondary"
+              onclick="toggleItem(${item.id})"
+              style="background:${item.is_active ? '#ff9800' : '#00b894'};">
+              ${item.is_active ? "Out of Stock" : "Make Available"}
+            </button>
 
           </div>
+
+          <div style="margin-top:8px;color:#aaa;font-size:12px;">
+            Recipe: ${recipeName}
+          </div>
         `;
+
+        grid.appendChild(card);
 
       });
 
@@ -363,32 +372,50 @@ async function loadMenu() {
 // =====================
 async function addMenuItem() {
 
-  const name = document.getElementById("itemName").value.trim();
-  const price = parseFloat(document.getElementById("itemPrice").value);
-  const section = document.getElementById("itemSection").value;
+  const nameInput = document.getElementById("itemName");
+  const priceInput = document.getElementById("itemPrice");
+  const sectionSelect = document.getElementById("itemSection");
 
-  if (!name || isNaN(price)) {
+  const name = nameInput.value.trim();
+  const price = parseFloat(priceInput.value);
+  const section = sectionSelect.value;
+
+  if (!name || isNaN(price) || price <= 0) {
     alert("Item name and valid price required");
+    nameInput.focus();
     return;
   }
 
-  const res = await api("/api/menu/add", "POST", {
-    name,
-    price,
-    section
-  });
+  try {
 
-  if (!res?.success) {
-    alert("Failed to add item");
-    return;
+    const res = await api("/api/menu/add", "POST", {
+      name,
+      price,
+      section
+    });
+
+    if (!res?.success) {
+      alert("Failed to add item");
+      return;
+    }
+
+    // reset inputs
+    nameInput.value = "";
+    priceInput.value = "";
+    sectionSelect.value = "Shawarma";
+
+    // focus for fast entry
+    nameInput.focus();
+
+    await loadMenu();
+
+  } catch (err) {
+
+    console.error("Add menu item error:", err);
+    alert("Network error while adding item");
+
   }
-
-  document.getElementById("itemName").value = "";
-  document.getElementById("itemPrice").value = "";
-
-  await loadMenu();
 }
-
 // =====================
 // UPDATE RECIPE LINK
 // =====================
