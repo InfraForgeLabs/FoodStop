@@ -1,4 +1,6 @@
 let finalRecipes = [];
+let menuItems = [];
+let comboItems = [];
 let editingItemId = null;
 
 // =====================
@@ -60,23 +62,60 @@ async function loadMenu() {
       margin < 0 ? "#ff5252" :
       "#bbb";
 
-    // 🔥 Prevent quote breaking in edit button
     const safeName = item.item_name.replace(/'/g, "\\'");
+
+    // 🔥 combo display
+    let comboDisplay = "";
+
+    if (item.combo_items) {
+
+      try {
+
+        const comboIds = JSON.parse(item.combo_items);
+
+        const comboNames = comboIds.map(id => {
+          const found = menuItems.find(m => Number(m.id) === Number(id));
+          return found ? found.item_name : `Item ${id}`;
+        });
+        
+        comboDisplay = `
+          Combo Items:
+          <ul>
+            ${comboNames.map(n => `<li>${n}</li>`).join("")}
+          </ul>
+        `;
+
+      } catch {
+        comboDisplay = "Invalid combo data";
+      }
+
+    }
 
     list.innerHTML += `
       <div class="menu-card">
+
         <div id="view-${item.id}">
+
           <strong>${item.item_name}</strong> - ₹${item.price}
+
           <br>
           Cost: ₹${cost.toFixed(2)}
+
           <br>
           Margin:
           <span style="color:${marginColor}; font-weight:bold;">
             ₹${margin.toFixed(2)} (${marginPercent}%)
           </span>
+
           <br>
-          Recipe: ${recipeName}
-          <br><br>
+          Section: ${item.section}
+
+          <br>
+          Recipe: ${item.recipe_id ? recipeName : "None"}
+
+          ${comboDisplay}
+
+          <br>
 
           <button onclick="startEdit(${item.id})">
             Edit
@@ -85,9 +124,12 @@ async function loadMenu() {
           <button onclick="deleteMenuItem(${item.id})" style="color:red;">
             Delete
           </button>
+
         </div>
 
+
         <div id="edit-${item.id}" style="display:none;">
+
           <input type="text"
                  id="editName-${item.id}"
                  value="${safeName}" />
@@ -107,9 +149,17 @@ async function loadMenu() {
           </select>
 
           <br><br>
-          <button onclick="saveEdit(${item.id})">Save</button>
-          <button onclick="cancelEdit(${item.id})">Cancel</button>
+
+          <button onclick="saveEdit(${item.id})">
+            Save
+          </button>
+
+          <button onclick="cancelEdit(${item.id})">
+            Cancel
+          </button>
+
         </div>
+
       </div>
     `;
   });
@@ -124,6 +174,22 @@ async function addMenuItem() {
   const name = document.getElementById("itemName").value.trim();
   const price = parseFloat(document.getElementById("itemPrice").value);
   const recipeId = document.getElementById("menuRecipeSelect").value;
+  const section = document.getElementById("itemSection").value;
+
+  // combo items selector (optional)
+  let comboItems = [];
+
+  if (section === "Combo") {
+
+    const selected = document.querySelectorAll(".combo-item-checkbox:checked");
+
+    comboItems = Array.from(selected).map(el => Number(el.value));
+
+    if (comboItems.length === 0) {
+      alert("Select at least one item for combo");
+      return;
+    }
+  }
 
   if (!name || isNaN(price)) {
     alert("Valid item name and price required");
@@ -133,7 +199,9 @@ async function addMenuItem() {
   const res = await api("/api/menu/add", "POST", {
     name,
     price,
-    recipe_id: recipeId ? Number(recipeId) : null
+    section,
+    recipe_id: recipeId ? Number(recipeId) : null,
+    combo_items: section === "Combo" ? comboItems : null
   });
 
   if (!res || !res.success) {
@@ -141,9 +209,18 @@ async function addMenuItem() {
     return;
   }
 
+  // reset inputs
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
   document.getElementById("menuRecipeSelect").value = "";
+  document.getElementById("itemSection").value = "";
+
+  // reset combo selections
+  const checkboxes = document.querySelectorAll(".combo-item-checkbox");
+
+  if (checkboxes.length) {
+    checkboxes.forEach(c => c.checked = false);
+  }
 
   await loadRecipeOptions();
   await loadMenu();
@@ -215,6 +292,21 @@ async function deleteMenuItem(id) {
   await loadMenu();
 }
 
+function toggleComboUI() {
+
+  const section = document.getElementById("itemSection").value;
+
+  const recipeSelect = document.getElementById("menuRecipeSelect");
+  const comboBuilder = document.getElementById("comboBuilder");
+
+  if (section === "Combo") {
+    recipeSelect.style.display = "none";
+    comboBuilder.style.display = "block";
+  } else {
+    recipeSelect.style.display = "block";
+    comboBuilder.style.display = "none";
+  }
+}
 
 // =====================
 // INIT
