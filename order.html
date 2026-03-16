@@ -1034,7 +1034,6 @@ let first=true
 
 Object.keys(sections).forEach(section=>{
 
-// category button
 const btn=document.createElement("div")
 btn.className="category-btn"
 btn.innerText=section
@@ -1064,7 +1063,53 @@ function renderSection(section){
 
 grid.innerHTML=""
 
-sections[section].forEach(i=>{
+/* GROUP VARIANTS BY BASE NAME */
+
+const groups={}
+
+sections[section].forEach(item=>{
+
+let base=item.item_name
+
+if(item.item_name.includes("(")){
+base=item.item_name.split("(")[0].trim()
+}
+
+if(!groups[base]){
+groups[base]=[]
+}
+
+groups[base].push(item)
+
+})
+
+Object.keys(groups).forEach(base=>{
+
+/* GROUP TITLE */
+
+const title=document.createElement("div")
+title.style.fontWeight="bold"
+title.style.margin="10px 0"
+title.style.color="#00ffaa"
+title.innerText=base
+
+grid.appendChild(title)
+
+/* SORT VARIANTS (Rumali first) */
+
+groups[base].sort((a,b)=>{
+
+const aRumali=a.item_name.includes("Rumali")
+const bRumali=b.item_name.includes("Rumali")
+
+if(aRumali && !bRumali) return -1
+if(!aRumali && bRumali) return 1
+
+return a.item_name.localeCompare(b.item_name)
+
+})
+
+groups[base].forEach(i=>{
 
 const d=document.createElement("div")
 d.className="menu-item"
@@ -1074,13 +1119,12 @@ d.style.cursor="pointer"
 d.onclick=openModal
 }
 
-/* extract variant safely */
+/* extract variant */
 
-let variantName = i.item_name || ""
+let variantName=i.item_name
 
-if(variantName.includes("(")){
-const parts = variantName.split("(")
-variantName = parts[1].replace(")","").trim()
+if(i.item_name.includes("(")){
+variantName=i.item_name.split("(")[1].replace(")","").trim()
 }
 
 /* badge logic */
@@ -1101,21 +1145,21 @@ else if(i.badge === "most_loved"){
 badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
 }
 
-/* Recommended logic */
+/* recommended */
 
 let recommendedHTML=""
 
-const lowerName = variantName.toLowerCase()
+const lowerName=variantName.toLowerCase()
 
 if(!badgeHTML && lowerName.includes("rumali")){
-recommendedHTML = `
+recommendedHTML=`
 <div class="badge badge-loved">
 ${lang==="mr" ? "शिफारस" : "Recommended"}
 </div>
 `
 }
 
-/* menu card */
+/* card */
 
 d.innerHTML=`
 ${badgeHTML}
@@ -1139,6 +1183,8 @@ ${customer ? `
 `
 
 grid.appendChild(d)
+
+})
 
 })
 
