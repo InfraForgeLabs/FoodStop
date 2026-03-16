@@ -160,100 +160,131 @@ async function loadMenu() {
   const list = document.getElementById("menuList");
   list.innerHTML = "";
 
-  const grouped = {};
+  const sections = {};
 
-  // GROUP BY SECTION
+  // group by section
   res.items.forEach(item => {
 
     const section = item.section || "Other";
 
-    if (!grouped[section]) {
-      grouped[section] = [];
-    }
+    if (!sections[section]) sections[section] = [];
 
-    grouped[section].push(item);
+    sections[section].push(item);
 
   });
 
-  // RENDER SECTIONS
-  Object.keys(grouped).forEach(section => {
+  Object.keys(sections).forEach(section => {
 
     list.innerHTML += `
       <div class="menu-section">
         <h3>${section}</h3>
-        <div class="menu-grid" id="section-${section}"></div>
+        <div id="section-${section}"></div>
       </div>
     `;
 
-    const sectionGrid = document.getElementById(`section-${section}`);
+    const sectionDiv = document.getElementById(`section-${section}`);
 
-    grouped[section].forEach(item => {
+    const variantGroups = {};
 
-      const recipeName =
-        finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
-        || "Not Linked";
+    // group variants by base name
+    sections[section].forEach(item => {
 
-      const cost = Number(item.cost_per_unit || 0);
-      const margin = Number(item.margin || 0);
-      const marginPercent = Number(item.margin_percent || 0);
+      let baseName = item.item_name;
 
-      let marginClass = "neutral";
-      if (margin > 0) marginClass = "profit";
-      if (margin < 0) marginClass = "loss";
+      if (item.item_name.includes("(")) {
+        baseName = item.item_name.split("(")[0].trim();
+      }
 
-      sectionGrid.innerHTML += `
-        <div class="menu-card">
+      if (!variantGroups[baseName]) {
+        variantGroups[baseName] = [];
+      }
 
-          <strong>${item.item_name}</strong>
-          <div style="margin-top:4px;">₹${item.price}</div>
+      variantGroups[baseName].push(item);
 
-          <div style="margin-top:8px;">
-            Cost: ₹${cost.toFixed(2)}
-          </div>
+    });
 
-          <div>
-            Margin:
-            <span class="${marginClass}">
-              ₹${margin.toFixed(2)} (${marginPercent}%)
-            </span>
-          </div>
+    // render grouped items
+    Object.keys(variantGroups).forEach(base => {
 
-          <div style="margin-top:10px;">
-
-            <select id="recipe-${item.id}">
-              <option value="">-- No Recipe --</option>
-              ${finalRecipes.map(r =>
-                `<option value="${r.id}" ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
-                  ${r.name}
-                </option>`
-              ).join("")}
-            </select>
-
-            <button class="secondary"
-              onclick="updateRecipe(${item.id})">
-              Save Recipe
-            </button>
-
-            <button class="secondary"
-              onclick="deleteMenuItem(${item.id})"
-              style="margin-top:8px;background:#b30000;">
-              Delete
-            </button>
-
-            <button class="secondary"
-              onclick="toggleItem(${item.id})"
-              style="background:${item.is_active ? '#ff9800' : '#00b894'};">
-              ${item.is_active ? "Out of Stock" : "Make Available"}
-            </button>
-
-          </div>
-
-          <div style="margin-top:8px;color:#aaa;font-size:12px;">
-            Recipe: ${recipeName}
-          </div>
-
+      sectionDiv.innerHTML += `
+        <div style="margin-top:20px;">
+          <strong style="font-size:16px;color:#00e676;">${base}</strong>
+          <div class="menu-grid" id="group-${section}-${base}"></div>
         </div>
       `;
+
+      const grid = document.getElementById(`group-${section}-${base}`);
+
+      variantGroups[base].forEach(item => {
+
+        const recipeName =
+          finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
+          || "Not Linked";
+
+        const cost = Number(item.cost_per_unit || 0);
+        const margin = Number(item.margin || 0);
+        const marginPercent = Number(item.margin_percent || 0);
+
+        let marginClass = "neutral";
+        if (margin > 0) marginClass = "profit";
+        if (margin < 0) marginClass = "loss";
+
+        grid.innerHTML += `
+          <div class="menu-card">
+
+            <strong>${item.item_name}</strong>
+            <div style="margin-top:4px;">₹${item.price}</div>
+
+            <div style="margin-top:8px;">
+              Cost: ₹${cost.toFixed(2)}
+            </div>
+
+            <div>
+              Margin:
+              <span class="${marginClass}">
+                ₹${margin.toFixed(2)} (${marginPercent}%)
+              </span>
+            </div>
+
+            <div style="margin-top:10px;">
+
+              <select id="recipe-${item.id}">
+                <option value="">-- No Recipe --</option>
+                ${finalRecipes.map(r =>
+                  `<option value="${r.id}" ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
+                    ${r.name}
+                  </option>`
+                ).join("")}
+              </select>
+
+              <button class="secondary"
+                onclick="updateRecipe(${item.id})">
+                Save Recipe
+              </button>
+
+              <button class="secondary"
+                onclick="deleteMenuItem(${item.id})"
+                style="margin-top:8px;background:#b30000;">
+                Delete
+              </button>
+
+              <button class="secondary"
+                onclick="toggleItem(${item.id})"
+                style="background:${item.is_active ? '#ff9800' : '#00b894'};">
+                ${item.is_active ? "Out of Stock" : "Make Available"}
+              </button>
+
+            </div>
+
+            <div style="margin-top:8px;color:#aaa;font-size:12px;">
+              Recipe: ${recipeName}
+            </div>
+
+          </div>
+        `;
+
+      });
+
     });
 
   });
