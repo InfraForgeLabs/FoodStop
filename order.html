@@ -1018,7 +1018,11 @@ const sections={}
 
 items.forEach(i=>{
 
-const section = (i.section && i.section.trim()) || "Other"
+const section =
+(i.section && i.section.trim()) ||
+(i.category && i.category.trim()) ||
+(i.type && i.type.trim()) ||
+"Menu"
 
 if(!sections[section]) sections[section]=[]
 
