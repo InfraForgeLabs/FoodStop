@@ -84,7 +84,7 @@ function startOrder(){
 }
 
 // =====================
-// LOAD MENU (MODAL ONLY + SECTIONED + STOCK FILTER)
+// LOAD MENU (MODAL ONLY + SECTIONED + GROUPED VARIANTS)
 // =====================
 async function loadMenu() {
 
@@ -119,7 +119,9 @@ async function loadMenu() {
 
   Object.keys(sections).forEach(section => {
 
+    // =====================
     // CATEGORY BUTTON
+    // =====================
     const btn = document.createElement("div");
     btn.className = "category-btn";
     btn.innerText = section;
@@ -134,9 +136,7 @@ async function loadMenu() {
       renderSection(section);
     };
 
-if (modalCategoryBar) {
-  modalCategoryBar.appendChild(btn);
-}
+    if (modalCategoryBar) modalCategoryBar.appendChild(btn);
 
     if (first) {
       btn.classList.add("active");
@@ -146,25 +146,78 @@ if (modalCategoryBar) {
 
   });
 
+  // =====================
+  // RENDER SECTION
+  // =====================
   function renderSection(section) {
 
     modalGrid.innerHTML = "";
 
+    const groups = {};
+
+    // GROUP VARIANTS BY BASE NAME
     sections[section].forEach(item => {
 
-      const div = document.createElement("div");
-      div.className = "menu-item";
+      let base = item.item_name;
 
-      div.innerHTML = `
-        <div class="menu-name">${item.item_name}</div>
-        <div class="menu-price">₹${item.price}</div>
-      `;
+      if (item.item_name.includes("(")) {
+        base = item.item_name.split("(")[0].trim();
+      }
 
-      div.onclick = () => {
-        addToCart(item);
-      };
+      if (!groups[base]) {
+        groups[base] = [];
+      }
 
-      modalGrid.appendChild(div);
+      groups[base].push(item);
+
+    });
+
+    Object.keys(groups).forEach(base => {
+
+      // GROUP TITLE
+      const title = document.createElement("div");
+      title.className = "menu-group-title";
+      title.innerText = base;
+
+      modalGrid.appendChild(title);
+
+      // SORT VARIANTS (Rumali first)
+      groups[base].sort((a,b)=>{
+
+        const aRec = a.item_name.includes("Rumali Roti");
+        const bRec = b.item_name.includes("Rumali Roti");
+
+        if(aRec && !bRec) return -1;
+        if(!aRec && bRec) return 1;
+
+        return a.item_name.localeCompare(b.item_name);
+
+      });
+
+      groups[base].forEach(item => {
+
+        let variant = item.item_name;
+
+        if (item.item_name.includes("(")) {
+          variant = item.item_name.split("(")[1].replace(")", "");
+        }
+
+        const div = document.createElement("div");
+        div.className = "menu-item";
+
+        div.innerHTML = `
+          <div class="menu-name">
+            ${variant}
+            ${variant.includes("Rumali Roti") ? "★" : ""}
+          </div>
+          <div class="menu-price">₹${item.price}</div>
+        `;
+
+        div.onclick = () => addToCart(item);
+
+        modalGrid.appendChild(div);
+
+      });
 
     });
 
