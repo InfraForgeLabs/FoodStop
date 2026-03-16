@@ -886,8 +886,38 @@ const data = await res.json()
 
 /* create session only when QR scan happens */
 
-if(scan || !sessionToken || !isSessionValid()){
+if(scan){
   await startSession(code)
+}
+
+/* check if session exists and is valid */
+
+if(!sessionToken || !isSessionValid()){
+
+localStorage.removeItem("foodstop_session")
+localStorage.removeItem("visitSession")
+
+document.getElementById("mainContainer").innerHTML = `
+<div class="panel" style="text-align:center">
+
+<h2>📷 ${lang==="mr" ? "QR पुन्हा स्कॅन करा" : "Scan QR Again"}</h2>
+
+<p style="margin-top:10px">
+${t("sessionExpired")}
+</p>
+
+<p style="margin-top:12px;color:#bbb;font-size:14px">
+${lang==="mr"
+? "ऑर्डर सुरू ठेवण्यासाठी कृपया दुकानातील QR पुन्हा स्कॅन करा."
+: "To continue ordering, please scan the shop QR code again."}
+</p>
+
+</div>
+`
+
+sessionToken = null
+
+return
 }
 
 localStorage.removeItem("autoCheckinDone")
@@ -905,6 +935,7 @@ document.getElementById("headerTitle").innerHTML =
 `FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
 
 lastMenu = data.items
+
 renderPage(lastMenu)
 
 initLoyalty()
