@@ -1070,12 +1070,13 @@ d.style.cursor="pointer"
 d.onclick=openModal
 }
 
-/* extract variant */
+/* extract variant safely */
 
 let variantName = i.item_name
 
 if(i.item_name.includes("(")){
-variantName = i.item_name.split("(")[1].replace(")","")
+const parts = i.item_name.split("(")
+variantName = parts[1].replace(")","").trim()
 }
 
 /* badge logic */
@@ -1089,20 +1090,20 @@ const badgeText = lang==="mr"
 if(i.badge === "bestseller"){
 badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
 }
-
 else if(i.badge === "popular"){
 badgeHTML = `<div class="badge badge-popular">${badgeText}</div>`
 }
-
 else if(i.badge === "most_loved"){
 badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
 }
 
-/* recommended badge for rumali */
+/* Recommended logic (Rumali only if no other badge) */
 
-let recommendedHTML = ""
+let recommendedHTML=""
 
-if(variantName.toLowerCase().includes("rumali")){
+const lowerName = variantName.toLowerCase()
+
+if(!badgeHTML && lowerName.includes("rumali")){
 recommendedHTML = `
 <div class="badge badge-loved">
 ${lang==="mr" ? "शिफारस" : "Recommended"}
