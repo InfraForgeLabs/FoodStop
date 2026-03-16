@@ -73,6 +73,30 @@
   border-color: #00e676;
   transform: translateY(-2px);
 }
+
+.menu-group {
+  margin-top: 22px;
+  padding-top: 10px;
+  border-top: 1px solid #2c2c2c;
+}
+
+.menu-group-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #00e676;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.variant-badge {
+  font-size: 11px;
+  background: #00b894;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: white;
+}    
   </style>
 </head>
 <body>
@@ -162,31 +186,45 @@ async function loadMenu() {
 
   const sections = {};
 
-  // group by section
+  // ---------------------
+  // GROUP BY SECTION
+  // ---------------------
   res.items.forEach(item => {
 
     const section = item.section || "Other";
 
-    if (!sections[section]) sections[section] = [];
+    if (!sections[section]) {
+      sections[section] = [];
+    }
 
     sections[section].push(item);
 
   });
 
+  // ---------------------
+  // RENDER SECTIONS
+  // ---------------------
   Object.keys(sections).forEach(section => {
+
+    const safeSection = section
+      .replace(/[^a-zA-Z0-9 ]/g, "")
+      .replace(/\s+/g, "-")
+      .toLowerCase();
 
     list.innerHTML += `
       <div class="menu-section">
         <h3>${section}</h3>
-        <div id="section-${section}"></div>
+        <div id="section-${safeSection}"></div>
       </div>
     `;
 
-    const sectionDiv = document.getElementById(`section-${section}`);
+    const sectionDiv = document.getElementById(`section-${safeSection}`);
 
     const variantGroups = {};
 
-    // group variants by base name
+    // ---------------------
+    // GROUP VARIANTS
+    // ---------------------
     sections[section].forEach(item => {
 
       let baseName = item.item_name;
@@ -203,18 +241,44 @@ async function loadMenu() {
 
     });
 
-    // render grouped items
+    // ---------------------
+    // RENDER GROUPS
+    // ---------------------
     Object.keys(variantGroups).forEach(base => {
 
+      const safeBase = base
+        .replace(/[^a-zA-Z0-9 ]/g, "")
+        .replace(/\s+/g, "-")
+        .toLowerCase();
+
       sectionDiv.innerHTML += `
-        <div style="margin-top:20px;">
-          <strong style="font-size:16px;color:#00e676;">${base}</strong>
-          <div class="menu-grid" id="group-${section}-${base}"></div>
+        <div class="menu-group">
+          <div class="menu-group-title">${base}</div>
+          <div class="menu-grid" id="group-${safeSection}-${safeBase}"></div>
         </div>
       `;
 
-      const grid = document.getElementById(`group-${section}-${base}`);
+      const grid = document.getElementById(`group-${safeSection}-${safeBase}`);
 
+      // ---------------------
+      // SORT VARIANTS
+      // Saj Bread first (recommended)
+      // ---------------------
+      variantGroups[base].sort((a, b) => {
+
+        if (a.item_name.includes("Rumali Roti")) return -1;
+        if (b.item_name.includes("Rumali Roti")) return 1;
+
+        if (aRecommended && !bRecommended) return -1;
+        if (!aRecommended && bRecommended) return 1;
+
+        return a.item_name.localeCompare(b.item_name);
+
+      });
+
+      // ---------------------
+      // RENDER VARIANTS
+      // ---------------------
       variantGroups[base].forEach(item => {
 
         const recipeName =
@@ -232,7 +296,10 @@ async function loadMenu() {
         grid.innerHTML += `
           <div class="menu-card">
 
-            <strong>${item.item_name}</strong>
+            <strong>
+              ${item.item_name}
+              ${item.item_name.includes("Rumali Roti") ? '<span class="variant-badge">Recommended</span>' : ''}
+            </strong>
             <div style="margin-top:4px;">₹${item.price}</div>
 
             <div style="margin-top:8px;">
