@@ -1070,7 +1070,13 @@ d.style.cursor="pointer"
 d.onclick=openModal
 }
 
-/* badge logic */
+/* extract variant */
+
+let variantName = i.item_name
+
+if(i.item_name.includes("(")){
+variantName = i.item_name.split("(")[1].replace(")","")
+}
 
 /* badge logic */
 
@@ -1092,12 +1098,25 @@ else if(i.badge === "most_loved"){
 badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
 }
 
+/* recommended badge for rumali */
+
+let recommendedHTML = ""
+
+if(variantName.toLowerCase().includes("rumali")){
+recommendedHTML = `
+<div class="badge badge-loved">
+${lang==="mr" ? "शिफारस" : "Recommended"}
+</div>
+`
+}
+
 /* menu card */
 
 d.innerHTML=`
 ${badgeHTML}
+${recommendedHTML}
 
-<strong>${i.item_name}</strong>
+<strong>${variantName}</strong>
 
 <div class="price">₹${i.price}</div>
 
@@ -1131,8 +1150,7 @@ if(minus && item.quantity>0) minus.disabled=false
 })
 
 }
-
-}
+  
 /* cart */
 
 function increaseQty(id,name,price){
