@@ -146,82 +146,130 @@ async function loadMenu() {
 
   });
 
-  // =====================
-  // RENDER SECTION
-  // =====================
-  function renderSection(section) {
+ // =====================
+// RENDER SECTION
+// =====================
+function renderSection(section) {
 
-    modalGrid.innerHTML = "";
+  modalGrid.innerHTML = "";
 
-    const groups = {};
+  const groups = {};
 
-    // GROUP VARIANTS BY BASE NAME
-    sections[section].forEach(item => {
+  // GROUP VARIANTS BY BASE NAME
+  sections[section].forEach(item => {
 
-      let base = item.item_name;
+    let base = item.item_name;
+
+    if (item.item_name.includes("(")) {
+      base = item.item_name.split("(")[0].trim();
+    }
+
+    if (!groups[base]) {
+      groups[base] = [];
+    }
+
+    groups[base].push(item);
+
+  });
+
+  Object.keys(groups).forEach(base => {
+
+    // GROUP TITLE
+    const title = document.createElement("div");
+    title.className = "menu-group-title";
+    title.innerText = base;
+
+    modalGrid.appendChild(title);
+
+    // SORT VARIANTS (Rumali first)
+    groups[base].sort((a,b)=>{
+
+      const aRec = a.item_name.includes("Rumali Roti");
+      const bRec = b.item_name.includes("Rumali Roti");
+
+      if(aRec && !bRec) return -1;
+      if(!aRec && bRec) return 1;
+
+      return a.item_name.localeCompare(b.item_name);
+
+    });
+
+    groups[base].forEach(item => {
+
+      let variant = item.item_name;
 
       if (item.item_name.includes("(")) {
-        base = item.item_name.split("(")[0].trim();
+        variant = item.item_name.split("(")[1].replace(")", "").trim();
       }
 
-      if (!groups[base]) {
-        groups[base] = [];
+      const div = document.createElement("div");
+      div.className = "menu-item";
+
+      // 🔥 ADD COMBO CLASS
+      if(item.type === "combo"){
+        div.classList.add("combo");
       }
 
-      groups[base].push(item);
+      // =====================
+      // 🔥 COMBO DISPLAY
+      // =====================
+      let comboHTML = "";
 
-    });
+      if(item.type === "combo" && item.combo_items){
 
-    Object.keys(groups).forEach(base => {
+        let comboList = [];
 
-      // GROUP TITLE
-      const title = document.createElement("div");
-      title.className = "menu-group-title";
-      title.innerText = base;
-
-      modalGrid.appendChild(title);
-
-      // SORT VARIANTS (Rumali first)
-      groups[base].sort((a,b)=>{
-
-        const aRec = a.item_name.includes("Rumali Roti");
-        const bRec = b.item_name.includes("Rumali Roti");
-
-        if(aRec && !bRec) return -1;
-        if(!aRec && bRec) return 1;
-
-        return a.item_name.localeCompare(b.item_name);
-
-      });
-
-      groups[base].forEach(item => {
-
-        let variant = item.item_name;
-
-        if (item.item_name.includes("(")) {
-          variant = item.item_name.split("(")[1].replace(")", "");
+        try{
+          comboList = typeof item.combo_items === "string"
+            ? JSON.parse(item.combo_items)
+            : item.combo_items;
+        }catch(e){
+          comboList = [];
         }
 
-        const div = document.createElement("div");
-        div.className = "menu-item";
+        if(comboList.length > 0){
 
-        div.innerHTML = `
-          <div class="menu-name">
-            ${variant}
-            ${variant.includes("Rumali Roti") ? "★" : ""}
-          </div>
-          <div class="menu-price">₹${item.price}</div>
-        `;
+          comboHTML = `
+            <div style="
+              margin-top:8px;
+              font-size:11px;
+              color:#bbb;
+              line-height:1.4;
+              text-align:left;
+              background:#1f1f1f;
+              border:1px dashed #444;
+              padding:6px;
+              border-radius:8px;
+            ">
+              <b style="color:#00ffaa">Includes:</b><br>
+              ${comboList.map(c => `• ${c.item_name || c}`).join("<br>")}
+            </div>
+          `;
+        }
 
-        div.onclick = () => addToCart(item);
+      }
 
-        modalGrid.appendChild(div);
+      // =====================
+      // 🔥 CARD UI
+      // =====================
+      div.innerHTML = `
+        <div class="menu-name">
+          ${variant}
+          ${variant.includes("Rumali Roti") ? "★" : ""}
+        </div>
 
-      });
+        <div class="menu-price">₹${item.price}</div>
+
+        ${comboHTML}
+      `;
+
+      div.onclick = () => addToCart(item);
+
+      modalGrid.appendChild(div);
 
     });
 
-  }
+  });
 
 }
 
