@@ -272,6 +272,7 @@ function renderSection(section) {
   });
 
 }
+}
 
 // =====================
 // MODAL CONTROL
