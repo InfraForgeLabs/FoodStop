@@ -3,6 +3,7 @@
 <head>
 <title>FoodStop Order</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">  
+<script src="https://unpkg.com/html5-qrcode"></script>  
 
 <style>
 
@@ -914,22 +915,43 @@ localStorage.removeItem("visitSession")
 document.getElementById("mainContainer").innerHTML = `
 <div class="panel" style="text-align:center">
 
-<h2>📷 ${lang==="mr" ? "QR पुन्हा स्कॅन करा" : "Scan QR Again"}</h2>
+<h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan QR to Continue"}</h2>
 
 <p style="margin-top:10px">
 ${t("sessionExpired")}
 </p>
 
+<div id="qr-reader" style="
+width:100%;
+max-width:320px;
+margin:15px auto;
+"></div>
+
 <p style="margin-top:12px;color:#bbb;font-size:14px">
 ${lang==="mr"
-? "ऑर्डर सुरू ठेवण्यासाठी कृपया दुकानातील QR पुन्हा स्कॅन करा."
-: "To continue ordering, please scan the shop QR code again."}
+? "कॅमेराने QR स्कॅन करा"
+: "Point your camera at the shop QR code"}
 </p>
+
+<button onclick="location.reload()" style="
+margin-top:12px;
+background:#333;
+padding:10px 14px;
+border-radius:8px;
+border:none;
+color:#ddd;
+cursor:pointer;
+">
+${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+</button>
 
 </div>
 `
 
 sessionToken = null
+
+// 🔥 START CAMERA SCANNER
+startQRScanner()
 
 return
 }
@@ -955,6 +977,53 @@ renderPage(lastMenu)
 initLoyalty()
 
 }
+
+function startQRScanner(){
+
+const qr = new Html5Qrcode("qr-reader")
+
+Html5Qrcode.getCameras().then(devices => {
+
+if(devices && devices.length){
+
+qr.start(
+devices[0].id,
+{
+fps: 10,
+qrbox: { width: 220, height: 220 }
+},
+(qrCodeMessage) => {
+
+console.log("QR SCANNED:", qrCodeMessage)
+
+/* try parsing URL */
+try{
+
+const url = new URL(qrCodeMessage)
+const loc = url.searchParams.get("loc")
+
+if(loc){
+window.location.href = `?loc=${loc}&scan=1`
+return
+}
+
+}catch(e){}
+
+/* fallback (raw code) */
+window.location.href = `?loc=${qrCodeMessage}&scan=1`
+
+},
+(errorMessage) => {
+// ignore scan errors
+}
+)
+
+}
+
+}).catch(err=>{
+console.warn("Camera error:", err)
+})
+}  
   
 /* page */
 
