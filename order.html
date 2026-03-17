@@ -794,15 +794,9 @@ await loadLocation(locationCode)
 
 /* block access only if no session after load */
 
+// session already handled inside loadLocation
 if(!sessionToken){
-
-showMessage(
-"FoodStop",
-"Please scan the shop QR code to start ordering."
-)
-
 return
-
 }
 
 updateLoginModal()
@@ -884,7 +878,9 @@ localStorage.removeItem("foodstop_cart")
 cart = []
 
 /* remove scan param so refresh doesn't reset session */
+setTimeout(()=>{
 history.replaceState({}, "", "?loc=" + code)
+},500)
 
 }
 
@@ -905,7 +901,7 @@ const data = await res.json()
 
 /* create session only when QR scan happens */
 
-if(scan){
+if(scan === "1"){
   await startSession(code)
 }
 
