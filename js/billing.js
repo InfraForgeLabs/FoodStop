@@ -146,8 +146,8 @@ async function loadMenu() {
 
   });
 
- // =====================
-// RENDER SECTION
+// =====================
+// RENDER SECTION (FINAL FIXED)
 // =====================
 function renderSection(section) {
 
@@ -155,7 +155,9 @@ function renderSection(section) {
 
   const groups = {};
 
+  // =====================
   // GROUP VARIANTS BY BASE NAME
+  // =====================
   sections[section].forEach(item => {
 
     let base = item.item_name;
@@ -172,16 +174,21 @@ function renderSection(section) {
 
   });
 
+  // =====================
+  // RENDER GROUPS
+  // =====================
   Object.keys(groups).forEach(base => {
 
-    // GROUP TITLE
+    // 🔹 GROUP TITLE
     const title = document.createElement("div");
     title.className = "menu-group-title";
     title.innerText = base;
 
     modalGrid.appendChild(title);
 
-    // SORT VARIANTS (Rumali first)
+    // =====================
+    // SORT VARIANTS
+    // =====================
     groups[base].sort((a,b)=>{
 
       const aRec = a.item_name.includes("Rumali Roti");
@@ -194,6 +201,9 @@ function renderSection(section) {
 
     });
 
+    // =====================
+    // RENDER ITEMS
+    // =====================
     groups[base].forEach(item => {
 
       let variant = item.item_name;
@@ -205,29 +215,25 @@ function renderSection(section) {
       const div = document.createElement("div");
       div.className = "menu-item";
 
-      // 🔥 ADD COMBO CLASS
-      if(item.type === "combo"){
+      // ✅ FIX: COMBO DETECTION
+      const isCombo = item.combo_items && item.combo_items.length;
+
+      if (isCombo) {
         div.classList.add("combo");
       }
 
       // =====================
-      // 🔥 COMBO DISPLAY
+      // 🔥 COMBO DISPLAY (FIXED)
       // =====================
       let comboHTML = "";
 
-      if(item.type === "combo" && item.combo_items){
+      if (isCombo) {
 
-        let comboList = [];
+        const comboList = Array.isArray(item.combo_items)
+          ? item.combo_items
+          : [];
 
-        try{
-          comboList = typeof item.combo_items === "string"
-            ? JSON.parse(item.combo_items)
-            : item.combo_items;
-        }catch(e){
-          comboList = [];
-        }
-
-        if(comboList.length > 0){
+        if (comboList.length > 0) {
 
           comboHTML = `
             <div style="
@@ -242,11 +248,10 @@ function renderSection(section) {
               border-radius:8px;
             ">
               <b style="color:#00ffaa">Includes:</b><br>
-              ${comboList.map(c => `• ${c.item_name || c}`).join("<br>")}
+              ${comboList.map(c => `• ${c.item_name}`).join("<br>")}
             </div>
           `;
         }
-
       }
 
       // =====================
@@ -272,7 +277,7 @@ function renderSection(section) {
   });
 
 }
-}
+}  
 
 // =====================
 // MODAL CONTROL
