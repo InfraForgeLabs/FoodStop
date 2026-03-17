@@ -313,40 +313,34 @@ async function loadPromos() {
 // =====================
 function addToCart(item) {
 
+  // ✅ FIX: detect combo properly
+  const isCombo = item.combo_items && item.combo_items.length;
+
   // =====================
-  // 🔥 HANDLE COMBO EXPANSION
+  // 🔥 HANDLE COMBO EXPANSION (FIXED)
   // =====================
-  if(item.type === "combo" && item.combo_items){
+  if (isCombo) {
 
-    let comboList = [];
+    const comboList = Array.isArray(item.combo_items)
+      ? item.combo_items
+      : [];
 
-    try{
-      comboList = typeof item.combo_items === "string"
-        ? JSON.parse(item.combo_items)
-        : item.combo_items;
-    }catch(e){
-      comboList = [];
-    }
-
-    if(Array.isArray(comboList) && comboList.length){
+    if (comboList.length) {
 
       comboList.forEach(c => {
 
-        // 🔥 FIND ORIGINAL MENU ITEM (IMPORTANT)
-        const originalItem = paymentOrders
-          ? null
-          : null;
+        const name = c.item_name;
+        const price = c.price || 0;
 
-        // fallback → create item manually
-        const existing = cart.find(i => i.item_name === (c.item_name || c));
+        const existing = cart.find(i => i.item_name === name);
 
-        if(existing){
+        if (existing) {
           existing.quantity++;
-        }else{
+        } else {
           cart.push({
             id: c.id || Date.now() + Math.random(),
-            item_name: c.item_name || c,
-            price: c.price || 0,
+            item_name: name,
+            price: price,
             quantity: 1
           });
         }
@@ -356,8 +350,18 @@ function addToCart(item) {
       renderCart();
       return;
     }
-
   }
+
+  // =====================
+  // NORMAL ITEM
+  // =====================
+  const existing = cart.find(i => i.id === item.id);
+
+  if (existing) existing.quantity++;
+  else cart.push({ ...item, quantity: 1 });
+
+  renderCart();
+}
 
   // =====================
   // NORMAL ITEM
