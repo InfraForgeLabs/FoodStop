@@ -488,6 +488,10 @@ let mapURL=null
 let lang = localStorage.getItem("foodstop_lang") || "en"
   
 let currentVisits = 0
+
+let qrScannerInstance = null
+let camerasList = []
+let currentCameraIndex = 0  
 /* translations */
 
 const TEXT={
@@ -921,12 +925,27 @@ document.getElementById("mainContainer").innerHTML = `
 ${t("sessionExpired")}
 </p>
 
-<div id="qr-reader" style="
-width:100%;
-max-width:320px;
-margin:15px auto;
-"></div>
+<div style="
+background:#000;
+padding:10px;
+border-radius:12px;
+border:1px solid #333;
+">
+<div id="qr-reader" style="width:100%"></div>
+</div>
 
+<button onclick="switchCamera()" style="
+margin-top:10px;
+background:#444;
+padding:10px;
+border-radius:8px;
+border:none;
+color:#ddd;
+width:100%;
+cursor:pointer;
+">
+🔄 Switch Camera
+</button>
 <p style="margin-top:12px;color:#bbb;font-size:14px">
 ${lang==="mr"
 ? "कॅमेराने QR स्कॅन करा"
@@ -951,7 +970,20 @@ ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
 sessionToken = null
 
 // 🔥 START CAMERA SCANNER
+// 🔒 HTTPS check (REQUIRED for camera)
+if(location.protocol !== "https:"){
+
+showMessage(
+"Camera Error",
+"Camera works only on secure (HTTPS) connection. Please open the correct link."
+)
+
+return
+}
+
+setTimeout(()=>{
 startQRScanner()
+},200)
 
 return
 }
@@ -980,23 +1012,52 @@ initLoyalty()
 
 function startQRScanner(){
 
-const qr = new Html5Qrcode("qr-reader")
+if(qrScannerInstance){
+try{ qrScannerInstance.stop() }catch(e){}
+}
+
+qrScannerInstance = new Html5Qrcode("qr-reader")
 
 Html5Qrcode.getCameras().then(devices => {
 
-if(devices && devices.length){
+camerasList = devices
 
-qr.start(
-devices[0].id,
+if(!devices || devices.length === 0){
+showMessage("Camera Error", "No camera found")
+return
+}
+
+/* 🔥 Prefer BACK camera */
+let cameraId = camerasList[currentCameraIndex]?.id
+
+if(!cameraId){
+currentCameraIndex = 0
+cameraId = camerasList[0].id
+}
+
+const backCam = devices.find(d =>
+d.label && d.label.toLowerCase().includes("back")
+)
+
+if(backCam){
+cameraId = backCam.id
+}
+
+qrScannerInstance.start(
+cameraId,
 {
 fps: 10,
-qrbox: { width: 220, height: 220 }
+qrbox: { width: 250, height: 250 },
+aspectRatio: 1
 },
 (qrCodeMessage) => {
 
 console.log("QR SCANNED:", qrCodeMessage)
 
-/* try parsing URL */
+/* 🔥 STOP SCANNER AFTER SUCCESS */
+qrScannerInstance.stop().then(()=>{
+
+/* parse URL */
 try{
 
 const url = new URL(qrCodeMessage)
@@ -1009,22 +1070,40 @@ return
 
 }catch(e){}
 
-/* fallback (raw code) */
+/* fallback */
 window.location.href = `?loc=${qrCodeMessage}&scan=1`
+
+})
 
 },
 (errorMessage) => {
-// ignore scan errors
+// silent scan errors
 }
 )
 
+}).catch(err=>{
+console.error("Camera error:", err)
+showMessage("Camera Error", "Please allow camera access")
+})
 }
 
-}).catch(err=>{
-console.warn("Camera error:", err)
+function switchCamera(){
+
+if(!camerasList.length) return
+
+currentCameraIndex = (currentCameraIndex + 1) % camerasList.length
+
+if(qrScannerInstance){
+
+qrScannerInstance.stop().then(()=>{
+setTimeout(()=>{
+startQRScanner()
+},200)
 })
+
+}
+
 }  
-  
 /* page */
 
 function renderPage(items){
