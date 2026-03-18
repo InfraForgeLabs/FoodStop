@@ -770,8 +770,8 @@ function updateLangButton(){
 document.addEventListener("DOMContentLoaded", async () => {
 
   /* 🔒 Prevent duplicate execution */
-  if(window.__fs_loaded__) return
-  window.__fs_loaded__ = true
+  if(document.body.dataset.fsLoaded) return
+  document.body.dataset.fsLoaded = "1"
 
   updateLangButton()
   showLanguagePrompt()
@@ -2141,36 +2141,45 @@ async function loadOrderHistory(){
 
 if(!customer) return
 
-const res = await fetch(
-API_BASE + "/public/customer-orders/" + customer.mobile
-)
+let res
 
-const data = await res.json()
+try{
+  res = await fetch(
+    API_BASE + "/public/customer-orders/" + customer.mobile
+  )
+}catch(e){
+  console.warn("History API failed")
+  return
+}
+
+if(!res.ok) return
+
+let data
+
+try{
+  data = await res.json()
+}catch(e){
+  console.warn("Invalid history JSON")
+  return
+}
 
 const container = document.getElementById("historyOrders")
-
 if(!container) return
 
 container.innerHTML=""
-
-/* show message if no previous orders */
 
 if(!data.orders || data.orders.length === 0){
 
 container.innerHTML = `
 <div class="panel" style="text-align:center;color:#aaa">
-
 <div style="font-size:40px;margin-bottom:10px">🍽️</div>
-
 <div style="font-size:15px">
 ${lang==="mr" 
 ? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
 : "No orders yet.<br>Place your first order today!"}
 </div>
-
 </div>
 `
-
 return
 }
 
@@ -2184,17 +2193,12 @@ itemsHTML += `${i.item_name} x ${i.quantity}<br>`
 
 container.innerHTML += `
 <div class="panel">
-
 <h3>FS-${String(order.kot_number).padStart(4,"0")}</h3>
-
 <b>${t(order.status)}</b><br><br>
-
 ${itemsHTML}
-
 <button class="small-btn" onclick='reorder(${JSON.stringify(order.items)})'>
 ${t("reorder")}
 </button>
-
 </div>
 `
 
