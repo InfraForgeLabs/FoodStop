@@ -861,7 +861,7 @@ try {
 
     cart = []
 
-     history.replaceState({}, "", "?loc=" + code)
+     history.replaceState({}, "", "?loc=" + code + "&scan=1")
 
     return true
   }
@@ -2279,179 +2279,150 @@ document.getElementById("cartList")
 
 function startPolling(){
 
-if(polling) return
+  if(polling) return
 
-polling=setInterval(async()=>{
+  polling = setInterval(async()=>{
 
-if(activeOrders.length === 0){
-clearInterval(polling)
-polling = null
-return
-}
-
-for (const order of [...activeOrders]) {
-
-const res=await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
-
-if(!res.ok){
-console.warn("Order status API error")
-continue
-}
-
-let data
-try{
-data = await res.json()
-}catch(e){
-console.warn("Invalid order status response")
-continue
-}
-
-if(data.status !== order.status){
-
-  const el = document.getElementById("order-" + order.kot)
-  if(!el) continue
-
-  let displayStatus = data.status
-  let message = ""
-
-  if(data.status === "pending"){
-    message = t("pendingMsg")
-  }
-
-  if(data.status === "confirmed"){
-    message = t("preparingMsg")
-  }
-
-  if(data.status === "ready"){
-
-    message = t("readyMsg")
-
-    const snd = document.getElementById("readySound")
-    if(snd){
-      snd.currentTime = 0
-      snd.play().catch(()=>{})
+    if(activeOrders.length === 0){
+      clearInterval(polling)
+      polling = null
+      return
     }
 
-    try{
-      if(navigator.vibrate) navigator.vibrate(200)
-    }catch(e){}
+    for (const order of [...activeOrders]) {
 
-    const card = document.getElementById("order-" + order.kot)
+      let res
 
-    if(card){
-      card.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-      })
-    }
+      try{
+        res = await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
+      }catch(e){
+        console.warn("Network error in polling")
+        continue
+      }
 
-    /* ✅ AUTO CHECK-IN (PER ORDER, SAFE) */
-    const checkinKey = "checkin_done_" + order.kot
+      if(!res.ok){
+        console.warn("Order status API error")
+        continue
+      }
 
-    if(!localStorage.getItem(checkinKey)){
-      autoCheckIn()
-      localStorage.setItem(checkinKey, "1")
-    }
+      let data
+      try{
+        data = await res.json()
+      }catch(e){
+        console.warn("Invalid order status response")
+        continue
+      }
 
-    /* ⭐ Review prompt after food ready */
-    if(reviewURL && canShowReview()){
-      localStorage.setItem("reviewPromptShown","1")
+      if(data.status !== order.status){
 
-      setTimeout(()=>{
-        showReviewPrompt(true)
-      }, 20000)
-    }
-  }
+        const el = document.getElementById("order-" + order.kot)
+        if(!el) continue
 
-  if(data.status === "paid"){
-    message = t("paymentMsg")
-  }
+        let displayStatus = data.status
+        let message = ""
 
-  /* ✅ UPDATE UI */
-  el.className = "status-card " + displayStatus
+        if(data.status === "pending"){
+          message = t("pendingMsg")
+        }
 
-  el.innerHTML = `
-    <h2>FS-${String(order.kot).padStart(4,"0")}</h2>
-    <h3>${t(data.status)}</h3>
+        if(data.status === "confirmed"){
+          message = t("preparingMsg")
+        }
 
-    <div style="
-      margin-top:12px;
-      font-size:14px;
-      color:#ffaa00;
-      line-height:1.5;
-    ">
-      ${message}
-    </div>
+        if(data.status === "ready"){
 
-    <div style="
-      margin-top:10px;
-      font-size:12px;
-      color:#bbb;
-    ">
-      ${t("keepOpen")}
-    </div>
-  `
+          message = t("readyMsg")
 
-  order.status = data.status
+          /* 🔊 SOUND (ANTI-SPAM) */
+          const snd = document.getElementById("readySound")
+          const lastSound = localStorage.getItem("lastReadySound")
 
-  /* 🧹 REMOVE AFTER PAID */
-  if(data.status === "paid"){
-    setTimeout(()=>{
-      const card = document.getElementById("order-" + order.kot)
-      if(card) card.remove()
+          if(snd && lastSound !== String(order.kot)){
+            snd.currentTime = 0
+            snd.play().catch(()=>{})
+            localStorage.setItem("lastReadySound", String(order.kot))
+          }
 
-      activeOrders = activeOrders.filter(o => o.kot !== order.kot)
+          /* 📳 VIBRATION */
+          try{
+            if(navigator.vibrate) navigator.vibrate(200)
+          }catch(e){}
 
-    }, 10000)
-  }
+          /* 🔽 SCROLL TO CARD */
+          const card = document.getElementById("order-" + order.kot)
+          if(card){
+            card.scrollIntoView({
+              behavior:"smooth",
+              block:"center"
+            })
+          }
 
-}
+          /* ✅ AUTO CHECK-IN (SAFE PER ORDER) */
+          const checkinKey = "checkin_done_" + order.kot
 
-el.className = "status-card " + displayStatus
+          if(!localStorage.getItem(checkinKey)){
+            await autoCheckIn()
+            localStorage.setItem(checkinKey, "1")
+          }
 
-el.innerHTML = `
-<h2>FS-${String(order.kot).padStart(4,"0")}</h2>
-<h3>${t(data.status)}</h3>
+          /* ⭐ REVIEW PROMPT */
+          if(reviewURL && canShowReview()){
+            localStorage.setItem("reviewPromptShown","1")
 
-<div style="
-margin-top:12px;
-font-size:14px;
-color:#ffaa00;
-line-height:1.5;
-">
-${message}
-</div>
+            setTimeout(()=>{
+              showReviewPrompt(true)
+            },20000)
+          }
+        }
 
-<div style="
-margin-top:10px;
-font-size:12px;
-color:#bbb;
-">
-${t("keepOpen")}
-</div>
-`
+        if(data.status === "paid"){
+          message = t("paymentMsg")
+        }
 
-order.status=data.status
+        /* 🎨 UPDATE UI */
+        el.className = "status-card " + displayStatus
 
-if(data.status==="paid"){
+        el.innerHTML = `
+          <h2>FS-${String(order.kot).padStart(4,"0")}</h2>
+          <h3>${t(data.status)}</h3>
 
-setTimeout(()=>{
-const card=document.getElementById("order-"+order.kot)
-if(card) card.remove()
+          <div style="
+            margin-top:12px;
+            font-size:14px;
+            color:#ffaa00;
+            line-height:1.5;
+          ">
+            ${message}
+          </div>
 
-activeOrders = activeOrders.filter(o=>o.kot!==order.kot)
+          <div style="
+            margin-top:10px;
+            font-size:12px;
+            color:#bbb;
+          ">
+            ${t("keepOpen")}
+          </div>
+        `
 
-},10000)
+        order.status = data.status
 
-}
+        /* 🧹 REMOVE AFTER PAID */
+        if(data.status === "paid"){
+          setTimeout(()=>{
+            const card = document.getElementById("order-" + order.kot)
+            if(card) card.remove()
 
-}
+            activeOrders = activeOrders.filter(o => o.kot !== order.kot)
+          },10000)
+        }
 
-}
+      } // ✅ END status change check
 
-},3000)
+    } // ✅ END loop
 
-}
+  },3000) // ✅ END interval
+
+} // ✅ END function
 
 async function retryPendingOrder(){
 
