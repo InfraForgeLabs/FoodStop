@@ -3,7 +3,6 @@
 <head>
 <title>FoodStop Order</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">  
-<script src="https://unpkg.com/html5-qrcode"></script>  
 
 <style>
 
@@ -422,13 +421,6 @@ font-size:15px;
   
 <script>
 
-/* 🔥 Clean old scanner if page reloads */
-if(window.html5QrCode){
-  try{
-    window.html5QrCode.stop()
-    window.html5QrCode.clear()
-  }catch(e){}
-}  
 /* SINGLE TAB CONTROL */
 
 const tabId = Date.now()
@@ -497,9 +489,6 @@ let lang = localStorage.getItem("foodstop_lang") || "en"
   
 let currentVisits = 0
 
-let qrScannerInstance = null
-let camerasList = []
-let currentCameraIndex = 0  
 /* translations */
 
 const TEXT={
@@ -768,77 +757,95 @@ loadOrderHistory()
 }
 
 function updateLangButton(){
-const btn = document.getElementById("langBtn")
-if(!btn) return
+  const btn = document.getElementById("langBtn")
+  if(!btn) return
 
-btn.innerText = lang === "en" ? "मराठी" : "EN"
+  btn.innerText = lang === "en" ? "मराठी" : "EN"
 }
-  
+
 /* load page */
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-updateLangButton()  
-showLanguagePrompt()
+  updateLangButton()  
+  showLanguagePrompt()
   
-if (!locationCode) {
+  /* ✅ NO QR PARAM → SHOW INSTRUCTIONS */
+  if (!locationCode) {
 
-document.getElementById("mainContainer").innerHTML = `
+    document.getElementById("mainContainer").innerHTML = `
 
-<div class="panel">
-<h2>📷 ${lang==="mr" ? "दुकानाचा QR स्कॅन करा" : "Scan Shop QR"}</h2>
-<p>${lang==="mr"
-? "ऑर्डर करण्यासाठी दुकानातील QR स्कॅन करा."
-: "Please scan the QR code at the shop to place your order."}</p>
-</div>
-`
+    <div class="panel" style="text-align:center">
 
-return
-}
+      <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
 
-/* Force new session if QR scan */
+      <p style="margin-top:10px">
+      ${lang==="mr"
+      ? "ऑर्डर करण्यासाठी दुकानातील QR मोबाईल कॅमेराने स्कॅन करा."
+      : "Please scan the shop QR code using your phone camera."}
+      </p>
 
-if(locationCode){
-  await loadLocation(locationCode)
-}
+      <div style="
+      margin-top:15px;
+      background:#141414;
+      padding:12px;
+      border-radius:10px;
+      border:1px solid #333;
+      font-size:14px;
+      color:#bbb;
+      line-height:1.5;
+      ">
 
-/* block access only if no session after load */
+      ${lang==="mr"
+      ? "👉 कॅमेरा उघडा<br>👉 QR वर पॉइंट करा<br>👉 लिंकवर टॅप करा"
+      : "👉 Open your phone camera<br>👉 Point at QR code<br>👉 Tap the link"}
 
-// session already handled inside loadLocation
-if(!sessionToken){
-return
-}
+      </div>
 
-updateLoginModal()
-renderCart()
+    </div>
+    `
 
-await loadCustomerOrders()
-await loadOrderHistory()
+    return
+  }
 
-const savedCart = localStorage.getItem("foodstop_cart")
+  /* ✅ LOAD LOCATION DIRECTLY */
+  if(locationCode){
+    await loadLocation(locationCode)
+  }
 
-if(savedCart){
+  /* ✅ SESSION CHECK (handled inside loadLocation) */
+  if(!sessionToken){
+    return
+  }
 
-cart = JSON.parse(savedCart)
+  /* ✅ NORMAL FLOW */
+  updateLoginModal()
+  renderCart()
 
-renderCart()
+  await loadCustomerOrders()
+  await loadOrderHistory()
 
-/* restore quantities on menu */
+  const savedCart = localStorage.getItem("foodstop_cart")
 
-cart.forEach(item=>{
+  if(savedCart){
 
-const qty = document.getElementById("qty-"+item.id)
-const minus = document.getElementById("minus-"+item.id)
+    cart = JSON.parse(savedCart)
+    renderCart()
 
-if(qty) qty.innerText = item.quantity
-if(minus && item.quantity>0) minus.disabled=false
+    /* restore quantities on menu */
+    cart.forEach(item=>{
 
-})
+      const qty = document.getElementById("qty-"+item.id)
+      const minus = document.getElementById("minus-"+item.id)
 
-}
+      if(qty) qty.innerText = item.quantity
+      if(minus && item.quantity>0) minus.disabled=false
 
-/* retry offline order once on page load */
-retryPendingOrder()
+    })
+  }
+
+  /* retry offline order once on page load */
+  retryPendingOrder()
 
 })
 
@@ -910,118 +917,233 @@ return false
 
 async function loadLocation(code){
 
-/* 🔥 SHOW LOADER IMMEDIATELY */
-document.getElementById("mainContainer").innerHTML = `
-<div class="panel" style="text-align:center">
-  <h2>⏳ ${lang==="mr" ? "लोड होत आहे..." : "Loading Menu..."}</h2>
-  <p>${lang==="mr" ? "कृपया थांबा" : "Please wait"}</p>
-</div>
-`
-
-let data
-
-try{
-
-  /* 🔥 TIMEOUT PROTECTION */
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 8000)
-
-  const res = await fetch(API_BASE+"/public/menu/"+code, {
-    signal: controller.signal
-  })
-
-  clearTimeout(timeout)
-
-  if(!res.ok){
-    throw new Error("API failed")
-  }
-
-  data = await res.json()
-
-}catch(e){
-
-  console.error("MENU LOAD ERROR:", e)
-
+  /* 🔥 SHOW LOADER IMMEDIATELY */
   document.getElementById("mainContainer").innerHTML = `
   <div class="panel" style="text-align:center">
-
-    <h2>⚠️ ${lang==="mr" ? "लोड अयशस्वी" : "Failed to Load"}</h2>
-
-    <p style="margin-top:10px">
-      ${lang==="mr"
-        ? "नेटवर्क किंवा सर्व्हर समस्या"
-        : "Network issue or server problem"}
-    </p>
-
-    <button onclick="location.reload()" style="
-      margin-top:15px;
-      padding:10px 16px;
-      background:#e50914;
-      border:none;
-      border-radius:8px;
-      color:white;
-      cursor:pointer;
-    ">
-      ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
-    </button>
-
-  </div>
-  `
-
-  return
-}
-
-/* 🔥 CREATE SESSION ONLY AFTER SUCCESS */
-if(scan === "1"){
-
-  document.getElementById("mainContainer").innerHTML = `
-  <div class="panel" style="text-align:center">
-    <h2>🔐 ${lang==="mr" ? "सेशन तयार होत आहे..." : "Starting Session..."}</h2>
+    <h2>⏳ ${lang==="mr" ? "लोड होत आहे..." : "Loading Menu..."}</h2>
     <p>${lang==="mr" ? "कृपया थांबा" : "Please wait"}</p>
   </div>
   `
 
-  let success = false
+  let data
 
-  for(let i=0;i<2;i++){   // 🔁 retry 2 times
-    await startSession(code)
+  try{
 
-    if(sessionToken){
-      success = true
-      break
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 8000)
+
+    const res = await fetch(API_BASE+"/public/menu/"+code, {
+      signal: controller.signal
+    })
+
+    clearTimeout(timeout)
+
+    if(!res.ok){
+      throw new Error("API failed")
     }
-  }
 
-  if(!success){
+    data = await res.json()
+
+  }catch(e){
+
+    console.error("MENU LOAD ERROR:", e)
 
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
 
-    <h2>⚠️ ${lang==="mr" ? "सेशन तयार झाले नाही" : "Session Failed"}</h2>
+      <h2>⚠️ ${lang==="mr" ? "लोड अयशस्वी" : "Failed to Load"}</h2>
 
-    <p style="margin-top:10px">
-    ${lang==="mr"
-      ? "कृपया पुन्हा QR स्कॅन करा"
-      : "Please scan QR again"}
-    </p>
+      <p style="margin-top:10px">
+        ${lang==="mr"
+          ? "नेटवर्क किंवा सर्व्हर समस्या"
+          : "Network issue or server problem"}
+      </p>
 
-    <button onclick="location.reload()" style="
-      margin-top:15px;
-      padding:10px 16px;
-      background:#e50914;
-      border:none;
-      border-radius:8px;
-      color:white;
-      cursor:pointer;
-    ">
-      ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
-    </button>
+      <button onclick="location.reload()" style="
+        margin-top:15px;
+        padding:10px 16px;
+        background:#e50914;
+        border:none;
+        border-radius:8px;
+        color:white;
+        cursor:pointer;
+      ">
+        ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+      </button>
 
     </div>
     `
 
     return
   }
+
+  /* 🔥 CREATE SESSION AFTER QR SCAN */
+  if(scan === "1"){
+
+    document.getElementById("mainContainer").innerHTML = `
+    <div class="panel" style="text-align:center">
+      <h2>🔐 ${lang==="mr" ? "सेशन तयार होत आहे..." : "Starting Session..."}</h2>
+      <p>${lang==="mr" ? "कृपया थांबा" : "Please wait"}</p>
+    </div>
+    `
+
+    let success = false
+
+    for(let i=0;i<2;i++){
+      await startSession(code)
+
+      if(sessionToken){
+        success = true
+        break
+      }
+    }
+
+    if(!success){
+
+      document.getElementById("mainContainer").innerHTML = `
+      <div class="panel" style="text-align:center">
+
+      <h2>⚠️ ${lang==="mr" ? "सेशन तयार झाले नाही" : "Session Failed"}</h2>
+
+      <p style="margin-top:10px">
+      ${lang==="mr"
+        ? "कृपया पुन्हा QR स्कॅन करा"
+        : "Please scan QR again"}
+      </p>
+
+      <div style="
+      margin-top:15px;
+      background:#141414;
+      padding:12px;
+      border-radius:10px;
+      border:1px solid #333;
+      font-size:14px;
+      color:#bbb;
+      line-height:1.5;
+      ">
+
+      ${lang==="mr"
+      ? "👉 मोबाईल कॅमेरा वापरून QR स्कॅन करा"
+      : "👉 Use your phone camera to scan QR again"}
+
+      </div>
+
+      <button onclick="location.reload()" style="
+        margin-top:15px;
+        padding:10px 16px;
+        background:#e50914;
+        border:none;
+        border-radius:8px;
+        color:white;
+        cursor:pointer;
+      ">
+        ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+      </button>
+
+      </div>
+      `
+
+      return
+    }
+  }
+
+  /* 🔥 SESSION VALIDATION */
+  if(!sessionToken || !isSessionValid()){
+
+    localStorage.removeItem("foodstop_session")
+    localStorage.removeItem("visitSession")
+
+    sessionToken = null
+
+    document.getElementById("mainContainer").innerHTML = `
+    <div class="panel" style="text-align:center">
+
+      <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan QR to Continue"}</h2>
+
+      <p style="margin-top:10px">
+      ${t("sessionExpired")}
+      </p>
+
+      <div style="
+      margin-top:15px;
+      background:#141414;
+      padding:12px;
+      border-radius:10px;
+      border:1px solid #333;
+      font-size:14px;
+      color:#bbb;
+      line-height:1.5;
+      ">
+
+      ${lang==="mr"
+      ? "👉 मोबाईल कॅमेरा उघडा<br>👉 QR वर पॉइंट करा<br>👉 लिंकवर टॅप करा"
+      : "👉 Open your phone camera<br>👉 Point at QR code<br>👉 Tap the link"}
+
+      </div>
+
+      <button onclick="location.reload()" style="
+      margin-top:15px;
+      background:#333;
+      padding:10px 14px;
+      border-radius:8px;
+      border:none;
+      color:#ddd;
+      cursor:pointer;
+      ">
+      ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+      </button>
+
+    </div>
+    `
+
+    return
+  }
+
+  /* 🔥 SAFE DATA ASSIGNMENT */
+  localStorage.removeItem("autoCheckinDone")
+
+  reviewURL = data.google_review_url || null
+  mapURL = data.google_map_url || null
+
+  locationLat = data.latitude
+  locationLng = data.longitude
+  shiftOpen = data.shift_open
+
+  currentLocationName = data.location_name || "FoodStop"
+
+  document.getElementById("headerTitle").innerHTML =
+  `FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
+
+  lastMenu = data.items || []
+
+  if(!lastMenu.length){
+
+    document.getElementById("mainContainer").innerHTML = `
+    <div class="panel" style="text-align:center">
+
+    <h2>🍽️ ${lang==="mr" ? "मेनू उपलब्ध नाही" : "No Menu Available"}</h2>
+
+    <p style="margin-top:10px">
+    ${lang==="mr"
+      ? "कृपया नंतर पुन्हा प्रयत्न करा"
+      : "Please try again later"}
+    </p>
+
+    </div>
+    `
+
+    return
+  }
+
+  /* 🔥 RENDER PAGE */
+  renderPage(lastMenu)
+
+  try{
+    initLoyalty()
+  }catch(e){
+    console.warn("Loyalty init failed:", e)
+  }
+
 }
 
 /* 🔥 VALIDATE SESSION */
@@ -1038,28 +1160,6 @@ if(!sessionToken || !isSessionValid()){
   <p style="margin-top:10px">
   ${t("sessionExpired")}
   </p>
-
-  <div style="
-  background:#000;
-  padding:10px;
-  border-radius:12px;
-  border:1px solid #333;
-  ">
-  <div id="qr-reader" style="width:100%"></div>
-  </div>
-
-  <button onclick="switchCamera()" style="
-  margin-top:10px;
-  background:#444;
-  padding:10px;
-  border-radius:8px;
-  border:none;
-  color:#ddd;
-  width:100%;
-  cursor:pointer;
-  ">
-  🔄 Switch Camera
-  </button>
 
   <p style="margin-top:12px;color:#bbb;font-size:14px">
   ${lang==="mr"
@@ -1092,10 +1192,6 @@ if(!sessionToken || !isSessionValid()){
     )
     return
   }
-
-  setTimeout(()=>{
-    startQRScanner()
-  },200)
 
   return
 }
@@ -1149,153 +1245,6 @@ try{
 
 }
 
-function startQRScanner(){
-
-/* 🔒 Prevent multiple instances */
-if(qrScannerInstance){
-  try{
-    qrScannerInstance.stop()
-    qrScannerInstance.clear()
-  }catch(e){}
-}
-
-/* create new instance */
-qrScannerInstance = new Html5Qrcode("qr-reader")
-
-/* expose globally for safety cleanup */
-window.html5QrCode = qrScannerInstance
-
-let hasScanned = false   // ✅ prevent duplicate scans
-
-Html5Qrcode.getCameras().then(devices => {
-
-  camerasList = devices
-
-  if(!devices || devices.length === 0){
-    showMessage("Camera Error", "No camera found")
-    return
-  }
-
-  /* 🔥 Prefer BACK camera */
-  let cameraId = camerasList[currentCameraIndex]?.id
-
-  if(!cameraId){
-    currentCameraIndex = 0
-    cameraId = camerasList[0].id
-  }
-
-  const backCam = devices.find(d =>
-    d.label && d.label.toLowerCase().includes("back")
-  )
-
-  if(backCam){
-    cameraId = backCam.id
-  }
-
-  qrScannerInstance.start(
-    cameraId,
-    {
-      fps: 10,
-      qrbox: { width: 250, height: 250 },
-      aspectRatio: 1
-    },
-
-    async (qrCodeMessage) => {
-
-      if(hasScanned) return   // ✅ block multiple triggers
-      hasScanned = true
-
-      console.log("RAW QR:", qrCodeMessage)
-
-      let loc = null
-
-      /* 🔥 VALIDATION */
-      if(!qrCodeMessage || qrCodeMessage.trim() === ""){
-        showMessage("Invalid QR", "Empty QR code")
-        hasScanned = false
-        return
-      }
-
-      qrCodeMessage = qrCodeMessage.trim()
-
-      /* 🔍 SMART PARSER */
-      try{
-        const url = new URL(qrCodeMessage)
-
-        // try ?loc=
-        loc = url.searchParams.get("loc")
-
-        // 🔥 fallback: pathname
-        if(!loc){
-          const path = url.pathname.replace(/\//g,"")
-          if(path) loc = path
-        }
-
-      }catch(e){
-        // plain QR
-        loc = qrCodeMessage
-      }
-
-      /* 🔒 FINAL VALIDATION */
-      if(!loc || loc.length < 2){
-        showMessage("Invalid QR", "Invalid QR format")
-        hasScanned = false
-        return
-      }
-
-      console.log("PARSED LOC:", loc)
-
-      try{
-        /* 🔥 FULL CLEAN STOP */
-        await qrScannerInstance.stop()
-        await qrScannerInstance.clear()
-      }catch(e){
-        console.warn("Scanner stop error:", e)
-      }
-
-      /* 🔥 SMOOTH LOAD (NO RELOAD) */
-      setTimeout(async ()=>{
-
-        locationCode = loc
-
-        // clean URL
-        history.replaceState({}, "", "?loc=" + loc + "&scan=1")
-
-        await loadLocation(loc)
-
-      }, 250)
-
-    },
-
-    (errorMessage) => {
-      /* silent scan errors */
-    }
-  )
-
-}).catch(err=>{
-  console.error("Camera error:", err)
-  showMessage("Camera Error", "Please allow camera access")
-})
-
-}
-  
-function switchCamera(){
-
-if(!camerasList.length) return
-
-currentCameraIndex = (currentCameraIndex + 1) % camerasList.length
-
-if(qrScannerInstance){
-
-qrScannerInstance.stop().then(()=>{
-setTimeout(()=>{
-startQRScanner()
-},200)
-})
-
-}
-
-}  
 /* page */
 
 function renderPage(items){
