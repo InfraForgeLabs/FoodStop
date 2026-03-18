@@ -1165,6 +1165,8 @@ qrScannerInstance = new Html5Qrcode("qr-reader")
 /* expose globally for safety cleanup */
 window.html5QrCode = qrScannerInstance
 
+let hasScanned = false   // ✅ prevent duplicate scans
+
 Html5Qrcode.getCameras().then(devices => {
 
   camerasList = devices
@@ -1200,24 +1202,48 @@ Html5Qrcode.getCameras().then(devices => {
 
     async (qrCodeMessage) => {
 
-      console.log("QR SCANNED:", qrCodeMessage)
+      if(hasScanned) return   // ✅ block multiple triggers
+      hasScanned = true
+
+      console.log("RAW QR:", qrCodeMessage)
 
       let loc = null
 
-      /* 🔍 Safe parsing (handles URL + plain code) */
-      try{
-        const url = new URL(qrCodeMessage)
-        loc = url.searchParams.get("loc")
-      }catch(e){
-        loc = qrCodeMessage
-      }
-
-      if(!loc){
-        showMessage("Invalid QR", "Could not read QR code")
+      /* 🔥 VALIDATION */
+      if(!qrCodeMessage || qrCodeMessage.trim() === ""){
+        showMessage("Invalid QR", "Empty QR code")
+        hasScanned = false
         return
       }
 
-      console.log("Redirecting to:", `?loc=${loc}&scan=1`)
+      qrCodeMessage = qrCodeMessage.trim()
+
+      /* 🔍 SMART PARSER */
+      try{
+        const url = new URL(qrCodeMessage)
+
+        // try ?loc=
+        loc = url.searchParams.get("loc")
+
+        // 🔥 fallback: pathname
+        if(!loc){
+          const path = url.pathname.replace(/\//g,"")
+          if(path) loc = path
+        }
+
+      }catch(e){
+        // plain QR
+        loc = qrCodeMessage
+      }
+
+      /* 🔒 FINAL VALIDATION */
+      if(!loc || loc.length < 2){
+        showMessage("Invalid QR", "Invalid QR format")
+        hasScanned = false
+        return
+      }
+
+      console.log("PARSED LOC:", loc)
 
       try{
         /* 🔥 FULL CLEAN STOP */
@@ -1227,12 +1253,12 @@ Html5Qrcode.getCameras().then(devices => {
         console.warn("Scanner stop error:", e)
       }
 
-      /* small delay ensures camera release */
+      /* 🔥 SMOOTH LOAD (NO RELOAD) */
       setTimeout(async ()=>{
 
         locationCode = loc
 
-        // clean URL (no reload)
+        // clean URL
         history.replaceState({}, "", "?loc=" + loc + "&scan=1")
 
         await loadLocation(loc)
@@ -1252,6 +1278,7 @@ Html5Qrcode.getCameras().then(devices => {
 })
 
 }
+  
 function switchCamera(){
 
 if(!camerasList.length) return
