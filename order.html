@@ -764,11 +764,11 @@ function updateLangButton(){
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  updateLangButton()  
+  updateLangButton()
   showLanguagePrompt()
 
-  /* ❌ BLOCK DIRECT ACCESS */
-  if(!locationCode || scan !== "1"){
+  /* ❌ BLOCK DIRECT ACCESS (NO QR, NO SESSION) */
+  if(!locationCode){
     sessionToken = null
     localStorage.removeItem("foodstop_session")
     localStorage.removeItem("visitSession")
@@ -789,11 +789,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     return
   }
 
-  /* ✅ FORCE NEW SESSION (QR ONLY) */
-  localStorage.removeItem("foodstop_session")
-  localStorage.removeItem("visitSession")
-  sessionToken = null
+  /* 🔐 SESSION HANDLING */
 
+  sessionToken = localStorage.getItem("foodstop_session")
+
+  if(sessionToken && isSessionValid()){
+
+    console.log("✅ Reusing existing session")
+
+  } else {
+
+    console.log("⚠️ Session expired or not found")
+
+    localStorage.removeItem("foodstop_session")
+    localStorage.removeItem("visitSession")
+    sessionToken = null
+
+    /* ❌ If NOT QR scan → block */
+    if(scan !== "1"){
+      document.getElementById("mainContainer").innerHTML = `
+      <div class="panel" style="text-align:center">
+
+        <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
+
+        <p style="margin-top:10px">
+        ${lang==="mr"
+          ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
+          : "Session expired. Please scan QR again."}
+        </p>
+
+      </div>
+      `
+      return
+    }
+
+    /* ✅ CREATE SESSION ONLY FROM QR */
+    const started = await startSession(locationCode)
+
+    if(!started){
+      showMessage("FoodStop", t("sessionExpired"))
+      return
+    }
+  }
+
+  /* ✅ LOAD APP AFTER SESSION READY */
   await loadLocation(locationCode)
 
   if(!sessionToken){
@@ -861,7 +900,7 @@ try {
 
     cart = []
 
-     history.replaceState({}, "", "?loc=" + code + "&scan=1")
+     history.replaceState({}, "", "?loc=" + code)
 
     return true
   }
@@ -878,72 +917,8 @@ return false
 
 async function loadLocation(code){
 
-  /* 🚫 BLOCK IF NOT QR SCAN */
-  if(scan !== "1"){
-    document.getElementById("mainContainer").innerHTML = `
-    <div class="panel" style="text-align:center">
+  /* 🔥 ONLY LOAD MENU (NO SESSION LOGIC HERE) */
 
-      <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
-
-      <p style="margin-top:10px">
-      ${lang==="mr"
-        ? "ऑर्डर करण्यासाठी दुकानातील QR स्कॅन करा."
-        : "Please scan the shop QR code to order."}
-      </p>
-
-    </div>
-    `
-    return
-  }
-
-  /* 🔐 ALWAYS CREATE NEW SESSION (QR ONLY) */
-  document.getElementById("mainContainer").innerHTML = `
-  <div class="panel" style="text-align:center">
-    <h2>🔐 ${lang==="mr" ? "सेशन तयार होत आहे..." : "Starting Session..."}</h2>
-    <p>${lang==="mr" ? "कृपया थांबा" : "Please wait"}</p>
-  </div>
-  `
-
-  let success = false
-
-  for(let i=0;i<2;i++){
-    await startSession(code)
-    if(sessionToken){
-      success = true
-      break
-    }
-  }
-
-  if(!success){
-    document.getElementById("mainContainer").innerHTML = `
-    <div class="panel" style="text-align:center">
-
-      <h2>⚠️ ${lang==="mr" ? "सेशन तयार झाले नाही" : "Session Failed"}</h2>
-
-      <p style="margin-top:10px">
-      ${lang==="mr"
-        ? "कृपया पुन्हा QR स्कॅन करा"
-        : "Please scan QR again"}
-      </p>
-
-      <button onclick="location.reload()" style="
-        margin-top:15px;
-        padding:10px 16px;
-        background:#e50914;
-        border:none;
-        border-radius:8px;
-        color:white;
-        cursor:pointer;
-      ">
-      ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
-      </button>
-
-    </div>
-    `
-    return
-  }
-
-  /* 🔥 MENU LOADER */
   document.getElementById("mainContainer").innerHTML = `
   <div class="panel" style="text-align:center">
     <h2>⏳ ${lang==="mr" ? "लोड होत आहे..." : "Loading Menu..."}</h2>
@@ -1003,6 +978,7 @@ async function loadLocation(code){
   }
 
   /* 🔥 SAFE DATA */
+
   localStorage.removeItem("autoCheckinDone")
 
   reviewURL = data.google_review_url || null
