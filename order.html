@@ -2092,11 +2092,29 @@ activeOrders = []
 const container = document.getElementById("ordersContainer")
 if(container) container.innerHTML = ""
   
-const res = await fetch(
-API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
-)
+let res
 
-const data = await res.json()
+try{
+  res = await fetch(
+    API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
+  )
+}catch(e){
+  console.warn("Orders API failed")
+  return
+}
+
+if(!res.ok) return
+
+let data
+
+try{
+  data = await res.json()
+}catch(e){
+  console.warn("Invalid JSON")
+  return
+}
+
+if(!data.orders) return
 
 data.orders.forEach(order => {
 
