@@ -421,6 +421,14 @@ font-size:15px;
 </div>
   
 <script>
+
+/* 🔥 Clean old scanner if page reloads */
+if(window.html5QrCode){
+  try{
+    window.html5QrCode.stop()
+    window.html5QrCode.clear()
+  }catch(e){}
+}  
 /* SINGLE TAB CONTROL */
 
 const tabId = Date.now()
@@ -853,236 +861,395 @@ async function startSession(code){
 
 try {
 
-const sessionRes = await fetch(
-API_BASE + "/public/start-session/" + code,
-{ method:"POST" }
-)
+  const controller = new AbortController()
+  const timeout = setTimeout(()=>controller.abort(), 5000)
 
-const sessionData = await sessionRes.json()
+  const sessionRes = await fetch(
+    API_BASE + "/public/start-session/" + code,
+    { method:"POST", signal: controller.signal }
+  )
 
-if(sessionData.session_token){
+  clearTimeout(timeout)
 
-sessionToken = sessionData.session_token
+  if(!sessionRes.ok){
+    throw new Error("Session API failed")
+  }
 
-/* force replace token */
-localStorage.removeItem("foodstop_session")
-localStorage.setItem("foodstop_session", sessionToken)
+  const sessionData = await sessionRes.json()
 
-localStorage.setItem("visitSession", Date.now())
-localStorage.removeItem("reviewPromptShown")  
-localStorage.removeItem("reviewLater")  
+  if(sessionData.session_token){
 
-localStorage.removeItem("foodstop_pending_order")
-localStorage.removeItem("foodstop_cart")
+    sessionToken = sessionData.session_token
 
-cart = []
+    localStorage.setItem("foodstop_session", sessionToken)
+    localStorage.setItem("visitSession", Date.now())
 
-/* remove scan param so refresh doesn't reset session */
-setTimeout(()=>{
-history.replaceState({}, "", "?loc=" + code)
-},500)
+    localStorage.removeItem("foodstop_pending_order")
+    localStorage.removeItem("foodstop_cart")
 
+    cart = []
+
+    setTimeout(()=>{
+      history.replaceState({}, "", "?loc=" + code)
+    },500)
+
+    return true
+  }
+
+}catch(e){
+  console.warn("Session start failed:", e)
 }
 
-} catch(e){
-
-console.warn("Session start failed")
-
+return false
 }
 
-}
   
 /* load location */
 
 async function loadLocation(code){
 
-const res = await fetch(API_BASE+"/public/menu/"+code)
-const data = await res.json()
-
-/* create session only when QR scan happens */
-
-if(scan === "1"){
-  await startSession(code)
-}
-
-/* check if session exists and is valid */
-
-if(!sessionToken || !isSessionValid()){
-
-localStorage.removeItem("foodstop_session")
-localStorage.removeItem("visitSession")
-
+/* 🔥 SHOW LOADER IMMEDIATELY */
 document.getElementById("mainContainer").innerHTML = `
 <div class="panel" style="text-align:center">
-
-<h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan QR to Continue"}</h2>
-
-<p style="margin-top:10px">
-${t("sessionExpired")}
-</p>
-
-<div style="
-background:#000;
-padding:10px;
-border-radius:12px;
-border:1px solid #333;
-">
-<div id="qr-reader" style="width:100%"></div>
-</div>
-
-<button onclick="switchCamera()" style="
-margin-top:10px;
-background:#444;
-padding:10px;
-border-radius:8px;
-border:none;
-color:#ddd;
-width:100%;
-cursor:pointer;
-">
-🔄 Switch Camera
-</button>
-<p style="margin-top:12px;color:#bbb;font-size:14px">
-${lang==="mr"
-? "कॅमेराने QR स्कॅन करा"
-: "Point your camera at the shop QR code"}
-</p>
-
-<button onclick="location.reload()" style="
-margin-top:12px;
-background:#333;
-padding:10px 14px;
-border-radius:8px;
-border:none;
-color:#ddd;
-cursor:pointer;
-">
-${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
-</button>
-
+  <h2>⏳ ${lang==="mr" ? "लोड होत आहे..." : "Loading Menu..."}</h2>
+  <p>${lang==="mr" ? "कृपया थांबा" : "Please wait"}</p>
 </div>
 `
 
-sessionToken = null
+let data
 
-// 🔥 START CAMERA SCANNER
-// 🔒 HTTPS check (REQUIRED for camera)
-if(location.protocol !== "https:"){
+try{
 
-showMessage(
-"Camera Error",
-"Camera works only on secure (HTTPS) connection. Please open the correct link."
-)
+  /* 🔥 TIMEOUT PROTECTION */
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 8000)
 
-return
+  const res = await fetch(API_BASE+"/public/menu/"+code, {
+    signal: controller.signal
+  })
+
+  clearTimeout(timeout)
+
+  if(!res.ok){
+    throw new Error("API failed")
+  }
+
+  data = await res.json()
+
+}catch(e){
+
+  console.error("MENU LOAD ERROR:", e)
+
+  document.getElementById("mainContainer").innerHTML = `
+  <div class="panel" style="text-align:center">
+
+    <h2>⚠️ ${lang==="mr" ? "लोड अयशस्वी" : "Failed to Load"}</h2>
+
+    <p style="margin-top:10px">
+      ${lang==="mr"
+        ? "नेटवर्क किंवा सर्व्हर समस्या"
+        : "Network issue or server problem"}
+    </p>
+
+    <button onclick="location.reload()" style="
+      margin-top:15px;
+      padding:10px 16px;
+      background:#e50914;
+      border:none;
+      border-radius:8px;
+      color:white;
+      cursor:pointer;
+    ">
+      ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+    </button>
+
+  </div>
+  `
+
+  return
 }
 
-setTimeout(()=>{
-startQRScanner()
-},200)
+/* 🔥 CREATE SESSION ONLY AFTER SUCCESS */
+if(scan === "1"){
 
-return
+  document.getElementById("mainContainer").innerHTML = `
+  <div class="panel" style="text-align:center">
+    <h2>🔐 ${lang==="mr" ? "सेशन तयार होत आहे..." : "Starting Session..."}</h2>
+    <p>${lang==="mr" ? "कृपया थांबा" : "Please wait"}</p>
+  </div>
+  `
+
+  let success = false
+
+  for(let i=0;i<2;i++){   // 🔁 retry 2 times
+    await startSession(code)
+
+    if(sessionToken){
+      success = true
+      break
+    }
+  }
+
+  if(!success){
+
+    document.getElementById("mainContainer").innerHTML = `
+    <div class="panel" style="text-align:center">
+
+    <h2>⚠️ ${lang==="mr" ? "सेशन तयार झाले नाही" : "Session Failed"}</h2>
+
+    <p style="margin-top:10px">
+    ${lang==="mr"
+      ? "कृपया पुन्हा QR स्कॅन करा"
+      : "Please scan QR again"}
+    </p>
+
+    <button onclick="location.reload()" style="
+      margin-top:15px;
+      padding:10px 16px;
+      background:#e50914;
+      border:none;
+      border-radius:8px;
+      color:white;
+      cursor:pointer;
+    ">
+      ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+    </button>
+
+    </div>
+    `
+
+    return
+  }
 }
 
+/* 🔥 VALIDATE SESSION */
+if(!sessionToken || !isSessionValid()){
+
+  localStorage.removeItem("foodstop_session")
+  localStorage.removeItem("visitSession")
+
+  document.getElementById("mainContainer").innerHTML = `
+  <div class="panel" style="text-align:center">
+
+  <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan QR to Continue"}</h2>
+
+  <p style="margin-top:10px">
+  ${t("sessionExpired")}
+  </p>
+
+  <div style="
+  background:#000;
+  padding:10px;
+  border-radius:12px;
+  border:1px solid #333;
+  ">
+  <div id="qr-reader" style="width:100%"></div>
+  </div>
+
+  <button onclick="switchCamera()" style="
+  margin-top:10px;
+  background:#444;
+  padding:10px;
+  border-radius:8px;
+  border:none;
+  color:#ddd;
+  width:100%;
+  cursor:pointer;
+  ">
+  🔄 Switch Camera
+  </button>
+
+  <p style="margin-top:12px;color:#bbb;font-size:14px">
+  ${lang==="mr"
+    ? "कॅमेराने QR स्कॅन करा"
+    : "Point your camera at the shop QR code"}
+  </p>
+
+  <button onclick="location.reload()" style="
+  margin-top:12px;
+  background:#333;
+  padding:10px 14px;
+  border-radius:8px;
+  border:none;
+  color:#ddd;
+  cursor:pointer;
+  ">
+  ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+  </button>
+
+  </div>
+  `
+
+  sessionToken = null
+
+  /* 🔒 HTTPS CHECK */
+  if(location.protocol !== "https:"){
+    showMessage(
+      "Camera Error",
+      "Camera works only on HTTPS connection."
+    )
+    return
+  }
+
+  setTimeout(()=>{
+    startQRScanner()
+  },200)
+
+  return
+}
+
+/* 🔥 SAFE DATA ASSIGNMENT */
 localStorage.removeItem("autoCheckinDone")
 
-reviewURL = data.google_review_url
-mapURL = data.google_map_url
+reviewURL = data.google_review_url || null
+mapURL = data.google_map_url || null
 
 locationLat = data.latitude
 locationLng = data.longitude
 shiftOpen = data.shift_open
 
-currentLocationName = data.location_name
+currentLocationName = data.location_name || "FoodStop"
 
 document.getElementById("headerTitle").innerHTML =
 `FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
 
-lastMenu = data.items
+lastMenu = data.items || []
 
+/* 🔥 EMPTY MENU SAFETY */
+if(!lastMenu.length){
+
+  document.getElementById("mainContainer").innerHTML = `
+  <div class="panel" style="text-align:center">
+
+  <h2>🍽️ ${lang==="mr" ? "मेनू उपलब्ध नाही" : "No Menu Available"}</h2>
+
+  <p style="margin-top:10px">
+  ${lang==="mr"
+    ? "कृपया नंतर पुन्हा प्रयत्न करा"
+    : "Please try again later"}
+  </p>
+
+  </div>
+  `
+
+  return
+}
+
+/* 🔥 RENDER PAGE */
 renderPage(lastMenu)
 
-initLoyalty()
+/* 🔥 INIT LOYALTY SAFELY */
+try{
+  initLoyalty()
+}catch(e){
+  console.warn("Loyalty init failed:", e)
+}
 
 }
 
 function startQRScanner(){
 
+/* 🔒 Prevent multiple instances */
 if(qrScannerInstance){
-try{ qrScannerInstance.stop() }catch(e){}
+  try{
+    qrScannerInstance.stop()
+    qrScannerInstance.clear()
+  }catch(e){}
 }
 
+/* create new instance */
 qrScannerInstance = new Html5Qrcode("qr-reader")
+
+/* expose globally for safety cleanup */
+window.html5QrCode = qrScannerInstance
 
 Html5Qrcode.getCameras().then(devices => {
 
-camerasList = devices
+  camerasList = devices
 
-if(!devices || devices.length === 0){
-showMessage("Camera Error", "No camera found")
-return
-}
+  if(!devices || devices.length === 0){
+    showMessage("Camera Error", "No camera found")
+    return
+  }
 
-/* 🔥 Prefer BACK camera */
-let cameraId = camerasList[currentCameraIndex]?.id
+  /* 🔥 Prefer BACK camera */
+  let cameraId = camerasList[currentCameraIndex]?.id
 
-if(!cameraId){
-currentCameraIndex = 0
-cameraId = camerasList[0].id
-}
+  if(!cameraId){
+    currentCameraIndex = 0
+    cameraId = camerasList[0].id
+  }
 
-const backCam = devices.find(d =>
-d.label && d.label.toLowerCase().includes("back")
-)
+  const backCam = devices.find(d =>
+    d.label && d.label.toLowerCase().includes("back")
+  )
 
-if(backCam){
-cameraId = backCam.id
-}
+  if(backCam){
+    cameraId = backCam.id
+  }
 
-qrScannerInstance.start(
-cameraId,
-{
-fps: 10,
-qrbox: { width: 250, height: 250 },
-aspectRatio: 1
-},
-(qrCodeMessage) => {
+  qrScannerInstance.start(
+    cameraId,
+    {
+      fps: 10,
+      qrbox: { width: 250, height: 250 },
+      aspectRatio: 1
+    },
 
-console.log("QR SCANNED:", qrCodeMessage)
+    async (qrCodeMessage) => {
 
-/* 🔥 STOP SCANNER AFTER SUCCESS */
-qrScannerInstance.stop().then(()=>{
+      console.log("QR SCANNED:", qrCodeMessage)
 
-/* parse URL */
-try{
+      let loc = null
 
-const url = new URL(qrCodeMessage)
-const loc = url.searchParams.get("loc")
+      /* 🔍 Safe parsing (handles URL + plain code) */
+      try{
+        const url = new URL(qrCodeMessage)
+        loc = url.searchParams.get("loc")
+      }catch(e){
+        loc = qrCodeMessage
+      }
 
-if(loc){
-window.location.href = `?loc=${loc}&scan=1`
-return
-}
+      if(!loc){
+        showMessage("Invalid QR", "Could not read QR code")
+        return
+      }
 
-}catch(e){}
+      console.log("Redirecting to:", `?loc=${loc}&scan=1`)
 
-/* fallback */
-window.location.href = `?loc=${qrCodeMessage}&scan=1`
+      try{
+        /* 🔥 FULL CLEAN STOP */
+        await qrScannerInstance.stop()
+        await qrScannerInstance.clear()
+      }catch(e){
+        console.warn("Scanner stop error:", e)
+      }
 
-})
+      /* small delay ensures camera release */
+      setTimeout(async ()=>{
 
-},
-(errorMessage) => {
-// silent scan errors
-}
-)
+        locationCode = loc
+
+        // clean URL (no reload)
+        history.replaceState({}, "", "?loc=" + loc + "&scan=1")
+
+        await loadLocation(loc)
+
+      }, 250)
+
+    },
+
+    (errorMessage) => {
+      /* silent scan errors */
+    }
+  )
 
 }).catch(err=>{
-console.error("Camera error:", err)
-showMessage("Camera Error", "Please allow camera access")
+  console.error("Camera error:", err)
+  showMessage("Camera Error", "Please allow camera access")
 })
-}
 
+}
 function switchCamera(){
 
 if(!camerasList.length) return
