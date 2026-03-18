@@ -363,16 +363,6 @@ function addToCart(item) {
   renderCart();
 }
 
-  // =====================
-  // NORMAL ITEM
-  // =====================
-  const existing = cart.find(i => i.id === item.id);
-
-  if (existing) existing.quantity++;
-  else cart.push({ ...item, quantity: 1 });
-
-  renderCart();
-}
 
 function increaseItem(index) {
   cart[index].quantity++;
