@@ -463,11 +463,16 @@ channel.close()
 
 
 const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
+  
+let urlParams = new URLSearchParams(window.location.search)
 
-const params = new URLSearchParams(window.location.search)
+let locationCode = urlParams.get("loc")
+let scan = urlParams.get("scan")
 
-let locationCode = params.get("loc")
-const scan = params.get("scan")
+/* 🚫 Prevent QR reuse in same tab */
+if(sessionStorage.getItem("qr_used")){
+  scan = null
+}
   
 let cart=[]
 let activeOrders=[]
@@ -764,6 +769,10 @@ function updateLangButton(){
 
 document.addEventListener("DOMContentLoaded", async () => {
 
+  /* 🔒 Prevent duplicate execution */
+  if(window.__fs_loaded__) return
+  window.__fs_loaded__ = true
+
   updateLangButton()
   showLanguagePrompt()
 
@@ -775,29 +784,29 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
-
       <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
-
       <p style="margin-top:10px">
       ${lang==="mr"
         ? "ऑर्डर करण्यासाठी दुकानातील QR स्कॅन करा."
         : "Please scan the shop QR code to order."}
       </p>
-
     </div>
     `
     return
   }
 
   /* 🔐 SESSION HANDLING */
-
   sessionToken = localStorage.getItem("foodstop_session")
 
-  /* ✅ QR SCAN → ALWAYS CREATE NEW SESSION */
-  if(scan === "1"){
+  /* ✅ QR SCAN → CREATE NEW SESSION */
+  if(new URLSearchParams(window.location.search).get("scan") === "1"){
 
     console.log("📷 QR scan detected")
 
+    /* lock QR usage for this tab */
+    sessionStorage.setItem("qr_used", "1")
+
+    /* clear old session */
     localStorage.removeItem("foodstop_session")
     localStorage.removeItem("visitSession")
     sessionToken = null
@@ -809,6 +818,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       return
     }
 
+    /* ✅ REMOVE scan param immediately */
+    history.replaceState({}, "", "?loc=" + locationCode)
   }
 
   /* ✅ NORMAL REFRESH → REUSE SESSION */
@@ -829,15 +840,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
-
       <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
-
       <p style="margin-top:10px">
       ${lang==="mr"
         ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
         : "Session expired. Please scan QR again."}
       </p>
-
     </div>
     `
     return
@@ -910,8 +918,6 @@ try {
     localStorage.removeItem("foodstop_cart")
 
     cart = []
-
-     history.replaceState({}, "", "?loc=" + code)
 
     return true
   }
