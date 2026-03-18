@@ -767,7 +767,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateLangButton()
   showLanguagePrompt()
 
-  /* ❌ BLOCK DIRECT ACCESS (NO QR, NO SESSION) */
+  /* ❌ BLOCK DIRECT ACCESS (NO LOCATION) */
   if(!locationCode){
     sessionToken = null
     localStorage.removeItem("foodstop_session")
@@ -780,8 +780,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       <p style="margin-top:10px">
       ${lang==="mr"
-      ? "ऑर्डर करण्यासाठी दुकानातील QR स्कॅन करा."
-      : "Please scan the shop QR code to order."}
+        ? "ऑर्डर करण्यासाठी दुकानातील QR स्कॅन करा."
+        : "Please scan the shop QR code to order."}
       </p>
 
     </div>
@@ -793,43 +793,54 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   sessionToken = localStorage.getItem("foodstop_session")
 
-  if(sessionToken && isSessionValid()){
+  /* ✅ QR SCAN → ALWAYS CREATE NEW SESSION */
+  if(scan === "1"){
 
-    console.log("✅ Reusing existing session")
-
-  } else {
-
-    console.log("⚠️ Session expired or not found")
+    console.log("📷 QR scan detected")
 
     localStorage.removeItem("foodstop_session")
     localStorage.removeItem("visitSession")
     sessionToken = null
 
-    /* ❌ If NOT QR scan → block */
-    if(scan !== "1"){
-      document.getElementById("mainContainer").innerHTML = `
-      <div class="panel" style="text-align:center">
-
-        <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
-
-        <p style="margin-top:10px">
-        ${lang==="mr"
-          ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
-          : "Session expired. Please scan QR again."}
-        </p>
-
-      </div>
-      `
-      return
-    }
-
-    /* ✅ CREATE SESSION ONLY FROM QR */
     const started = await startSession(locationCode)
 
     if(!started){
       showMessage("FoodStop", t("sessionExpired"))
       return
     }
+
+  }
+
+  /* ✅ NORMAL REFRESH → REUSE SESSION */
+  else if(sessionToken && isSessionValid()){
+
+    console.log("✅ Reusing existing session")
+
+  }
+
+  /* ❌ NO VALID SESSION → BLOCK */
+  else{
+
+    console.log("⚠️ No valid session")
+
+    localStorage.removeItem("foodstop_session")
+    localStorage.removeItem("visitSession")
+    sessionToken = null
+
+    document.getElementById("mainContainer").innerHTML = `
+    <div class="panel" style="text-align:center">
+
+      <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
+
+      <p style="margin-top:10px">
+      ${lang==="mr"
+        ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
+        : "Session expired. Please scan QR again."}
+      </p>
+
+    </div>
+    `
+    return
   }
 
   /* ✅ LOAD APP AFTER SESSION READY */
