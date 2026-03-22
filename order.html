@@ -1340,56 +1340,36 @@ function increaseQty(id, name, price){
   const isCombo = menuItem?.type === "combo" && menuItem?.combo_items;
 
   // =====================
-  // 🔥 COMBO FIX (PERFECT VERSION)
+  // 🔥 NEW COMBO LOGIC (SINGLE ITEM)
   // =====================
   if (isCombo) {
 
-    const comboItems = menuItem.combo_items;
-    const comboPrice = menuItem.price;
+    let combo = cart.find(x => x.id === menuItem.id && x.isCombo);
 
-    // ✅ SAFE PRICE SPLIT (NO DECIMAL BUG)
-    const base = Math.floor(comboPrice / comboItems.length);
-    let remainder = comboPrice % comboItems.length;
-
-    comboItems.forEach(c => {
-
-      let finalPrice = base;
-
-      if (remainder > 0) {
-        finalPrice += 1;
-        remainder--;
-      }
-
-      const existing = cart.find(x => 
-        x.id === c.id &&
-        x.isComboItem &&
-        x.comboId === menuItem.id
-      );
-
-      if (existing) {
-        existing.quantity++;
-      } else {
-        cart.push({
+    if(combo){
+      combo.quantity++;
+    } else {
+      cart.push({
+        id: menuItem.id,
+        name: menuItem.item_name,
+        price: menuItem.price,
+        quantity: 1,
+        isCombo: true,
+        items: menuItem.combo_items.map(c => ({
           id: c.id,
-          name: c.item_name,
-          price: finalPrice,     // ✅ correct price
-          quantity: 1,
-          isComboItem: true,
-          comboId: menuItem.id,
-          comboName: menuItem.item_name  // 🔥 critical fix
-        });
-      }
-
-    });
+          name: c.item_name
+        }))
+      });
+    }
 
     renderCart();
     return;
   }
 
   // =====================
-  // NORMAL ITEM
+  // NORMAL ITEM (UNCHANGED)
   // =====================
-  let item = cart.find(x => x.id === id && !x.isComboItem);
+  let item = cart.find(x => x.id === id && !x.isCombo);
 
   if(item){
     item.quantity++;
@@ -1402,7 +1382,7 @@ function increaseQty(id, name, price){
   
 function decreaseQty(id){
 
-  let index = cart.findIndex(x => x.id === id && !x.isComboItem);
+  let index = cart.findIndex(x => x.id === id && !x.isCombo);
 
   if(index === -1) return;
 
@@ -1410,13 +1390,17 @@ function decreaseQty(id){
 
   item.quantity--;
 
+  const qtyEl = document.getElementById("qty-"+id);
+  const minusEl = document.getElementById("minus-"+id);
+
   if(item.quantity <= 0){
     cart.splice(index, 1);
 
-    document.getElementById("qty-"+id).innerText = 0;
-    document.getElementById("minus-"+id).disabled = true;
+    if(qtyEl) qtyEl.innerText = 0;
+    if(minusEl) minusEl.disabled = true;
+
   } else {
-    document.getElementById("qty-"+id).innerText = item.quantity;
+    if(qtyEl) qtyEl.innerText = item.quantity;
   }
 
   renderCart();
@@ -1435,62 +1419,15 @@ function renderCart(){
     return;
   }
 
-  // =====================
-  // 🔥 GROUP ITEMS
-  // =====================
-  const grouped = {};
+  cart.forEach(item => {
 
-  cart.forEach(i => {
-
-    if(i.isComboItem){
-
-      if(!grouped[i.comboId]){
-        grouped[i.comboId] = {
-          type: "combo",
-          items: [],
-          total: 0
-        };
-      }
-
-      grouped[i.comboId].items.push(i);
-      grouped[i.comboId].total += i.price * i.quantity;
-
-    } else {
-
-      const key = "single_" + i.id;
-
-      if(!grouped[key]){
-        grouped[key] = {
-          type: "single",
-          items: [],
-          total: 0
-        };
-      }
-
-      grouped[key].items.push(i);
-      grouped[key].total += i.price * i.quantity;
-
-    }
-
-  });
-
-  // =====================
-  // 🔥 RENDER GROUPS
-  // =====================
-  Object.values(grouped).forEach(group => {
-
-    total += group.total;
+    const itemTotal = item.price * item.quantity;
+    total += itemTotal;
 
     // =====================
-    // 🔥 COMBO UI (PRO)
+    // 🔥 COMBO ITEM UI
     // =====================
-    if(group.type === "combo"){
-
-      const comboName = group.items[0].comboName || "Combo";
-      const comboId = group.items[0].comboId;
-
-      // calculate combo qty (all items same qty)
-      const comboQty = group.items.reduce((q, i) => Math.min(q, i.quantity), Infinity);
+    if(item.isCombo){
 
       list.innerHTML += `
         <div style="
@@ -1507,35 +1444,22 @@ function renderCart(){
             align-items:center;
             font-weight:bold;
             color:#00ffaa;
-            font-size:15px;
           ">
-            <span>${comboName}</span>
+            <span>${item.name}</span>
 
             <div style="display:flex;align-items:center;gap:8px">
-              <button class="small-btn" onclick="decreaseCombo(${comboId})">−</button>
-              <span>${comboQty}</span>
-              <button class="small-btn" onclick="increaseCombo(${comboId})">+</button>
+              <button class="small-btn" onclick="decreaseCombo(${item.id})">−</button>
+              <span>${item.quantity}</span>
+              <button class="small-btn" onclick="increaseCombo(${item.id})">+</button>
             </div>
           </div>
 
-          <div style="
-            margin-top:6px;
-            font-size:14px;
-            color:#fff;
-            font-weight:bold;
-          ">
-            ₹${group.total}
+          <div style="margin-top:6px;font-size:14px;font-weight:bold">
+            ₹${itemTotal}
           </div>
 
-          <div style="
-            margin-top:6px;
-            font-size:13px;
-            color:#aaa;
-            line-height:1.5;
-          ">
-            ${[...new Set(group.items.map(i => i.name))]
-              .map(name => `• ${name}`)
-              .join("<br>")}
+          <div style="margin-top:6px;font-size:13px;color:#aaa">
+            ${item.items.map(i => `• ${i.name}`).join("<br>")}
           </div>
 
         </div>
@@ -1546,8 +1470,6 @@ function renderCart(){
     // 🔥 NORMAL ITEM UI
     // =====================
     else {
-
-      const item = group.items[0];
 
       list.innerHTML += `
         <div style="
@@ -1571,7 +1493,7 @@ function renderCart(){
           </div>
 
           <div style="margin-top:6px;font-size:14px;color:#ccc">
-            ₹${group.total}
+            ₹${itemTotal}
           </div>
 
         </div>
@@ -1615,56 +1537,32 @@ function renderCart(){
   // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 }
-
 function increaseCombo(comboId){
 
-  cart.forEach(i => {
-    if(i.comboId === comboId){
-      i.quantity++;
-    }
-  });
+  const combo = cart.find(i => i.id === comboId && i.isCombo);
 
-  syncCartUI();   // 🔥 ADD THIS
+  if(combo){
+    combo.quantity++;
+  }
+
   renderCart();
 }
 
 function decreaseCombo(comboId){
 
-  cart.forEach(i => {
-    if(i.comboId === comboId){
-      i.quantity--;
-    }
-  });
+  const index = cart.findIndex(i => i.id === comboId && i.isCombo);
 
-  for(let i = cart.length - 1; i >= 0; i--){
-    if(cart[i].comboId === comboId && cart[i].quantity <= 0){
-      cart.splice(i,1);
-    }
+  if(index === -1) return;
+
+  cart[index].quantity--;
+
+  if(cart[index].quantity <= 0){
+    cart.splice(index, 1);
   }
 
-  syncCartUI();   // 🔥 ADD THIS
   renderCart();
 }
 
-function syncCartUI(){
-
-  cart.forEach(item => {
-
-    if(item.isComboItem) return;
-
-    const qty = document.getElementById("qty-"+item.id);
-    const minus = document.getElementById("minus-"+item.id);
-
-    if(qty) qty.innerText = item.quantity;
-
-    if(minus){
-      minus.disabled = item.quantity <= 0;
-    }
-
-  });
-
-}  
-  
 function updateLoginModal(){
 
 document.getElementById("loginTitle").innerText = t("startOrdering")
