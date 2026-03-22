@@ -1515,7 +1515,7 @@ function renderCart(){
             <div style="display:flex;align-items:center;gap:8px">
               <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
               <span>${item.quantity}</span>
-              <button class="small-btn" onclick="increaseQty(${item.id}, '${item.name.replace(/'/g, "\\'")}', ${item.price})">+</button>
+              <button class="small-btn" onclick="increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
             </div>
           </div>
 
