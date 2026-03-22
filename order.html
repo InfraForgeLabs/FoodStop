@@ -1739,67 +1739,85 @@ async function checkInLoyalty(){
 
 async function autoCheckIn(){
 
-if(!customer) return
-if(!isSessionValid()) return
+  if(!customer) return
+  if(!isSessionValid()) return
+  if(localStorage.getItem("autoCheckinDone")) return
 
-if(localStorage.getItem("autoCheckinDone")) return
+  try{
 
-try{
-
-  const res = await fetch(API_BASE+"/public/loyalty-checkin",{
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({
-      mobile:customer.mobile,
-      location_code:locationCode,
-      lang:lang
+    const res = await fetch(API_BASE+"/public/loyalty-checkin",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        mobile:customer.mobile,
+        location_code:locationCode,
+        lang:lang
+      })
     })
-  })
 
-  if(!res.ok){
-    console.warn("Auto check-in API error")
-    return
+    if(!res.ok){
+      console.warn("Auto check-in API error")
+      return
+    }
+
+    const data = await res.json()
+
+    console.log("AUTO CHECKIN:", data)
+
+    if(data.success){
+
+      localStorage.setItem("autoCheckinDone","1")
+      initLoyalty()
+
+      // ✅ Show loyalty modal
+      showMessage(
+        t("loyaltyTitle"),
+        data.message || t("checkinSuccess")
+      )
+
+      // ✅ Queue review (DO NOT close modal manually)
+      if(data.show_review && reviewURL){
+
+        if(localStorage.getItem("reviewLater")) return
+
+        const reviewKey = "review_shown_" + currentVisits
+        if(localStorage.getItem(reviewKey)) return
+
+        localStorage.setItem(reviewKey, "1")
+
+        console.log("🔥 Waiting for modal close → then show review")
+
+        // 👇 Detect when user closes modal
+        const observer = new MutationObserver(() => {
+
+          const modal = document.getElementById("messageModal")
+
+          if(modal.style.display === "none"){
+
+            observer.disconnect()
+
+            setTimeout(()=>{
+              showReviewPrompt(true)
+            }, 400)
+
+          }
+
+        })
+
+        observer.observe(document.getElementById("messageModal"), {
+          attributes: true,
+          attributeFilter: ["style"]
+        })
+
+      }
+
+    }
+
+  } catch(e){
+
+    console.warn("Auto check-in failed:", e)
+
   }
-
-  const data = await res.json()
-
-  console.log("AUTO CHECKIN:", data)
-
-  if(data.success){
-
-    localStorage.setItem("autoCheckinDone","1")
-    initLoyalty()
-
-    showMessage(
-      t("loyaltyTitle"),
-      data.message || t("checkinSuccess")
-    )
-
-    if(reviewURL){
-
-    console.log("🔥 Triggering review popup")
-
-    setTimeout(()=>{
-
-      // close first modal safely
-      closeMessageModal()
-
-      // small delay (IMPORTANT for Chrome)
-      setTimeout(()=>{
-        showReviewPrompt(true)
-      }, 300)
-
-    }, 5000)
-
- }
-
-  }
-
-} catch(e){
-
-  console.warn("Auto check-in failed:", e)
-
-}
 
 }
   
