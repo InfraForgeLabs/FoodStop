@@ -1411,20 +1411,51 @@ function renderCart(){
 
   list.innerHTML = "";
 
+  // =====================
+  // 🔥 EMPTY CART FIX (CRITICAL)
+  // =====================
   if(cart.length === 0){
+
     list.innerHTML = `<i>${t("cartEmpty")}</i>`;
     document.getElementById("cartTotal").innerText = "₹0";
+
+    const sticky = document.getElementById("stickyOrderBtn");
+
+    if(sticky){
+
+      if(!customer){
+
+        sticky.innerText = t("loginOrder");
+        sticky.disabled = false;
+
+        sticky.onclick = () => {
+          showMessage(t("title"), t("startOrderingExplain"));
+          openModal();
+        };
+
+      } else {
+
+        sticky.innerText = `${t("place")} ₹0`;
+        sticky.disabled = true;
+        sticky.onclick = placeOrder;
+
+      }
+
+    }
+
+    localStorage.setItem("foodstop_cart", JSON.stringify(cart));
     return;
   }
 
+  // =====================
+  // 🔥 CART ITEMS
+  // =====================
   cart.forEach(item => {
 
     const itemTotal = item.price * item.quantity;
     total += itemTotal;
 
-    // =====================
-    // 🔥 COMBO ITEM UI
-    // =====================
+    // COMBO ITEM
     if(item.isCombo){
 
       list.innerHTML += `
@@ -1464,9 +1495,7 @@ function renderCart(){
       `;
     }
 
-    // =====================
-    // 🔥 NORMAL ITEM UI
-    // =====================
+    // NORMAL ITEM
     else {
 
       list.innerHTML += `
@@ -1501,12 +1530,12 @@ function renderCart(){
   });
 
   // =====================
-  // TOTAL
+  // 🔥 TOTAL
   // =====================
   document.getElementById("cartTotal").innerText = "₹" + total;
 
   // =====================
-  // STICKY BUTTON
+  // 🔥 STICKY BUTTON (FIXED)
   // =====================
   const sticky = document.getElementById("stickyOrderBtn");
 
@@ -1522,19 +1551,22 @@ function renderCart(){
         openModal();
       };
 
-      return;
+    } else {
+
+      sticky.innerText = `${t("place")} ₹${total}`;
+      sticky.disabled = false;
+      sticky.onclick = placeOrder;
+
     }
 
-    sticky.onclick = placeOrder;
-    sticky.innerText = `${t("place")} ₹${total}`;
-    sticky.disabled = cart.length === 0;
   }
 
   // =====================
-  // SAVE CART
+  // 🔥 SAVE CART
   // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 }
+  
 function increaseCombo(comboId){
 
   const combo = cart.find(i => i.id === comboId && i.isCombo);
@@ -1959,191 +1991,181 @@ initLoyalty()
 }
 
 /* order */
-
 async function placeOrder(){
 
-if(!customer){
+  if(!customer){
+    showMessage(t("title"), t("startOrderingExplain"))
+    openModal()
+    return
+  }
 
-showMessage(t("title"), t("startOrderingExplain"))
-openModal()
-return
+  if(!isSessionValid()){
+    showMessage("FoodStop", t("sessionExpired"))
+    return
+  }
 
-}
+  if(placingOrder){
+    showMessage(t("title"), t("orderProcessing"))
+    return
+  }
 
-if(!isSessionValid()){
+  if(!shiftOpen){
+    showMessage("FoodStop", t("ordersClosed"))
+    return
+  }
 
-showMessage(
-"FoodStop",
-t("sessionExpired")
-)
+  if(cart.length === 0) return
 
-return
+  placingOrder = true
 
-}
+  const stickyBtn = document.getElementById("stickyOrderBtn")
 
-if(placingOrder){
-showMessage(t("title"), t("orderProcessing"))
-return
-}
+  if(stickyBtn){
+    stickyBtn.disabled = true
+    stickyBtn.innerText = lang==="mr"
+      ? "ऑर्डर पाठवत आहे..."
+      : "Sending Order..."
+  }
 
-if(!shiftOpen){
-showMessage("FoodStop", t("ordersClosed"))
-return
-}
+  const payload = {
+    location_code: locationCode,
+    mobile: customer?.mobile || null,
+    session_token: sessionToken,
+    lang: lang,
+    items: cart.map(i => {
 
-if(cart.length===0) return
+      if(i.isCombo){
+        return {
+          combo_id: i.id,
+          item_name: i.name,
+          price: i.price,
+          quantity: i.quantity,
+          items: i.items
+        }
+      }
 
-placingOrder = true
+      return {
+        id: i.id,
+        item_name: i.name,
+        price: i.price,
+        quantity: i.quantity
+      }
 
-const stickyBtn = document.getElementById("stickyOrderBtn")
+    })
+  }
 
-if(stickyBtn){
-stickyBtn.disabled = true
-stickyBtn.innerText = lang==="mr"
-? "ऑर्डर पाठवत आहे..."
-: "Sending Order..."
-}
+  try{
 
-const payload = {
-location_code: locationCode,
-mobile: customer?.mobile || null,
-session_token: sessionToken,
-lang: lang,
-items: cart.map(i => {
+    const res = await fetch(API_BASE+"/public/order",{
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify(payload)
+    })
 
-  if(i.isCombo){
-    return {
-      combo_id: i.id,
-      item_name: i.name,
-      price: i.price,
-      quantity: i.quantity,
-      items: i.items
+    const data = await res.json()
+
+    // =====================
+    // ❌ ERROR CASE
+    // =====================
+    if(!data.success){
+
+      placingOrder = false
+
+      let msg = t("ordersClosed")
+
+      if(data.error_code === "INVALID_SESSION"){  
+
+        localStorage.removeItem("foodstop_session")
+        localStorage.removeItem("visitSession")  
+        sessionToken = null
+
+        msg = t("sessionExpired")
+      }
+      else if(data.error_code === "CART_CLOSED"){
+        msg = t("cartClosedNow")
+      }
+      else if(data.error_code === "INVALID_ITEMS"){
+        msg = "Invalid items in cart"
+      }
+      else if(data.error_code === "SERVER_ERROR"){
+        msg = "Server error. Please try again."
+      }
+
+      showMessage(t("title"), msg)
+
+      // 🔥 RESET BUTTON PROPERLY
+      resetOrderButton()
+
+      return
     }
+
+    // =====================
+    // ✅ SUCCESS CASE
+    // =====================
+
+    const card = createOrderCard(
+      data.order_no,
+      data.kot_number
+    )
+
+    setTimeout(()=>{
+      card.scrollIntoView({
+        behavior:"smooth",
+        block:"center"
+      })
+    },200)
+
+    // 🔥 CLEAR CART
+    cart = []
+    localStorage.removeItem("foodstop_cart")
+
+    document.querySelectorAll("[id^='qty-']").forEach(el=>{
+      el.innerText="0"
+    })
+
+    document.querySelectorAll("[id^='minus-']").forEach(btn=>{
+      btn.disabled=true
+    })
+
+    // ❌ REMOVED renderCart() (IMPORTANT FIX)
+
+    showMessage(
+      t("title"),
+      t("orderReceived") + "\n\n" + t("keepOpen")
+    )
+
+    if(!polling) startPolling()
+
+    // 🔥 SINGLE SOURCE RESET
+    setTimeout(()=>{
+      resetOrderButton()
+    }, 200)
+
+  } catch(err){
+
+    // 🔥 RESET BUTTON
+    resetOrderButton()
+
+    // 🔥 SAVE OFFLINE ORDER
+    pendingOrder = payload
+
+    localStorage.setItem(
+      "foodstop_pending_order",
+      JSON.stringify(payload)
+    )
+
+    showMessage(
+      t("title"),
+      lang==="mr"
+      ? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे. इंटरनेट आल्यावर ती आपोआप पाठवली जाईल."
+      : "Network issue. Your order was saved and will send automatically when connection returns."
+    )
+
   }
 
-  return {
-    id: i.id,
-    item_name: i.name,
-    price: i.price,
-    quantity: i.quantity
-  }
-
-})
 }
 
-try{
-
-const res = await fetch(API_BASE+"/public/order",{
-method:"POST",
-headers:{
-"Content-Type":"application/json"
-},
-body: JSON.stringify(payload)
-})
-
-const data = await res.json()
-
-if(!data.success){
-
-placingOrder = false
-
-let msg = t("ordersClosed")
-
-if(data.error_code === "INVALID_SESSION"){  
-
-localStorage.removeItem("foodstop_session")
-localStorage.removeItem("visitSession")  
-sessionToken = null
-
-msg = t("sessionExpired")
-
-}
-
-else if(data.error_code === "CART_CLOSED"){
-msg = t("cartClosedNow")
-}
-
-else if(data.error_code === "INVALID_ITEMS"){
-msg = "Invalid items in cart"
-}
-
-else if(data.error_code === "SERVER_ERROR"){
-msg = "Server error. Please try again."
-}
-
-showMessage(t("title"), msg)
-
-if(stickyBtn) stickyBtn.disabled=false
-return
-}
-
-/* create order card */
-
-const card = createOrderCard(
-data.order_no,
-data.kot_number
-)
-
-/* scroll to order */
-
-setTimeout(()=>{
-card.scrollIntoView({
-behavior:"smooth",
-block:"center"
-})
-},200)
-
-/* clear cart */
-
-cart=[]
-
-localStorage.removeItem("foodstop_cart")
-
-document.querySelectorAll("[id^='qty-']").forEach(el=>{
-el.innerText="0"
-})
-
-document.querySelectorAll("[id^='minus-']").forEach(btn=>{
-btn.disabled=true
-})
-
-renderCart()
-
-showMessage(
-t("title"),
-t("orderReceived") + "\n\n" + t("keepOpen")
-)
-
-if(!polling) startPolling()
-
-placingOrder=false
-renderCart()
-
-}catch(err){
-
-placingOrder=false
-
-/* save order locally */
-
-pendingOrder = payload
-
-localStorage.setItem(
-"foodstop_pending_order",
-JSON.stringify(payload)
-)
-
-showMessage(
-t("title"),
-lang==="mr"
-? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे. इंटरनेट आल्यावर ती आपोआप पाठवली जाईल."
-: "Network issue. Your order was saved and will send automatically when connection returns."
-)
-
-if(stickyBtn) stickyBtn.disabled=false
-
-}
-
-}
+  
 async function loadCustomerOrders(){
 
 if(!customer) return
@@ -2509,6 +2531,16 @@ function startPolling(){
 } // ✅ END function
 
 
+function resetOrderButton(){
+
+  const stickyBtn = document.getElementById("stickyOrderBtn")
+  if(!stickyBtn) return
+
+  placingOrder = false
+
+  // re-render properly
+  renderCart()
+}
   
 async function retryPendingOrder(){
 
