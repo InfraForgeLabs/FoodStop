@@ -840,25 +840,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /* 🧠 RESTORE CART */
-const savedCart = localStorage.getItem("foodstop_cart")
+const savedCart = localStorage.getItem("foodstop_cart");
 
 if(savedCart){
   try{
-    cart = JSON.parse(savedCart).map(i => ({
-      id: i.id,
-      name: i.name,
-      price: i.price,
-      quantity: i.quantity
-    }))
+    const parsed = JSON.parse(savedCart);
 
-    // 🔥 CLEAN OLD BROKEN ADDONS
-    cart = cart.filter(i => {
-      const menuItem = lastMenu.find(m => m.id === i.id)
-      return !(menuItem && (menuItem.is_addon || menuItem.type === "addon"))
-    })
+    // ❌ REMOVE OLD BROKEN ITEMS (no combo flags)
+    cart = parsed.filter(i => 
+      i.isComboItem || (!i.isComboItem && i.id)
+    );
 
   }catch(e){
-    cart = []
+    cart = [];
   }
 }
 
@@ -1367,7 +1361,9 @@ function increaseQty(id, name, price){
       }
 
       const existing = cart.find(x => 
-        x.id === c.id && x.comboId === menuItem.id
+        x.id === c.id &&
+        x.isComboItem &&
+        x.comboId === menuItem.id
       );
 
       if (existing) {
@@ -1427,65 +1423,224 @@ function decreaseQty(id){
   
 function renderCart(){
 
-  const list = document.getElementById("cartList")
-  let total = 0
+  const list = document.getElementById("cartList");
+  let total = 0;
 
-  list.innerHTML = ""
+  list.innerHTML = "";
 
   if(cart.length === 0){
-    list.innerHTML = "<i>" + t("cartEmpty") + "</i>"
+    list.innerHTML = `<i>${t("cartEmpty")}</i>`;
+    document.getElementById("cartTotal").innerText = "₹0";
+    return;
   }
+
+  // =====================
+  // 🔥 GROUP ITEMS
+  // =====================
+  const grouped = {};
 
   cart.forEach(i => {
 
-    let itemTotal = i.price * i.quantity
-    total += itemTotal
+    if(i.isComboItem){
 
-    list.innerHTML += `
-      <div style="
-        margin-bottom:12px;
-        padding-bottom:10px;
-        border-bottom:1px solid #333;
-      ">
-        
-        <div style="font-weight:bold">
-          ${i.name}
+      if(!grouped[i.comboId]){
+        grouped[i.comboId] = {
+          type: "combo",
+          items: [],
+          total: 0
+        };
+      }
+
+      grouped[i.comboId].items.push(i);
+      grouped[i.comboId].total += i.price * i.quantity;
+
+    } else {
+
+      const key = "single_" + i.id;
+
+      if(!grouped[key]){
+        grouped[key] = {
+          type: "single",
+          items: [],
+          total: 0
+        };
+      }
+
+      grouped[key].items.push(i);
+      grouped[key].total += i.price * i.quantity;
+
+    }
+
+  });
+
+  // =====================
+  // 🔥 RENDER GROUPS
+  // =====================
+  Object.values(grouped).forEach(group => {
+
+    total += group.total;
+
+    // =====================
+    // 🔥 COMBO UI (PRO)
+    // =====================
+    if(group.type === "combo"){
+
+      const comboName = group.items[0].comboName || "Combo";
+      const comboId = group.items[0].comboId;
+
+      // calculate combo qty (all items same qty)
+      const comboQty = group.items[0].quantity;
+
+      list.innerHTML += `
+        <div style="
+          margin-bottom:14px;
+          padding:14px;
+          border:1px solid #2c2c2c;
+          border-radius:12px;
+          background:#161616;
+        ">
+
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            font-weight:bold;
+            color:#00ffaa;
+            font-size:15px;
+          ">
+            <span>${comboName}</span>
+
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="small-btn" onclick="decreaseCombo(${comboId})">−</button>
+              <span>${comboQty}</span>
+              <button class="small-btn" onclick="increaseCombo(${comboId})">+</button>
+            </div>
+          </div>
+
+          <div style="
+            margin-top:6px;
+            font-size:14px;
+            color:#fff;
+            font-weight:bold;
+          ">
+            ₹${group.total}
+          </div>
+
+          <div style="
+            margin-top:6px;
+            font-size:13px;
+            color:#aaa;
+            line-height:1.5;
+          ">
+            ${group.items.map(i => `• ${i.name}`).join("<br>")}
+          </div>
+
         </div>
+      `;
+    }
 
-        <div style="margin-top:4px;font-size:14px">
-          x ${i.quantity} — ₹${itemTotal}
+    // =====================
+    // 🔥 NORMAL ITEM UI
+    // =====================
+    else {
+
+      const item = group.items[0];
+
+      list.innerHTML += `
+        <div style="
+          margin-bottom:14px;
+          padding-bottom:10px;
+          border-bottom:1px solid #2c2c2c;
+        ">
+          
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+          ">
+            <span style="font-weight:bold">${item.name}</span>
+
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
+              <span>${item.quantity}</span>
+              <button class="small-btn" onclick="increaseQty(${item.id}, \`${item.name}\`, ${item.price})">+</button>
+            </div>
+          </div>
+
+          <div style="margin-top:6px;font-size:14px;color:#ccc">
+            ₹${group.total}
+          </div>
+
         </div>
+      `;
+    }
 
-      </div>
-    `
-  })
+  });
 
-  document.getElementById("cartTotal").innerText = "₹" + total
+  // =====================
+  // TOTAL
+  // =====================
+  document.getElementById("cartTotal").innerText = "₹" + total;
 
-  const sticky = document.getElementById("stickyOrderBtn")
+  // =====================
+  // STICKY BUTTON
+  // =====================
+  const sticky = document.getElementById("stickyOrderBtn");
 
   if(sticky){
 
     if(!customer){
 
-      sticky.innerText = t("loginOrder")
-      sticky.disabled = false
-      sticky.onclick = () => {
-        showMessage(t("title"), t("startOrderingExplain"))
-        openModal()
-      }
+      sticky.innerText = t("loginOrder");
+      sticky.disabled = false;
 
-      return
+      sticky.onclick = () => {
+        showMessage(t("title"), t("startOrderingExplain"));
+        openModal();
+      };
+
+      return;
     }
 
-    sticky.onclick = placeOrder
-    sticky.innerText = t("place") + " ₹" + total
-
-    sticky.disabled = cart.length === 0
+    sticky.onclick = placeOrder;
+    sticky.innerText = `${t("place")} ₹${total}`;
+    sticky.disabled = cart.length === 0;
   }
 
-  localStorage.setItem("foodstop_cart", JSON.stringify(cart))
+  // =====================
+  // SAVE CART
+  // =====================
+  localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 }
+
+function increaseCombo(comboId){
+
+  cart.forEach(i => {
+    if(i.comboId === comboId){
+      i.quantity++;
+    }
+  });
+
+  renderCart();
+}
+
+function decreaseCombo(comboId){
+
+  cart.forEach(i => {
+    if(i.comboId === comboId){
+      i.quantity--;
+    }
+  });
+
+  // remove items if qty = 0
+  for(let i = cart.length - 1; i >= 0; i--){
+    if(cart[i].comboId === comboId && cart[i].quantity <= 0){
+      cart.splice(i,1);
+    }
+  }
+
+  renderCart();
+}  
   
 function updateLoginModal(){
 
