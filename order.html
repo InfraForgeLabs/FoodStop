@@ -1695,49 +1695,56 @@ async function autoCheckIn(){
 if(!customer) return
 if(!isSessionValid()) return
 
-/* prevent multiple auto check-ins in same session */
 if(localStorage.getItem("autoCheckinDone")) return
 
 try{
 
-const res = await fetch(API_BASE+"/public/loyalty-checkin",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({
-mobile:customer.mobile,
-location_code:locationCode,
-lang:lang
-})
-})
+  const res = await fetch(API_BASE+"/public/loyalty-checkin",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      mobile:customer.mobile,
+      location_code:locationCode,
+      lang:lang
+    })
+  })
 
-if(!res.ok){
-console.warn("Auto check-in API error")
-return
-}
-
-const data = await res.json()
-
-console.log("AUTO CHECKIN:", data)
-
-if(data.success){
-
-  localStorage.setItem("autoCheckinDone","1")
-  initLoyalty()
-
-  showMessage(
-    t("loyaltyTitle"),
-    data.message || t("checkinSuccess")
-  )
-
-  // ⭐ NEW: SERVER CONTROLLED REVIEW
-  if(data.show_review && reviewURL){
-    setTimeout(()=>{
-      showReviewPrompt(true)
-    },5000)
+  if(!res.ok){
+    console.warn("Auto check-in API error")
+    return
   }
 
+  const data = await res.json()
+
+  console.log("AUTO CHECKIN:", data)
+
+  if(data.success){
+
+    localStorage.setItem("autoCheckinDone","1")
+    initLoyalty()
+
+    showMessage(
+      t("loyaltyTitle"),
+      data.message || t("checkinSuccess")
+    )
+
+    if((data.show_review === true || data.show_review === 1 || data.show_review === "true") && reviewURL){
+      setTimeout(()=>{
+        closeMessageModal()
+        showReviewPrompt(true)
+      },5000)
+    }
+
+  }
+
+} catch(e){
+
+  console.warn("Auto check-in failed:", e)
+
 }
+
 }
+  
   
 function showReviewPrompt(isReminder = false){
 
