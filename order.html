@@ -1346,18 +1346,29 @@ function increaseQty(id, name, price){
   const isCombo = menuItem?.type === "combo" && menuItem?.combo_items;
 
   // =====================
-  // 🔥 COMBO FIX (PRICE DISTRIBUTION)
+  // 🔥 COMBO FIX (PERFECT VERSION)
   // =====================
   if (isCombo) {
 
     const comboItems = menuItem.combo_items;
     const comboPrice = menuItem.price;
 
-    const perItemPrice = comboPrice / comboItems.length;
+    // ✅ SAFE PRICE SPLIT (NO DECIMAL BUG)
+    const base = Math.floor(comboPrice / comboItems.length);
+    let remainder = comboPrice % comboItems.length;
 
     comboItems.forEach(c => {
 
-      let existing = cart.find(x => x.id === c.id);
+      let finalPrice = base;
+
+      if (remainder > 0) {
+        finalPrice += 1;
+        remainder--;
+      }
+
+      const existing = cart.find(x => 
+        x.id === c.id && x.comboId === menuItem.id
+      );
 
       if (existing) {
         existing.quantity++;
@@ -1365,10 +1376,10 @@ function increaseQty(id, name, price){
         cart.push({
           id: c.id,
           name: c.item_name,
-          price: perItemPrice,   // ✅ FIX HERE
+          price: finalPrice,     // ✅ correct price
           quantity: 1,
           isComboItem: true,
-          comboId: menuItem.id
+          comboId: menuItem.id  // 🔥 critical fix
         });
       }
 
@@ -1378,8 +1389,10 @@ function increaseQty(id, name, price){
     return;
   }
 
+  // =====================
   // NORMAL ITEM
-  let item = cart.find(x => x.id === id);
+  // =====================
+  let item = cart.find(x => x.id === id && !x.isComboItem);
 
   if(item){
     item.quantity++;
