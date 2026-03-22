@@ -1690,15 +1690,6 @@ async function checkInLoyalty(){
   return
 }
 
-function canShowReview(){
-
-return (
-!localStorage.getItem("reviewPromptShown") &&
-!localStorage.getItem("reviewLater")
-)
-
-}
-  
 async function autoCheckIn(){
 
 if(!customer) return
@@ -1730,23 +1721,22 @@ console.log("AUTO CHECKIN:", data)
 
 if(data.success){
 
-localStorage.setItem("autoCheckinDone","1")
+  localStorage.setItem("autoCheckinDone","1")
+  initLoyalty()
 
-initLoyalty()
+  showMessage(
+    t("loyaltyTitle"),
+    data.message || t("checkinSuccess")
+  )
 
-showMessage(
-t("loyaltyTitle"),
-data.message || t("checkinSuccess")
-)
+  // ⭐ NEW: SERVER CONTROLLED REVIEW
+  if(data.show_review && reviewURL){
+    setTimeout(()=>{
+      showReviewPrompt(true)
+    },5000)
+  }
 
 }
-
-}catch(e){
-
-console.warn("Auto check-in failed", e)
-
-}
-
 }
   
 function showReviewPrompt(isReminder = false){
@@ -2460,14 +2450,6 @@ function startPolling(){
             localStorage.setItem(checkinKey, "1")
           }
 
-          /* ⭐ REVIEW PROMPT */
-          if(reviewURL && canShowReview()){
-            localStorage.setItem("reviewPromptShown","1")
-
-            setTimeout(()=>{
-              showReviewPrompt(true)
-            },20000)
-          }
         }
 
         if(data.status === "paid"){
