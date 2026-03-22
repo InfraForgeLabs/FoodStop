@@ -1378,78 +1378,91 @@ function decreaseQty(id){
   
 function renderCart(){
 
-const list=document.getElementById("cartList")
-let total=0
+  const list = document.getElementById("cartList")
+  let total = 0
 
-list.innerHTML=""
+  list.innerHTML = ""
 
-if(cart.length===0){
-list.innerHTML="<i>"+t("cartEmpty")+"</i>"
-}
-
-cart.forEach(i=>{
-
-  let itemTotal = i.price * i.quantity
-
-  let addonHTML = ""
-
-  if(i.addons && i.addons.length){
-
-    const addonTotal = i.addons.reduce((sum,a)=>sum + a.price,0)
-
-    itemTotal += addonTotal * i.quantity
-
-    addonHTML = i.addons && i.addons.length
-      ? ` <span style="color:#bbb;font-size:13px">
-          (${i.addons.map(a => `${a.item_name}`).join(", ")})
-          </span>`
-      : ""
+  if(cart.length === 0){
+    list.innerHTML = "<i>" + t("cartEmpty") + "</i>"
   }
 
-  total += itemTotal
+  cart.forEach(i => {
 
-  list.innerHTML += `
-    <div style="margin-bottom:10px">
-      <b>${i.name}</b> x ${i.quantity} — ₹${itemTotal}
-      ${addonHTML}
-    </div>
-  `
+    let itemTotal = i.price * i.quantity
 
-})
+    let addonText = ""
+    let addonPrice = 0
 
-document.getElementById("cartTotal").innerText="₹"+total
+    if(i.addons && i.addons.length){
 
-const sticky = document.getElementById("stickyOrderBtn")
+      addonPrice = i.addons.reduce((sum,a) => sum + a.price, 0)
 
-if(sticky){
+      itemTotal += addonPrice * i.quantity
 
-if(!customer){
+      // ✅ Clean readable addon text
+      addonText = `
+        <div style="
+          margin-top:4px;
+          font-size:13px;
+          color:#ffb347;
+        ">
+          + ${i.addons.map(a => `${a.item_name} (+₹${a.price})`).join(", ")}
+        </div>
+      `
+    }
 
-sticky.innerText = t("loginOrder")
-sticky.disabled = false
-sticky.onclick = () => {
-showMessage(t("title"), t("startOrderingExplain"))
-openModal()
+    total += itemTotal
+
+    list.innerHTML += `
+      <div style="
+        margin-bottom:12px;
+        padding-bottom:10px;
+        border-bottom:1px solid #333;
+      ">
+        
+        <div style="font-weight:bold">
+          ${i.name}
+        </div>
+
+        ${addonText}
+
+        <div style="margin-top:4px;font-size:14px">
+          x ${i.quantity} — ₹${itemTotal}
+        </div>
+
+      </div>
+    `
+
+  })
+
+  document.getElementById("cartTotal").innerText = "₹" + total
+
+  const sticky = document.getElementById("stickyOrderBtn")
+
+  if(sticky){
+
+    if(!customer){
+
+      sticky.innerText = t("loginOrder")
+      sticky.disabled = false
+      sticky.onclick = () => {
+        showMessage(t("title"), t("startOrderingExplain"))
+        openModal()
+      }
+
+      return
+    }
+
+    sticky.onclick = placeOrder
+    sticky.innerText = t("place") + " ₹" + total
+
+    sticky.disabled = cart.length === 0
+  }
+
+  localStorage.setItem("foodstop_cart", JSON.stringify(cart))
 }
-
-return
-}
-
-sticky.onclick = placeOrder
-sticky.innerText = t("place") + " ₹" + total
-
-if(cart.length===0){
-sticky.disabled = true
-}else{
-sticky.disabled = false
-}
-
-}
-
-localStorage.setItem("foodstop_cart",JSON.stringify(cart))
-
-}
-
+  
 function updateLoginModal(){
 
 document.getElementById("loginTitle").innerText = t("startOrdering")
