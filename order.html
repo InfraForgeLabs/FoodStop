@@ -1315,8 +1315,8 @@ ${customer ? `
 <button class="small-btn"
 id="minus-${i.id}"
 onclick="${i.type === 'combo'
-  ? `increaseCombo(${i.id})`
-  : `increaseQty(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})`}"
+  ? `decreaseCombo(${i.id})`
+  : `decreaseQty(${i.id})`}"
 disabled>−</button>
 
 <span id="qty-${i.id}">0</span>
@@ -1515,7 +1515,7 @@ function renderCart(){
             <div style="display:flex;align-items:center;gap:8px">
               <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
               <span>${item.quantity}</span>
-              <button class="small-btn" onclick="increaseQty(${item.id}, \`${item.name}\`, ${item.price})">+</button>
+              <button class="small-btn" onclick="increaseQty(${item.id}, '${item.name.replace(/'/g, "\\'")}', ${item.price})">+</button>
             </div>
           </div>
 
