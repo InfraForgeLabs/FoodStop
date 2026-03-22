@@ -1344,7 +1344,7 @@ function increaseQty(id, name, price){
   // =====================
   if (isCombo) {
 
-    let combo = cart.find(x => x.id === menuItem.id && x.isCombo);
+    let combo = cart.find(x => x.id === menuItem.id && x.isCombo === true);
 
     if(combo){
       combo.quantity++;
