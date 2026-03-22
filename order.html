@@ -840,14 +840,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /* 🧠 RESTORE CART */
-  const savedCart = localStorage.getItem("foodstop_cart")
-  if(savedCart){
-    try{
-      cart = JSON.parse(savedCart)
-    }catch(e){
-      cart = []
-    }
+const savedCart = localStorage.getItem("foodstop_cart")
+
+if(savedCart){
+  try{
+    cart = JSON.parse(savedCart)
+
+    // 🔥 CLEAN OLD BROKEN ADDONS
+    cart = cart.filter(i => {
+      const menuItem = lastMenu.find(m => m.id === i.id)
+      return !(menuItem && (menuItem.is_addon || menuItem.type === "addon"))
+    })
+
+  }catch(e){
+    cart = []
   }
+}
 
   /* ✅ LOAD APP */
   await loadLocation(locationCode)
@@ -1327,6 +1335,14 @@ if(minus && item.quantity>0) minus.disabled=false
 /* cart */
 
 function increaseQty(id,name,price){
+
+  const menuItem = lastMenu.find(i => i.id === id)
+
+  // 🚫 BLOCK ADDONS COMPLETELY
+  if(menuItem && (menuItem.is_addon || menuItem.type === "addon")){
+    console.warn("Addon cannot be added directly")
+    return
+  }
 
   let item = cart.find(x => 
     x.id === id &&
@@ -2478,12 +2494,19 @@ let currentItem = null;
 
 function handleAddToCart(id,name,price,addonIds){
 
+  const item = lastMenu.find(i => i.id === id)
+
+  // 🚫 DOUBLE SAFETY (important)
+  if(item && (item.is_addon || item.type === "addon")){
+    console.warn("Blocked addon direct add")
+    return
+  }
+
   if(addonIds && addonIds.length){
     openAddonModal(id,name,price,addonIds)
   }else{
     increaseQty(id,name,price)
   }
-
 }
 
 async function openAddonModal(id,name,price,addonIds){
