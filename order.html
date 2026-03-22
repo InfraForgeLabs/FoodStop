@@ -1352,7 +1352,11 @@ function increaseQty(id,name,price){
 
 function decreaseQty(id){
 
-  let index = cart.findIndex(x => x.id === id)
+  // remove ONLY item without addons
+  let index = cart.findIndex(x => 
+    x.id === id &&
+    (!x.addons || x.addons.length === 0)
+  )
 
   if(index === -1) return
 
