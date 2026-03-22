@@ -879,7 +879,7 @@ if(savedCart){
 
   updateLoginModal()
   renderCart()
-
+  
   await loadCustomerOrders()
   await loadOrderHistory()
 
@@ -1328,18 +1328,6 @@ grid.appendChild(d)
 
 })
 
-/* RESTORE CART */
-
-cart.forEach(item=>{
-
-const qty=document.getElementById("qty-"+item.id)
-const minus=document.getElementById("minus-"+item.id)
-
-if(qty) qty.innerText=item.quantity
-if(minus && item.quantity>0) minus.disabled=false
-
-})
-
 }
 
 }
@@ -1580,6 +1568,7 @@ function renderCart(){
   // 🔥 SAVE CART
   // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
+  syncMenuWithCart();
 }
   
 function increaseCombo(comboId){
@@ -1591,6 +1580,7 @@ function increaseCombo(comboId){
   }
 
   renderCart();
+
 }
 
 function decreaseCombo(comboId){
@@ -1792,7 +1782,7 @@ async function autoCheckIn(){
 
           const modal = document.getElementById("messageModal")
 
-          if(modal.style.display === "none"){
+          if(getComputedStyle(modal).display === "none"){
 
             observer.disconnect()
 
@@ -2395,6 +2385,30 @@ activeOrders.push({kot,status})
 }
 
 return card
+}
+
+function syncMenuWithCart(){
+
+  // reset all
+  document.querySelectorAll("[id^='qty-']").forEach(el=>{
+    el.innerText = "0"
+  })
+
+  document.querySelectorAll("[id^='minus-']").forEach(btn=>{
+    btn.disabled = true
+  })
+
+  // apply cart values
+  cart.forEach(item=>{
+
+    const qty = document.getElementById("qty-"+item.id)
+    const minus = document.getElementById("minus-"+item.id)
+
+    if(qty) qty.innerText = item.quantity
+    if(minus) minus.disabled = false
+
+  })
+
 }
   
 function reorder(items){
