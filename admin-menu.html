@@ -132,6 +132,580 @@
       <option value="Fries">Fries</option>
       <option value="Burgers">Burgers</option>
       <option value="Drinks">Drinks</option>
+      <!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop Menu</title>
+  <link rel="stylesheet" href="/css/styles.css">
+
+  <style>
+    .menu-card {
+      padding: 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #2c2c2c;
+    }
+
+    select, input {
+      padding: 6px;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+
+    .primary {
+      background: #00b894;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .secondary {
+      background: #555;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .profit {
+      color: #00e676;
+      font-weight: bold;
+    }
+
+    .loss {
+      color: #ff5252;
+      font-weight: bold;
+    }
+
+    .neutral {
+      color: #bbb;
+    }
+    .menu-section {
+  margin-top: 25px;
+}
+
+.menu-section h3 {
+  margin-bottom: 12px;
+  color: #00e676;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.menu-card {
+  background: #121212;
+  border: 1px solid #2c2c2c;
+  border-radius: 10px;
+  padding: 14px;
+  transition: 0.2s;
+}
+.menu-card.loss-card {
+  border-color: #ff5252;
+}
+
+.menu-card:hover {
+  border-color: #00e676;
+  transform: translateY(-2px);
+}
+
+.menu-group {
+  margin-top: 22px;
+  padding-top: 10px;
+  border-top: 1px solid #2c2c2c;
+}
+
+.menu-group-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #00e676;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.variant-badge {
+  font-size: 11px;
+  background: #00b894;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: white;
+}    
+  </style>
+</head>
+<body>
+
+<header>
+  <img src="/logo.png">
+  <span id="headerTitle">FoodStop Menu</span>
+</header>
+
+<div class="container">
+
+  <div class="nav">
+    <button onclick="location.href='admin-billing.html'">Billing</button>
+    <button onclick="location.href='admin-kot.html'">KOT</button>
+    <button onclick="location.href='admin-inventory.html'">Inventory</button>
+    <button onclick="location.href='admin-recipes.html'">Recipes</button>
+    <button onclick="location.href='admin-reports.html'">Reports</button>
+    <button onclick="logout()" style="background:#b30000;color:white;">Logout</button>
+  </div>
+
+  <!-- ADD MENU ITEM -->
+  <div class="card">
+    <h3>Add Menu Item</h3>
+
+    <input id="itemName" placeholder="Item Name">
+    <input id="itemPrice" type="number" placeholder="Price">
+
+    <select id="itemSection">
+      <option value="Shawarma">Shawarma</option>
+      <option value="Fries">Fries</option>
+      <option value="Burgers">Burgers</option>
+      <option value="Addons">Add-ons</option>
+      <option value="Drinks">Drinks</option>
+      <option value="Tacos">Tacos</option>
+      <option value="Chicken">Chicken</option>
+      <option value="Combos">Combos</option>
+      <option value="Special">Today's Special</option>
+    </select>
+    
+    <div id="comboBuilder" style="display:none;margin-top:10px;">
+      <strong>Select Combo Items</strong>
+      <div id="comboItemList"></div>
+    </div>
+    
+    <button class="primary" onclick="addMenuItem()">Add Item</button>
+  </div>
+
+  <!-- MENU LIST -->
+  <div class="card">
+    <h3>Menu Items</h3>
+    <div id="menuList"></div>
+  </div>
+
+</div>
+
+<script src="/js/api.js"></script>
+
+<script>
+
+// AUTH
+(function() {
+  const token = localStorage.getItem("token");
+  if (!token) window.location.replace("/admin-login.html");
+})();
+
+function logout() {
+  localStorage.removeItem("token");
+  window.location.replace("/admin-login.html");
+}
+
+let finalRecipes = [];
+
+document.getElementById("itemSection").addEventListener("change", function(){
+
+  const comboDiv = document.getElementById("comboBuilder");
+
+  if(this.value === "Combos"){
+    comboDiv.style.display = "block";
+    loadComboItems();
+  }else{
+    comboDiv.style.display = "none";
+  }
+
+});
+  
+// =====================
+// LOAD FINAL RECIPES ONLY
+// =====================
+async function loadRecipeOptions() {
+
+  const res = await api("/api/production/recipes?type=final");
+  if (!res?.recipes) return;
+
+  finalRecipes = res.recipes;
+}
+
+// =====================
+// LOAD MENU
+// =====================
+async function loadMenu() {
+
+  const res = await api("/api/menu");
+  if (!res?.items) return;
+
+  const list = document.getElementById("menuList");
+  list.innerHTML = "";
+
+  const sections = {};
+
+  // ---------------------
+  // GROUP BY SECTION
+  // ---------------------
+  res.items.forEach(item => {
+
+    const section = item.section || "Other";
+
+    if (!sections[section]) {
+      sections[section] = [];
+    }
+
+    sections[section].push(item);
+
+  });
+
+  // ---------------------
+  // RENDER SECTIONS
+  // ---------------------
+  Object.keys(sections).forEach(section => {
+
+    const safeSection = section
+      .replace(/[^a-zA-Z0-9 ]/g, "")
+      .replace(/\s+/g, "-")
+      .toLowerCase();
+
+    const sectionWrapper = document.createElement("div");
+    sectionWrapper.className = "menu-section";
+
+    sectionWrapper.innerHTML = `
+      <h3>${section}</h3>
+      <div id="section-${safeSection}"></div>
+    `;
+
+    list.appendChild(sectionWrapper);
+
+    const sectionDiv = document.getElementById(`section-${safeSection}`);
+
+    const variantGroups = {};
+
+    // ---------------------
+    // GROUP VARIANTS
+    // ---------------------
+    sections[section].forEach(item => {
+
+      let baseName = item.item_name;
+
+      if (item.item_name.includes("(")) {
+        baseName = item.item_name.split("(")[0].trim();
+      }
+
+      if (!variantGroups[baseName]) {
+        variantGroups[baseName] = [];
+      }
+
+      variantGroups[baseName].push(item);
+
+    });
+
+    // ---------------------
+    // RENDER GROUPS
+    // ---------------------
+    Object.keys(variantGroups).forEach(base => {
+
+      const safeBase = base
+        .replace(/[^a-zA-Z0-9 ]/g, "")
+        .replace(/\s+/g, "-")
+        .toLowerCase();
+
+      sectionDiv.innerHTML += `
+        <div class="menu-group">
+          <div class="menu-group-title">${base}</div>
+          <div class="menu-grid" id="group-${safeSection}-${safeBase}"></div>
+        </div>
+      `;
+
+      const grid = document.getElementById(`group-${safeSection}-${safeBase}`);
+
+      // ---------------------
+      // SORT VARIANTS
+      // ---------------------
+      variantGroups[base].sort((a, b) => {
+
+        const aRecommended = a.item_name.includes("Rumali Roti");
+        const bRecommended = b.item_name.includes("Rumali Roti");
+
+        if (aRecommended && !bRecommended) return -1;
+        if (!aRecommended && bRecommended) return 1;
+
+        return a.item_name.localeCompare(b.item_name);
+
+      });
+
+      // ---------------------
+      // RENDER VARIANTS
+      // ---------------------
+      variantGroups[base].forEach(item => {
+
+        const recipe = finalRecipes.find(r => r.id === item.recipe_id);
+        const recipeName = recipe ? recipe.name : "Not Linked";
+
+        const cost = Number(item.cost_per_unit || 0);
+        const margin = Number(item.margin || 0);
+        const marginPercent = Number(item.margin_percent || 0);
+
+        let marginClass = "neutral";
+        if (margin > 0) marginClass = "profit";
+        if (margin < 0) marginClass = "loss";
+
+        // ---------------------
+        // COMBO DISPLAY
+        // ---------------------
+        let comboDisplay = "";
+
+        if (item.combo_items) {
+
+          try {
+
+            const comboIds = JSON.parse(item.combo_items);
+
+            const comboNames = comboIds.map(id => {
+
+              const found = res.items.find(m => m.id === id);
+              return found ? found.item_name : `Item ${id}`;
+
+            });
+
+            comboDisplay = `
+              <div style="margin-top:8px;color:#aaa;font-size:12px;">
+                Combo:
+                <ul style="margin-top:4px;padding-left:18px;">
+                  ${comboNames.map(n => `<li>${n}</li>`).join("")}
+                </ul>
+              </div>
+            `;
+
+          } catch {
+
+            comboDisplay = `<div style="color:#ff5252">Invalid combo data</div>`;
+
+          }
+
+        }
+
+        const card = document.createElement("div");
+        card.className = `menu-card ${margin < 0 ? "loss-card" : ""}`;
+
+        card.innerHTML = `
+          <strong>
+            ${item.item_name}
+            ${item.item_name.includes("Rumali Roti") 
+              ? '<span class="variant-badge">Recommended</span>' 
+              : ''}
+          </strong>
+
+          <div style="margin-top:4px;">₹${item.price}</div>
+
+          <div style="margin-top:8px;">
+            Cost: ₹${cost.toFixed(2)}
+          </div>
+
+          <div>
+            Margin:
+            <span class="${marginClass}">
+              ₹${margin.toFixed(2)} (${marginPercent}%)
+            </span>
+          </div>
+
+          <div style="margin-top:10px;">
+
+            ${!item.combo_items ? `
+            <select id="recipe-${item.id}">
+              <option value="">-- No Recipe --</option>
+              ${finalRecipes.map(r =>
+                `<option value="${r.id}" ${r.id === item.recipe_id ? "selected" : ""}>
+                  ${r.name}
+                </option>`
+              ).join("")}
+            </select>
+
+            <button class="secondary"
+              onclick="updateRecipe(${item.id})">
+              Save Recipe
+            </button>
+            ` : ""}
+
+            <button class="secondary"
+              onclick="deleteMenuItem(${item.id})"
+              style="margin-top:8px;background:#b30000;">
+              Delete
+            </button>
+
+            <button class="secondary"
+              onclick="toggleItem(${item.id})"
+              style="background:${item.is_active ? '#ff9800' : '#00b894'};">
+              ${item.is_active ? "Out of Stock" : "Make Available"}
+            </button>
+
+          </div>
+
+          ${item.combo_items ? comboDisplay : `
+          <div style="margin-top:8px;color:#aaa;font-size:12px;">
+            Recipe: ${recipeName}
+          </div>
+          `}
+        `;
+
+        grid.appendChild(card);
+
+      });
+
+    });
+
+  });
+
+}
+
+// =====================
+// ADD MENU ITEM
+// =====================
+async function addMenuItem() {
+
+  const nameInput = document.getElementById("itemName");
+  const priceInput = document.getElementById("itemPrice");
+  const sectionSelect = document.getElementById("itemSection");
+
+  const name = nameInput.value.trim();
+  const price = parseFloat(priceInput.value);
+  const section = sectionSelect.value;
+
+  if (!name || isNaN(price) || price <= 0) {
+    alert("Item name and valid price required");
+    return;
+  }
+
+  let comboItems = null;
+
+  if(section === "Combos"){
+
+    const selected = document.querySelectorAll(".comboItem:checked");
+
+    comboItems = Array.from(selected).map(el => Number(el.value));
+
+    if(comboItems.length === 0){
+      alert("Select at least one combo item");
+      return;
+    }
+
+  }
+
+  const res = await api("/api/menu/add","POST",{
+    name,
+    price,
+    section,
+    combo_items: comboItems
+  });
+
+  if(!res?.success){
+    alert("Failed to add item");
+    return;
+  }
+
+  nameInput.value="";
+  priceInput.value="";
+
+  await loadMenu();
+}
+  
+// =====================
+// UPDATE RECIPE LINK
+// =====================
+async function updateRecipe(menuId) {
+
+  const recipeId = document.getElementById(`recipe-${menuId}`).value;
+
+  const res = await api("/api/menu/update-recipe", "POST", {
+    menu_id: menuId,
+    recipe_id: recipeId || null
+  });
+
+  if (!res?.success) {
+    alert("Failed to update recipe");
+    return;
+  }
+
+  alert("Recipe updated successfully");
+  await loadMenu();
+}
+
+// =====================
+// DELETE MENU ITEM
+// =====================
+async function deleteMenuItem(id) {
+
+  if (!confirm("Delete this menu item?")) return;
+
+  const res = await api("/api/menu/delete", "POST", {
+    id
+  });
+
+  if (!res?.success) {
+    alert("Failed to delete menu item");
+    return;
+  }
+
+  await loadMenu();
+}  
+
+async function loadComboItems(){
+
+  const res = await api("/api/menu");
+  if(!res?.items) return;
+
+  const container = document.getElementById("comboItemList");
+  container.innerHTML = "";
+
+  res.items.forEach(item => {
+
+    if(item.section === "Combos") return;
+
+    const div = document.createElement("div");
+
+    div.innerHTML = `
+      <label>
+        <input type="checkbox" class="comboItem" value="${item.id}">
+        ${item.item_name}
+      </label>
+    `;
+
+    container.appendChild(div);
+
+  });
+
+}
+  
+// =====================
+// TOGGLE MENU ITEM ACTIVE
+// =====================
+async function toggleItem(id) {
+
+  const res = await api("/api/menu/toggle-active", "POST", {
+    id
+  });
+
+  if (!res?.success) {
+    alert("Failed to update item status");
+    return;
+  }
+
+  await loadMenu();
+}  
+// INIT
+(async function() {
+  await loadRecipeOptions();
+  await loadMenu();
+})();
+
+  
+</script>
+
+</body>
+</html>
+
+      <option value="Tacos">Tacos</option>
       <option value="Chicken">Chicken</option>
       <option value="Combos">Combos</option>
       <option value="Special">Today's Special</option>
