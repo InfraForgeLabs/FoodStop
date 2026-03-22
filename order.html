@@ -2014,12 +2014,26 @@ location_code: locationCode,
 mobile: customer?.mobile || null,
 session_token: sessionToken,
 lang: lang,
-items: cart.map(i => ({
-  id: i.id,
-  item_name: i.name,
-  price: i.price,
-  quantity: i.quantity
-}))
+items: cart.map(i => {
+
+  if(i.isCombo){
+    return {
+      combo_id: i.id,
+      item_name: i.name,
+      price: i.price,
+      quantity: i.quantity,
+      items: i.items
+    }
+  }
+
+  return {
+    id: i.id,
+    item_name: i.name,
+    price: i.price,
+    quantity: i.quantity
+  }
+
+})
 }
 
 try{
