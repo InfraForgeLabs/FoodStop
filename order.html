@@ -1294,7 +1294,7 @@ ${customer ? `
 
 <span id="qty-${i.id}">0</span>
 
-<button class="small-btn" onclick="increaseQty(${i.id},\`${i.item_name}\`,${i.price})">+</button>
+<button class="small-btn" onclick="handleAddToCart(${i.id},\`${i.item_name}\`,${i.price}, ${JSON.stringify(i.addon_items || [])})">+</button>
 
 </div>
 ` : ``}
@@ -1331,7 +1331,13 @@ let item = cart.find(x=>x.id===id)
 if(item){
 item.quantity++
 }else{
-item={id,name,price,quantity:1}
+item={
+  id,
+  name,
+  price,
+  quantity:1,
+  addons: []
+}
 cart.push(item)
 }
 
@@ -1380,8 +1386,33 @@ list.innerHTML="<i>"+t("cartEmpty")+"</i>"
 }
 
 cart.forEach(i=>{
-total+=i.price*i.quantity
-list.innerHTML+=`${i.name} x ${i.quantity} — ₹${i.price*i.quantity}<br>`
+
+  let itemTotal = i.price * i.quantity
+
+  let addonHTML = ""
+
+  if(i.addons && i.addons.length){
+
+    const addonTotal = i.addons.reduce((sum,a)=>sum + a.price,0)
+
+    itemTotal += addonTotal * i.quantity
+
+    addonHTML = `
+      <div style="font-size:12px;color:#bbb;margin-top:4px">
+       ${i.addons.map(a => `+ ${a.item_name} (₹${a.price})`).join("<br>")}
+      </div>
+    `
+  }
+
+  total += itemTotal
+
+  list.innerHTML += `
+    <div style="margin-bottom:10px">
+      <b>${i.name}</b> x ${i.quantity} — ₹${itemTotal}
+      ${addonHTML}
+    </div>
+  `
+
 })
 
 document.getElementById("cartTotal").innerText="₹"+total
@@ -1870,7 +1901,8 @@ session_token: sessionToken,
 lang: lang,
 items: cart.map(i => ({
 id: i.id,
-quantity: i.quantity
+quantity: i.quantity,
+addons: i.addons || []  
 }))
 }
 
@@ -2358,6 +2390,35 @@ function startPolling(){
 
 } // ✅ END function
 
+
+function addItemToCart(item){
+
+  let existing = cart.find(x => 
+    x.id === item.id &&
+    JSON.stringify(x.addons) === JSON.stringify(item.addons)
+  )
+
+  if(existing){
+    existing.quantity++
+  }else{
+    cart.push({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      quantity: 1,
+      addons: item.addons || []
+    })
+  }
+
+  // update UI counters
+  const qty = document.getElementById("qty-"+item.id)
+  const minus = document.getElementById("minus-"+item.id)
+
+  if(qty) qty.innerText = existing ? existing.quantity : 1
+  if(minus) minus.disabled = false
+
+  renderCart()
+}  
 async function retryPendingOrder(){
 
 if(!pendingOrder) return
@@ -2397,6 +2458,68 @@ if(!polling) startPolling()
 
 }
 
+
+let currentItem = null;
+
+function handleAddToCart(id,name,price,addonIds){
+
+  if(addonIds && addonIds.length){
+    openAddonModal(id,name,price,addonIds)
+  }else{
+    increaseQty(id,name,price)
+  }
+
+}
+
+async function openAddonModal(id,name,price,addonIds){
+
+  currentItem = { id,name,price,addons:[] }
+
+  const res = await fetch(API_BASE+"/public/menu/"+locationCode)
+  const data = await res.json()
+
+  const list = document.getElementById("addonList")
+  list.innerHTML = ""
+
+  data.items.forEach(item => {
+
+    if(!addonIds.includes(item.id)) return
+
+    const div = document.createElement("div")
+
+    div.innerHTML = `
+      <label>
+        <input type="checkbox" value="${item.id}" data-name="${item.item_name}" data-price="${item.price}">
+        ${item.item_name} (+₹${item.price})
+      </label>
+    `
+
+    list.appendChild(div)
+  })
+
+  document.getElementById("addonModal").style.display="flex"
+}
+
+function closeAddonModal(){
+  document.getElementById("addonModal").style.display="none"
+}
+
+function confirmAddons(){
+
+  const selected = document.querySelectorAll("#addonList input:checked")
+
+  const addons = Array.from(selected).map(el => ({
+    id: Number(el.value),
+    item_name: el.dataset.name,
+    price: Number(el.dataset.price)
+  }))
+
+  currentItem.addons = addons
+
+  addItemToCart(currentItem)
+
+  closeAddonModal()
+}  
 /* retry when internet returns */
 
 window.addEventListener("online", retryPendingOrder)  
