@@ -2390,23 +2390,6 @@ function startPolling(){
 } // ✅ END function
 
 
-function addItemToCart(item){
-
-  let existing = cart.find(x => x.id === item.id)
-
-  if(existing){
-    existing.quantity++
-  }else{
-    cart.push({
-      id: item.id,
-      name: item.name,
-      price: item.price,
-      quantity: 1
-    })
-  }
-
-  renderCart()
-}
   
 async function retryPendingOrder(){
 
