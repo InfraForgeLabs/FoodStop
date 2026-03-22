@@ -2,7 +2,8 @@
 <html>
 <head>
 <title>FoodStop Order</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">  
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  
 
 <style>
 
@@ -48,7 +49,13 @@ font-weight:bold;
 }
 
 
-.container{max-width:850px;margin:auto;padding:25px;}
+.container {
+  max-width: 850px;
+  margin: auto;
+  padding: 20px;
+  padding-bottom: 100px; /* increase slightly */
+  box-sizing: border-box;
+}
 
 .panel{
 background:#1a1a1a;
@@ -60,7 +67,7 @@ margin-bottom:22px;
 
 .menu-grid{
 display:grid;
-grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
 gap:14px;
 }
 
@@ -259,6 +266,7 @@ max-width:500px;
 font-size:20px;
 padding:16px;
 border-radius:14px;
+padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));  
 }
 
 .container{
@@ -366,7 +374,14 @@ pointer-events:none;
 font-weight:bold;
 font-size:15px;
 }
-  
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}  
 </style>
 </head>
   
@@ -1760,12 +1775,23 @@ try{
       data.message || t("checkinSuccess")
     )
 
-    if((data.show_review === true || data.show_review === 1 || data.show_review === "true") && reviewURL){
+    if(reviewURL){
+
+    console.log("🔥 Triggering review popup")
+
+    setTimeout(()=>{
+
+      // close first modal safely
+      closeMessageModal()
+
+      // small delay (IMPORTANT for Chrome)
       setTimeout(()=>{
-        closeMessageModal()
         showReviewPrompt(true)
-      },5000)
-    }
+      }, 300)
+
+    }, 5000)
+
+ }
 
   }
 
