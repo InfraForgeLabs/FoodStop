@@ -131,7 +131,6 @@
       <option value="Shawarma">Shawarma</option>
       <option value="Fries">Fries</option>
       <option value="Burgers">Burgers</option>
-      <option value="Addons">Add-ons</option>
       <option value="Drinks">Drinks</option>
       <option value="Tacos">Tacos</option>
       <option value="Chicken">Chicken</option>
@@ -142,11 +141,6 @@
     <div id="comboBuilder" style="display:none;margin-top:10px;">
       <strong>Select Combo Items</strong>
       <div id="comboItemList"></div>
-    </div>
-
-    <div id="addonBuilder" style="display:none;margin-top:10px;">
-      <strong>Select Add-ons (Optional)</strong>
-      <div id="addonItemList"></div>
     </div>
     
     <button class="primary" onclick="addMenuItem()">Add Item</button>
@@ -180,26 +174,17 @@ let finalRecipes = [];
 document.getElementById("itemSection").addEventListener("change", function(){
 
 const comboDiv = document.getElementById("comboBuilder");
-const addonDiv = document.getElementById("addonBuilder");
 
 // clear old selections
-document.querySelectorAll(".comboItem, .addonItem").forEach(el=>{
+document.querySelectorAll(".comboItem").forEach(el=>{
   el.checked = false;
 });
 
 if(this.value === "Combos"){
   comboDiv.style.display = "block";
-  addonDiv.style.display = "none";
   loadComboItems();
-}
-else if(this.value === "Shawarma"){
+}else{
   comboDiv.style.display = "none";
-  addonDiv.style.display = "block";
-  loadAddonItems();
-}
-else{
-  comboDiv.style.display = "none";
-  addonDiv.style.display = "none";
 }
 
 });
@@ -330,7 +315,7 @@ async function loadMenu() {
         // ---------------------
         let comboDisplay = "";
 
-        if (item.combo_items) {
+        if (item.combo_items && item.combo_items !== "null") {
           try {
             const comboIds = JSON.parse(item.combo_items);
 
@@ -348,7 +333,7 @@ async function loadMenu() {
               </div>
             `;
           } catch {
-            comboDisplay = `<div style="color:#ff5252">Invalid combo data</div>`;
+            comboDisplay = "";
           }
         }
 
@@ -438,7 +423,7 @@ async function addMenuItem() {
   }
 
   let comboItems = null;
-  let addonItems = null;
+  
 
   // COMBO
   if(section === "Combos"){
@@ -451,21 +436,11 @@ async function addMenuItem() {
     }
   }
 
-  // ADDONS
-  if(section === "Shawarma"){
-    const selectedAddons = document.querySelectorAll(".addonItem:checked");
-
-    addonItems = selectedAddons.length
-      ? Array.from(selectedAddons).map(el => Number(el.value))
-      : null;
-  }
-
   const res = await api("/api/menu/add","POST",{
     name,
     price,
     section,
-    combo_items: comboItems,
-    addon_items: addonItems
+    combo_items: comboItems
   });
 
   if(!res?.success){
@@ -476,7 +451,7 @@ async function addMenuItem() {
   nameInput.value="";
   priceInput.value="";
 
-  document.querySelectorAll(".comboItem, .addonItem").forEach(el=>{
+  document.querySelectorAll(".comboItem").forEach(el=>{
     el.checked = false;
   });
 
@@ -550,32 +525,6 @@ async function loadComboItems(){
 
 }
 
-async function loadAddonItems(){
-
-  const res = await api("/api/menu");
-  if(!res?.items) return;
-
-  const container = document.getElementById("addonItemList");
-  container.innerHTML = "";
-
-  res.items.forEach(item => {
-
-    if(item.section !== "Addons") return;
-
-    const div = document.createElement("div");
-
-    div.innerHTML = `
-      <label>
-        <input type="checkbox" class="addonItem" value="${item.id}">
-        ${item.item_name} (+₹${item.price})
-      </label>
-    `;
-
-    container.appendChild(div);
-
-  });
-
-}
   
 // =====================
 // TOGGLE MENU ITEM ACTIVE
