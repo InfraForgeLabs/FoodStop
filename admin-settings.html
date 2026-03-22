@@ -117,10 +117,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("headerTitle").innerText =
     `FoodStop Settings - ${payload.location_name}`;
 
-document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
-document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
-document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
+  document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
+  document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
+  document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
 
+  // ✅ ADD THIS HERE
+  document.getElementById("mapURL")?.addEventListener("input", function () {
+    const coords = parseGoogleMapsURL(this.value);
+    const preview = document.getElementById("coordsPreview");
+
+    if (coords) {
+      preview.innerText =
+        "Detected coordinates: " + coords.lat + ", " + coords.lng;
+    } else {
+      preview.innerText = "";
+    }
+  });
 
   await loadLocation();
 });
@@ -150,31 +162,29 @@ async function loadLocation() {
     res.google_map_url || "";
 }
   
-function parseGoogleMapsURL(url){
-
+function parseGoogleMapsURL(url) {
   try {
-
+    // Case 1: @lat,lng
     let match = url.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*)/);
-
-    if(match){
+    if (match) {
       return {
         lat: parseFloat(match[1]),
         lng: parseFloat(match[2])
       };
     }
 
-    match = url.match(/q=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
-
-    if(match){
+    // Case 2: ?q=lat,lng
+    match = url.match(/[?&]q=(-?\d+\.?\d*),(-?\d+\.?\d*)/);
+    if (match) {
       return {
         lat: parseFloat(match[1]),
         lng: parseFloat(match[2])
       };
     }
 
+    // Case 3: plain lat,lng anywhere
     match = url.match(/(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
-
-    if(match){
+    if (match) {
       return {
         lat: parseFloat(match[1]),
         lng: parseFloat(match[2])
@@ -182,26 +192,11 @@ function parseGoogleMapsURL(url){
     }
 
     return null;
-
-  } catch(e){
+  } catch (e) {
     return null;
   }
-
 }
-
-document.getElementById("mapURL").addEventListener("input", function(){
-
-  const coords = parseGoogleMapsURL(this.value);
-
-  const preview = document.getElementById("coordsPreview");
-
-  if(coords){
-    preview.innerText =
-      "Detected coordinates: " + coords.lat + ", " + coords.lng;
-  }else{
-    preview.innerText = "";
-  }
-
+  
 });
   
 // =====================
