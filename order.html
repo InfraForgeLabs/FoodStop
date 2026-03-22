@@ -1324,7 +1324,7 @@ disabled>−</button>
 <button class="small-btn"
 onclick="${i.type === 'combo'
   ? `increaseCombo(${i.id})`
-  : `increaseQty(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})`}">
+  : `increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})`}">
 +
 </button>
 
