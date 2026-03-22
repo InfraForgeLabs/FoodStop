@@ -1322,7 +1322,9 @@ disabled>−</button>
 <span id="qty-${i.id}">0</span>
 
 <button class="small-btn"
-onclick="${i.type === 'combo' ? `increaseCombo(${i.id})` : `increaseQty(${i.id},\`${i.item_name}\`,${i.price})`}">
+onclick="${i.type === 'combo'
+  ? `increaseCombo(${i.id})`
+  : `increaseQty(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})`}">
 +
 </button>
 
