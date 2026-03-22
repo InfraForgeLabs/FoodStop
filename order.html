@@ -2143,7 +2143,11 @@ data.orders.forEach(order=>{
 let itemsHTML=""
 
 order.items.forEach(i=>{
-itemsHTML += `${i.item_name} x ${i.quantity}<br>`
+itemsHTML += `
+<div style="margin-bottom:6px">
+  ${i.item_name} x ${i.quantity}
+</div>
+`
 })
 
 container.innerHTML += `
@@ -2427,15 +2431,9 @@ function addItemToCart(item){
     })
   }
 
-  // update UI counters
-  const qty = document.getElementById("qty-"+item.id)
-  const minus = document.getElementById("minus-"+item.id)
-
-  if(qty) qty.innerText = existing ? existing.quantity : 1
-  if(minus) minus.disabled = false
-
   renderCart()
-}  
+}
+  
 async function retryPendingOrder(){
 
 if(!pendingOrder) return
@@ -2492,8 +2490,7 @@ async function openAddonModal(id,name,price,addonIds){
 
   currentItem = { id,name,price,addons:[] }
 
-  const res = await fetch(API_BASE+"/public/menu/"+locationCode)
-  const data = await res.json()
+  const data = { items: lastMenu } // ✅ NO API CALL
 
   const list = document.getElementById("addonList")
   list.innerHTML = ""
@@ -2506,7 +2503,10 @@ async function openAddonModal(id,name,price,addonIds){
 
     div.innerHTML = `
       <label>
-        <input type="checkbox" value="${item.id}" data-name="${item.item_name}" data-price="${item.price}">
+        <input type="checkbox"
+          value="${item.id}"
+          data-name="${item.item_name}"
+          data-price="${item.price}">
         ${item.item_name} (+₹${item.price})
       </label>
     `
@@ -2531,12 +2531,16 @@ function confirmAddons(){
     price: Number(el.dataset.price)
   }))
 
-  currentItem.addons = addons
-
-  addItemToCart(currentItem)
+  addItemToCart({
+    id: currentItem.id,
+    name: currentItem.name,
+    price: currentItem.price,
+    addons: addons
+  })
 
   closeAddonModal()
-}  
+}
+  
 /* retry when internet returns */
 
 window.addEventListener("online", retryPendingOrder)  
