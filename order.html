@@ -1312,22 +1312,27 @@ ${comboHTML}
 ${customer ? `
 <div class="qty-control">
 
-<button class="small-btn" id="minus-${i.id}" onclick="decreaseQty(${i.id})" disabled>−</button>
+<button class="small-btn"
+id="minus-${i.id}"
+onclick="${i.type === 'combo' ? `decreaseCombo(${i.id})` : `decreaseQty(${i.id})`}"
+disabled>−</button>
 
 <span id="qty-${i.id}">0</span>
 
-<button class="small-btn"onclick="increaseQty(${i.id},\`${i.item_name}\`,${i.price})">+</button>
+<button class="small-btn"
+onclick="${i.type === 'combo' ? `increaseCombo(${i.id})` : `increaseQty(${i.id},\`${i.item_name}\`,${i.price})`}">
++
+</button>
 
 </div>
 ` : ``}
-`
 
 grid.appendChild(d)
 
 })
 
 })
-
+syncMenuWithCart();
 }
 
 }
@@ -1384,27 +1389,15 @@ function increaseQty(id, name, price){
 function decreaseQty(id){
 
   let index = cart.findIndex(x => x.id === id && !x.isCombo);
-
   if(index === -1) return;
 
-  let item = cart[index];
+  cart[index].quantity--;
 
-  item.quantity--;
-
-  const qtyEl = document.getElementById("qty-"+id);
-  const minusEl = document.getElementById("minus-"+id);
-
-  if(item.quantity <= 0){
+  if(cart[index].quantity <= 0){
     cart.splice(index, 1);
-
-    if(qtyEl) qtyEl.innerText = 0;
-    if(minusEl) minusEl.disabled = true;
-
-  } else {
-    if(qtyEl) qtyEl.innerText = item.quantity;
   }
 
-  renderCart();
+  renderCart(); // ✅ single source of truth
 }
   
 function renderCart(){
@@ -2420,28 +2413,17 @@ function reorder(items){
     let menuItem = lastMenu.find(m => m.id === i.item_id)
 
     if(menuItem){
-
       cart.push({
         id: menuItem.id,
         name: i.item_name,
         price: menuItem.price,
         quantity: i.quantity
       })
-
     }
 
   })
 
-  renderCart()
-
-  // restore UI qty
-  cart.forEach(item => {
-    const qty = document.getElementById("qty-"+item.id)
-    const minus = document.getElementById("minus-"+item.id)
-
-    if(qty) qty.innerText = item.quantity
-    if(minus) minus.disabled = false
-  })
+  renderCart(); // ✅ THIS IS ENOUGH
 
   document.getElementById("cartList")
     .scrollIntoView({ behavior: "smooth", block: "center" })
