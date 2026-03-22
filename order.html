@@ -1399,11 +1399,11 @@ cart.forEach(i=>{
 
     itemTotal += addonTotal * i.quantity
 
-    addonHTML = `
-      <div style="margin-left:10px">
-        ${i.addons.map(a => `+ ${a.item_name} (₹${a.price})`).join("<br>")}
-      </div>
-    `
+    addonHTML = i.addons && i.addons.length
+      ? ` <span style="color:#bbb;font-size:13px">
+          (${i.addons.map(a => `${a.item_name}`).join(", ")})
+          </span>`
+      : ""
   }
 
   total += itemTotal
