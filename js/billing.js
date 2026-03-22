@@ -310,68 +310,51 @@ async function loadPromos() {
 
 function addToCart(item) {
 
-  // ✅ detect combo
   const isCombo = item.combo_items && item.combo_items.length;
 
   // =====================
-  // 🔥 COMBO EXPANSION WITH CORRECT PRICE
+  // 🔥 COMBO (NEW STRUCTURE)
   // =====================
   if (isCombo) {
 
-    const comboList = Array.isArray(item.combo_items)
-      ? item.combo_items
-      : [];
+    const existing = cart.find(i => i.combo_id === item.id);
 
-    if (comboList.length) {
+    if (existing) {
+      existing.quantity++;
+    } else {
 
-      const comboPrice = item.price;
+      cart.push({
+        combo_id: item.id,
+        item_name: item.item_name,
+        price: Number(item.price || 0),
+        quantity: 1,
 
-      // 💡 split price safely (no decimal issues)
-      const basePrice = Math.floor(comboPrice / comboList.length);
-      let remainder = comboPrice % comboList.length;
-
-      comboList.forEach((c, index) => {
-
-        let finalPrice = basePrice;
-
-        if (remainder > 0) {
-          finalPrice += 1;
-          remainder--;
-        }
-
-        const existing = cart.find(i => 
-          i.item_name === c.item_name && i.comboId === item.id
-        );
-
-        if (existing) {
-          existing.quantity++;
-        } else {
-          cart.push({
-            id: c.id || Date.now() + Math.random(),
-            item_name: c.item_name,
-            price: finalPrice,        // ✅ FIXED PRICE
-            quantity: 1,
-            isComboItem: true,
-            comboId: item.id         // 🔥 IMPORTANT (grouping)
-          });
-        }
-
+        // 🔥 IMPORTANT: send sub items
+        items: item.combo_items.map(c => ({
+          id: c.id,
+          name: c.item_name
+        }))
       });
-
-      renderCart();
-      return;
     }
+
+    renderCart();
+    return;
   }
 
   // =====================
   // NORMAL ITEM
   // =====================
-  const existing = cart.find(i => i.id === item.id && !i.isComboItem);
+  const existing = cart.find(i => i.id === item.id && !i.combo_id);
 
   if (existing) {
     existing.quantity++;
   } else {
-    cart.push({ ...item, quantity: 1 });
+    cart.push({
+      id: item.id,
+      item_name: item.item_name,
+      price: Number(item.price || 0),
+      quantity: 1
+    });
   }
 
   renderCart();
@@ -433,7 +416,15 @@ function renderCart() {
 
     div.innerHTML = `
       <div>
-        ${item.item_name} x ${item.quantity}
+       ${item.item_name} x ${item.quantity}
+
+       ${
+         item.combo_id && item.items
+          ? `<div style="font-size:12px;color:#aaa;margin-top:4px;">
+              ${item.items.map(i => `↳ ${i.name}`).join("<br>")}
+             </div>`
+          : ""
+      }
         <br>₹${itemTotal}
       </div>
       <div class="cart-actions">
