@@ -1246,17 +1246,6 @@ else if(i.badge === "most_loved"){
 badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
 }
 
-/* ⭐ ALWAYS RECOMMENDED FOR RUMALI */
-
-let recommendedHTML=""
-
-if(i.item_name.toLowerCase().includes("rumali")){
-recommendedHTML=`
-<div class="badge badge-loved">
-${lang==="mr" ? "शिफारस" : "Recommended"}
-</div>
-`
-}
 
 /* 🔥 COMBO DISPLAY */
 
@@ -1291,7 +1280,6 @@ ${i.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
 
 d.innerHTML=`
 ${badgeHTML}
-${recommendedHTML}
 
 <div class="menu-name">${variantName}</div>
 
