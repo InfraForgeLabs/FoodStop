@@ -1346,11 +1346,16 @@ function increaseQty(id, name, price){
   const isCombo = menuItem?.type === "combo" && menuItem?.combo_items;
 
   // =====================
-  // 🔥 COMBO EXPANSION
+  // 🔥 COMBO FIX (PRICE DISTRIBUTION)
   // =====================
   if (isCombo) {
 
-    menuItem.combo_items.forEach(c => {
+    const comboItems = menuItem.combo_items;
+    const comboPrice = menuItem.price;
+
+    const perItemPrice = comboPrice / comboItems.length;
+
+    comboItems.forEach(c => {
 
       let existing = cart.find(x => x.id === c.id);
 
@@ -1360,8 +1365,10 @@ function increaseQty(id, name, price){
         cart.push({
           id: c.id,
           name: c.item_name,
-          price: c.price || 0,
-          quantity: 1
+          price: perItemPrice,   // ✅ FIX HERE
+          quantity: 1,
+          isComboItem: true,
+          comboId: menuItem.id
         });
       }
 
@@ -1371,9 +1378,7 @@ function increaseQty(id, name, price){
     return;
   }
 
-  // =====================
   // NORMAL ITEM
-  // =====================
   let item = cart.find(x => x.id === id);
 
   if(item){
