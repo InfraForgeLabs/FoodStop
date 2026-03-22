@@ -1532,7 +1532,16 @@ ${rewardMessage}
 
 <br>
 
-<button onclick="checkInLoyalty()">${t("checkin")}</button>
+<div style="
+margin-top:10px;
+font-size:13px;
+color:#bbb;
+text-align:center;
+">
+🎯 ${lang==="mr"
+? "ऑर्डर पूर्ण झाल्यावर तुमची भेट आपोआप नोंदवली जाईल"
+: "Your visit will be automatically recorded after order completion"}
+</div>
 
 `
 
@@ -1545,101 +1554,8 @@ box.innerHTML=html
 }
 
 async function checkInLoyalty(){
-
-if(!isSessionValid()){
-
-showMessage(
-t("loyaltyTitle"),
-t("sessionExpired")
-)
-
-return
-}
-
-const res = await fetch(API_BASE+"/public/loyalty-checkin",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({
-mobile:customer.mobile,
-location_code:locationCode,
-lang: lang  
-})
-})
-
-const data = await res.json()
-
-console.log("CHECKIN FRONTEND:", data, reviewURL)
-
-if(!data.success){
-
-let msg=""
-
-if(data.error_code==="CART_CLOSED")
-msg = t("cartClosedNow")
-
-else if(data.error_code==="CUSTOMER_NOT_FOUND")
-msg = t("loyaltyCustomerNotFound")
-
-else if(data.error_code==="REWARD_AVAILABLE")
-msg = t("loyaltyRewardAvailable")
-
-else if(data.error_code==="VISIT_LIMIT"){
-
-if(data.next_visit_at){
-
-const now = new Date()
-const next = new Date(data.next_visit_at.replace(" ","T")+"+05:30")
-
-const diff = next - now
-
-const mins = Math.floor(diff / 60000)
-const hours = Math.floor(mins / 60)
-const minutes = mins % 60
-
-if(lang==="mr"){
-msg = `पुढील चेक-इन ${hours} तास ${minutes} मिनिटांनंतर करता येईल`
-}else{
-msg = `Next check-in allowed in ${hours}h ${minutes}m`
-}
-
-}else{
-
-msg = t("loyaltyVisitLimit")
-
-}
-
-}else{
-
-msg = t("genericError")
-
-}
-
-showMessage(t("loyaltyTitle"), msg)
-return
-}
-
-/* success */
-
-showMessage(
-t("loyaltyTitle"),
-data.message || t("checkinSuccess")
-)
-
-/* refresh loyalty UI */
-initLoyalty()
-
-/* show review prompt after manual check-in */
-if(data.show_review && reviewURL && canShowReview()){
-
-localStorage.setItem("reviewPromptShown","1")
-
-setTimeout(()=>{
-const isReminder = (data.visits && data.visits > 1)
-showReviewPrompt(isReminder)
-},1500)
-
-}
-
+  console.warn("Manual check-in disabled")
+  return
 }
 
 function canShowReview(){
