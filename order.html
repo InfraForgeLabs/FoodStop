@@ -1314,7 +1314,9 @@ ${customer ? `
 
 <button class="small-btn"
 id="minus-${i.id}"
-onclick="${i.type === 'combo' ? `decreaseCombo(${i.id})` : `decreaseQty(${i.id})`}"
+onclick="${i.type === 'combo'
+  ? `increaseCombo(${i.id})`
+  : `increaseQty(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})`}"
 disabled>−</button>
 
 <span id="qty-${i.id}">0</span>
