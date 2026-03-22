@@ -1339,26 +1339,50 @@ if(minus && item.quantity>0) minus.disabled=false
   
 /* cart */
 
-function increaseQty(id,name,price){
+function increaseQty(id, name, price){
 
-  let item = cart.find(x => x.id === id)
+  const menuItem = lastMenu.find(i => i.id === id);
 
-  if(item){
-    item.quantity++
-  }else{
-    item = {
-      id,
-      name,
-      price,
-      quantity:1
-    }
-    cart.push(item)
+  const isCombo = menuItem?.type === "combo" && menuItem?.combo_items;
+
+  // =====================
+  // 🔥 COMBO EXPANSION
+  // =====================
+  if (isCombo) {
+
+    menuItem.combo_items.forEach(c => {
+
+      let existing = cart.find(x => x.id === c.id);
+
+      if (existing) {
+        existing.quantity++;
+      } else {
+        cart.push({
+          id: c.id,
+          name: c.item_name,
+          price: c.price || 0,
+          quantity: 1
+        });
+      }
+
+    });
+
+    renderCart();
+    return;
   }
 
-  document.getElementById("qty-"+id).innerText=item.quantity
-  document.getElementById("minus-"+id).disabled = false
+  // =====================
+  // NORMAL ITEM
+  // =====================
+  let item = cart.find(x => x.id === id);
 
-  renderCart()
+  if(item){
+    item.quantity++;
+  } else {
+    cart.push({ id, name, price, quantity:1 });
+  }
+
+  renderCart();
 }
   
 function decreaseQty(id){
