@@ -2314,7 +2314,7 @@ container.innerHTML += `
 <h3>FS-${String(order.kot_number).padStart(4,"0")}</h3>
 <b>${t(order.status)}</b><br><br>
 ${itemsHTML}
-<button class="small-btn" onclick='reorder(${JSON.stringify(order.items)})'>
+<button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
 ${t("reorder")}
 </button>
 </div>
@@ -2409,6 +2409,10 @@ function syncMenuWithCart(){
 }
   
 function reorder(items){
+
+  if(typeof items === "string"){
+    items = JSON.parse(items)
+  }
 
   cart = []
 
