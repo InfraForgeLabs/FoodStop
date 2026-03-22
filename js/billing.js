@@ -308,16 +308,13 @@ async function loadPromos() {
 
 }
 
-// =====================
-// CART LOGIC
-// =====================
 function addToCart(item) {
 
-  // ✅ FIX: detect combo properly
+  // ✅ detect combo
   const isCombo = item.combo_items && item.combo_items.length;
 
   // =====================
-  // 🔥 HANDLE COMBO EXPANSION (FIXED)
+  // 🔥 COMBO EXPANSION WITH CORRECT PRICE
   // =====================
   if (isCombo) {
 
@@ -327,21 +324,35 @@ function addToCart(item) {
 
     if (comboList.length) {
 
-      comboList.forEach(c => {
+      const comboPrice = item.price;
 
-        const name = c.item_name;
-        const price = c.price || 0;
+      // 💡 split price safely (no decimal issues)
+      const basePrice = Math.floor(comboPrice / comboList.length);
+      let remainder = comboPrice % comboList.length;
 
-        const existing = cart.find(i => i.item_name === name);
+      comboList.forEach((c, index) => {
+
+        let finalPrice = basePrice;
+
+        if (remainder > 0) {
+          finalPrice += 1;
+          remainder--;
+        }
+
+        const existing = cart.find(i => 
+          i.item_name === c.item_name && i.comboId === item.id
+        );
 
         if (existing) {
           existing.quantity++;
         } else {
           cart.push({
             id: c.id || Date.now() + Math.random(),
-            item_name: name,
-            price: price,
-            quantity: 1
+            item_name: c.item_name,
+            price: finalPrice,        // ✅ FIXED PRICE
+            quantity: 1,
+            isComboItem: true,
+            comboId: item.id         // 🔥 IMPORTANT (grouping)
           });
         }
 
@@ -355,10 +366,13 @@ function addToCart(item) {
   // =====================
   // NORMAL ITEM
   // =====================
-  const existing = cart.find(i => i.id === item.id);
+  const existing = cart.find(i => i.id === item.id && !i.isComboItem);
 
-  if (existing) existing.quantity++;
-  else cart.push({ ...item, quantity: 1 });
+  if (existing) {
+    existing.quantity++;
+  } else {
+    cart.push({ ...item, quantity: 1 });
+  }
 
   renderCart();
 }
