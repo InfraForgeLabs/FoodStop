@@ -143,6 +143,11 @@
       <strong>Select Combo Items</strong>
       <div id="comboItemList"></div>
     </div>
+
+    <div id="addonBuilder" style="display:none;margin-top:10px;">
+      <strong>Select Add-ons (Optional)</strong>
+      <div id="addonItemList"></div>
+    </div>
     
     <button class="primary" onclick="addMenuItem()">Add Item</button>
   </div>
@@ -174,14 +179,28 @@ let finalRecipes = [];
 
 document.getElementById("itemSection").addEventListener("change", function(){
 
-  const comboDiv = document.getElementById("comboBuilder");
+const comboDiv = document.getElementById("comboBuilder");
+const addonDiv = document.getElementById("addonBuilder");
 
-  if(this.value === "Combos"){
-    comboDiv.style.display = "block";
-    loadComboItems();
-  }else{
-    comboDiv.style.display = "none";
-  }
+// clear old selections
+document.querySelectorAll(".comboItem, .addonItem").forEach(el=>{
+  el.checked = false;
+});
+
+if(this.value === "Combos"){
+  comboDiv.style.display = "block";
+  addonDiv.style.display = "none";
+  loadComboItems();
+}
+else if(this.value === "Shawarma"){
+  comboDiv.style.display = "none";
+  addonDiv.style.display = "block";
+  loadAddonItems();
+}
+else{
+  comboDiv.style.display = "none";
+  addonDiv.style.display = "none";
+}
 
 });
   
@@ -419,25 +438,34 @@ async function addMenuItem() {
   }
 
   let comboItems = null;
+  let addonItems = null;
 
+  // COMBO
   if(section === "Combos"){
-
     const selected = document.querySelectorAll(".comboItem:checked");
-
     comboItems = Array.from(selected).map(el => Number(el.value));
 
     if(comboItems.length === 0){
       alert("Select at least one combo item");
       return;
     }
+  }
 
+  // ADDONS
+  if(section === "Shawarma"){
+    const selectedAddons = document.querySelectorAll(".addonItem:checked");
+
+    addonItems = selectedAddons.length
+      ? Array.from(selectedAddons).map(el => Number(el.value))
+      : null;
   }
 
   const res = await api("/api/menu/add","POST",{
     name,
     price,
     section,
-    combo_items: comboItems
+    combo_items: comboItems,
+    addon_items: addonItems
   });
 
   if(!res?.success){
@@ -447,6 +475,10 @@ async function addMenuItem() {
 
   nameInput.value="";
   priceInput.value="";
+
+  document.querySelectorAll(".comboItem, .addonItem").forEach(el=>{
+    el.checked = false;
+  });
 
   await loadMenu();
 }
@@ -509,6 +541,33 @@ async function loadComboItems(){
       <label>
         <input type="checkbox" class="comboItem" value="${item.id}">
         ${item.item_name}
+      </label>
+    `;
+
+    container.appendChild(div);
+
+  });
+
+}
+
+async function loadAddonItems(){
+
+  const res = await api("/api/menu");
+  if(!res?.items) return;
+
+  const container = document.getElementById("addonItemList");
+  container.innerHTML = "";
+
+  res.items.forEach(item => {
+
+    if(item.section !== "Addons") return;
+
+    const div = document.createElement("div");
+
+    div.innerHTML = `
+      <label>
+        <input type="checkbox" class="addonItem" value="${item.id}">
+        ${item.item_name} (+₹${item.price})
       </label>
     `;
 
