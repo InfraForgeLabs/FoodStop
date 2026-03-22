@@ -847,9 +847,7 @@ if(savedCart){
     const parsed = JSON.parse(savedCart);
 
     // ❌ REMOVE OLD BROKEN ITEMS (no combo flags)
-    cart = parsed.filter(i => 
-      i.isComboItem || (!i.isComboItem && i.id)
-    );
+    cart = parsed;
 
   }catch(e){
     cart = [];
