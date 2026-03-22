@@ -1375,7 +1375,8 @@ function increaseQty(id, name, price){
           price: finalPrice,     // ✅ correct price
           quantity: 1,
           isComboItem: true,
-          comboId: menuItem.id  // 🔥 critical fix
+          comboId: menuItem.id,
+          comboName: menuItem.item_name  // 🔥 critical fix
         });
       }
 
@@ -1401,24 +1402,24 @@ function increaseQty(id, name, price){
   
 function decreaseQty(id){
 
-  let index = cart.findIndex(x => x.id === id)
+  let index = cart.findIndex(x => x.id === id && !x.isComboItem);
 
-  if(index === -1) return
+  if(index === -1) return;
 
-  let item = cart[index]
+  let item = cart[index];
 
-  item.quantity--
+  item.quantity--;
 
   if(item.quantity <= 0){
-    cart.splice(index, 1)
+    cart.splice(index, 1);
 
-    document.getElementById("qty-"+id).innerText = 0
-    document.getElementById("minus-"+id).disabled = true
-  }else{
-    document.getElementById("qty-"+id).innerText = item.quantity
+    document.getElementById("qty-"+id).innerText = 0;
+    document.getElementById("minus-"+id).disabled = true;
+  } else {
+    document.getElementById("qty-"+id).innerText = item.quantity;
   }
 
-  renderCart()
+  renderCart();
 }
   
 function renderCart(){
@@ -1489,7 +1490,7 @@ function renderCart(){
       const comboId = group.items[0].comboId;
 
       // calculate combo qty (all items same qty)
-      const comboQty = group.items[0].quantity;
+      const comboQty = group.items.reduce((q, i) => Math.min(q, i.quantity), Infinity);
 
       list.innerHTML += `
         <div style="
@@ -1532,7 +1533,9 @@ function renderCart(){
             color:#aaa;
             line-height:1.5;
           ">
-            ${group.items.map(i => `• ${i.name}`).join("<br>")}
+            ${[...new Set(group.items.map(i => i.name))]
+              .map(name => `• ${name}`)
+              .join("<br>")}
           </div>
 
         </div>
@@ -1621,6 +1624,7 @@ function increaseCombo(comboId){
     }
   });
 
+  syncCartUI();   // 🔥 ADD THIS
   renderCart();
 }
 
@@ -1632,14 +1636,33 @@ function decreaseCombo(comboId){
     }
   });
 
-  // remove items if qty = 0
   for(let i = cart.length - 1; i >= 0; i--){
     if(cart[i].comboId === comboId && cart[i].quantity <= 0){
       cart.splice(i,1);
     }
   }
 
+  syncCartUI();   // 🔥 ADD THIS
   renderCart();
+}
+
+function syncCartUI(){
+
+  cart.forEach(item => {
+
+    if(item.isComboItem) return;
+
+    const qty = document.getElementById("qty-"+item.id);
+    const minus = document.getElementById("minus-"+item.id);
+
+    if(qty) qty.innerText = item.quantity;
+
+    if(minus){
+      minus.disabled = item.quantity <= 0;
+    }
+
+  });
+
 }  
   
 function updateLoginModal(){
