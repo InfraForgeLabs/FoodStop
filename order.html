@@ -2400,7 +2400,6 @@ function reorder(items){
 
   try{
 
-    // ✅ Parse safely
     if(typeof items === "string"){
       items = JSON.parse(items)
     }
@@ -2411,7 +2410,6 @@ function reorder(items){
       return
     }
 
-    // ✅ Ensure menu is loaded
     if(!lastMenu || lastMenu.length === 0){
       showMessage(
         t("title"),
@@ -2423,28 +2421,53 @@ function reorder(items){
     }
 
     cart = []
+    let missingItems = []
 
     items.forEach(i => {
 
-      // ✅ Normalize ID
       const rawId = i.item_id ?? i.id
 
-      if(rawId === undefined || rawId === null){
-        console.warn("Missing item id:", i)
-        return
+      const quantity = parseInt(i.quantity) || 1
+
+      let menuItem = null
+
+      // =====================
+      // ✅ 1. TRY ID MATCH
+      // =====================
+      if(rawId !== undefined && rawId !== null){
+        const id = parseInt(rawId)
+        menuItem = lastMenu.find(m => parseInt(m.id) === id)
       }
 
-      const id = parseInt(rawId)
+      // =====================
+      // ✅ 2. FALLBACK NAME MATCH (🔥 MAIN FIX)
+      // =====================
+      if(!menuItem && i.item_name){
 
-      // ✅ Safe lookup
-      const menuItem = lastMenu.find(m => parseInt(m.id) === id)
+        const orderName = i.item_name.toLowerCase().trim()
 
+        menuItem = lastMenu.find(m => {
+
+          const menuName = m.item_name.toLowerCase().trim()
+
+          return (
+            menuName === orderName ||
+            menuName.includes(orderName) ||
+            orderName.includes(menuName)
+          )
+
+        })
+
+      }
+
+      // =====================
+      // ❌ STILL NOT FOUND
+      // =====================
       if(!menuItem){
         console.warn("Item not found in menu:", i)
+        missingItems.push(i.item_name || "Unknown")
         return
       }
-
-      const quantity = parseInt(i.quantity) || 1
 
       // =====================
       // ✅ COMBO
@@ -2481,7 +2504,9 @@ function reorder(items){
 
     })
 
-    // ✅ Nothing added
+    // =====================
+    // ❌ NOTHING MATCHED
+    // =====================
     if(cart.length === 0){
       showMessage(
         t("title"),
@@ -2492,10 +2517,23 @@ function reorder(items){
       return
     }
 
-    // ✅ Render + save
+    // =====================
+    // ⚠️ PARTIAL MISSING (GOOD UX)
+    // =====================
+    if(missingItems.length > 0){
+
+      showMessage(
+        t("title"),
+        (lang==="mr"
+          ? "काही आयटम उपलब्ध नाहीत:\n"
+          : "Some items are not available:\n"
+        ) + missingItems.join(", ")
+      )
+
+    }
+
     renderCart()
 
-    // ✅ Scroll
     const el = document.getElementById("cartList")
     if(el){
       el.scrollIntoView({
