@@ -1582,32 +1582,36 @@ function renderCart(){
 
 function refreshMenuUI(){
 
-  const activeBtn = document.querySelector(".category-btn.active");
-  if(!activeBtn) return;
+  cart.forEach(item => {
 
-  const section = activeBtn.innerText;
+    const btn = document.querySelector(
+      `button[onclick*="handleAddClick(${item.id}"]`
+    );
 
-  const grid = document.getElementById("menuGrid");
+    if(btn){
+      btn.innerText = (lang==="mr" ? "जोडले" : "Added") + " (" + item.quantity + ")";
+      btn.style.background = "#00aa55";
+    }
 
-  // rebuild sections from lastMenu
-  const sections = {};
+  });
 
-  lastMenu
-    .filter(i => !i.is_addon && i.type !== "addon")
-    .forEach(i => {
+  // reset buttons not in cart
+  document.querySelectorAll(".menu-item button").forEach(btn => {
 
-      const sec =
-        (i.section && i.section.trim()) ||
-        (i.category && i.category.trim()) ||
-        (i.type && i.type.trim()) ||
-        "Menu";
+    const match = btn.getAttribute("onclick")?.match(/handleAddClick\((\d+)/);
+    if(!match) return;
 
-      if(!sections[sec]) sections[sec] = [];
-      sections[sec].push(i);
+    const id = parseInt(match[1]);
 
-    });
+    const item = cart.find(i => i.id === id);
 
-  renderSection(section, sections, grid);
+    if(!item){
+      btn.innerText = (lang==="mr" ? "जोडा" : "Add");
+      btn.style.background = "#e50914";
+    }
+
+  });
+
 }
   
 function updateLoginModal(){
