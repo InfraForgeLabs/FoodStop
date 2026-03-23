@@ -1366,7 +1366,7 @@ function renderSection(section, sections, grid){
       ${comboHTML}
       ${customer ? `
        <button class="small-btn"
-       onclick="handleAddClick(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})"
+       onclick="handleAddClick(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})"
        style="margin-top:10px;width:100%">
          ${
            getItemQty(i.id) > 0
@@ -1445,7 +1445,7 @@ function renderSection(section, sections, grid){
         <div class="price">₹${i.price}</div>
         ${customer ? `
          <button class="small-btn"
-         onclick="handleAddClick(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})"
+         onclick="handleAddClick(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})"
          style="margin-top:10px;width:100%">
            ${
              getItemQty(i.id) > 0
