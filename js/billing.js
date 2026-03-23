@@ -154,55 +154,101 @@ function renderSection(section) {
   modalGrid.innerHTML = "";
 
   const groups = {};
+  const singleItems = [];
 
   // =====================
-  // ✅ SMART GROUPING
+  // ✅ SPLIT ITEMS
   // =====================
   sections[section].forEach(item => {
 
-    let base = null;
-
-    // ✅ Detect variant pattern "(...)"
-    if (item.item_name.includes("(")) {
-      base = item.item_name.split("(")[0].trim();
+    if(!item.group_name){
+      singleItems.push(item);
+      return;
     }
 
-    // ❌ NO grouping for standalone items
-    if (!base) {
-      base = "__single__" + item.id; // unique key
-    }
+    const base = item.group_name.trim().toLowerCase();
 
-    if (!groups[base]) {
-      groups[base] = [];
-    }
+    if(!groups[base]) groups[base] = [];
 
     groups[base].push(item);
 
   });
 
   // =====================
-  // ✅ RENDER GROUPS
+  // ✅ 1. SINGLE ITEMS FIRST
+  // =====================
+  singleItems.forEach(item => {
+
+    const div = document.createElement("div");
+    div.className = "menu-item";
+
+    const isCombo = item.combo_items && item.combo_items.length;
+
+    let comboHTML = "";
+
+    if (isCombo) {
+      comboHTML = `
+        <div style="
+          margin-top:8px;
+          font-size:11px;
+          color:#bbb;
+          line-height:1.4;
+          text-align:left;
+          background:#1f1f1f;
+          border:1px dashed #444;
+          padding:6px;
+          border-radius:8px;
+        ">
+          <b style="color:#00ffaa">Includes:</b><br>
+          ${item.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
+        </div>
+      `;
+    }
+
+    div.innerHTML = `
+      <div class="menu-name">${item.item_name}</div>
+      <div class="menu-price">₹${item.price}</div>
+      ${comboHTML}
+    `;
+
+    div.onclick = () => addToCart(item);
+
+    modalGrid.appendChild(div);
+
+  });
+
+
+  // =====================
+  // ✅ 2. GROUPS BELOW
   // =====================
   Object.entries(groups).forEach(([base, items]) => {
 
-    const isVariantGroup =
-      items.length > 1 && !base.startsWith("__single__");
+    if(items.length < 2){
+      // treat as single
+      const item = items[0];
 
-    // =====================
-    // ✅ SHOW GROUP TITLE ONLY FOR VARIANTS
-    // =====================
-    if (isVariantGroup) {
+      const div = document.createElement("div");
+      div.className = "menu-item";
 
-      const title = document.createElement("div");
-      title.className = "menu-group-title";
-      title.innerText = base;
+      div.innerHTML = `
+        <div class="menu-name">${item.item_name}</div>
+        <div class="menu-price">₹${item.price}</div>
+      `;
 
-      modalGrid.appendChild(title);
+      div.onclick = () => addToCart(item);
+
+      modalGrid.appendChild(div);
+      return;
     }
 
-    // =====================
-    // ✅ SORT (optional but nice)
-    // =====================
+    // ✅ GROUP TITLE
+    const title = document.createElement("div");
+    title.className = "menu-group-title";
+    title.innerText = items[0].group_name.trim();
+
+    modalGrid.appendChild(title);
+
+    // SORT
     items.sort((a,b)=>{
 
       const aRumali = a.item_name.includes("Rumali");
@@ -214,76 +260,48 @@ function renderSection(section) {
       return a.item_name.localeCompare(b.item_name);
     });
 
-    // =====================
-    // ✅ RENDER ITEMS
-    // =====================
+    // RENDER VARIANTS
     items.forEach(item => {
 
       let displayName = item.item_name;
 
-      // ✅ If variant → show only variant part
-      if (isVariantGroup && item.item_name.includes("(")) {
-        displayName = item.item_name
-          .split("(")[1]
-          .replace(")", "")
-          .trim();
+      const match = item.item_name.match(/\((.*?)\)/);
+      if(match){
+        displayName = match[1].trim();
       }
 
       const div = document.createElement("div");
       div.className = "menu-item";
 
-      // =====================
-      // ✅ COMBO DETECTION
-      // =====================
       const isCombo = item.combo_items && item.combo_items.length;
 
-      if (isCombo) {
-        div.classList.add("combo");
-      }
-
-      // =====================
-      // ✅ COMBO DISPLAY
-      // =====================
       let comboHTML = "";
 
       if (isCombo) {
-
-        const comboList = Array.isArray(item.combo_items)
-          ? item.combo_items
-          : [];
-
-        if (comboList.length > 0) {
-
-          comboHTML = `
-            <div style="
-              margin-top:8px;
-              font-size:11px;
-              color:#bbb;
-              line-height:1.4;
-              text-align:left;
-              background:#1f1f1f;
-              border:1px dashed #444;
-              padding:6px;
-              border-radius:8px;
-            ">
-              <b style="color:#00ffaa">Includes:</b><br>
-              ${comboList.map(c => `• ${c.item_name}`).join("<br>")}
-            </div>
-          `;
-        }
+        comboHTML = `
+          <div style="
+            margin-top:8px;
+            font-size:11px;
+            color:#bbb;
+            line-height:1.4;
+            text-align:left;
+            background:#1f1f1f;
+            border:1px dashed #444;
+            padding:6px;
+            border-radius:8px;
+          ">
+            <b style="color:#00ffaa">Includes:</b><br>
+            ${item.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
+          </div>
+        `;
       }
 
-      // =====================
-      // ✅ CARD UI
-      // =====================
       div.innerHTML = `
         <div class="menu-name">
           ${displayName}
           ${displayName.includes("Rumali") ? "★" : ""}
         </div>
-
         <div class="menu-price">₹${item.price}</div>
-
         ${comboHTML}
       `;
 
