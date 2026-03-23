@@ -123,9 +123,24 @@ async function login(username, password) {
   }
 
   localStorage.setItem("token", res.token);
-  window.location.href = "admin-billing.html";
-}
 
+  // 🔥 GET LOCATION
+  const locRes = await api("/api/location/get", "GET");
+
+  if (!locRes || !locRes.success || !locRes.location_code){
+    alert("Location not found");
+    return;
+  }
+
+  const loc = locRes.location_code;
+
+  // ✅ SAVE for future
+  localStorage.setItem("admin_location_code", loc);
+
+  // ✅ REDIRECT WITH LOC
+  window.location.href = "admin-billing.html?loc=" + loc;
+}
+  
 async function loadBrand() {
 
   const res = await api("/api/location/get", "GET");
@@ -203,6 +218,7 @@ document.getElementById("mapURL").addEventListener("input", function(){
   }
 
 });  
+
 async function register(username, password) {
 
   const email =
@@ -220,28 +236,34 @@ async function register(username, password) {
   const brand_name =
     document.getElementById("brandNameInput").value.trim();
 
-const file = document.getElementById("logoFile").files[0];
+  const file = document.getElementById("logoFile").files[0];
 
-let logo_url = null;
+  let logo_url = null;
 
-if (file) {
-  const formData = new FormData();
-  formData.append("file", file);
+  // =====================
+  // LOGO UPLOAD
+  // =====================
+  if (file) {
+    const formData = new FormData();
+    formData.append("file", file);
 
- const uploadRes = await fetch(API_BASE + "/api/upload-logo", {
-    method: "POST",
-    body: formData
-  });
+    const uploadRes = await fetch(API_BASE + "/api/upload-logo", {
+      method: "POST",
+      body: formData
+    });
 
-  if (!uploadRes.ok) {
-    alert("Logo upload failed");
-    return;
+    if (!uploadRes.ok) {
+      alert("Logo upload failed");
+      return;
+    }
+
+    const uploadData = await uploadRes.json();
+    logo_url = uploadData.url;
   }
 
-  const uploadData = await uploadRes.json();
-  logo_url = uploadData.url;
-}
-
+  // =====================
+  // VALIDATION
+  // =====================
   if (!email || !location_name || !google_map_url || !brand_name) {
     alert("Email, Location Name and Google Maps URL required");
     return;
@@ -257,6 +279,9 @@ if (file) {
   const latitude = coords.lat;
   const longitude = coords.lng;
 
+  // =====================
+  // SIGNUP API
+  // =====================
   const res = await api("/api/signup", "POST", {
     username,
     password,
@@ -275,16 +300,34 @@ if (file) {
     return;
   }
 
+  // =====================
+  // SAVE TOKEN
+  // =====================
   localStorage.setItem("token", res.token);
-  window.location.href = "admin-billing.html";
+
+  // =====================
+  // 🔥 GET LOCATION CODE
+  // =====================
+  const locRes = await api("/api/location/get", "GET");
+
+  if (!locRes || !locRes.success || !locRes.location_code) {
+    alert("Location not found after registration");
+    return;
+  }
+
+  const loc = locRes.location_code;
+
+  // =====================
+  // SAVE LOC (IMPORTANT)
+  // =====================
+  localStorage.setItem("admin_location_code", loc);
+
+  // =====================
+  // REDIRECT WITH LOC
+  // =====================
+  window.location.href = "admin-billing.html?loc=" + loc;
 }
   
-window.addEventListener("DOMContentLoaded", () => {
-  const token = localStorage.getItem("token");
-  if (token) {
-    loadBrand();
-  }
-});
 </script>
 
 </body>
