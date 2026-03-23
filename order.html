@@ -1791,14 +1791,7 @@ lang==="mr" ? "रद्द करा" : "Cancel"
 async function initLoyalty(){
 
   const box = document.getElementById("loyaltyBox");
-
-  // =====================
-  // DISABLED
-  // =====================
-  if (!window.loyaltyConfig?.enabled) {
-    if (box) box.innerHTML = "";
-    return;
-  }
+  if (!box) return;
 
   // =====================
   // NOT LOGGED IN
@@ -1809,7 +1802,30 @@ async function initLoyalty(){
   }
 
   // =====================
-  // FETCH STATUS
+  // 🔥 BASE USER HEADER (ALWAYS SHOWN)
+  // =====================
+  let html = `
+    <div style="margin-bottom:10px">
+      👋 <strong>${customer.name}</strong><br>
+      <span style="font-size:13px;color:#aaa">${customer.mobile}</span>
+    </div>
+  `;
+
+  // =====================
+  // ❌ LOYALTY DISABLED
+  // =====================
+  if (!window.loyaltyConfig?.enabled){
+
+    html += `
+      <button onclick="logout()">${t("logout")}</button>
+    `;
+
+    box.innerHTML = html;
+    return;
+  }
+
+  // =====================
+  // FETCH LOYALTY DATA
   // =====================
   let data;
 
@@ -1820,15 +1836,16 @@ async function initLoyalty(){
     data = await res.json();
   }catch(e){
     console.warn("Loyalty fetch failed");
+    
+    html += `<button onclick="logout()">${t("logout")}</button>`;
+    box.innerHTML = html;
     return;
   }
 
   const type = window.loyaltyConfig.type || "visit_based";
 
-  let html = `👋 Welcome <strong>${customer.name}</strong><br>`;
-
   // =====================================================
-  // 🔥 VISIT BASED
+  // 🟢 VISIT BASED SYSTEM
   // =====================================================
   if (type === "visit_based"){
 
@@ -1885,7 +1902,7 @@ async function initLoyalty(){
   }
 
   // =====================================================
-  // 🔥 POINTS SYSTEM
+  // 🔵 POINTS SYSTEM
   // =====================================================
   if (type === "points"){
 
@@ -1932,7 +1949,7 @@ async function initLoyalty(){
   }
 
   // =====================================================
-  // 🔥 TIER SYSTEM
+  // 🟡 TIER SYSTEM
   // =====================================================
   if (type === "tier"){
 
@@ -1985,13 +2002,15 @@ async function initLoyalty(){
   }
 
   // =====================
-  // LOGOUT
+  // 🔥 LOGOUT (ALWAYS)
   // =====================
-  html += `<br><br><button onclick="logout()">${t("logout")}</button>`;
+  html += `
+    <br><br>
+    <button onclick="logout()">${t("logout")}</button>
+  `;
 
   box.innerHTML = html;
 }
-
   
 async function checkInLoyalty(){
   console.warn("Manual check-in disabled")
