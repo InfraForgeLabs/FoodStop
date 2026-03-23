@@ -34,7 +34,7 @@ export async function applyBrand(pageName = "") {
 
   const brand = await getBrand();
 
-  // Title
+  // Header Title
   const titleEl = document.getElementById("headerTitle");
   if (titleEl) {
     titleEl.innerText = pageName
@@ -47,4 +47,9 @@ export async function applyBrand(pageName = "") {
   if (logoEl) {
     logoEl.src = brand.logo_url;
   }
+
+  // 🔥 ADD THIS (browser tab title)
+  document.title = pageName
+    ? `${brand.brand_name} - ${pageName}`
+    : brand.brand_name;
 }
