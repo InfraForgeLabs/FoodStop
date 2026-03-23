@@ -9,28 +9,48 @@ const BRAND_TTL = 5 * 60 * 1000; // 5 minutes
 const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
 
 // =====================
-// RESOLVE LOCATION (QR + ADMIN SAFE)
+// RESOLVE LOCATION (STRICT + AUTO FIX)
 // =====================
-function resolveLocationCode() {
+function resolveLocationCode(){
 
   const params = new URLSearchParams(window.location.search);
   let loc = params.get("loc");
 
-  // ✅ Admin fallback (you can set this on login)
-  if (!loc) {
-    loc = localStorage.getItem("admin_location_code");
+  // =====================
+  // AUTO FIX (ADMIN PAGES)
+  // =====================
+  if(!loc){
+
+    const storedLoc = localStorage.getItem("admin_location_code");
+
+    if(storedLoc){
+      // redirect with loc
+      const newUrl = window.location.pathname + "?loc=" + storedLoc;
+      window.location.replace(newUrl);
+      return null; // stop execution
+    }
+
+    // hard fail (no loc anywhere)
+    console.error("❌ Missing loc parameter and no stored admin location");
+    return null;
   }
+
+  // =====================
+  // SAVE FOR ADMIN NAVIGATION
+  // =====================
+  localStorage.setItem("admin_location_code", loc);
 
   return loc;
 }
 
 // =====================
-// FETCH BRAND (SAFE)
+// FETCH BRAND (SAFE + CACHED)
 // =====================
 export async function getBrand(force = false) {
 
   const now = Date.now();
 
+  // cache hit
   if (!force && BRAND && (now - BRAND_TS < BRAND_TTL)) {
     return BRAND;
   }
@@ -38,22 +58,18 @@ export async function getBrand(force = false) {
   const loc = resolveLocationCode();
 
   // =====================
-  // ❌ NO LOCATION → SAFE FALLBACK
+  // WAIT FOR REDIRECT / SAFE FALLBACK
   // =====================
   if (!loc) {
-
-    BRAND = {
-      brand_name: "POS System",
+    return {
+      brand_name: "Loading...",
       location_name: "",
       logo_url: "/logo.png"
     };
-
-    BRAND_TS = now;
-    return BRAND;
   }
 
   // =====================
-  // ✅ FETCH FROM API
+  // FETCH FROM API
   // =====================
   try {
 
@@ -77,9 +93,7 @@ export async function getBrand(force = false) {
 
     console.warn("Brand fetch failed:", e);
 
-    // =====================
-    // 🔁 SAFE FALLBACK
-    // =====================
+    // safe fallback
     BRAND = {
       brand_name: "POS System",
       location_name: "",
@@ -127,7 +141,7 @@ export async function applyBrand(pageName = "", forceRefresh = false) {
     : brand.brand_name;
 
   // =====================
-  // FAVICON (DYNAMIC)
+  // DYNAMIC FAVICON
   // =====================
   let favicon = document.querySelector("link[rel='icon']");
 
