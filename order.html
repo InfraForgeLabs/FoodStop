@@ -2338,60 +2338,76 @@ async function placeOrder(){
   
 async function loadCustomerOrders(){
 
-if(!customer) return
+  if(!customer) return
 
-activeOrders = []
+  activeOrders = []
 
-const container = document.getElementById("ordersContainer")
-if(container) container.innerHTML = ""
-  
-let res
+  const container = document.getElementById("ordersContainer")
+  if(container) container.innerHTML = ""
 
-try{
-  res = await fetch(
-    API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
-  )
-}catch(e){
-  console.warn("Orders API failed")
-  return
-}
+  let res
 
-if(!res.ok) return
+  try{
+    res = await fetch(
+      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
+    )
+  }catch(e){
+    console.warn("Orders API failed")
+    return
+  }
 
-let data
+  if(!res.ok) return
 
-try{
-  data = await res.json()
-}catch(e){
-  console.warn("Invalid JSON")
-  return
-}
+  let data
 
-if(!data.orders) return
+  try{
+    data = await res.json()
+  }catch(e){
+    console.warn("Invalid JSON")
+    return
+  }
 
-data.orders.forEach(order => {
+  if(!data.orders) return
 
-if(!document.getElementById("order-"+order.kot_number)){
-createOrderCard(
-  order.order_no || `#${order.kot_number}`,
-  order.kot_number,
-  order.status
-)
-}
+  data.orders.forEach(order => {
 
-if(!activeOrders.find(o=>o.kot===order.kot_number)){
-activeOrders.push({
-  kot: order.kot_number,
-  status: order.status,
-  orderNo: order.order_no   // ✅ IMPORTANT FIX
-})
-}
+    // =====================
+    // ✅ ALWAYS CREATE SAFE orderNo
+    // =====================
+    const orderNo = order.order_no && order.order_no.trim()
+      ? order.order_no
+      : `#${order.kot_number}`
 
-})
+    // =====================
+    // ✅ STORE FIRST (SOURCE OF TRUTH)
+    // =====================
+    if(!activeOrders.find(o => o.kot === order.kot_number)){
+      activeOrders.push({
+        kot: order.kot_number,
+        status: order.status,
+        orderNo: orderNo
+      })
+    }
 
-if(data.orders.length > 0 && !polling){
-startPolling()
-}
+    // =====================
+    // ✅ THEN CREATE CARD
+    // =====================
+    if(!document.getElementById("order-"+order.kot_number)){
+      createOrderCard(
+        orderNo,
+        order.kot_number,
+        order.status
+      )
+    }
+
+  })
+
+  // =====================
+  // ✅ START POLLING
+  // =====================
+  if(data.orders.length > 0 && !polling){
+    startPolling()
+  }
 
 }
   
