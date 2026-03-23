@@ -1306,9 +1306,7 @@ function renderSection(section, sections, grid){
           <span id="qty-${i.id}">0</span>
 
           <button class="small-btn"
-          onclick="${i.type === 'combo'
-            ? `increaseCombo(${i.id})`
-            : `increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})`}">
+          onclick="increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})">
             +
           </button>
 
