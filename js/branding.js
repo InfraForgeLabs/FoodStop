@@ -13,32 +13,44 @@ export async function getBrand(force = false) {
 
   const now = Date.now();
 
-  // ✅ Return cached if still valid
   if (!force && BRAND && (now - BRAND_TS < BRAND_TTL)) {
     return BRAND;
   }
 
-  const res = await api("/api/location/get");
+  try {
 
-  if (!res || !res.success) {
+    const params = new URLSearchParams(window.location.search);
+    const loc = params.get("loc");
+
+    const API_BASE = "https://foodstop-api.infraforgelabs.workers.dev/api";
+
+    const response = await fetch(API_BASE + "/public/menu/" + loc);
+
+    if (!response.ok) throw new Error("Brand fetch failed");
+
+    const data = await response.json();
+
+    BRAND = {
+      brand_name: data.brand_name || "POS System",
+      location_name: data.location_name || "",
+      logo_url: data.logo_url || "/logo.png"
+    };
+
+    BRAND_TS = now;
+
+    return BRAND;
+
+  } catch (e) {
+
+    console.warn("Brand fetch failed:", e);
+
     return {
       brand_name: "POS System",
       location_name: "",
       logo_url: "/logo.png"
     };
   }
-
-  BRAND = {
-    brand_name: res.brand_name || "POS System",
-    location_name: res.location_name || "",
-    logo_url: res.logo_url || "/logo.png"
-  };
-
-  BRAND_TS = now;
-
-  return BRAND;
 }
-
 // =====================
 // APPLY BRAND TO HEADER
 // =====================
