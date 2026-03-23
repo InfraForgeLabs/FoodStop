@@ -36,6 +36,7 @@ function getPageName() {
   if (path.includes("admin-settings")) return "Settings";
   if (path.includes("admin-inventory")) return "Inventory";
   if (path.includes("admin-recipes")) return "Recipes";
+  if (path.includes("admin-loyalty-promo")) return "Loyalty & Promo"; // ✅ NEW
 
   return "Billing";
 }
@@ -60,7 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =====================
-  // Dynamic Header Title
+  // Header Title
   // =====================
   const header = document.getElementById("headerTitle");
 
@@ -101,6 +102,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnSettings")
     ?.addEventListener("click", () => {
       window.location.href = "/admin-settings.html";
+    });
+
+  // ✅ NEW NAV BUTTON
+  document.getElementById("btnLoyalty")
+    ?.addEventListener("click", () => {
+      window.location.href = "/admin-loyalty-promo.html";
     });
 
   document.getElementById("btnLogout")
