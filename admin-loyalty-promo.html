@@ -191,11 +191,18 @@ async function loadLoyalty(){
 }
   
 async function saveLoyalty(){
-  await api("/api/admin/loyalty-config", "POST", {...});
+
+  await api("/api/admin/loyalty-config", "POST", {
+    enabled: loyaltyEnabled.checked,
+    type: "visit_based",
+    visit_target: Number(visitTarget.value || 10),
+    reward_type: rewardType.value,
+    reward_value: rewardValue.value
+  });
 
   loyaltyStatus.innerText = "✅ Saved";
 
-  loadLoyalty(); // 🔥 IMPORTANT
+  loadLoyalty(); // refresh preview
 }
 
 // ================= PROMO =================
