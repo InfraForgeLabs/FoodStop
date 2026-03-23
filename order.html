@@ -1566,32 +1566,7 @@ function renderCart(){
   syncMenuWithCart();
 }
   
-function increaseCombo(comboId){
 
-  const combo = cart.find(i => i.id === comboId && i.isCombo);
-
-  if(combo){
-    combo.quantity++;
-  }
-
-  renderCart();
-
-}
-
-function decreaseCombo(comboId){
-
-  const index = cart.findIndex(i => i.id === comboId && i.isCombo);
-
-  if(index === -1) return;
-
-  cart[index].quantity--;
-
-  if(cart[index].quantity <= 0){
-    cart.splice(index, 1);
-  }
-
-  renderCart();
-}
 
 function updateLoginModal(){
 
