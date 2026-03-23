@@ -1,17 +1,40 @@
-import { applyBrand } from "/js/branding.js";
+import { renderHeader } from "/js/header.js";
 
-export async function renderHeader(pageName = "") {
+document.addEventListener("DOMContentLoaded", async () => {
 
-  const headerHTML = `
-    <header>
-      <img src="/logo.png" id="brandLogo">
-      <span id="headerTitle"></span>
-    </header>
-  `;
+  const token = localStorage.getItem("token");
 
-  // Inject at top of body
-  document.body.insertAdjacentHTML("afterbegin", headerHTML);
+  if (!token) {
+    window.location.href = "/admin-login.html";
+    return;
+  }
 
-  // Apply branding AFTER header exists
-  await applyBrand(pageName);
-}
+  const payload = decodeJWT(token);
+
+  if (!payload) {
+    localStorage.removeItem("token");
+    window.location.href = "/admin-login.html";
+    return;
+  }
+
+  // 🔥 HEADER + BRANDING (ONE LINE)
+  await renderHeader("Settings");
+
+  document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
+  document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
+  document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
+
+  document.getElementById("btnUpdateLogo")
+    ?.addEventListener("click", updateLogo);
+
+  document.getElementById("mapURL")?.addEventListener("input", function () {
+    const coords = parseGoogleMapsURL(this.value);
+    const preview = document.getElementById("coordsPreview");
+
+    preview.innerText = coords
+      ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
+      : "";
+  });
+
+  await loadLocation();
+});
