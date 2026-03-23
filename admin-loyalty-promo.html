@@ -169,22 +169,36 @@ async function loadLoyalty(){
   rewardType.value = c.reward_type || "discount";
   rewardValue.value = c.reward_value || "";
 
-  // 🔥 PREVIEW UI
+  // ❌ If disabled
   if (!c || !c.enabled) {
     loyaltyPreview.innerHTML = "<p>❌ Loyalty is disabled</p>";
     return;
   }
 
+  let rewardDisplay = "";
+
+  // ✅ DISCOUNT CASE
+  if (c.reward_type === "discount") {
+    rewardDisplay = `₹${c.reward_value} Discount`;
+  }
+
+  // ✅ FREE ITEM CASE (IMPORTANT FIX)
+  if (c.reward_type === "free_item") {
+
+    const item = menuItems.find(i => i.id == c.reward_value);
+
+    if (item) {
+      rewardDisplay = `Free Item: ${item.item_name} (₹${item.price})`;
+    } else {
+      rewardDisplay = `Free Item`;
+    }
+  }
+
+  // ✅ FINAL UI
   loyaltyPreview.innerHTML = `
     <div style="background:#111;padding:12px;border-radius:10px;">
       <p>🎯 <b>${c.visit_target}</b> visits required</p>
-      <p>🎁 Reward: 
-        ${
-          c.reward_type === "discount"
-            ? `₹${c.reward_value} Discount`
-            : `Free Item (${c.reward_value})`
-        }
-      </p>
+      <p>🎁 Reward: ${rewardDisplay}</p>
       <p style="color:#00ff88;">✅ Active</p>
     </div>
   `;
@@ -318,10 +332,10 @@ function updateItemPreview(){
 }
   
 // INIT
-document.addEventListener("DOMContentLoaded", () => {
-  loadLoyalty();
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadMenuItems(); // 🔥 FIRST
+  await loadLoyalty();   // 🔥 AFTER
   loadPromos();
-  loadMenuItems();
 });
 
 </script>
