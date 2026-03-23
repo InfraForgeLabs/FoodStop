@@ -222,15 +222,19 @@ async function register(username, password) {
 
 const file = document.getElementById("logoFile").files[0];
 
-let logo_base64 = null;
+let logo_url = null;
 
 if (file) {
-  const reader = new FileReader();
+  const formData = new FormData();
+  formData.append("file", file);
 
-  logo_base64 = await new Promise((resolve) => {
-    reader.onload = () => resolve(reader.result);
-    reader.readAsDataURL(file);
+  const uploadRes = await fetch("/api/upload-logo", {
+    method: "POST",
+    body: formData
   });
+
+  const uploadData = await uploadRes.json();
+  logo_url = uploadData.url;
 }
 
   if (!email || !location_name || !google_map_url || !brand_name) {
@@ -258,7 +262,7 @@ if (file) {
     longitude,
     google_review_url,
     google_map_url,
-    logo_base64
+    logo_url
   });
 
   if (!res || !res.token) {
