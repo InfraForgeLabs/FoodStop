@@ -503,7 +503,6 @@ let polling=null
 let lastMenu = []
 let placingOrder = false
 let sessionToken = localStorage.getItem("foodstop_session") || null
-let currentLocationName = ""
   
 let pendingOrder = JSON.parse(localStorage.getItem("foodstop_pending_order")) || null
   
@@ -677,7 +676,7 @@ const el=document.getElementById("order-"+o.kot)
 if(el){
 el.className="status-card "+o.status
 el.innerHTML=`
-<h2>FS-${String(o.kot).padStart(4,"0")}</h2>
+<h2>${o.orderNo || `#${o.kot}`}</h2>
 <h3>${t(o.status)}</h3>
 
 <div style="
