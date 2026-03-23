@@ -1234,7 +1234,7 @@ function renderSection(section, sections, grid){
 
       // flush previous group
       if(groupItems.length > 0){
-        renderGroup(currentGroup, groupItems)
+        renderGroup(currentGroupLabel, groupItems)
         groupItems = []
         currentGroup = null
       }
@@ -1249,10 +1249,11 @@ function renderSection(section, sections, grid){
     if(groupKey !== currentGroup){
 
       if(groupItems.length > 0){
-        renderGroup(currentGroup, groupItems)
+        renderGroup(currentGroupLabel, groupItems)
       }
 
       currentGroup = groupKey
+      currentGroupLabel = groupName   // ✅ store original label
       groupItems = []
     }
 
@@ -1262,7 +1263,7 @@ function renderSection(section, sections, grid){
 
   // flush last group
   if(groupItems.length > 0){
-    renderGroup(currentGroup, groupItems)
+    renderGroup(currentGroupLabel, groupItems)
   }
 
 
