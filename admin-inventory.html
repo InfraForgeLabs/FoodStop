@@ -510,9 +510,8 @@ async function downloadExpensesPDF() {
 
   const doc = new jsPDF();
 
-  const location = document
-    .getElementById("headerTitle")
-    .innerText.replace("FoodStop Inventory - ", "");
+  const headerText = document.getElementById("headerTitle")?.innerText || "";
+  const location = headerText.split(" - ")[0];
 
   function formatDate(d) {
     return new Date(d).toLocaleDateString("en-IN", {
