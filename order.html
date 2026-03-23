@@ -1475,9 +1475,9 @@ function renderCart(){
             <span>${item.name}</span>
 
             <div style="display:flex;align-items:center;gap:8px">
-              <button class="small-btn" onclick="decreaseCombo(${item.id})">−</button>
+              <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
               <span>${item.quantity}</span>
-              <button class="small-btn" onclick="increaseCombo(${item.id})">+</button>
+              <button class="small-btn" onclick="increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
             </div>
           </div>
 
