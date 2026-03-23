@@ -98,8 +98,8 @@
 <script src="/js/navigation.js"></script>
 
 <script type="module">
-  
-import { applyBrand } from "/js/branding.js";  
+
+import { renderHeader } from "/js/header.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -118,9 +118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  // 🔥 ADD THIS LINE
-  import { renderHeader } from "/js/header.js";
-
+  // ✅ CORRECT USAGE
   await renderHeader("Settings");
 
   document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
@@ -134,16 +132,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const coords = parseGoogleMapsURL(this.value);
     const preview = document.getElementById("coordsPreview");
 
-    if (coords) {
-      preview.innerText =
-        "Detected coordinates: " + coords.lat + ", " + coords.lng;
-    } else {
-      preview.innerText = "";
-    }
+    preview.innerText = coords
+      ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
+      : "";
   });
 
   await loadLocation();
 });
+
+
 
 // =====================
 // LOAD CURRENT LOCATION
