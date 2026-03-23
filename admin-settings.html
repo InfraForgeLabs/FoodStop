@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>FoodStop Settings</title>
+  <title>POS Settings</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
 
 <header>
   <img src="/logo.png">
-  <span id="headerTitle">FoodStop Settings</span>
+  <span id="headerTitle">Settings</span>
 </header>
 
 <div class="container">
@@ -57,6 +57,15 @@
     
   </div>
 
+  <div class="card">
+    <h3>🖼 Update Brand Logo</h3>
+
+    <input type="file" id="logoFile">
+
+    <button id="btnUpdateLogo">
+      Upload New Logo
+    </button>
+  </div>
   <!-- ========================= -->
   <!-- CHANGE PASSWORD -->
   <!-- ========================= -->
@@ -114,14 +123,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  document.getElementById("headerTitle").innerText =
-    `FoodStop Settings - ${payload.location_name}`;
-
   document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
   document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
   document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
 
-  // ✅ ADD THIS HERE
+  // ✅ ADD THIS (YOU MISSED THIS)
+  document.getElementById("btnUpdateLogo")
+    ?.addEventListener("click", updateLogo);
+
   document.getElementById("mapURL")?.addEventListener("input", function () {
     const coords = parseGoogleMapsURL(this.value);
     const preview = document.getElementById("coordsPreview");
@@ -134,6 +143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  await loadSettingsBrand();
   await loadLocation();
 });
 
@@ -305,6 +315,69 @@ async function deleteAccount() {
     window.location.href = "/admin-login.html";
   }
 }
+
+async function updateLogo() {
+
+  const file = document.getElementById("logoFile").files[0];
+
+  if (!file) {
+    alert("Select a file");
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  // 1. Upload to R2
+  const uploadRes = await fetch(
+    API_BASE + "/api/upload-logo",
+    {
+      method: "POST",
+      body: formData
+    }
+  );
+
+  if (!uploadRes.ok) {
+    alert("Upload failed");
+    console.error(await uploadRes.text());
+    return;
+  }
+
+  const uploadData = await uploadRes.json();
+  const logo_url = uploadData.url;
+
+  // 2. Save in DB
+  const res = await api("/api/location/update", "POST", {
+    logo_url
+  });
+
+  if (res && res.success) {
+    alert("Logo updated!");
+
+    // update UI instantly
+    document.querySelector("header img").src = logo_url;
+  }
+}  
+  
+async function loadSettingsBrand() {
+
+  const res = await api("/api/location/get");
+
+  if (!res || !res.success) return;
+
+  // Title
+  document.getElementById("headerTitle").innerText =
+    `${res.brand_name} - Settings`;
+
+  // Logo
+  const logo = document.querySelector("header img");
+
+  if (res.logo_url) {
+    logo.src = res.logo_url;
+  } else {
+    logo.src = "/logo.png";
+  }
+}  
 </script>
 
 </body>
