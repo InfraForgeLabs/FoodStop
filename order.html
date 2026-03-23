@@ -2940,9 +2940,13 @@ startPolling()
 import { applyBrand } from "/js/branding.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
-  await applyBrand("Order");
+  try {
+    await applyBrand("Order");
+  } catch(e) {
+    console.warn("Branding failed:", e);
+  }
 });
-</script> 
+</script>
   
 </body>
 </html>
