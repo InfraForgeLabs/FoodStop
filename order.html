@@ -1219,7 +1219,9 @@ function renderSection(section, sections, grid){
   // =====================
   items.forEach((item) => {
 
-    const groupName = item.group_name?.trim()
+    const rawGroup = item.group_name || ""
+    const groupName = rawGroup.trim()
+    const groupKey = groupName.toLowerCase()
 
     // =====================
     // ✅ NO GROUP → DIRECT
@@ -1240,13 +1242,13 @@ function renderSection(section, sections, grid){
     // =====================
     // NEW GROUP
     // =====================
-    if(groupName !== currentGroup){
+    if(groupKey !== currentGroup){
 
       if(groupItems.length > 0){
         renderGroup(currentGroup, groupItems)
       }
 
-      currentGroup = groupName
+      currentGroup = groupKey
       groupItems = []
     }
 
