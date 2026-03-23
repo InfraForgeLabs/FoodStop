@@ -1215,7 +1215,7 @@ function renderSection(section, sections, grid){
 
     let base = item.group_name
       ? item.group_name.trim().toLowerCase()
-      : "__single__" + item.id
+      : item.item_name.split("(")[0].trim().toLowerCase()
 
     if(!groups[base]) groups[base] = []
 
