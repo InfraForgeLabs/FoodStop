@@ -226,7 +226,7 @@ async function loadRecipes() {
 
     // Show portion size for sub recipes
     if (r.recipe_type === "sub" && r.output_quantity && r.output_unit) {
-      label += ` (${r.output_quantity} ${r.output_unit} / portion)`;
+      label += ` (${r.output_quantity} ${r.output_unit})`;
     }
 
     // Show tag for final recipes
@@ -235,7 +235,10 @@ async function loadRecipes() {
     }
 
     html += `
-      <option value="${r.id}" data-type="${r.recipe_type}">
+      <option value="${r.id}"
+              data-type="${r.recipe_type}"
+              data-output="${r.output_quantity || ''}"
+              data-unit="${r.output_unit || ''}">
         ${label}
       </option>
     `;
@@ -243,8 +246,9 @@ async function loadRecipes() {
 
   select.innerHTML = html;
 
-  loadIngredients();
+  loadIngredients(); // keep this
 }
+  
 /* =========================
    LOAD INGREDIENT OPTIONS
 ========================= */
@@ -311,13 +315,32 @@ async function loadIngredients() {
   const recipeId = recipeSelect.value;
   if (!recipeId) return;
 
+  const selectedOption = recipeSelect.selectedOptions[0];
+
+  // 🔥 Auto-fill portion size from recipe
+  const outputQty = selectedOption.getAttribute("data-output");
+  const unit = selectedOption.getAttribute("data-unit");
+
+  if (outputQty) {
+    const portionInput = document.getElementById("portionSize");
+
+    if (portionInput) {
+      portionInput.value = outputQty;
+      portionInput.placeholder = `Portion Size (${outputQty} ${unit})`;
+    }
+  }
+
+  // 🔥 NEW: Reset calculator when recipe changes
+  document.getElementById("portionResult").innerText = "";
+  document.getElementById("bulkQty").value = "";
+  document.getElementById("produceQty").value = "";
+
   // 🔥 Recalculate cost FIRST
   await api("/api/production/recalculate-cost", "POST", {
     recipe_id: recipeId
   });
 
-  const selectedType =
-    recipeSelect.selectedOptions[0].dataset.type;
+  const selectedType = selectedOption.dataset.type;
 
   const produceSection =
     document.getElementById("produceSection");
@@ -537,20 +560,17 @@ function calculatePortions() {
   const portion = parseFloat(document.getElementById("portionSize").value);
 
   if (!bulk || !portion || portion <= 0) {
-    document.getElementById("portionResult").innerText =
-      "Enter valid values";
+    document.getElementById("portionResult").innerText = "";
     return;
   }
 
   const portions = bulk / portion;
+  const rounded = Math.floor(portions);
 
-  // Show result
   document.getElementById("portionResult").innerText =
-    `≈ ${portions.toFixed(2)} portions`;
+    `≈ ${portions.toFixed(2)} portions (use ${rounded})`;
 
-  // 🔥 Auto-fill produce input (main benefit)
-  document.getElementById("produceQty").value =
-    Math.floor(portions);
+  document.getElementById("produceQty").value = rounded;
 }
   
 /* =========================
