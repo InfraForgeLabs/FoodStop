@@ -1301,11 +1301,15 @@ function renderSection(section, sections, grid){
         ${comboHTML}
 
         ${customer ? `
-          <button class="small-btn"
-          onclick="handleAddClick(this, ${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})"
-          style="margin-top:10px;width:100%">
-            ${lang==="mr" ? "जोडा" : "Add"}
-          </button>
+         <button class="small-btn"
+         onclick="handleAddClick(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})"
+         style="margin-top:10px;width:100%">
+           ${
+             getItemQty(i.id) > 0
+             ? (lang==="mr" ? "जोडले" : "Added") + " (" + getItemQty(i.id) + ")"
+             : (lang==="mr" ? "जोडा" : "Add")
+           }
+        </button>
         ` : ``}
       `;
 
@@ -1401,15 +1405,19 @@ function handleAddClick(btn, id, name, price){
 
   increaseQty(id, name, price);
 
-  // 🔥 instant feedback
-  btn.innerText = lang==="mr" ? "जोडले ✓" : "Added ✓";
-  btn.style.background = "#00aa55";
+  const qty = getItemQty(id);
 
-  setTimeout(()=>{
-    btn.innerText = lang==="mr" ? "जोडा" : "Add";
-    btn.style.background = "#e50914";
-  }, 700);
+  // 🔥 update button text instantly
+  if(qty > 0){
+    btn.innerText = (lang==="mr" ? "जोडले" : "Added") + " (" + qty + ")";
+    btn.style.background = "#00aa55";
+  }
 
+}
+
+function getItemQty(id){
+  const item = cart.find(i => i.id === id);
+  return item ? item.quantity : 0;
 }
   
 function renderCart(){
