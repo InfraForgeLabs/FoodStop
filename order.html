@@ -1209,25 +1209,52 @@ function renderSection(section, sections, grid){
   let currentGroup = null
   let groupItems = []
 
-  sections[section].forEach((item, index) => {
+  // =====================
+  // 🔥 CRITICAL FIX: SORT FIRST
+  // =====================
+  const items = [...sections[section]].sort((a, b) => {
+
+    const ga = (a.group_name || "").trim().toLowerCase()
+    const gb = (b.group_name || "").trim().toLowerCase()
+
+    // group items together
+    if(ga !== gb){
+      return ga.localeCompare(gb)
+    }
+
+    // inside group → sort by name
+    return a.item_name.localeCompare(b.item_name)
+
+  })
+
+  // =====================
+  // PROCESS ITEMS (ORDER SAFE)
+  // =====================
+  items.forEach((item) => {
 
     const groupName = item.group_name?.trim()
 
     // =====================
-    // ✅ NO GROUP → DIRECT RENDER
+    // NO GROUP → DIRECT
     // =====================
     if(!groupName){
+
+      // flush previous group
+      if(groupItems.length > 0){
+        renderGroup(currentGroup, groupItems)
+        groupItems = []
+        currentGroup = null
+      }
 
       renderSingle(item)
       return
     }
 
     // =====================
-    // ✅ NEW GROUP START
+    // NEW GROUP
     // =====================
     if(groupName !== currentGroup){
 
-      // render previous group
       if(groupItems.length > 0){
         renderGroup(currentGroup, groupItems)
       }
@@ -1240,7 +1267,7 @@ function renderSection(section, sections, grid){
 
   })
 
-  // render last group
+  // last group flush
   if(groupItems.length > 0){
     renderGroup(currentGroup, groupItems)
   }
@@ -1335,6 +1362,7 @@ function renderSection(section, sections, grid){
     title.innerText = groupName
     grid.appendChild(title)
 
+    // variant sort (Rumali first)
     items.sort((a,b)=>{
       const aRumali = a.item_name.includes("Rumali")
       const bRumali = b.item_name.includes("Rumali")
