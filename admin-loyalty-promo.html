@@ -101,8 +101,9 @@
         <option value="discount">Discount</option>
         <option value="free_item">Free Item</option>
       </select>
-      <input id="rewardValue" placeholder="Value" />
+      <select id="rewardValue"></select>
     </div>
+    <div id="itemPreview" style="margin-top:8px;color:#00ff88;"></div>
 
     <button class="btn-primary" onclick="saveLoyalty()">Save</button>
     <div id="loyaltyStatus" class="status"></div>
@@ -283,10 +284,44 @@ async function deletePromo(id){
   loadPromos();
 }
 
+let menuItems = [];
+
+async function loadMenuItems(){
+
+  const d = await api("/api/admin/menu-items");
+  if (!d) return;
+
+  menuItems = d.items;
+
+  rewardValue.innerHTML = d.items.map(i => `
+    <option value="${i.id}">
+      ${i.item_name} (₹${i.price})
+    </option>
+  `).join("");
+
+  // 🔥 ADD THIS HERE
+  rewardValue.addEventListener("change", updateItemPreview);
+
+  updateItemPreview();
+}
+
+function updateItemPreview(){
+
+  const selectedId = rewardValue.value;
+
+  const item = menuItems.find(i => i.id == selectedId);
+
+  if (!item) return;
+
+  document.getElementById("itemPreview").innerHTML =
+    `💰 Price: ₹${item.price}`;
+}
+  
 // INIT
 document.addEventListener("DOMContentLoaded", () => {
   loadLoyalty();
   loadPromos();
+  loadMenuItems();
 });
 
 </script>
