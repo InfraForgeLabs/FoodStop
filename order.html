@@ -1214,7 +1214,7 @@ function renderSection(section, sections, grid){
   // =====================
   sections[section].forEach(item => {
 
-    if(!item.group_name){
+    if(!item.group_name || item.group_name.trim() === ""){
       singleItems.push(item)
       return
     }
