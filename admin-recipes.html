@@ -99,22 +99,47 @@
     </button>
   </div>
 
-  <!-- PRODUCE (SUB RECIPES ONLY) -->
-  <div class="card" id="produceSection">
-    <h3>Produce Batch</h3>
+<!-- PRODUCE (SUB RECIPES ONLY) -->
+<div class="card" id="produceSection">
+  <h3>Produce Batch</h3>
+
+  <input type="number"
+         id="produceQty"
+         min="0.01"
+         step="0.01"
+         placeholder="Portions to Produce">
+
+  <button class="primary"
+          id="produceBtn"
+          onclick="produceRecipe()">
+    Produce
+  </button>
+
+  <!-- 🔥 Auto Portion Calculator -->
+  <div style="margin-top:15px;padding:12px;background:#0f172a;border-radius:10px;">
+    <b style="color:#00ffcc;">Auto Portion Calculator</b><br><br>
 
     <input type="number"
-           id="produceQty"
-           min="0.01"
-           step="0.01"
-           placeholder="Portions to Produce">
+           id="bulkQty"
+           placeholder="Total Batch (g/ml)"
+           step="0.01">
+
+    <input type="number"
+           id="portionSize"
+           placeholder="Portion Size (e.g. 40g)"
+           step="0.01">
 
     <button class="primary"
-            id="produceBtn"
-            onclick="produceRecipe()">
-      Produce
+            onclick="calculatePortions()">
+      Calculate
     </button>
+
+    <div id="portionResult"
+         style="margin-top:10px;color:#00ffcc;font-weight:bold;">
+    </div>
   </div>
+
+</div>
 
   <!-- ADD INGREDIENT -->
   <div class="card">
@@ -506,6 +531,28 @@ async function addIngredient() {
   loadIngredients();
 }
 
+function calculatePortions() {
+
+  const bulk = parseFloat(document.getElementById("bulkQty").value);
+  const portion = parseFloat(document.getElementById("portionSize").value);
+
+  if (!bulk || !portion || portion <= 0) {
+    document.getElementById("portionResult").innerText =
+      "Enter valid values";
+    return;
+  }
+
+  const portions = bulk / portion;
+
+  // Show result
+  document.getElementById("portionResult").innerText =
+    `≈ ${portions.toFixed(2)} portions`;
+
+  // 🔥 Auto-fill produce input (main benefit)
+  document.getElementById("produceQty").value =
+    Math.floor(portions);
+}
+  
 /* =========================
    DELETE INGREDIENT
 ========================= */
