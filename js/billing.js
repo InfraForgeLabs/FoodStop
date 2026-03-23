@@ -217,6 +217,11 @@ function renderSection(section) {
         variant = item.item_name.split("(")[1].replace(")", "").trim();
       }
 
+      // ✅ If only one item → show full name
+      if(groups[base].length === 1){
+        variant = item.item_name;
+      }
+
       const div = document.createElement("div");
       div.className = "menu-item";
 
