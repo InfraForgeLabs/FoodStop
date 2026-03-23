@@ -228,7 +228,7 @@ if (file) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const uploadRes = await fetch("/api/upload-logo", {
+ const uploadRes = await fetch(API_BASE + "/api/upload-logo", {
     method: "POST",
     body: formData
   });
