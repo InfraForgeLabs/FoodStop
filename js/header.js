@@ -2,6 +2,7 @@ import { applyBrand } from "/js/branding.js";
 
 export async function renderHeader(pageName = "") {
 
+  // Prevent duplicate header
   if (document.querySelector("header")) return;
 
   const headerHTML = `
@@ -19,10 +20,7 @@ export async function renderHeader(pageName = "") {
         gap:12px;
       ">
         <img id="brandLogo" src="/logo.png" style="
-          height:40px;
-          border-radius:6px;
-          background:white;
-          padding:3px;
+          height:42px;
         ">
         <span id="headerTitle" style="
           color:white;
@@ -33,6 +31,7 @@ export async function renderHeader(pageName = "") {
     </header>
   `;
 
+  // Insert header before container
   const container = document.querySelector(".container");
 
   if (container) {
@@ -41,5 +40,6 @@ export async function renderHeader(pageName = "") {
     document.body.insertAdjacentHTML("afterbegin", headerHTML);
   }
 
+  // Apply branding (logo + name)
   await applyBrand(pageName);
 }
