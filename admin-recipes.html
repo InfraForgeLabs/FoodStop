@@ -52,11 +52,6 @@
 
 <body>
 
-<header>
-  <img src="/logo.png">
-  <span id="headerTitle">FoodStop Production Recipes</span>
-</header>
-
 <div class="container">
 
   <div class="nav">
@@ -533,8 +528,16 @@ document.getElementById("ingredientType")
 
 loadRecipes();
 loadIngredientOptions();
-
+  
 </script>
 
+<script type="module">
+import { renderHeader } from "/js/header.js";
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await renderHeader("Production Recipes");
+});
+</script>
+  
 </body>
 </html>
