@@ -1174,7 +1174,7 @@ ${t("previousOrders")} ▼
 <div class="panel">
 <h3>${t("reviewTitle")}</h3>
 <p>${t("reviewExplain")}</p>
-${reviewURL ? `<a class="review-btn" href="${reviewURL}" target="_blank">${t("reviewBtn")}</a>` : ""}
+${reviewURL ? `<a class="review-btn" href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}"target="_blank">${t("reviewBtn")}</a>` : ""}
 ${mapURL ? `<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>` : ""}
 </div>
 `
@@ -2784,7 +2784,7 @@ for (const order of [...activeOrders]) {
 
       console.log("READY HIT:", order.kot, "reviewURL:", reviewURL)
 
-      if(!localStorage.getItem(reviewKey) && reviewURL){
+      if(!localStorage.getItem(reviewKey)){
 
         localStorage.setItem(reviewKey, "1")
 
