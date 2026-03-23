@@ -694,7 +694,7 @@ const el=document.getElementById("order-"+o.kot)
 if(el){
 el.className="status-card "+o.status
 el.innerHTML=`
-<h2>${o.orderNo || `#${o.kot}`}</h2>
+<h2>${o.orderNo || ('#' + o.kot)}</h2>
 <h3>${t(o.status)}</h3>
 
 <div style="
