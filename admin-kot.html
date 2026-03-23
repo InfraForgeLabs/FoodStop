@@ -354,47 +354,30 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const header = document.querySelector("header");
 
-  if (header) {
+  if (header && !document.getElementById("backBtn")) {
 
-    // 🔥 Wrap existing content
-    const content = header.innerHTML;
+    const btn = document.createElement("button");
 
-    header.innerHTML = `
-      <div style="
-        width:100%;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        position:relative;
-      ">
-        
-        <div style="
-          display:flex;
-          align-items:center;
-          gap:12px;
-        ">
-          ${content}
-        </div>
+    btn.id = "backBtn";
+    btn.innerText = "← Billing";
 
-        <button id="backBtn" style="
-          position:absolute;
-          right:20px;
-          background:#000;
-          color:#fff;
-          border:none;
-          padding:6px 12px;
-          border-radius:6px;
-          cursor:pointer;
-        ">
-          ← Billing
-        </button>
+    btn.style.position = "absolute";
+    btn.style.right = "20px";
+    btn.style.top = "50%";
+    btn.style.transform = "translateY(-50%)";
+    btn.style.background = "#000";
+    btn.style.color = "#fff";
+    btn.style.border = "none";
+    btn.style.padding = "6px 12px";
+    btn.style.borderRadius = "6px";
+    btn.style.cursor = "pointer";
 
-      </div>
-    `;
-
-    document.getElementById("backBtn").onclick = () => {
+    btn.onclick = () => {
       window.location.href = "/admin-billing";
     };
+
+    header.style.position = "relative";
+    header.appendChild(btn);
   }
 
 });
