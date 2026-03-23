@@ -352,30 +352,49 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await renderHeader("Kitchen");
 
-  // 🔥 Add back button manually after header
   const header = document.querySelector("header");
 
   if (header) {
-    const btn = document.createElement("button");
 
-    btn.innerText = "← Billing";
-    btn.style.position = "absolute";
-    btn.style.right = "20px";
-    btn.style.top = "50%";
-    btn.style.transform = "translateY(-50%)";
-    btn.style.background = "#000";
-    btn.style.color = "#fff";
-    btn.style.border = "none";
-    btn.style.padding = "6px 12px";
-    btn.style.borderRadius = "6px";
-    btn.style.cursor = "pointer";
+    // 🔥 Wrap existing content
+    const content = header.innerHTML;
 
-    btn.onclick = () => {
+    header.innerHTML = `
+      <div style="
+        width:100%;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        position:relative;
+      ">
+        
+        <div style="
+          display:flex;
+          align-items:center;
+          gap:12px;
+        ">
+          ${content}
+        </div>
+
+        <button id="backBtn" style="
+          position:absolute;
+          right:20px;
+          background:#000;
+          color:#fff;
+          border:none;
+          padding:6px 12px;
+          border-radius:6px;
+          cursor:pointer;
+        ">
+          ← Billing
+        </button>
+
+      </div>
+    `;
+
+    document.getElementById("backBtn").onclick = () => {
       window.location.href = "/admin-billing";
     };
-
-    header.style.position = "relative";
-    header.appendChild(btn);
   }
 
 });
