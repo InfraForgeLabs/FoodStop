@@ -2381,8 +2381,9 @@ createOrderCard(
 
 if(!activeOrders.find(o=>o.kot===order.kot_number)){
 activeOrders.push({
-kot: order.kot_number,
-status: order.status
+  kot: order.kot_number,
+  status: order.status,
+  orderNo: order.order_no   // ✅ IMPORTANT FIX
 })
 }
 
