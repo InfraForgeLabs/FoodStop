@@ -2,29 +2,39 @@
 // GLOBAL BRAND CACHE
 // =====================
 let BRAND = null;
+let BRAND_TS = 0;
+
+const BRAND_TTL = 5 * 60 * 1000; // 5 minutes
 
 // =====================
-// FETCH BRAND (ONLY ONCE)
+// FETCH BRAND (WITH TTL)
 // =====================
-export async function getBrand() {
+export async function getBrand(force = false) {
 
-  if (BRAND) return BRAND;
+  const now = Date.now();
+
+  // ✅ return cached if fresh
+  if (!force && BRAND && (now - BRAND_TS < BRAND_TTL)) {
+    return BRAND;
+  }
 
   const res = await api("/api/location/get");
 
   if (!res || !res.success) {
     return {
       brand_name: "POS System",
-      location_name: "", // ✅ add fallback
+      location_name: "",
       logo_url: "/logo.png"
     };
   }
 
   BRAND = {
     brand_name: res.brand_name || "POS System",
-    location_name: res.location_name || "", // 🔥 ADD THIS
+    location_name: res.location_name || "",
     logo_url: res.logo_url || "/logo.png"
   };
+
+  BRAND_TS = now;
 
   return BRAND;
 }
@@ -32,22 +42,22 @@ export async function getBrand() {
 // =====================
 // APPLY BRAND TO HEADER
 // =====================
-export async function applyBrand(pageName = "") {
+export async function applyBrand(pageName = "", forceRefresh = false) {
 
-  const brand = await getBrand();
+  const brand = await getBrand(forceRefresh);
 
   // Header Title
   const titleEl = document.getElementById("headerTitle");
   if (titleEl) {
     titleEl.innerText = pageName
-      ? `${brand.brand_name} - ${pageName}`
-      : brand.brand_name;
+      ? `${brand.brand_name} (${brand.location_name}) - ${pageName}`
+      : `${brand.brand_name} (${brand.location_name})`;
   }
 
-  // Logo
+  // Logo (with cache busting)
   const logoEl = document.querySelector("header img");
   if (logoEl) {
-    logoEl.src = brand.logo_url;
+    logoEl.src = brand.logo_url + "?t=" + Date.now();
   }
 
   // Browser Title
@@ -55,7 +65,9 @@ export async function applyBrand(pageName = "") {
     ? `${brand.brand_name} - ${pageName}`
     : brand.brand_name;
 
-  // 🔥 Dynamic Favicon
+  // =====================
+  // Dynamic Favicon
+  // =====================
   let favicon = document.querySelector("link[rel='icon']");
 
   if (!favicon) {
@@ -64,5 +76,5 @@ export async function applyBrand(pageName = "") {
     document.head.appendChild(favicon);
   }
 
-  favicon.href = brand.logo_url;
+  favicon.href = brand.logo_url + "?t=" + Date.now();
 }
