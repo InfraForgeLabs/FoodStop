@@ -401,7 +401,15 @@ window.getBrand = getBrand;
 
 document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Reports");
+
+  const today = new Date().toISOString().split("T")[0];
+
+  document.getElementById("fromDate").value = today;
+  document.getElementById("toDate").value = today;
+
+  loadReports(); // 🔥 auto load
 });
+  
 </script>
   
 </body>
