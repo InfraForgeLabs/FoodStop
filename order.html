@@ -1228,11 +1228,17 @@ function renderSection(section, sections, grid){
 
   Object.keys(groups).forEach(base => {
 
+  const items = groups[base]
+
+  // ✅ Only show title if more than 1 variant
+  if(items.length > 1){
+
     const title = document.createElement("div")
     title.className = "menu-group-title"
     title.innerText = base
 
     grid.appendChild(title)
+  }
 
     // SORT
     groups[base].sort((a,b)=>{
