@@ -2406,20 +2406,44 @@ function reorder(items){
 
   items.forEach(i => {
 
-    let menuItem = lastMenu.find(m => m.id === i.item_id)
+    // 🔥 FIX: support BOTH id and item_id
+    const id = i.item_id || i.id
+
+    let menuItem = lastMenu.find(m => m.id === id)
 
     if(menuItem){
-      cart.push({
-        id: menuItem.id,
-        name: i.item_name,
-        price: menuItem.price,
-        quantity: i.quantity
-      })
+
+      // 🔥 HANDLE COMBO ALSO
+      if(menuItem.type === "combo" && menuItem.combo_items){
+
+        cart.push({
+          id: menuItem.id,
+          name: menuItem.item_name,
+          price: menuItem.price,
+          quantity: i.quantity,
+          isCombo: true,
+          items: menuItem.combo_items.map(c => ({
+            id: c.id,
+            name: c.item_name
+          }))
+        })
+
+      } else {
+
+        cart.push({
+          id: menuItem.id,
+          name: menuItem.item_name,
+          price: menuItem.price,
+          quantity: i.quantity
+        })
+
+      }
+
     }
 
   })
 
-  renderCart(); // ✅ THIS IS ENOUGH
+  renderCart()
 
   document.getElementById("cartList")
     .scrollIntoView({ behavior: "smooth", block: "center" })
