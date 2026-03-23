@@ -2817,7 +2817,7 @@ function startPolling(){
         el.className = "status-card " + displayStatus
 
         el.innerHTML = `
-          <h2>${order.orderNo || `#${order.kot}`}</h2>
+          <h2>${order.orderNo || formatOrderNo(order.kot)}</h2>
           <h3>${t(data.status)}</h3>
 
           <div style="
