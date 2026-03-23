@@ -1202,10 +1202,6 @@ function loadMenu(items){
 }
 
 
-/* =========================
-   FIXED RENDER FUNCTION
-========================= */
-
 function renderSection(section, sections, grid){
 
   grid.innerHTML = ""
@@ -1213,19 +1209,29 @@ function renderSection(section, sections, grid){
   const groups = {}
 
   // =====================
-  // ✅ SMART GROUPING
+  // ✅ SMART GROUPING (FIXED)
   // =====================
   sections[section].forEach(item => {
 
     let base = null
 
-    // ✅ Variant → group
+    // ✅ Only group if REAL variants exist
     if(item.item_name.includes("(")){
-      base = item.item_name.split("(")[0].trim()
+
+      const possibleBase = item.item_name.split("(")[0].trim()
+
+      const similar = sections[section].filter(x =>
+        x.item_name.startsWith(possibleBase + " (")
+      )
+
+      // 👉 group ONLY if multiple variants
+      if(similar.length > 1){
+        base = possibleBase
+      }
     }
 
-    // ✅ Standalone → unique group
-    else{
+    // ✅ standalone items → unique group
+    if(!base){
       base = "__single__" + item.id
     }
 
@@ -1244,7 +1250,7 @@ function renderSection(section, sections, grid){
       items.length > 1 && !base.startsWith("__single__")
 
     // =====================
-    // ✅ SHOW TITLE ONLY FOR VARIANTS
+    // ✅ SHOW GROUP TITLE ONLY FOR VARIANTS
     // =====================
     if(isVariantGroup){
 
@@ -1256,7 +1262,7 @@ function renderSection(section, sections, grid){
     }
 
     // =====================
-    // SORT
+    // SORT (Rumali first)
     // =====================
     items.sort((a,b)=>{
 
@@ -1295,7 +1301,7 @@ function renderSection(section, sections, grid){
       }
 
       // =====================
-      // BADGES (unchanged)
+      // BADGES
       // =====================
       let badgeHTML = ""
 
@@ -1314,7 +1320,7 @@ function renderSection(section, sections, grid){
       }
 
       // =====================
-      // COMBO (unchanged)
+      // COMBO
       // =====================
       let comboHTML = ""
 
