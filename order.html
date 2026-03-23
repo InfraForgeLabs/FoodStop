@@ -2362,7 +2362,11 @@ if(!data.orders) return
 data.orders.forEach(order => {
 
 if(!document.getElementById("order-"+order.kot_number)){
-createOrderCard(order.kot_number, order.kot_number, order.status)
+createOrderCard(
+  order.order_no || `#${order.kot_number}`,
+  order.kot_number,
+  order.status
+)
 }
 
 if(!activeOrders.find(o=>o.kot===order.kot_number)){
