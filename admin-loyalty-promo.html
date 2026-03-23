@@ -11,9 +11,7 @@
       margin: 0;
     }
 
-    .container {
-      padding: 24px;
-    }
+    .container { padding: 24px; }
 
     .card {
       background: #1a1a1a;
@@ -79,7 +77,6 @@
       color:#00ff88;
       font-weight:bold;
     }
-
   </style>
 </head>
 
@@ -138,7 +135,7 @@
 
 </div>
 
-<!-- ✅ HEADER SYSTEM -->
+<!-- HEADER -->
 <script type="module">
 import { renderHeader } from "/js/header.js";
 
@@ -147,147 +144,99 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 </script>
 
+<!-- 🔥 USE YOUR API HELPER -->
+<script src="/js/api.js"></script>
+
 <script>
-
-// ================= CONFIG =================
-const API = "/api/admin";
-const AUTH_HEADER = {
-  "Content-Type": "application/json",
-  "Authorization": "Bearer " + localStorage.token
-};
-
-// ================= SAFE FETCH =================
-async function safeFetch(url, options = {}) {
-  const res = await fetch(url, options);
-
-  const text = await res.text();
-
-  try {
-    return JSON.parse(text);
-  } catch (e) {
-    console.error("❌ Not JSON →", text);
-    throw new Error("Invalid JSON response");
-  }
-}
 
 // ================= LOYALTY =================
 async function loadLoyalty(){
-  try{
-    const d = await safeFetch(`${API}/loyalty-config`, {
-      headers: AUTH_HEADER
-    });
+  const d = await api("/api/admin/loyalty-config");
 
-    const c = d.config || {};
+  if (!d) return;
 
-    loyaltyEnabled.checked = !!c.enabled;
-    visitTarget.value = c.visit_target || 10;
-    rewardType.value = c.reward_type || "discount";
-    rewardValue.value = c.reward_value || "";
+  const c = d.config || {};
 
-  }catch(e){
-    console.error(e);
-  }
+  loyaltyEnabled.checked = !!c.enabled;
+  visitTarget.value = c.visit_target || 10;
+  rewardType.value = c.reward_type || "discount";
+  rewardValue.value = c.reward_value || "";
 }
 
 async function saveLoyalty(){
-  try{
-    await safeFetch(`${API}/loyalty-config`,{
-      method:"POST",
-      headers: AUTH_HEADER,
-      body:JSON.stringify({
-        enabled:loyaltyEnabled.checked,
-        type:"visit_based",
-        visit_target:Number(visitTarget.value||10),
-        reward_type:rewardType.value,
-        reward_value:rewardValue.value
-      })
-    });
 
-    loyaltyStatus.innerText="✅ Loyalty Saved";
+  await api("/api/admin/loyalty-config", "POST", {
+    enabled: loyaltyEnabled.checked,
+    type: "visit_based",
+    visit_target: Number(visitTarget.value || 10),
+    reward_type: rewardType.value,
+    reward_value: rewardValue.value
+  });
 
-  }catch(e){
-    loyaltyStatus.innerText="❌ Failed";
-  }
+  loyaltyStatus.innerText = "✅ Saved";
 }
 
 // ================= PROMO =================
 async function createPromo(){
-  try{
-    await safeFetch(`${API}/promotions`,{
-      method:"POST",
-      headers: AUTH_HEADER,
-      body:JSON.stringify({
-        code:promoCode.value.toUpperCase(),
-        type:promoType.value,
-        value:Number(promoValue.value||0),
-        min_order:Number(promoMin.value||0),
-        valid_until:promoExpiry.value
-      })
-    });
 
-    promoStatus.innerText="🎉 Created";
+  await api("/api/admin/promotions", "POST", {
+    code: promoCode.value.toUpperCase(),
+    type: promoType.value,
+    value: Number(promoValue.value || 0),
+    min_order: Number(promoMin.value || 0),
+    valid_until: promoExpiry.value
+  });
 
-    promoCode.value="";
-    promoValue.value="";
-    promoMin.value="";
+  promoStatus.innerText = "🎉 Created";
 
-    loadPromos();
+  promoCode.value = "";
+  promoValue.value = "";
+  promoMin.value = "";
 
-  }catch(e){
-    promoStatus.innerText="❌ Failed";
-  }
+  loadPromos();
 }
 
 // ================= LOAD PROMOS =================
 async function loadPromos(){
-  try{
-    const d = await safeFetch(`${API}/promotions`,{
-      headers: AUTH_HEADER
-    });
 
-    if(!d.promotions?.length){
-      promoList.innerHTML="<p>No promos yet</p>";
-      return;
-    }
+  const d = await api("/api/admin/promotions");
 
-    promoList.innerHTML=d.promotions.map(p=>{
-
-      const active = p.is_active ? "promo-active" : "promo-inactive";
-
-      return `
-        <div class="promo-card ${active}">
-          <b>${p.code}</b>
-          <p>${p.discount_type} - ₹${p.discount_value}</p>
-          <p>Min: ₹${p.min_order}</p>
-
-          <div class="promo-actions">
-            <button class="btn-toggle"
-              onclick="togglePromo(${p.id}, ${p.is_active})">
-              ${p.is_active ? "Disable" : "Activate"}
-            </button>
-
-            <button class="btn-delete"
-              onclick="deletePromo(${p.id})">
-              Delete
-            </button>
-          </div>
-        </div>
-      `;
-    }).join("");
-
-  }catch(e){
-    promoList.innerHTML="<p>❌ Failed to load promos</p>";
+  if (!d || !d.promotions?.length) {
+    promoList.innerHTML = "<p>No promos yet</p>";
+    return;
   }
+
+  promoList.innerHTML = d.promotions.map(p => {
+
+    const active = p.is_active ? "promo-active" : "promo-inactive";
+
+    return `
+      <div class="promo-card ${active}">
+        <b>${p.code}</b>
+        <p>${p.discount_type} - ₹${p.discount_value}</p>
+        <p>Min: ₹${p.min_order}</p>
+
+        <div class="promo-actions">
+          <button class="btn-toggle"
+            onclick="togglePromo(${p.id}, ${p.is_active})">
+            ${p.is_active ? "Disable" : "Activate"}
+          </button>
+
+          <button class="btn-delete"
+            onclick="deletePromo(${p.id})">
+            Delete
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
 // ================= TOGGLE =================
-async function togglePromo(id,current){
-  await safeFetch(`${API}/promotions/${id}`,{
-    method:"PATCH",
-    headers: AUTH_HEADER,
-    body:JSON.stringify({
-      is_active: current ? 0 : 1
-    })
+async function togglePromo(id, current){
+
+  await api(`/api/admin/promotions/${id}`, "PATCH", {
+    is_active: current ? 0 : 1
   });
 
   loadPromos();
@@ -296,17 +245,14 @@ async function togglePromo(id,current){
 // ================= DELETE =================
 async function deletePromo(id){
 
-  if(!confirm("Delete this promo?")) return;
+  if (!confirm("Delete this promo?")) return;
 
-  await safeFetch(`${API}/promotions/${id}`,{
-    method:"DELETE",
-    headers: AUTH_HEADER
-  });
+  await api(`/api/admin/promotions/${id}`, "DELETE");
 
   loadPromos();
 }
 
-// ================= INIT =================
+// INIT
 document.addEventListener("DOMContentLoaded", () => {
   loadLoyalty();
   loadPromos();
