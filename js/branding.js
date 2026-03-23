@@ -48,8 +48,19 @@ export async function applyBrand(pageName = "") {
     logoEl.src = brand.logo_url;
   }
 
-  // 🔥 ADD THIS (browser tab title)
+  // Browser Title
   document.title = pageName
     ? `${brand.brand_name} - ${pageName}`
     : brand.brand_name;
+
+  // 🔥 Dynamic Favicon
+  let favicon = document.querySelector("link[rel='icon']");
+
+  if (!favicon) {
+    favicon = document.createElement("link");
+    favicon.rel = "icon";
+    document.head.appendChild(favicon);
+  }
+
+  favicon.href = brand.logo_url;
 }
