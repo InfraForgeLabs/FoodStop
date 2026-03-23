@@ -1135,33 +1135,51 @@ const c=document.getElementById("mainContainer")
 c.innerHTML=`
 
 <div class="panel">
-  <h2>${t("loyaltyTitle")}</h2>
+
+  <!-- 🔥 DYNAMIC TITLE -->
+  <h2>
+    ${
+      window.loyaltyConfig?.enabled
+        ? t("loyaltyTitle")
+        : (lang==="mr" ? "तुमचे खाते" : "Your Account")
+    }
+  </h2>
 
   ${
     window.loyaltyConfig?.enabled
     ? `
-    <p>
-      ${window.loyaltyConfig.reward_text || t("loyaltyExplain")}
-    </p>
+      <!-- ✅ LOYALTY DESCRIPTION -->
+      <p>
+        ${window.loyaltyConfig.reward_text || t("loyaltyExplain")}
+      </p>
 
-    <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
-      📍 ${lang==="mr"
-        ? "प्रत्येक भेटीत हा QR स्कॅन करून तुमची लॉयल्टी भेट नोंदवा.<br><br>तुम्ही:<br>• मेनूमधून ऑर्डर करू शकता<br>• किंवा थेट काउंटरवरून ऑर्डर करू शकता"
-        : "Scan this QR every visit to record your loyalty visit.<br><br>You can:<br>• Order from the menu<br>• Or order directly at the counter"}
-    </p>
+      <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
+        📍 ${lang==="mr"
+          ? "प्रत्येक भेटीत हा QR स्कॅन करून तुमची लॉयल्टी भेट नोंदवा.<br><br>तुम्ही:<br>• मेनूमधून ऑर्डर करू शकता<br>• किंवा थेट काउंटरवरून ऑर्डर करू शकता"
+          : "Scan this QR every visit to record your loyalty visit.<br><br>You can:<br>• Order from the menu<br>• Or order directly at the counter"}
+      </p>
     `
-    : `
-    <p style="font-size:13px;color:#bbb">
-      ${lang==="mr"
-        ? "ऑर्डर करण्यासाठी लॉगिन करा"
-        : "Login to place orders"}
-    </p>
-    `
+    : ""
   }
 
-  <!-- 🔥 ALWAYS PRESENT -->
+  ${
+    !customer
+    ? `
+      <!-- ✅ ONLY SHOW IF NOT LOGGED IN -->
+      <p style="font-size:13px;color:#bbb">
+        ${lang==="mr"
+          ? "ऑर्डर करण्यासाठी लॉगिन करा"
+          : "Login to place your order"}
+      </p>
+    `
+    : ""
+  }
+
+  <!-- 🔥 ALWAYS PRESENT (CONTROLLED BY JS) -->
   <div id="loyaltyBox"></div>
+
 </div>
+
 
 <div class="panel menu-panel">
 
@@ -1808,7 +1826,11 @@ async function initLoyalty(){
   // NOT LOGGED IN
   // =====================
   if (!customer){
-    box.innerHTML = `<button onclick="openModal()">${t("join")}</button>`;
+    box.innerHTML = `
+     <button onclick="openModal()">
+      ${t("loginToOrder")}
+    </button>
+  `;
     return;
   }
 
