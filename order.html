@@ -1127,210 +1127,215 @@ loadMenu(items)
 
 function loadMenu(items){
 
-console.log("MENU ITEMS:", items)
+  console.log("MENU ITEMS:", items)
   
-const grid=document.getElementById("menuGrid")
-const bar=document.getElementById("categoryBar")
+  const grid = document.getElementById("menuGrid")
+  const bar  = document.getElementById("categoryBar")
 
-grid.innerHTML=""
-if(bar) bar.innerHTML=""
+  grid.innerHTML = ""
+  if(bar) bar.innerHTML = ""
 
-// group sections
-const sections={}
+  // =====================
+  // GROUP SECTIONS
+  // =====================
+  const sections = {}
 
-items
-  .filter(i => !i.is_addon && i.type !== "addon")
-  .forEach(i=>{
+  items
+    .filter(i => !i.is_addon && i.type !== "addon")
+    .forEach(i => {
 
-const section =
-(i.section && i.section.trim()) ||
-(i.category && i.category.trim()) ||
-(i.type && i.type.trim()) ||
-"Menu"
+      const section =
+        (i.section && i.section.trim()) ||
+        (i.category && i.category.trim()) ||
+        (i.type && i.type.trim()) ||
+        "Menu"
 
-if(!sections[section]) sections[section]=[]
+      if(!sections[section]) sections[section] = []
 
-sections[section].push(i)
-
-})
-
-let first=true
-
-Object.keys(sections).forEach(section=>{
-
-const btn=document.createElement("div")
-btn.className="category-btn"
-btn.innerText=section
-
-btn.onclick=()=>{
-
-document.querySelectorAll(".category-btn")
-.forEach(b=>b.classList.remove("active"))
-
-btn.classList.add("active")
-
-renderSection(section)
-
-}
-
-if(bar) bar.appendChild(btn)
-
-if(first){
-btn.classList.add("active")
-renderSection(section)
-first=false
-}
-
-})
-
-function renderSection(section){
-
-  grid.innerHTML=""
-
-  /* GROUP VARIANTS */
-  const groups={}
-
-  sections[section].forEach(item=>{
-
-    let base=item.item_name
-
-    if(item.item_name.includes("(")){
-      base=item.item_name.split("(")[0].trim()
-    }
-
-    if(!groups[base]){
-      groups[base]=[]
-    }
-
-    groups[base].push(item)
-
-  })
-
-  Object.keys(groups).forEach(base=>{
-
-    /* TITLE */
-    const title=document.createElement("div")
-    title.className="menu-group-title"
-    title.innerText=base
-
-    grid.appendChild(title)
-
-    /* SORT */
-    groups[base].sort((a,b)=>{
-
-      const aRumali=a.item_name.includes("Rumali")
-      const bRumali=b.item_name.includes("Rumali")
-
-      if(aRumali && !bRumali) return -1
-      if(!aRumali && bRumali) return 1
-
-      return a.item_name.localeCompare(b.item_name)
+      sections[section].push(i)
 
     })
 
-    groups[base].forEach(i=>{
+  // =====================
+  // RENDER SECTION (FIXED SCOPE)
+  // =====================
+  function renderSection(section){
 
-      const d=document.createElement("div")
-      d.className="menu-item"
+    grid.innerHTML = ""
 
-      if(!customer){
-        d.style.cursor="pointer"
-        d.onclick=openModal
+    const groups = {}
+
+    sections[section].forEach(item => {
+
+      let base = item.item_name
+
+      if(item.item_name.includes("(")){
+        base = item.item_name.split("(")[0].trim()
       }
 
-      /* VARIANT */
-      let variantName = i.item_name
+      if(!groups[base]) groups[base] = []
 
-      if(i.item_name.includes("(")){
-        const parts = i.item_name.split("(")
-        variantName = parts[1].replace(")","").trim()
-      }
-
-      /* BADGES */
-      let badgeHTML=""
-
-      const badgeText = lang==="mr"
-        ? (i.badge_mr || "")
-        : (i.badge_en || "")
-
-      if(i.badge === "bestseller"){
-        badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
-      }
-      else if(i.badge === "popular"){
-        badgeHTML = `<div class="badge badge-popular">${badgeText}</div>`
-      }
-      else if(i.badge === "most_loved"){
-        badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
-      }
-
-      /* 🔥 COMBO DISPLAY */
-      let comboHTML=""
-
-      if(i.type === "combo" && i.combo_items){
-
-        comboHTML = `
-        <div style="
-        margin-top:8px;
-        font-size:12px;
-        color:#bbb;
-        line-height:1.4;
-        text-align:left;
-        background:#1f1f1f;
-        border:1px dashed #444;
-        padding:6px;
-        border-radius:8px;
-        ">
-
-        <b style="color:#00ffaa">
-        ${lang==="mr" ? "कॉम्बो:" : "Includes:"}
-        </b><br>
-
-        ${i.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
-
-        </div>
-        `
-      }
-
-      /* CARD */
-      d.innerHTML = `
-        ${badgeHTML}
-
-        <div class="menu-name">${variantName}</div>
-
-        <div class="price">₹${i.price}</div>
-
-        ${comboHTML}
-
-        ${customer ? `
-        <div class="qty-control">
-
-          <button class="small-btn"
-          id="minus-${i.id}"
-          onclick="${i.type === 'combo'
-            ? `decreaseCombo(${i.id})`
-            : `decreaseQty(${i.id})`}"
-          disabled>−</button>
-
-          <span id="qty-${i.id}">0</span>
-
-          <button class="small-btn"
-          onclick="${i.type === 'combo'
-            ? `increaseCombo(${i.id})`
-            : `increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})`}">
-            +
-          </button>
-
-        </div>
-        ` : ``}
-      `; // ✅ CRITICAL FIX (closing template string)
-
-      grid.appendChild(d)
+      groups[base].push(item)
 
     })
 
+    Object.keys(groups).forEach(base => {
+
+      const title = document.createElement("div")
+      title.className = "menu-group-title"
+      title.innerText = base
+
+      grid.appendChild(title)
+
+      // SORT
+      groups[base].sort((a,b)=>{
+
+        const aRumali = a.item_name.includes("Rumali")
+        const bRumali = b.item_name.includes("Rumali")
+
+        if(aRumali && !bRumali) return -1
+        if(!aRumali && bRumali) return 1
+
+        return a.item_name.localeCompare(b.item_name)
+
+      })
+
+      groups[base].forEach(i => {
+
+        const d = document.createElement("div")
+        d.className = "menu-item"
+
+        if(!customer){
+          d.style.cursor = "pointer"
+          d.onclick = openModal
+        }
+
+        // VARIANT
+        let variantName = i.item_name
+
+        if(i.item_name.includes("(")){
+          const parts = i.item_name.split("(")
+          variantName = parts[1].replace(")","").trim()
+        }
+
+        // BADGES
+        let badgeHTML = ""
+
+        const badgeText = lang==="mr"
+          ? (i.badge_mr || "")
+          : (i.badge_en || "")
+
+        if(i.badge === "bestseller"){
+          badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
+        }
+        else if(i.badge === "popular"){
+          badgeHTML = `<div class="badge badge-popular">${badgeText}</div>`
+        }
+        else if(i.badge === "most_loved"){
+          badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
+        }
+
+        // COMBO
+        let comboHTML = ""
+
+        if(i.type === "combo" && i.combo_items){
+          comboHTML = `
+          <div style="
+          margin-top:8px;
+          font-size:12px;
+          color:#bbb;
+          line-height:1.4;
+          text-align:left;
+          background:#1f1f1f;
+          border:1px dashed #444;
+          padding:6px;
+          border-radius:8px;
+          ">
+
+          <b style="color:#00ffaa">
+          ${lang==="mr" ? "कॉम्बो:" : "Includes:"}
+          </b><br>
+
+          ${i.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
+
+          </div>
+          `
+        }
+
+        // CARD
+        d.innerHTML = `
+          ${badgeHTML}
+
+          <div class="menu-name">${variantName}</div>
+
+          <div class="price">₹${i.price}</div>
+
+          ${comboHTML}
+
+          ${customer ? `
+          <div class="qty-control">
+
+            <button class="small-btn"
+            id="minus-${i.id}"
+            onclick="${i.type === 'combo'
+              ? `decreaseCombo(${i.id})`
+              : `decreaseQty(${i.id})`}"
+            disabled>−</button>
+
+            <span id="qty-${i.id}">0</span>
+
+            <button class="small-btn"
+            onclick="${i.type === 'combo'
+              ? `increaseCombo(${i.id})`
+              : `increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})`}">
+              +
+            </button>
+
+          </div>
+          ` : ``}
+        `;
+
+        grid.appendChild(d)
+
+      })
+
+    })
+
+    syncMenuWithCart()
+  }
+
+  // =====================
+  // CATEGORY BAR
+  // =====================
+  let first = true
+
+  Object.keys(sections).forEach(section => {
+
+    const btn = document.createElement("div")
+    btn.className = "category-btn"
+    btn.innerText = section
+
+    btn.onclick = () => {
+
+      document.querySelectorAll(".category-btn")
+        .forEach(b => b.classList.remove("active"))
+
+      btn.classList.add("active")
+
+      renderSection(section)
+
+    }
+
+    if(bar) bar.appendChild(btn)
+
+    if(first){
+      btn.classList.add("active")
+      renderSection(section)
+      first = false
+    }
+
   })
 
-  syncMenuWithCart()
 }
   
 /* cart */
