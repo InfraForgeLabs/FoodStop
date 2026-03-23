@@ -55,7 +55,7 @@ export async function applyBrand(pageName = "", forceRefresh = false) {
   }
 
   // Logo (with cache busting)
-  const logoEl = document.querySelector("header img");
+  const logoEl = document.getElementById("brandLogo");
   if (logoEl) {
     logoEl.src = brand.logo_url + "?t=" + Date.now();
   }
