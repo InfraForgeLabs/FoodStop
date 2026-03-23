@@ -213,6 +213,8 @@ height:100%;
 background:rgba(0,0,0,.7);
 justify-content:center;
 align-items:center;
+z-index: 9999;
+backdrop-filter: blur(4px);
 }
 
 img{
@@ -2223,43 +2225,11 @@ closeMessageModal()
 
 function openModal(){
 
-  // 🔥 If NO loyalty program → still allow ORDER login
-  // (because you use same modal for order + loyalty)
-
-  if (!window.loyaltyConfig) {
-    window.loyaltyConfig = { enabled: false };
-  }
-
   const modal = document.getElementById("loyaltyModal");
 
-  // =====================
-  // 🔥 DYNAMIC TITLE / TEXT
-  // =====================
-  const title = document.getElementById("loginTitle");
-  const explain = document.getElementById("loginExplain");
+  // 🔥 LOCK BACKGROUND SCROLL
+  document.body.style.overflow = "hidden";
 
-  if(window.loyaltyConfig.enabled){
-
-    // ✅ Loyalty + Order
-    title.innerText = t("startOrdering");
-    explain.innerHTML =
-      (window.loyaltyConfig.reward_text || t("loginExplain"))
-      .replace(/\n/g,"<br>");
-
-  } else {
-
-    // ✅ ONLY ORDER (no loyalty messaging)
-    title.innerText = t("loginToOrder");
-
-    explain.innerHTML = lang === "mr"
-      ? "ऑर्डर करण्यासाठी तुमचे नाव आणि मोबाईल नंबर टाका."
-      : "Enter your name and mobile number to place your order.";
-
-  }
-
-  // =====================
-  // 🔥 OPEN MODAL
-  // =====================
   modal.style.display = "flex";
 
   setTimeout(()=>{
@@ -2268,7 +2238,11 @@ function openModal(){
 }
   
 function closeModal(){
-document.getElementById("loyaltyModal").style.display="none"
+
+  document.getElementById("loyaltyModal").style.display="none";
+
+  // 🔥 RESTORE SCROLL
+  document.body.style.overflow = "auto";
 }
 
 function showMessage(title,text){
