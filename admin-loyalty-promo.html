@@ -11,8 +11,6 @@
       margin: 0;
     }
 
-    /* ================= NAV ================= */
-
     .nav-bar {
       display: flex;
       justify-content: space-between;
@@ -40,13 +38,7 @@
       background: #00c853;
     }
 
-    .nav-buttons button:hover {
-      background: #333;
-    }
-
-    .container {
-      padding: 24px;
-    }
+    .container { padding: 24px; }
 
     .card {
       background: #1a1a1a;
@@ -77,14 +69,12 @@
       margin-top: 10px;
     }
 
-    /* PROMO CARD */
     .promo-card {
       background: #141414;
       border: 1px solid #2c2c2c;
       border-radius: 12px;
       padding: 14px;
       margin-top: 10px;
-      position: relative;
     }
 
     .promo-active {
@@ -94,7 +84,6 @@
 
     .promo-inactive {
       opacity: 0.5;
-      border-color: #555;
     }
 
     .promo-actions {
@@ -103,12 +92,13 @@
       margin-top: 10px;
     }
 
-    .btn-toggle {
-      background: #ffaa00;
-    }
+    .btn-toggle { background: #ffaa00; }
+    .btn-delete { background: #ff3b3b; }
 
-    .btn-delete {
-      background: #ff3b3b;
+    .status {
+      margin-top:10px;
+      color:#00ff88;
+      font-weight:bold;
     }
 
   </style>
@@ -127,7 +117,7 @@
       <button id="btnKOT">KOT</button>
       <button id="btnReports">Reports</button>
       <button id="btnSettings">Settings</button>
-      <button id="btnLoyalty" class="active">Loyalty</button>
+      <button class="active">Loyalty</button>
       <button id="btnLogout" style="background:#b30000;">Logout</button>
     </div>
   </div>
@@ -153,6 +143,7 @@
     </div>
 
     <button class="btn-primary" onclick="saveLoyalty()">Save</button>
+    <div id="loyaltyStatus" class="status"></div>
   </div>
 
   <!-- CREATE PROMO -->
@@ -171,12 +162,13 @@
     </div>
 
     <button class="btn-primary" onclick="createPromo()">Create</button>
+    <div id="promoStatus" class="status"></div>
   </div>
 
   <!-- PROMOS -->
   <div class="card">
     <h3>Promotions</h3>
-    <div id="promoList"></div>
+    <div id="promoList">Loading...</div>
   </div>
 
 </div>
@@ -185,9 +177,8 @@
 
 // ================= AUTH =================
 function decodeJWT(token){
-  try{
-    return JSON.parse(atob(token.split('.')[1]));
-  }catch{return null;}
+  try{return JSON.parse(atob(token.split('.')[1]));}
+  catch{return null;}
 }
 
 function logout(){
@@ -195,7 +186,7 @@ function logout(){
   location.href="/admin-login.html";
 }
 
-// ================= NAV =================
+// ================= INIT =================
 document.addEventListener("DOMContentLoaded",()=>{
 
   const token = localStorage.token;
@@ -204,7 +195,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const payload = decodeJWT(token);
   if(!payload) return logout();
 
-  document.getElementById("headerTitle").innerText =
+  headerTitle.innerText =
     `FoodStop Loyalty - ${payload.location_name}`;
 
   btnMenu.onclick=()=>location.href="/admin-menu.html";
@@ -224,7 +215,9 @@ const API="/admin";
 
 // ================= LOYALTY =================
 async function loadLoyalty(){
-  const r=await fetch(`${API}/loyalty-config`,{headers:{Authorization:localStorage.token}});
+  const r=await fetch(`${API}/loyalty-config`,{
+    headers:{Authorization:localStorage.token}
+  });
   const d=await r.json();
   const c=d.config;
 
@@ -235,6 +228,7 @@ async function loadLoyalty(){
 }
 
 async function saveLoyalty(){
+
   await fetch(`${API}/loyalty-config`,{
     method:"POST",
     headers:{
@@ -243,17 +237,19 @@ async function saveLoyalty(){
     },
     body:JSON.stringify({
       enabled:loyaltyEnabled.checked,
-      visit_target:visitTarget.value,
+      type:"visit_based", // ✅ FIX
+      visit_target:Number(visitTarget.value||10),
       reward_type:rewardType.value,
       reward_value:rewardValue.value
     })
   });
 
-  alert("Saved");
+  loyaltyStatus.innerText="✅ Loyalty Saved";
 }
 
 // ================= PROMO =================
 async function createPromo(){
+
   await fetch(`${API}/promotions`,{
     method:"POST",
     headers:{
@@ -263,26 +259,39 @@ async function createPromo(){
     body:JSON.stringify({
       code:promoCode.value.toUpperCase(),
       type:promoType.value,
-      value:promoValue.value,
-      min_order:promoMin.value,
+      value:Number(promoValue.value||0),
+      min_order:Number(promoMin.value||0),
       valid_until:promoExpiry.value
     })
   });
+
+  promoStatus.innerText="🎉 Promo Created";
+
+  // reset form
+  promoCode.value="";
+  promoValue.value="";
+  promoMin.value="";
 
   loadPromos();
 }
 
 // ================= LOAD PROMOS =================
 async function loadPromos(){
+
   const r=await fetch(`${API}/promotions`,{
     headers:{Authorization:localStorage.token}
   });
 
   const d=await r.json();
 
+  if(!d.promotions.length){
+    promoList.innerHTML="<p>No promos yet</p>";
+    return;
+  }
+
   promoList.innerHTML=d.promotions.map(p=>{
 
-    const active = p.is_active ? "promo-active" : "promo-inactive";
+    const active=p.is_active?"promo-active":"promo-inactive";
 
     return `
       <div class="promo-card ${active}">
@@ -293,7 +302,7 @@ async function loadPromos(){
         <div class="promo-actions">
           <button class="btn-toggle"
             onclick="togglePromo(${p.id}, ${p.is_active})">
-            ${p.is_active ? "Disable" : "Activate"}
+            ${p.is_active?"Disable":"Activate"}
           </button>
 
           <button class="btn-delete"
@@ -307,7 +316,8 @@ async function loadPromos(){
 }
 
 // ================= TOGGLE =================
-async function togglePromo(id, current){
+async function togglePromo(id,current){
+
   await fetch(`${API}/promotions/${id}`,{
     method:"PATCH",
     headers:{
@@ -315,7 +325,7 @@ async function togglePromo(id, current){
       Authorization:localStorage.token
     },
     body:JSON.stringify({
-      is_active: current ? 0 : 1
+      is_active: current?0:1
     })
   });
 
@@ -324,6 +334,7 @@ async function togglePromo(id, current){
 
 // ================= DELETE =================
 async function deletePromo(id){
+
   if(!confirm("Delete this promo?")) return;
 
   await fetch(`${API}/promotions/${id}`,{
