@@ -1209,28 +1209,34 @@ function renderSection(section, sections, grid){
   const groups = {}
 
   // =====================
-  // ✅ SMART GROUPING (FIXED)
+  // ✅ ROBUST GROUPING (FINAL)
   // =====================
+
+  const getBaseName = (name) => {
+    const match = name.match(/^(.+?)\s*\(/)
+    return match ? match[1].trim() : null
+  }
+
   sections[section].forEach(item => {
 
     let base = null
 
-    // ✅ Only group if REAL variants exist
-    if(item.item_name.includes("(")){
+    const possibleBase = getBaseName(item.item_name)
 
-      const possibleBase = item.item_name.split("(")[0].trim()
+    if(possibleBase){
 
-      const similar = sections[section].filter(x =>
-        x.item_name.startsWith(possibleBase + " (")
-      )
+      const similar = sections[section].filter(x => {
+        const b = getBaseName(x.item_name)
+        return b === possibleBase
+      })
 
-      // 👉 group ONLY if multiple variants
+      // ✅ Only group if multiple variants exist
       if(similar.length > 1){
         base = possibleBase
       }
     }
 
-    // ✅ standalone items → unique group
+    // ✅ standalone fallback
     if(!base){
       base = "__single__" + item.id
     }
@@ -1293,11 +1299,11 @@ function renderSection(section, sections, grid){
       // =====================
       let variantName = i.item_name
 
-      if(isVariantGroup && i.item_name.includes("(")){
-        variantName = i.item_name
-          .split("(")[1]
-          .replace(")","")
-          .trim()
+      if(isVariantGroup){
+        const match = i.item_name.match(/\((.*?)\)/)
+        if(match){
+          variantName = match[1].trim()
+        }
       }
 
       // =====================
