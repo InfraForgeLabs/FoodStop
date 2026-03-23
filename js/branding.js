@@ -13,7 +13,7 @@ export async function getBrand(force = false) {
 
   const now = Date.now();
 
-  // ✅ return cached if fresh
+  // ✅ Return cached if still valid
   if (!force && BRAND && (now - BRAND_TS < BRAND_TTL)) {
     return BRAND;
   }
@@ -46,7 +46,9 @@ export async function applyBrand(pageName = "", forceRefresh = false) {
 
   const brand = await getBrand(forceRefresh);
 
+  // =====================
   // Header Title
+  // =====================
   const titleEl = document.getElementById("headerTitle");
   if (titleEl) {
     titleEl.innerText = pageName
@@ -54,13 +56,17 @@ export async function applyBrand(pageName = "", forceRefresh = false) {
       : `${brand.brand_name} (${brand.location_name})`;
   }
 
-  // Logo (with cache busting)
+  // =====================
+  // Logo (SAFE - NO QUERY PARAMS)
+  // =====================
   const logoEl = document.getElementById("brandLogo");
   if (logoEl) {
-    logoEl.src = brand.logo_url + "?t=" + Date.now();
+    logoEl.src = brand.logo_url;
   }
 
+  // =====================
   // Browser Title
+  // =====================
   document.title = pageName
     ? `${brand.brand_name} - ${pageName}`
     : brand.brand_name;
@@ -76,5 +82,5 @@ export async function applyBrand(pageName = "", forceRefresh = false) {
     document.head.appendChild(favicon);
   }
 
-  favicon.href = brand.logo_url + "?t=" + Date.now();
+  favicon.href = brand.logo_url;
 }
