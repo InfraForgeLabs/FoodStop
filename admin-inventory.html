@@ -646,9 +646,7 @@ async function downloadOverheadPDF() {
   });
 
   // 🔥 FIXED LOGO URL HANDLING
-  const logoUrl = brand.logo_url.startsWith("http")
-    ? `/api/logo/${brand.logo_url.split("/").pop()}`
-    : brand.logo_url;
+  const logoUrl = brand.logo_url;
 
   const img = new Image();
   img.crossOrigin = "anonymous";
