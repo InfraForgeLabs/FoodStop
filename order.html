@@ -1373,7 +1373,24 @@ function increaseQty(id, name, price){
   
 function decreaseQty(id){
 
+  // FIRST: try combo
+  let comboIndex = cart.findIndex(x => x.id === id && x.isCombo);
+
+  if(comboIndex !== -1){
+
+    cart[comboIndex].quantity--;
+
+    if(cart[comboIndex].quantity <= 0){
+      cart.splice(comboIndex, 1);
+    }
+
+    renderCart();
+    return;
+  }
+
+  // NORMAL ITEM
   let index = cart.findIndex(x => x.id === id && !x.isCombo);
+
   if(index === -1) return;
 
   cart[index].quantity--;
@@ -1382,7 +1399,7 @@ function decreaseQty(id){
     cart.splice(index, 1);
   }
 
-  renderCart(); // ✅ single source of truth
+  renderCart();
 }
   
 function renderCart(){
