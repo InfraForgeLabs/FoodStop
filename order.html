@@ -1206,31 +1206,50 @@ function renderSection(section, sections, grid){
 
   grid.innerHTML = ""
 
-  const groups = {}
-  const singleItems = []
+  let currentGroup = null
+  let groupItems = []
 
-  // =====================
-  // ✅ SPLIT ITEMS
-  // =====================
-  sections[section].forEach(item => {
+  sections[section].forEach((item, index) => {
 
-    if(!item.group_name || item.group_name.trim() === ""){
-      singleItems.push(item)
+    const groupName = item.group_name?.trim()
+
+    // =====================
+    // ✅ NO GROUP → DIRECT RENDER
+    // =====================
+    if(!groupName){
+
+      renderSingle(item)
       return
     }
 
-    let base = item.group_name.trim().toLowerCase()
+    // =====================
+    // ✅ NEW GROUP START
+    // =====================
+    if(groupName !== currentGroup){
 
-    if(!groups[base]) groups[base] = []
+      // render previous group
+      if(groupItems.length > 0){
+        renderGroup(currentGroup, groupItems)
+      }
 
-    groups[base].push(item)
+      currentGroup = groupName
+      groupItems = []
+    }
+
+    groupItems.push(item)
 
   })
 
+  // render last group
+  if(groupItems.length > 0){
+    renderGroup(currentGroup, groupItems)
+  }
+
+
   // =====================
-  // ✅ 1. RENDER SINGLE ITEMS FIRST
+  // 🔥 SINGLE ITEM
   // =====================
-  singleItems.forEach(i => {
+  function renderSingle(i){
 
     const d = document.createElement("div")
     d.className = "menu-item"
@@ -1298,107 +1317,24 @@ function renderSection(section, sections, grid){
     `
 
     grid.appendChild(d)
-
-  })
+  }
 
 
   // =====================
-  // ✅ 2. RENDER GROUPS (SORTED)
+  // 🔥 GROUP RENDER
   // =====================
-  Object.entries(groups)
-    .sort((a, b) => {
-      return a[1][0].group_name.localeCompare(b[1][0].group_name)
-    })
-    .forEach(([base, items]) => {
+  function renderGroup(groupName, items){
 
-    // =====================
-    // SINGLE ITEM IN GROUP → TREAT AS NORMAL
-    // =====================
     if(items.length < 2){
-
-      const i = items[0]
-
-      const d = document.createElement("div")
-      d.className = "menu-item"
-
-      if(!customer){
-        d.style.cursor = "pointer"
-        d.onclick = openModal
-      }
-
-      let badgeHTML = ""
-
-      const badgeText = lang==="mr"
-        ? (i.badge_mr || "")
-        : (i.badge_en || "")
-
-      if(i.badge === "bestseller"){
-        badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
-      }
-      else if(i.badge === "popular"){
-        badgeHTML = `<div class="badge badge-popular">${badgeText}</div>`
-      }
-      else if(i.badge === "most_loved"){
-        badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
-      }
-
-      let comboHTML = ""
-
-      if(i.type === "combo" && i.combo_items){
-        comboHTML = `
-        <div style="
-        margin-top:8px;
-        font-size:12px;
-        color:#bbb;
-        line-height:1.4;
-        text-align:left;
-        background:#1f1f1f;
-        border:1px dashed #444;
-        padding:6px;
-        border-radius:8px;
-        ">
-        <b style="color:#00ffaa">
-        ${lang==="mr" ? "कॉम्बो:" : "Includes:"}
-        </b><br>
-        ${i.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
-        </div>
-        `
-      }
-
-      d.innerHTML = `
-        ${badgeHTML}
-        <div class="menu-name">${i.item_name}</div>
-        <div class="price">₹${i.price}</div>
-        ${comboHTML}
-        ${customer ? `
-         <button class="small-btn"
-         onclick="handleAddClick(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})"
-         style="margin-top:10px;width:100%">
-           ${
-             getItemQty(i.id) > 0
-             ? (lang==="mr" ? "जोडले" : "Added") + " (" + getItemQty(i.id) + ")"
-             : (lang==="mr" ? "जोडा" : "Add")
-           }
-        </button>
-        ` : ``}
-      `
-
-      grid.appendChild(d)
+      renderSingle(items[0])
       return
     }
 
-    // =====================
-    // GROUP TITLE
-    // =====================
     const title = document.createElement("div")
     title.className = "menu-group-title"
-    title.innerText = items[0].group_name?.trim() || ""
-
+    title.innerText = groupName
     grid.appendChild(title)
 
-    // =====================
-    // SORT VARIANTS
-    // =====================
     items.sort((a,b)=>{
       const aRumali = a.item_name.includes("Rumali")
       const bRumali = b.item_name.includes("Rumali")
@@ -1409,9 +1345,6 @@ function renderSection(section, sections, grid){
       return a.item_name.localeCompare(b.item_name)
     })
 
-    // =====================
-    // RENDER VARIANTS
-    // =====================
     items.forEach(i => {
 
       const d = document.createElement("div")
@@ -1464,8 +1397,7 @@ function renderSection(section, sections, grid){
       grid.appendChild(d)
 
     })
-
-  })
+  }
 
 }
   
