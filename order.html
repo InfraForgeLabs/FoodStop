@@ -66,9 +66,13 @@ margin-bottom:22px;
 }
 
 .menu-grid{
-display:grid;
-grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
-gap:14px;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:14px;
+
+  max-height: 60vh;   /* 👈 controls visible height */
+  overflow-y: auto;   /* 👈 enables vertical scroll */
+  padding-right: 6px; /* 👈 avoid scrollbar overlap */
 }
 
 button:active{
