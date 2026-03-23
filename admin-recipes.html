@@ -107,7 +107,7 @@
          id="produceQty"
          min="0.01"
          step="0.01"
-         placeholder="Portions to Produce">
+         placeholder="Portions to Produce (auto-calculated below)">
 
   <button class="primary"
           id="produceBtn"
@@ -263,9 +263,7 @@ async function loadIngredientOptions() {
 
   if (type === "recipe") {
     qtyInput.placeholder = "Quantity Required (g/ml/pcs)";
-  } else {
-    qtyInput.placeholder = "Quantity Required (g/ml/pcs)";
-  }
+  } 
 
   if (type === "raw") {
 
