@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>FoodStop Admin</title>
+  <title id="appTitle">POS Admin</title>
+
   <link rel="stylesheet" href="/css/styles.css">
   <style>
     .mode-buttons {
@@ -30,8 +31,8 @@
 <body>
 
 <header>
-  <img src="/logo.png" alt="FoodStop Logo">
-  <span>FoodStop Admin</span>
+  <img id="brandLogo" src="/logo.png">
+  <span id="brandName">POS Admin</span>
 </header>
 
 <div class="container">
@@ -43,7 +44,9 @@
     </div>
 
     <div id="registerFields">
-      <input id="locationName" placeholder="Location Name">
+      <input id="brandNameInput" placeholder="Brand Name (e.g. FoodStop)">
+      <input id="locationName" placeholder="Location Name (e.g. Panvel Outlet)">
+      <input type="file" id="logoFile" accept="image/*">
       <input id="email" type="email" placeholder="Email">
 
       <input id="reviewURL" placeholder="Google Review URL">
@@ -123,6 +126,27 @@ async function login(username, password) {
   window.location.href = "admin-billing.html";
 }
 
+async function loadBrand() {
+
+  const res = await api("/api/location/get", "GET");
+
+  if (!res || !res.success) return;
+
+  // Set name
+  document.getElementById("brandName").innerText =
+    res.brand_name + " - " + res.location_name;
+
+  document.getElementById("appTitle").innerText =
+    res.brand_name + " Admin";
+
+  // Set logo (fallback if not exists)
+  if (res.logo_url) {
+    document.getElementById("brandLogo").src = res.logo_url;
+  } else {
+    document.getElementById("brandLogo").src = "/logo.png";
+  }
+}
+  
 function extractCoordinatesFromMap(url){
 
   try {
@@ -193,7 +217,27 @@ async function register(username, password) {
   const google_map_url =
     document.getElementById("mapURL").value.trim();
 
-  if (!email || !location_name || !google_map_url) {
+  const brand_name =
+    document.getElementById("brandNameInput").value.trim();
+
+  const file = document.getElementById("logoFile").files[0];
+
+let logo_url = null;
+
+if (file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const uploadRes = await fetch("/api/upload-logo", {
+    method: "POST",
+    body: formData
+  });
+
+  const uploadData = await uploadRes.json();
+  logo_url = uploadData.url;
+}
+
+  if (!email || !location_name || !google_map_url || !brand_name) {
     alert("Email, Location Name and Google Maps URL required");
     return;
   }
@@ -212,11 +256,13 @@ async function register(username, password) {
     username,
     password,
     email,
+    brand_name,
     location_name,
     latitude,
     longitude,
     google_review_url,
-    google_map_url
+    google_map_url,
+    logo_url
   });
 
   if (!res || !res.token) {
@@ -227,6 +273,13 @@ async function register(username, password) {
   localStorage.setItem("token", res.token);
   window.location.href = "admin-billing.html";
 }
+  
+window.addEventListener("DOMContentLoaded", () => {
+  const token = localStorage.getItem("token");
+  if (token) {
+    loadBrand();
+  }
+});
 </script>
 
 </body>
