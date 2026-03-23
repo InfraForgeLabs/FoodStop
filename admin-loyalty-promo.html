@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin Loyalty & Promotions</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f0f0f;
+      color: white;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h2 {
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: #1a1a1a;
+      padding: 16px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.4);
+    }
+
+    .grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      margin-top: 10px;
+    }
+
+    input, select {
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      outline: none;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 10px;
+      background: #ff6b00;
+      border: none;
+      border-radius: 6px;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: #ff7f1f;
+    }
+
+    .promo-card {
+      background: #222;
+      padding: 12px;
+      margin-top: 10px;
+      border-radius: 8px;
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>🎯 Admin: Loyalty & Promotions</h2>
+
+  <!-- ===================== -->
+  <!-- 🔥 LOYALTY CONFIG -->
+  <!-- ===================== -->
+  <div class="card">
+    <h3>Loyalty Settings</h3>
+
+    <label>
+      <input type="checkbox" id="loyaltyEnabled" />
+      Enable Loyalty Program
+    </label>
+
+    <div class="grid">
+      <input id="visitTarget" type="number" placeholder="Visits Target (e.g. 10)" />
+
+      <select id="rewardType">
+        <option value="discount">Discount (₹)</option>
+        <option value="free_item">Free Item (ID)</option>
+      </select>
+
+      <input id="rewardValue" placeholder="Value (₹ or Item ID)" />
+    </div>
+
+    <button onclick="saveLoyalty()">💾 Save Loyalty</button>
+  </div>
+
+
+  <!-- ===================== -->
+  <!-- 🔥 CREATE PROMO -->
+  <!-- ===================== -->
+  <div class="card">
+    <h3>Create Promotion</h3>
+
+    <div class="grid">
+      <input id="promoCode" placeholder="Promo Code (SAVE20)" />
+
+      <select id="promoType">
+        <option value="flat">Flat ₹</option>
+        <option value="percent">% Discount</option>
+      </select>
+
+      <input id="promoValue" type="number" placeholder="Value" />
+      <input id="promoMin" type="number" placeholder="Min Order ₹" />
+      <input id="promoExpiry" type="datetime-local" />
+    </div>
+
+    <button onclick="createPromo()">➕ Create Promo</button>
+  </div>
+
+
+  <!-- ===================== -->
+  <!-- 🔥 PROMO LIST -->
+  <!-- ===================== -->
+  <div class="card">
+    <h3>Active Promotions</h3>
+    <div id="promoList">Loading...</div>
+  </div>
+
+
+<script>
+const API = "/admin"; // change if needed
+
+// ==========================
+// 🔥 LOAD LOYALTY CONFIG
+// ==========================
+async function loadLoyalty() {
+  const res = await fetch(`${API}/loyalty-config`, {
+    headers: { Authorization: localStorage.token }
+  });
+
+  const data = await res.json();
+  const c = data.config;
+
+  document.getElementById("loyaltyEnabled").checked = !!c.enabled;
+  document.getElementById("visitTarget").value = c.visit_target || 10;
+  document.getElementById("rewardType").value = c.reward_type || "discount";
+  document.getElementById("rewardValue").value = c.reward_value || "";
+}
+
+
+// ==========================
+// 🔥 SAVE LOYALTY
+// ==========================
+async function saveLoyalty() {
+  const body = {
+    enabled: document.getElementById("loyaltyEnabled").checked,
+    visit_target: document.getElementById("visitTarget").value,
+    reward_type: document.getElementById("rewardType").value,
+    reward_value: document.getElementById("rewardValue").value
+  };
+
+  await fetch(`${API}/loyalty-config`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: localStorage.token
+    },
+    body: JSON.stringify(body)
+  });
+
+  alert("✅ Loyalty saved");
+}
+
+
+// ==========================
+// 🔥 CREATE PROMO
+// ==========================
+async function createPromo() {
+  const body = {
+    code: document.getElementById("promoCode").value.toUpperCase(),
+    type: document.getElementById("promoType").value,
+    value: document.getElementById("promoValue").value,
+    min_order: document.getElementById("promoMin").value,
+    valid_until: document.getElementById("promoExpiry").value
+  };
+
+  await fetch(`${API}/promotions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: localStorage.token
+    },
+    body: JSON.stringify(body)
+  });
+
+  alert("🎉 Promo created");
+  loadPromos();
+}
+
+
+// ==========================
+// 🔥 LOAD PROMOS
+// ==========================
+async function loadPromos() {
+  const res = await fetch(`${API}/promotions`, {
+    headers: { Authorization: localStorage.token }
+  });
+
+  const data = await res.json();
+  const list = document.getElementById("promoList");
+
+  if (!data.promotions.length) {
+    list.innerHTML = "<p>No promos yet</p>";
+    return;
+  }
+
+  list.innerHTML = data.promotions.map(p => `
+    <div class="promo-card">
+      <b>${p.code}</b>
+      <p>${p.discount_type} - ₹${p.discount_value}</p>
+      <p>Min Order: ₹${p.min_order}</p>
+      <p>Valid Till: ${new Date(p.valid_until).toLocaleString()}</p>
+    </div>
+  `).join("");
+}
+
+
+// ==========================
+// 🔥 INIT
+// ==========================
+loadLoyalty();
+loadPromos();
+
+</script>
+
+</body>
+</html>
