@@ -1866,7 +1866,7 @@ async function initLoyalty(){
 
   try{
     const res = await fetch(
-      API_BASE + "/public/loyalty-status/" + customer.mobile + "?lang=" + lang
+      API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
     );
     data = await res.json();
   }catch(e){
@@ -2192,6 +2192,7 @@ method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify({
 mobile: customer.mobile
+location_code: locationCode  
 })
 })
 
@@ -2227,8 +2228,10 @@ function openModal(){
 
   const modal = document.getElementById("loyaltyModal");
 
-  // 🔥 LOCK BACKGROUND SCROLL
+  // 🔥 HARD LOCK SCROLL (FIX)
   document.body.style.overflow = "hidden";
+  document.body.style.position = "fixed";
+  document.body.style.width = "100%";
 
   modal.style.display = "flex";
 
@@ -2241,8 +2244,10 @@ function closeModal(){
 
   document.getElementById("loyaltyModal").style.display="none";
 
-  // 🔥 RESTORE SCROLL
+  // 🔥 RESTORE
   document.body.style.overflow = "auto";
+  document.body.style.position = "";
+  document.body.style.width = "";
 }
 
 function showMessage(title,text){
@@ -2274,11 +2279,15 @@ return
 }
 
 await fetch(API_BASE+"/public/loyalty-register",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({name,mobile})
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+    name,
+    mobile,
+    location_code: locationCode   // ✅ FIX
+  })
 })
-
+  
 customer={name,mobile}
 
 localStorage.setItem("loyaltyUser",JSON.stringify(customer))
