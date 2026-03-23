@@ -8,19 +8,24 @@ export async function renderHeader(pageName = "") {
     <header style="
       display:flex;
       align-items:center;
-      justify-content:space-between;
+      gap:12px;
       padding:10px 20px;
-      background:#0f0f1a;
-      border-bottom:1px solid #222;
+      background:#b30000;   /* 🔥 RED BACKGROUND */
+      color:white;
     ">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <img id="brandLogo" src="/logo.png" style="height:40px;">
-        <span id="headerTitle" style="color:white;font-size:18px;font-weight:600;"></span>
-      </div>
+      <img id="brandLogo" src="/logo.png" style="
+        height:40px;
+        border-radius:6px;
+        background:white;
+        padding:2px;
+      ">
+      <span id="headerTitle" style="
+        font-size:18px;
+        font-weight:600;
+      "></span>
     </header>
   `;
 
-  // Insert BEFORE container (not body)
   const container = document.querySelector(".container");
 
   if (container) {
