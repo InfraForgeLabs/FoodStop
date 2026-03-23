@@ -1887,58 +1887,49 @@ async function checkInLoyalty(){
 
 async function autoCheckIn(){
 
-if(!customer) return
-if(!isSessionValid()) return
-if(localStorage.getItem("autoCheckinDone")) return
+  if(!customer) return
+  if(!isSessionValid()) return
+  if(localStorage.getItem("autoCheckinDone")) return
 
-try{
+  try{
 
-```
-const res = await fetch(API_BASE+"/public/loyalty-checkin",{
-  method:"POST",
-  headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({
-    mobile:customer.mobile,
-    location_code:locationCode,
-    lang:lang
-  })
-})
+    const res = await fetch(API_BASE+"/public/loyalty-checkin",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        mobile:customer.mobile,
+        location_code:locationCode,
+        lang:lang
+      })
+    })
 
-if(!res.ok){
-  console.warn("Auto check-in API error")
-  return
-}
+    if(!res.ok){
+      console.warn("Auto check-in API error")
+      return
+    }
 
-const data = await res.json()
+    const data = await res.json()
 
-console.log("AUTO CHECKIN:", data)
+    console.log("AUTO CHECKIN:", data)
 
-if(data.success){
+    if(data.success){
 
-  localStorage.setItem("autoCheckinDone","1")
+      localStorage.setItem("autoCheckinDone","1")
 
-  // refresh loyalty UI
-  initLoyalty()
+      initLoyalty()
 
-  // ✅ ONLY loyalty message (NO review logic here)
-  showMessage(
-    t("loyaltyTitle"),
-    data.message || t("checkinSuccess")
-  )
+      showMessage(
+        t("loyaltyTitle"),
+        data.message || t("checkinSuccess")
+      )
 
-}
-```
+    }
 
-} catch(e){
-
-```
-console.warn("Auto check-in failed:", e)
-```
+  } catch(e){
+    console.warn("Auto check-in failed:", e)
+  }
 
 }
-
-}
-
   
   
 function showReviewPrompt(isReminder = false){
