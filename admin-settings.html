@@ -102,10 +102,10 @@
 <script src="/js/api.js"></script>
 <script src="/js/navigation.js"></script>
 
-<script>
-// =====================
-// AUTH CHECK
-// =====================
+<script type="module">
+  
+import { applyBrand } from "/js/branding.js";  
+
 document.addEventListener("DOMContentLoaded", async () => {
 
   const token = localStorage.getItem("token");
@@ -123,11 +123,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
+  // 🔥 ADD THIS LINE
+  await applyBrand("Settings");
+
   document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
   document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
   document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
 
-  // ✅ ADD THIS (YOU MISSED THIS)
   document.getElementById("btnUpdateLogo")
     ?.addEventListener("click", updateLogo);
 
@@ -143,7 +145,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  await loadSettingsBrand();
   await loadLocation();
 });
 
@@ -359,25 +360,7 @@ async function updateLogo() {
   }
 }  
   
-async function loadSettingsBrand() {
 
-  const res = await api("/api/location/get");
-
-  if (!res || !res.success) return;
-
-  // Title
-  document.getElementById("headerTitle").innerText =
-    `${res.brand_name} - Settings`;
-
-  // Logo
-  const logo = document.querySelector("header img");
-
-  if (res.logo_url) {
-    logo.src = res.logo_url;
-  } else {
-    logo.src = "/logo.png";
-  }
-}  
 </script>
 
 </body>
