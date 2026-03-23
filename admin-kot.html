@@ -312,21 +312,6 @@
 
 <body>
 
-<div class="top-bar">
-
-  <div class="top-center">
-    <img src="/logo.png">
-    <span class="top-title" id="kitchenTitle">
-      FoodStop Kitchen
-    </span>
-  </div>
-
-  <button class="back-btn" onclick="goToBilling()">
-    ← Back to Billing
-  </button>
-
-</div>
-
 <div class="container">
 
   <div class="date-bar">
@@ -360,11 +345,41 @@
 <script src="/js/navigation.js"></script>
 <script src="/js/kot.js"></script>
 
-<script>
-  function goToBilling() {
-    window.location.href = "/admin-billing";
-  }
-</script>
+<script type="module">
+import { renderHeader } from "/js/header.js";
 
+document.addEventListener("DOMContentLoaded", async () => {
+
+  await renderHeader("Kitchen");
+
+  // 🔥 Add back button manually after header
+  const header = document.querySelector("header");
+
+  if (header) {
+    const btn = document.createElement("button");
+
+    btn.innerText = "← Billing";
+    btn.style.position = "absolute";
+    btn.style.right = "20px";
+    btn.style.top = "50%";
+    btn.style.transform = "translateY(-50%)";
+    btn.style.background = "#000";
+    btn.style.color = "#fff";
+    btn.style.border = "none";
+    btn.style.padding = "6px 12px";
+    btn.style.borderRadius = "6px";
+    btn.style.cursor = "pointer";
+
+    btn.onclick = () => {
+      window.location.href = "/admin-billing";
+    };
+
+    header.style.position = "relative";
+    header.appendChild(btn);
+  }
+
+});
+</script>
+  
 </body>
 </html>
