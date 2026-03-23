@@ -522,6 +522,16 @@ let currentVisits = 0
 function getBrandTitle(){
   return currentBrandName || "FoodStop";
 }
+
+function getOrderPrefix() {
+  if (!locationCode) return "ORD";
+  return locationCode.split("-")[0]; // STR-CHI → STR
+}
+
+function formatOrderNo(kot) {
+  const prefix = getOrderPrefix();
+  return `${prefix}-${String(kot).padStart(4, "0")}`;
+}  
   
 /* translations */
 
@@ -673,7 +683,11 @@ container.innerHTML = ""
 // recreate active orders
 activeOrders.forEach(o=>{
 
-createOrderCard(o.kot,o.kot,o.status)
+createOrderCard(
+  o.orderNo || formatOrderNo(o.kot),
+  o.kot,
+  o.status
+)
 
 const el=document.getElementById("order-"+o.kot)
 
@@ -2376,8 +2390,8 @@ async function loadCustomerOrders(){
     // =====================
     const orderNo = order.order_no && order.order_no.trim()
       ? order.order_no
-      : `#${order.kot_number}`
-
+      : formatOrderNo(order.kot_number)
+    
     // =====================
     // ✅ STORE FIRST (SOURCE OF TRUTH)
     // =====================
@@ -2471,7 +2485,7 @@ itemsHTML += `
 
 container.innerHTML += `
 <div class="panel">
-<h3>${order.order_no || `#${order.kot_number}`}</h3>
+<h3>${order.order_no || formatOrderNo(order.kot_number)}</h3>
 <b>${t(order.status)}</b><br><br>
 ${itemsHTML}
 <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
