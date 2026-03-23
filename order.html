@@ -1210,34 +1210,21 @@ function renderSection(section, sections, grid){
   let groupItems = []
 
   // =====================
-  // 🔥 CRITICAL FIX: SORT FIRST
+  // ✅ FIX: NO SORT (use backend order)
   // =====================
-  const items = [...sections[section]].sort((a, b) => {
-
-    const ga = (a.group_name || "").trim().toLowerCase()
-    const gb = (b.group_name || "").trim().toLowerCase()
-
-    // group items together
-    if(ga !== gb){
-      return ga.localeCompare(gb)
-    }
-
-    // inside group → sort by name
-    return a.item_name.localeCompare(b.item_name)
-
-  })
+  const items = sections[section]
 
   // =====================
-  // PROCESS ITEMS (ORDER SAFE)
+  // PROCESS ITEMS
   // =====================
   items.forEach((item) => {
 
     const groupName = item.group_name?.trim()
 
     // =====================
-    // NO GROUP → DIRECT
+    // ✅ NO GROUP → DIRECT
     // =====================
-    if(!groupName){
+    if(!groupName || groupName === ""){
 
       // flush previous group
       if(groupItems.length > 0){
@@ -1267,7 +1254,7 @@ function renderSection(section, sections, grid){
 
   })
 
-  // last group flush
+  // flush last group
   if(groupItems.length > 0){
     renderGroup(currentGroup, groupItems)
   }
