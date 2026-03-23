@@ -1209,11 +1209,13 @@ function renderSection(section, sections, grid){
   const groups = {}
 
   // =====================
-  // ✅ GROUP BY BACKEND group_name
+  // ✅ FIXED GROUPING (NORMALIZED)
   // =====================
   sections[section].forEach(item => {
 
-    let base = item.group_name || "__single__" + item.id
+    let base = item.group_name
+      ? item.group_name.trim().toLowerCase()
+      : "__single__" + item.id
 
     if(!groups[base]) groups[base] = []
 
@@ -1226,17 +1228,19 @@ function renderSection(section, sections, grid){
   // =====================
   Object.entries(groups).forEach(([base, items]) => {
 
-    const isVariantGroup =
-      items.length > 1 && !base.startsWith("__single__")
+    // ✅ OPTIONAL: always show group title (better UX)
+    const isVariantGroup = !base.startsWith("__single__")
 
     // =====================
-    // GROUP TITLE
+    // ✅ GROUP TITLE (FIXED)
     // =====================
     if(isVariantGroup){
 
       const title = document.createElement("div")
       title.className = "menu-group-title"
-      title.innerText = base
+
+      // 🔥 Use original clean name (not lowercase base)
+      title.innerText = items[0].group_name?.trim() || "Menu"
 
       grid.appendChild(title)
     }
@@ -1270,6 +1274,7 @@ function renderSection(section, sections, grid){
 
       let variantName = i.item_name
 
+      // ✅ CLEAN VARIANT NAME (only if grouped)
       if(isVariantGroup){
         const match = i.item_name.match(/\((.*?)\)/)
         if(match){
