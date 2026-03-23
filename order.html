@@ -397,17 +397,13 @@ button {
 </style>
 </head>
   
-<body>
+<body><div class="top-bar">
+  <div class="header-center">
+    <img id="brandLogo" src="/logo.png" class="header-logo">
+    <span id="headerTitle">FoodStop</span>
+  </div>
 
-<div class="top-bar">
-
-<div class="header-center">
-<img src="/logo.png" class="header-logo">
-<span id="headerTitle">FoodStop</span>
-</div>
-
-<button class="lang-btn" onclick="toggleLang()" id="langBtn"></button>
-
+  <button class="lang-btn" onclick="toggleLang()" id="langBtn"></button>
 </div>
 
 <div class="container" id="mainContainer"></div>
@@ -2872,6 +2868,14 @@ startPolling()
 <button id="stickyOrderBtn" onclick="openModal()">
 </button>
 </div>
+
+<script type="module">
+import { applyBrand } from "/js/branding.js";
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await applyBrand("Order");
+});
+</script> 
   
 </body>
 </html>
