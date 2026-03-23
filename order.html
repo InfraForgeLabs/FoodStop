@@ -1135,9 +1135,7 @@ function loadMenu(items){
   grid.innerHTML = ""
   if(bar) bar.innerHTML = ""
 
-  // =====================
   // GROUP SECTIONS
-  // =====================
   const sections = {}
 
   items
@@ -1156,153 +1154,176 @@ function loadMenu(items){
 
     })
 
-  // =====================
-  // RENDER SECTION (FIXED SCOPE)
-  // =====================
-  function renderSection(section){
+  let first = true
 
-    grid.innerHTML = ""
+  Object.keys(sections).forEach(section => {
 
-    const groups = {}
+    const btn = document.createElement("div")
+    btn.className = "category-btn"
+    btn.innerText = section
 
-    sections[section].forEach(item => {
+    btn.onclick = () => {
 
-      let base = item.item_name
+      document.querySelectorAll(".category-btn")
+        .forEach(b => b.classList.remove("active"))
 
-      if(item.item_name.includes("(")){
-        base = item.item_name.split("(")[0].trim()
+      btn.classList.add("active")
+
+      renderSection(section, sections, grid) // ✅ PASS DEPENDENCIES
+
+    }
+
+    if(bar) bar.appendChild(btn)
+
+    if(first){
+      btn.classList.add("active")
+      renderSection(section, sections, grid) // ✅ PASS DEPENDENCIES
+      first = false
+    }
+
+  })
+
+}
+
+
+/* =========================
+   FIXED RENDER FUNCTION
+========================= */
+
+function renderSection(section, sections, grid){
+
+  grid.innerHTML = ""
+
+  const groups = {}
+
+  sections[section].forEach(item => {
+
+    let base = item.item_name
+
+    if(item.item_name.includes("(")){
+      base = item.item_name.split("(")[0].trim()
+    }
+
+    if(!groups[base]) groups[base] = []
+
+    groups[base].push(item)
+
+  })
+
+  Object.keys(groups).forEach(base => {
+
+    const title = document.createElement("div")
+    title.className = "menu-group-title"
+    title.innerText = base
+
+    grid.appendChild(title)
+
+    // SORT
+    groups[base].sort((a,b)=>{
+
+      const aRumali = a.item_name.includes("Rumali")
+      const bRumali = b.item_name.includes("Rumali")
+
+      if(aRumali && !bRumali) return -1
+      if(!aRumali && bRumali) return 1
+
+      return a.item_name.localeCompare(b.item_name)
+
+    })
+
+    groups[base].forEach(i => {
+
+      const d = document.createElement("div")
+      d.className = "menu-item"
+
+      if(!customer){
+        d.style.cursor = "pointer"
+        d.onclick = openModal
       }
 
-      if(!groups[base]) groups[base] = []
+      let variantName = i.item_name
 
-      groups[base].push(item)
+      if(i.item_name.includes("(")){
+        const parts = i.item_name.split("(")
+        variantName = parts[1].replace(")","").trim()
+      }
 
-    })
+      let badgeHTML = ""
 
-    Object.keys(groups).forEach(base => {
+      const badgeText = lang==="mr"
+        ? (i.badge_mr || "")
+        : (i.badge_en || "")
 
-      const title = document.createElement("div")
-      title.className = "menu-group-title"
-      title.innerText = base
+      if(i.badge === "bestseller"){
+        badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
+      }
+      else if(i.badge === "popular"){
+        badgeHTML = `<div class="badge badge-popular">${badgeText}</div>`
+      }
+      else if(i.badge === "most_loved"){
+        badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
+      }
 
-      grid.appendChild(title)
+      let comboHTML = ""
 
-      // SORT
-      groups[base].sort((a,b)=>{
+      if(i.type === "combo" && i.combo_items){
+        comboHTML = `
+        <div style="
+        margin-top:8px;
+        font-size:12px;
+        color:#bbb;
+        line-height:1.4;
+        text-align:left;
+        background:#1f1f1f;
+        border:1px dashed #444;
+        padding:6px;
+        border-radius:8px;
+        ">
+        <b style="color:#00ffaa">
+        ${lang==="mr" ? "कॉम्बो:" : "Includes:"}
+        </b><br>
+        ${i.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
+        </div>
+        `
+      }
 
-        const aRumali = a.item_name.includes("Rumali")
-        const bRumali = b.item_name.includes("Rumali")
+      d.innerHTML = `
+        ${badgeHTML}
+        <div class="menu-name">${variantName}</div>
+        <div class="price">₹${i.price}</div>
+        ${comboHTML}
 
-        if(aRumali && !bRumali) return -1
-        if(!aRumali && bRumali) return 1
+        ${customer ? `
+        <div class="qty-control">
 
-        return a.item_name.localeCompare(b.item_name)
+          <button class="small-btn"
+          id="minus-${i.id}"
+          onclick="${i.type === 'combo'
+            ? `decreaseCombo(${i.id})`
+            : `decreaseQty(${i.id})`}"
+          disabled>−</button>
 
-      })
+          <span id="qty-${i.id}">0</span>
 
-      groups[base].forEach(i => {
+          <button class="small-btn"
+          onclick="${i.type === 'combo'
+            ? `increaseCombo(${i.id})`
+            : `increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})`}">
+            +
+          </button>
 
-        const d = document.createElement("div")
-        d.className = "menu-item"
+        </div>
+        ` : ``}
+      `;
 
-        if(!customer){
-          d.style.cursor = "pointer"
-          d.onclick = openModal
-        }
-
-        // VARIANT
-        let variantName = i.item_name
-
-        if(i.item_name.includes("(")){
-          const parts = i.item_name.split("(")
-          variantName = parts[1].replace(")","").trim()
-        }
-
-        // BADGES
-        let badgeHTML = ""
-
-        const badgeText = lang==="mr"
-          ? (i.badge_mr || "")
-          : (i.badge_en || "")
-
-        if(i.badge === "bestseller"){
-          badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
-        }
-        else if(i.badge === "popular"){
-          badgeHTML = `<div class="badge badge-popular">${badgeText}</div>`
-        }
-        else if(i.badge === "most_loved"){
-          badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
-        }
-
-        // COMBO
-        let comboHTML = ""
-
-        if(i.type === "combo" && i.combo_items){
-          comboHTML = `
-          <div style="
-          margin-top:8px;
-          font-size:12px;
-          color:#bbb;
-          line-height:1.4;
-          text-align:left;
-          background:#1f1f1f;
-          border:1px dashed #444;
-          padding:6px;
-          border-radius:8px;
-          ">
-
-          <b style="color:#00ffaa">
-          ${lang==="mr" ? "कॉम्बो:" : "Includes:"}
-          </b><br>
-
-          ${i.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
-
-          </div>
-          `
-        }
-
-        // CARD
-        d.innerHTML = `
-          ${badgeHTML}
-
-          <div class="menu-name">${variantName}</div>
-
-          <div class="price">₹${i.price}</div>
-
-          ${comboHTML}
-
-          ${customer ? `
-          <div class="qty-control">
-
-            <button class="small-btn"
-            id="minus-${i.id}"
-            onclick="${i.type === 'combo'
-              ? `decreaseCombo(${i.id})`
-              : `decreaseQty(${i.id})`}"
-            disabled>−</button>
-
-            <span id="qty-${i.id}">0</span>
-
-            <button class="small-btn"
-            onclick="${i.type === 'combo'
-              ? `increaseCombo(${i.id})`
-              : `increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})`}">
-              +
-            </button>
-
-          </div>
-          ` : ``}
-        `;
-
-        grid.appendChild(d)
-
-      })
+      grid.appendChild(d)
 
     })
 
-    syncMenuWithCart()
-  }
+  })
+
+  syncMenuWithCart()
+}
 
   // =====================
   // CATEGORY BAR
