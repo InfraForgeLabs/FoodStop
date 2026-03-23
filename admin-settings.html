@@ -6,11 +6,6 @@
 </head>
 <body>
 
-<header>
-  <img src="/logo.png">
-  <span id="headerTitle">Settings</span>
-</header>
-
 <div class="container">
 
   <!-- NAVIGATION -->
@@ -124,7 +119,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // 🔥 ADD THIS LINE
-  await applyBrand("Settings");
+  import { renderHeader } from "/js/header.js";
+
+  await renderHeader("Settings");
 
   document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
   document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
