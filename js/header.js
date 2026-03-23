@@ -2,27 +2,32 @@ import { applyBrand } from "/js/branding.js";
 
 export async function renderHeader(pageName = "") {
 
-  // Prevent duplicate header
   if (document.querySelector("header")) return;
 
   const headerHTML = `
     <header style="
       display:flex;
       align-items:center;
-      gap:10px;
-      padding:10px 16px;
-      border-bottom:1px solid #eee;
-      background:#fff;
+      justify-content:space-between;
+      padding:10px 20px;
+      background:#0f0f1a;
+      border-bottom:1px solid #222;
     ">
-      <img id="brandLogo" src="/logo.png" style="height:40px;">
-      <span id="headerTitle" style="font-size:18px;font-weight:600;"></span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <img id="brandLogo" src="/logo.png" style="height:40px;">
+        <span id="headerTitle" style="color:white;font-size:18px;font-weight:600;"></span>
+      </div>
     </header>
   `;
 
-  // Inject header at top
-  document.querySelector(".container")
-    .insertAdjacentHTML("beforebegin", headerHTML);
+  // Insert BEFORE container (not body)
+  const container = document.querySelector(".container");
 
-  // Apply branding (name + logo)
+  if (container) {
+    container.insertAdjacentHTML("beforebegin", headerHTML);
+  } else {
+    document.body.insertAdjacentHTML("afterbegin", headerHTML);
+  }
+
   await applyBrand(pageName);
 }
