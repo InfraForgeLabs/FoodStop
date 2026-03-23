@@ -218,7 +218,6 @@ async function createPromo(){
 
   promoCode.value = "";
   promoValue.value = "";
-  promoMin.value = "";
 
   loadPromos();
 }
@@ -240,7 +239,13 @@ async function loadPromos(){
     return `
       <div class="promo-card ${active}">
         <b>${p.code}</b>
-        <p>${p.discount_type} - ₹${p.discount_value}</p>
+        <p>
+           ${
+             p.discount_type === "percent"
+               ? `${p.discount_value}% OFF`
+               : `₹${p.discount_value} OFF`
+           }
+       </p>
 
         <div class="promo-actions">
           <button class="btn-toggle"
