@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>FoodStop Billing</title>
+  <title>POS Billing</title>
   <link rel="stylesheet" href="/css/styles.css">
 
   <style>
@@ -462,9 +462,9 @@ input, select {
 <!-- HEADER -->
 <div class="top-bar">
   <div class="top-center">
-    <img src="/logo.png">
+    <img id="billingLogo" src="/logo.png">
     <span class="top-title" id="headerTitle">
-      FoodStop Billing
+       POS Billing
     </span>
   </div>
 </div>
@@ -599,18 +599,26 @@ input, select {
 <script src="/js/billing.js"></script>
 
 <script>
-(function setLocation() {
-  const token = localStorage.getItem("token");
-  if (!token) return;
+async function loadBillingBrand() {
 
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    if (payload.location_name) {
-      document.getElementById("headerTitle").innerText =
-        "FoodStop Billing - " + payload.location_name;
-    }
-  } catch {}
-})();
+  const res = await api("/api/location/get", "GET");
+
+  if (!res || !res.success) return;
+
+  // ✅ Title
+  document.getElementById("headerTitle").innerText =
+    `${res.brand_name} - ${res.location_name}`;
+
+  // ✅ Logo
+  if (res.logo_url) {
+    document.getElementById("billingLogo").src = res.logo_url;
+  } else {
+    document.getElementById("billingLogo").src = "/logo.png";
+  }
+}
+
+window.addEventListener("DOMContentLoaded", loadBillingBrand);
+  
 </script>
 
 </body>
