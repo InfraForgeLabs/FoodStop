@@ -1,40 +1,27 @@
-import { renderHeader } from "/js/header.js";
+import { applyBrand } from "/js/branding.js";
 
-document.addEventListener("DOMContentLoaded", async () => {
+export async function renderHeader(pageName = "") {
 
-  const token = localStorage.getItem("token");
+  // Prevent duplicate header
+  if (document.querySelector("header")) return;
 
-  if (!token) {
-    window.location.href = "/admin-login.html";
-    return;
-  }
+  const headerHTML = `
+    <header style="
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:10px 16px;
+      border-bottom:1px solid #eee;
+      background:#fff;
+    ">
+      <img id="brandLogo" src="/logo.png" style="height:40px;">
+      <span id="headerTitle" style="font-size:18px;font-weight:600;"></span>
+    </header>
+  `;
 
-  const payload = decodeJWT(token);
+  // Inject header at top
+  document.body.insertAdjacentHTML("afterbegin", headerHTML);
 
-  if (!payload) {
-    localStorage.removeItem("token");
-    window.location.href = "/admin-login.html";
-    return;
-  }
-
-  // 🔥 HEADER + BRANDING (ONE LINE)
-  await renderHeader("Settings");
-
-  document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
-  document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
-  document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
-
-  document.getElementById("btnUpdateLogo")
-    ?.addEventListener("click", updateLogo);
-
-  document.getElementById("mapURL")?.addEventListener("input", function () {
-    const coords = parseGoogleMapsURL(this.value);
-    const preview = document.getElementById("coordsPreview");
-
-    preview.innerText = coords
-      ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
-      : "";
-  });
-
-  await loadLocation();
-});
+  // Apply branding (name + logo)
+  await applyBrand(pageName);
+}
