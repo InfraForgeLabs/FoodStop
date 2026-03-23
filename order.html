@@ -1212,12 +1212,21 @@ function renderSection(section, sections, grid){
 
   const groups = {}
 
+  // =====================
+  // ✅ SMART GROUPING
+  // =====================
   sections[section].forEach(item => {
 
-    let base = item.item_name
+    let base = null
 
+    // ✅ Variant → group
     if(item.item_name.includes("(")){
       base = item.item_name.split("(")[0].trim()
+    }
+
+    // ✅ Standalone → unique group
+    else{
+      base = "__single__" + item.id
     }
 
     if(!groups[base]) groups[base] = []
@@ -1226,22 +1235,30 @@ function renderSection(section, sections, grid){
 
   })
 
-  Object.keys(groups).forEach(base => {
+  // =====================
+  // ✅ RENDER GROUPS
+  // =====================
+  Object.entries(groups).forEach(([base, items]) => {
 
-  const items = groups[base]
+    const isVariantGroup =
+      items.length > 1 && !base.startsWith("__single__")
 
-  // ✅ Only show title if more than 1 variant
-  if(items.length > 1){
+    // =====================
+    // ✅ SHOW TITLE ONLY FOR VARIANTS
+    // =====================
+    if(isVariantGroup){
 
-    const title = document.createElement("div")
-    title.className = "menu-group-title"
-    title.innerText = base
+      const title = document.createElement("div")
+      title.className = "menu-group-title"
+      title.innerText = base
 
-    grid.appendChild(title)
-  }
+      grid.appendChild(title)
+    }
 
+    // =====================
     // SORT
-    groups[base].sort((a,b)=>{
+    // =====================
+    items.sort((a,b)=>{
 
       const aRumali = a.item_name.includes("Rumali")
       const bRumali = b.item_name.includes("Rumali")
@@ -1250,10 +1267,12 @@ function renderSection(section, sections, grid){
       if(!aRumali && bRumali) return 1
 
       return a.item_name.localeCompare(b.item_name)
-
     })
 
-    groups[base].forEach(i => {
+    // =====================
+    // RENDER ITEMS
+    // =====================
+    items.forEach(i => {
 
       const d = document.createElement("div")
       d.className = "menu-item"
@@ -1263,15 +1282,21 @@ function renderSection(section, sections, grid){
         d.onclick = openModal
       }
 
-      // VARIANT NAME
+      // =====================
+      // ✅ NAME FIX
+      // =====================
       let variantName = i.item_name
 
-      if(i.item_name.includes("(")){
-        const parts = i.item_name.split("(")
-        variantName = parts[1].replace(")","").trim()
+      if(isVariantGroup && i.item_name.includes("(")){
+        variantName = i.item_name
+          .split("(")[1]
+          .replace(")","")
+          .trim()
       }
 
-      // BADGES
+      // =====================
+      // BADGES (unchanged)
+      // =====================
       let badgeHTML = ""
 
       const badgeText = lang==="mr"
@@ -1288,7 +1313,9 @@ function renderSection(section, sections, grid){
         badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
       }
 
-      // COMBO DISPLAY
+      // =====================
+      // COMBO (unchanged)
+      // =====================
       let comboHTML = ""
 
       if(i.type === "combo" && i.combo_items){
@@ -1312,7 +1339,9 @@ function renderSection(section, sections, grid){
         `
       }
 
-      // FINAL CARD (NO QTY, ONLY ADD BUTTON)
+      // =====================
+      // FINAL CARD
+      // =====================
       d.innerHTML = `
         ${badgeHTML}
 
@@ -1333,7 +1362,7 @@ function renderSection(section, sections, grid){
            }
         </button>
         ` : ``}
-      `;
+      `
 
       grid.appendChild(d)
 
