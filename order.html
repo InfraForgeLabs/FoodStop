@@ -513,6 +513,9 @@ if(!customer) customer=null
 let reviewURL=null
 let mapURL=null
 
+let currentBrandName = "FoodStop";
+let currentLocationName = "";
+  
 let lang = localStorage.getItem("foodstop_lang") || "en"
   
 let currentVisits = 0
@@ -646,8 +649,13 @@ localStorage.setItem("foodstop_lang", lang)
 
 updateLangButton()
 
-document.getElementById("headerTitle").innerHTML =
-`FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
+document.getElementById("headerTitle").innerHTML = `
+${currentBrandName}
+<br>
+<span style="font-size:14px;font-weight:normal">
+${currentLocationName}
+</span>
+`
 
 updateLoginModal()
 renderPage(lastMenu)
@@ -752,8 +760,13 @@ updateLangButton()
 
 closeMessageModal()
 
-document.getElementById("headerTitle").innerHTML =
-`FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
+document.getElementById("headerTitle").innerHTML = `
+${currentBrandName}
+<br>
+<span style="font-size:14px;font-weight:normal">
+${currentLocationName}
+</span>
+`
 
 updateLoginModal()
 renderPage(lastMenu)
@@ -771,9 +784,13 @@ updateLangButton()
 
 closeMessageModal()
 
-document.getElementById("headerTitle").innerHTML =
-`FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
-
+document.getElementById("headerTitle").innerHTML = `
+${currentBrandName}
+<br>
+<span style="font-size:14px;font-weight:normal">
+${currentLocationName}
+</span>
+`
 updateLoginModal()
 renderPage(lastMenu)
 initLoyalty()
@@ -1048,12 +1065,18 @@ async function loadLocation(code){
   locationLng = data.longitude
   shiftOpen = data.shift_open
 
-  currentLocationName = data.location_name || "FoodStop"
+ currentBrandName = data.brand_name || "FoodStop";
+currentLocationName = data.location_name || "";
 
   const header = document.getElementById("headerTitle")
   if(header){
-    header.innerHTML =
-    `FoodStop<br><span style="font-size:14px;font-weight:normal">${currentLocationName}</span>`
+    header.innerHTML = `
+    ${currentBrandName}
+    <br>
+    <span style="font-size:14px;font-weight:normal">
+    ${currentLocationName}
+    </span>
+    `
   }
 
   lastMenu = data.items || []
