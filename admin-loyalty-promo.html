@@ -120,7 +120,6 @@
         <option value="percent">Percent</option>
       </select>
       <input id="promoValue" placeholder="Value" />
-      <input id="promoMin" placeholder="Min Order" />
       <input id="promoExpiry" type="datetime-local" />
     </div>
 
@@ -212,7 +211,6 @@ async function createPromo(){
     code: promoCode.value.toUpperCase(),
     type: promoType.value,
     value: Number(promoValue.value || 0),
-    min_order: Number(promoMin.value || 0),
     valid_until: promoExpiry.value
   });
 
@@ -243,7 +241,6 @@ async function loadPromos(){
       <div class="promo-card ${active}">
         <b>${p.code}</b>
         <p>${p.discount_type} - ₹${p.discount_value}</p>
-        <p>Min: ₹${p.min_order}</p>
 
         <div class="promo-actions">
           <button class="btn-toggle"
