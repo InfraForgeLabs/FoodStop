@@ -2398,29 +2398,64 @@ return card
 
 function reorder(items){
 
-  if(typeof items === "string"){
-    items = JSON.parse(items)
-  }
+  try{
 
-  cart = []
+    // ✅ Parse safely
+    if(typeof items === "string"){
+      items = JSON.parse(items)
+    }
 
-  items.forEach(i => {
+    if(!Array.isArray(items)){
+      console.warn("Invalid reorder payload:", items)
+      showMessage(t("title"), t("genericError"))
+      return
+    }
 
-    // 🔥 FIX: support BOTH id and item_id
-    const id = i.item_id || i.id
+    // ✅ Ensure menu is loaded
+    if(!lastMenu || lastMenu.length === 0){
+      showMessage(
+        t("title"),
+        lang==="mr"
+          ? "मेनू अजून लोड झाला नाही. कृपया थांबा."
+          : "Menu not loaded yet. Please wait."
+      )
+      return
+    }
 
-    let menuItem = lastMenu.find(m => m.id === id)
+    cart = []
 
-    if(menuItem){
+    items.forEach(i => {
 
-      // 🔥 HANDLE COMBO ALSO
+      // ✅ Normalize ID
+      const rawId = i.item_id ?? i.id
+
+      if(rawId === undefined || rawId === null){
+        console.warn("Missing item id:", i)
+        return
+      }
+
+      const id = parseInt(rawId)
+
+      // ✅ Safe lookup
+      const menuItem = lastMenu.find(m => parseInt(m.id) === id)
+
+      if(!menuItem){
+        console.warn("Item not found in menu:", i)
+        return
+      }
+
+      const quantity = parseInt(i.quantity) || 1
+
+      // =====================
+      // ✅ COMBO
+      // =====================
       if(menuItem.type === "combo" && menuItem.combo_items){
 
         cart.push({
           id: menuItem.id,
           name: menuItem.item_name,
           price: menuItem.price,
-          quantity: i.quantity,
+          quantity: quantity,
           isCombo: true,
           items: menuItem.combo_items.map(c => ({
             id: c.id,
@@ -2428,25 +2463,57 @@ function reorder(items){
           }))
         })
 
-      } else {
+      }
+
+      // =====================
+      // ✅ NORMAL
+      // =====================
+      else {
 
         cart.push({
           id: menuItem.id,
           name: menuItem.item_name,
           price: menuItem.price,
-          quantity: i.quantity
+          quantity: quantity
         })
 
       }
 
+    })
+
+    // ✅ Nothing added
+    if(cart.length === 0){
+      showMessage(
+        t("title"),
+        lang==="mr"
+          ? "ही आयटम्स सध्याच्या मेनूमध्ये उपलब्ध नाहीत."
+          : "Items not available in current menu."
+      )
+      return
     }
 
-  })
+    // ✅ Render + save
+    renderCart()
 
-  renderCart()
+    // ✅ Scroll
+    const el = document.getElementById("cartList")
+    if(el){
+      el.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      })
+    }
 
-  document.getElementById("cartList")
-    .scrollIntoView({ behavior: "smooth", block: "center" })
+  } catch(e){
+
+    console.error("Reorder failed:", e)
+
+    showMessage(
+      t("title"),
+      t("genericError")
+    )
+  }
+
 }
   
 /* polling */
