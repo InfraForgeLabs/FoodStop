@@ -2683,168 +2683,162 @@ function reorder(items){
 
 function startPolling(){
 
-if(polling) return
+  if(polling) return
 
-polling = setInterval(async()=>{
+  polling = setInterval(async()=>{
 
-if(activeOrders.length === 0){
-  clearInterval(polling)
-  polling = null
-  return
-}
-
-for (const order of [...activeOrders]) {
-
-  let res
-
-  try{
-    res = await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
-  }catch(e){
-    console.warn("Network error in polling")
-    continue
-  }
-
-  if(!res.ok){
-    console.warn("Order status API error")
-    continue
-  }
-
-  let data
-  try{
-    data = await res.json()
-  }catch(e){
-    console.warn("Invalid order status response")
-    continue
-  }
-
-  if(data.status !== order.status){
-
-    const el = document.getElementById("order-" + order.kot)
-    if(!el) continue
-
-    let displayStatus = data.status
-    let message = ""
-
-    if(data.status === "pending"){
-      message = t("pendingMsg")
+    if(activeOrders.length === 0){
+      clearInterval(polling)
+      polling = null
+      return
     }
 
-    if(data.status === "confirmed"){
-      message = t("preparingMsg")
-    }
+    for (const order of [...activeOrders]) {
 
-    if(data.status === "ready"){
+      let res
 
-      message = t("readyMsg")
-
-      /* 🔊 SOUND (ANTI-SPAM) */
-      const snd = document.getElementById("readySound")
-      const lastSound = localStorage.getItem("lastReadySound")
-
-      if(snd && lastSound !== String(order.kot)){
-        snd.currentTime = 0
-        snd.play().catch(()=>{})
-        localStorage.setItem("lastReadySound", String(order.kot))
-      }
-
-      /* 📳 VIBRATION */
       try{
-        if(navigator.vibrate) navigator.vibrate(200)
-      }catch(e){}
-
-      /* 🔽 SCROLL TO CARD */
-      const card = document.getElementById("order-" + order.kot)
-      if(card){
-        card.scrollIntoView({
-          behavior:"smooth",
-          block:"center"
-        })
+        res = await fetch(API_BASE+"/public/order-status/"+locationCode+"/"+order.kot)
+      }catch(e){
+        console.warn("Network error in polling")
+        continue
       }
 
-      /* ✅ AUTO CHECK-IN (LOYALTY ONLY) */
-      const checkinKey = "checkin_done_" + order.kot
-
-      if(!localStorage.getItem(checkinKey)){
-        await autoCheckIn()
-        localStorage.setItem(checkinKey, "1")
+      if(!res.ok){
+        console.warn("Order status API error")
+        continue
       }
 
-      /* ⭐ REVIEW POPUP FIX (MAIN) */
-      const reviewKey = "review_order_" + order.kot
+      let data
+      try{
+        data = await res.json()
+      }catch(e){
+        console.warn("Invalid order status response")
+        continue
+      }
 
-      console.log("READY HIT:", order.kot, "reviewURL:", reviewURL)
+      if(data.status !== order.status){
 
-      if(!localStorage.getItem(reviewKey)){
+        const el = document.getElementById("order-" + order.kot)
+        if(!el) continue
 
-        localStorage.setItem(reviewKey, "1")
+        let displayStatus = data.status
+        let message = ""
 
-        setTimeout(()=>{
+        if(data.status === "pending"){
+          message = t("pendingMsg")
+        }
 
-          console.log("🔥 Triggering Review Popup")
+        if(data.status === "confirmed"){
+          message = t("preparingMsg")
+        }
 
-          // force close any existing modal
-          const modal = document.getElementById("messageModal")
-          if(modal){
-            modal.style.display = "none"
+        if(data.status === "ready"){
+
+          message = t("readyMsg")
+
+          /* 🔊 SOUND (ANTI-SPAM) */
+          const snd = document.getElementById("readySound")
+          const lastSound = localStorage.getItem("lastReadySound")
+
+          if(snd && lastSound !== String(order.kot)){
+            snd.currentTime = 0
+            snd.play().catch(()=>{})
+            localStorage.setItem("lastReadySound", String(order.kot))
           }
 
+          /* 📳 VIBRATION */
+          try{
+            if(navigator.vibrate) navigator.vibrate(200)
+          }catch(e){}
+
+          /* 🔽 SCROLL TO CARD */
+          const card = document.getElementById("order-" + order.kot)
+          if(card){
+            card.scrollIntoView({
+              behavior:"smooth",
+              block:"center"
+            })
+          }
+
+          /* ✅ AUTO CHECK-IN */
+          const checkinKey = "checkin_done_" + order.kot
+
+          if(!localStorage.getItem(checkinKey)){
+            await autoCheckIn()
+            localStorage.setItem(checkinKey, "1")
+          }
+
+          /* ⭐ REVIEW POPUP */
+          const reviewKey = "review_order_" + order.kot
+
+          if(!localStorage.getItem(reviewKey)){
+
+            localStorage.setItem(reviewKey, "1")
+
+            setTimeout(()=>{
+
+              const modal = document.getElementById("messageModal")
+              if(modal){
+                modal.style.display = "none"
+              }
+
+              setTimeout(()=>{
+                showReviewPrompt(true)
+              }, 300)
+
+            }, 1200)
+          }
+        }
+
+        if(data.status === "paid"){
+          message = t("paymentMsg")
+        }
+
+        /* 🎨 UPDATE UI */
+        el.className = "status-card " + displayStatus
+
+        el.innerHTML = `
+          <h2>${order.orderNo || formatOrderNo(order.kot)}</h2>
+          <h3>${t(data.status)}</h3>
+
+          <div style="
+            margin-top:12px;
+            font-size:14px;
+            color:#ffaa00;
+            line-height:1.5;
+          ">
+            ${message}
+          </div>
+
+          <div style="
+            margin-top:10px;
+            font-size:12px;
+            color:#bbb;
+          ">
+            ${t("keepOpen")}
+          </div>
+        `
+
+        order.status = data.status
+
+        /* 🧹 REMOVE AFTER PAID */
+        if(data.status === "paid"){
           setTimeout(()=>{
-            showReviewPrompt(true)
-          }, 300)
+            const card = document.getElementById("order-" + order.kot)
+            if(card) card.remove()
 
-        }, 1200)
-      }
+            activeOrders = activeOrders.filter(o => o.kot !== order.kot)
+          },10000)
+        }
 
-    }
+      } // ✅ closes if
 
-    if(data.status === "paid"){
-      message = t("paymentMsg")
-    }
+    } // ✅ closes for loop
 
-    /* 🎨 UPDATE UI */
-    el.className = "status-card " + displayStatus
-
-    el.innerHTML = `
-      <h2>${order.orderNo || formatOrderNo(order.kot)}</h2>
-      <h3>${t(data.status)}</h3>
-
-      <div style="
-        margin-top:12px;
-        font-size:14px;
-        color:#ffaa00;
-        line-height:1.5;
-      ">
-        ${message}
-      </div>
-
-      <div style="
-        margin-top:10px;
-        font-size:12px;
-        color:#bbb;
-      ">
-        ${t("keepOpen")}
-      </div>
-    `
-
-    order.status = data.status
-
-    /* 🧹 REMOVE AFTER PAID */
-    if(data.status === "paid"){
-      setTimeout(()=>{
-        const card = document.getElementById("order-" + order.kot)
-        if(card) card.remove()
-
-        activeOrders = activeOrders.filter(o => o.kot !== order.kot)
-      },10000)
-    }
-
-  }
-
-},3000)
+  },3000)
 
 }
-
-
 
 function resetOrderButton(){
 
