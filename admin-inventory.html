@@ -610,9 +610,8 @@ async function downloadOverheadPDF() {
 
   const doc = new jsPDF();
 
-  const headerText = document.getElementById("headerTitle")?.innerText || "";
-  const location = headerText.split(" - ")[0];
-
+  const location = brand.location_name || brand.brand_name;
+  
   function formatDate(d) {
     return new Date(d).toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -801,8 +800,7 @@ async function downloadMovementsPDF() {
     rangeText = `${formatDate(from)} - ${formatDate(to)}`;
   }
 
-  const headerText = document.getElementById("headerTitle")?.innerText || "";
-  const location = headerText.split(" - ")[0];
+  const location = brand.location_name || brand.brand_name;
 
   let purchaseTotal = 0;
 
