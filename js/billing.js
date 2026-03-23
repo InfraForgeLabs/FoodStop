@@ -179,12 +179,17 @@ function renderSection(section) {
   // =====================
   Object.keys(groups).forEach(base => {
 
-    // 🔹 GROUP TITLE
+  const items = groups[base];
+
+  // ✅ Only show title if multiple variants
+  if(items.length > 1){
+
     const title = document.createElement("div");
     title.className = "menu-group-title";
     title.innerText = base;
 
     modalGrid.appendChild(title);
+  }
 
     // =====================
     // SORT VARIANTS
