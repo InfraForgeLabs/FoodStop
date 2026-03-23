@@ -540,7 +540,7 @@ const TEXT={
 en:{
 title:"FoodStop Order",
 loyaltyTitle:"FoodStop Rewards",
-loyaltyExplain:"Earn a FREE Classic Shawarmaafter 10 visits.",
+loyaltyExplain:"Earn a FREE Classic Shawarma after 10 visits.",
 join:"Join Loyalty Program",
 logout:"Logout",
 progress:"Shawarma Progress",
@@ -1103,6 +1103,9 @@ async function loadLocation(code){
   }
 
   lastMenu = data.items || []
+  
+  // 🔥 STORE LOYALTY CONFIG (CRITICAL)
+  window.loyaltyConfig = data.loyalty || { enabled: false };
 
   if(!lastMenu.length){
     document.getElementById("mainContainer").innerHTML = `
@@ -1131,17 +1134,23 @@ const c=document.getElementById("mainContainer")
 
 c.innerHTML=`
 
+${window.loyaltyConfig?.enabled ? `
 <div class="panel">
 <h2>${t("loyaltyTitle")}</h2>
-<p>${t("loyaltyExplain")}</p>
+
+<p>
+${window.loyaltyConfig.reward_text || t("loyaltyExplain")}
+</p>
 
 <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
 📍 ${lang==="mr"
 ? "प्रत्येक भेटीत हा QR स्कॅन करून तुमची लॉयल्टी भेट नोंदवा.<br><br>तुम्ही:<br>• मेनूमधून ऑर्डर करू शकता<br>• किंवा थेट काउंटरवरून ऑर्डर करू शकता"
 : "Scan this QR every visit to record your loyalty visit.<br><br>You can:<br>• Order from the menu<br>• Or order directly at the counter"}
 </p>
+
 <div id="loyaltyBox"></div>
 </div>
+` : ``}
 
 <div class="panel menu-panel">
 
@@ -1781,105 +1790,209 @@ lang==="mr" ? "रद्द करा" : "Cancel"
 
 async function initLoyalty(){
 
-const box=document.getElementById("loyaltyBox")
+  const box = document.getElementById("loyaltyBox");
 
-if(!customer){
+  // =====================
+  // DISABLED
+  // =====================
+  if (!window.loyaltyConfig?.enabled) {
+    if (box) box.innerHTML = "";
+    return;
+  }
 
-box.innerHTML=`<button onclick="openModal()">${t("join")}</button>`
-return
+  // =====================
+  // NOT LOGGED IN
+  // =====================
+  if (!customer){
+    box.innerHTML = `<button onclick="openModal()">${t("join")}</button>`;
+    return;
+  }
 
+  // =====================
+  // FETCH STATUS
+  // =====================
+  let data;
+
+  try{
+    const res = await fetch(
+      API_BASE + "/public/loyalty-status/" + customer.mobile + "?lang=" + lang
+    );
+    data = await res.json();
+  }catch(e){
+    console.warn("Loyalty fetch failed");
+    return;
+  }
+
+  const type = window.loyaltyConfig.type || "visit_based";
+
+  let html = `👋 Welcome <strong>${customer.name}</strong><br>`;
+
+  // =====================================================
+  // 🔥 VISIT BASED
+  // =====================================================
+  if (type === "visit_based"){
+
+    const visits = data.visits || 0;
+    const target = window.loyaltyConfig.visit_target || 10;
+
+    const percent = Math.min((visits / target) * 100, 100);
+    const remaining = Math.max(target - visits, 0);
+
+    const rewardText =
+      window.loyaltyConfig.reward_text ||
+      (lang==="mr"
+        ? `${target} भेटींनंतर रिवॉर्ड`
+        : `Reward after ${target} visits`);
+
+    if (data.reward_status === "available"){
+
+      html += `
+      <div style="
+        background:#003d1f;
+        border:1px solid #00ff88;
+        padding:12px;
+        border-radius:10px;
+        margin-top:10px;
+        text-align:center;
+      ">
+        🎁 ${rewardText}<br>
+        ${t("code")}: <b>${data.reward_code}</b>
+      </div>
+      `;
+
+    } else {
+
+      html += `
+      <div style="margin-top:10px">${t("progress")}</div>
+
+      <div class="shawarma-wrapper">
+        <div class="shawarma-fill" style="width:${percent}%"></div>
+        <div class="shawarma-emoji" style="left:${percent}%">🎯</div>
+      </div>
+
+      <div style="
+        margin-top:8px;
+        text-align:center;
+        color:#ffb347;
+        font-weight:bold;
+      ">
+        🎯 ${remaining} ${
+          lang==="mr" ? "भेटी बाकी" : "visits remaining"
+        }
+      </div>
+      `;
+    }
+  }
+
+  // =====================================================
+  // 🔥 POINTS SYSTEM
+  // =====================================================
+  if (type === "points"){
+
+    const points = data.points || 0;
+
+    html += `
+    <div style="
+      margin-top:12px;
+      padding:16px;
+      border-radius:12px;
+      background:#111;
+      border:1px solid #00ffaa;
+      text-align:center;
+    ">
+      <div style="
+        font-size:24px;
+        font-weight:bold;
+        color:#00ffaa;
+      ">
+        💰 ${points}
+      </div>
+
+      <div style="
+        font-size:13px;
+        color:#bbb;
+        margin-top:6px;
+      ">
+        ${lang==="mr" ? "तुमचे पॉइंट्स" : "Your Points"}
+      </div>
+    </div>
+
+    <div style="
+      margin-top:10px;
+      font-size:13px;
+      color:#bbb;
+      text-align:center;
+    ">
+      ${window.loyaltyConfig.reward_text ||
+        (lang==="mr"
+          ? "पॉइंट्स कमवा आणि नंतर वापरा"
+          : "Earn points and redeem on next order")}
+    </div>
+    `;
+  }
+
+  // =====================================================
+  // 🔥 TIER SYSTEM
+  // =====================================================
+  if (type === "tier"){
+
+    const tier = (data.tier || "bronze").toLowerCase();
+
+    let badge = "🥉 Bronze";
+    let color = "#cd7f32";
+    let glow = "";
+
+    if (tier === "silver"){
+      badge = "🥈 Silver";
+      color = "#c0c0c0";
+      glow = "0 0 10px #c0c0c0";
+    }
+
+    if (tier === "gold"){
+      badge = "🥇 Gold";
+      color = "#ffd700";
+      glow = "0 0 12px #ffd700";
+    }
+
+    html += `
+    <div style="
+      margin-top:12px;
+      padding:16px;
+      border-radius:14px;
+      background:#111;
+      border:2px solid ${color};
+      text-align:center;
+      font-weight:bold;
+      color:${color};
+      box-shadow:${glow};
+      font-size:18px;
+    ">
+      ${badge} Member
+    </div>
+
+    <div style="
+      margin-top:10px;
+      font-size:13px;
+      color:#bbb;
+      text-align:center;
+    ">
+      ${window.loyaltyConfig.reward_text ||
+        (lang==="mr"
+          ? "तुमच्या टियरनुसार फायदे मिळतात"
+          : "Benefits applied automatically based on your tier")}
+    </div>
+    `;
+  }
+
+  // =====================
+  // LOGOUT
+  // =====================
+  html += `<br><br><button onclick="logout()">${t("logout")}</button>`;
+
+  box.innerHTML = html;
 }
 
-const res=await fetch(
-API_BASE+"/public/loyalty-status/"+customer.mobile+"?lang="+lang
-)
   
-const data=await res.json()
-
-const visits=data.visits||0
-currentVisits = visits
-const percent=Math.min((visits/10)*100,100)
-
-/* NEW: remaining visits logic */
-
-const remaining = Math.max(10 - visits, 0)
-
-let rewardMessage=""
-
-if(remaining > 0){
-
-if(remaining <= 3){
-
-rewardMessage = lang==="mr"
-? `🔥 जवळ आलात! अजून ${remaining} भेटीत FREE शावरमा`
-: `🔥 Almost there! Only ${remaining} visits left for FREE Shawarma`
-
-}else{
-
-rewardMessage = lang==="mr"
-? `🌯 अजून ${remaining} भेटीत FREE शावरमा`
-: `🌯 Only ${remaining} visits left for FREE Shawarma`
-
-}
-
-}
-
-let html=`👋 Welcome <strong>${customer.name}</strong><br>`
-
-if(data.reward_status==="available"){
-
-html+=`
-<div style="background:#003d1f;border:1px solid #00ff88;padding:10px;border-radius:8px;margin-top:10px">
-🌯 ${t("freeReward")}<br>
-${t("code")}: <b>${data.reward_code}</b>
-</div>
-`
-
-}else{
-
-html+=`
-
-<div style="margin-top:10px">${t("progress")}</div>
-
-<div class="shawarma-wrapper">
-<div class="shawarma-fill" style="width:${percent}%"></div>
-<div class="shawarma-emoji" style="left:${percent}%">🌯</div>
-</div>
-
-
-<div style="
-margin-top:8px;
-font-size:14px;
-color:#ffb347;
-font-weight:bold;
-text-align:center;
-">
-${rewardMessage}
-</div>
-
-<br>
-
-<div style="
-margin-top:10px;
-font-size:13px;
-color:#bbb;
-text-align:center;
-">
-🎯 ${lang==="mr"
-? "ऑर्डर पूर्ण झाल्यावर तुमची भेट आपोआप नोंदवली जाईल"
-: "Your visit will be automatically recorded after order completion"}
-</div>
-
-`
-
-}
-
-html+=`<br><br><button onclick="logout()">${t("logout")}</button>`
-
-box.innerHTML=html
-
-}
-
 async function checkInLoyalty(){
   console.warn("Manual check-in disabled")
   return
@@ -2057,13 +2170,51 @@ closeMessageModal()
 /* modal */
 
 function openModal(){
-document.getElementById("loyaltyModal").style.display="flex"
 
-setTimeout(()=>{
-document.getElementById("loyaltyName").focus()
-},200)
+  // 🔥 If NO loyalty program → still allow ORDER login
+  // (because you use same modal for order + loyalty)
 
+  if (!window.loyaltyConfig) {
+    window.loyaltyConfig = { enabled: false };
+  }
+
+  const modal = document.getElementById("loyaltyModal");
+
+  // =====================
+  // 🔥 DYNAMIC TITLE / TEXT
+  // =====================
+  const title = document.getElementById("loginTitle");
+  const explain = document.getElementById("loginExplain");
+
+  if(window.loyaltyConfig.enabled){
+
+    // ✅ Loyalty + Order
+    title.innerText = t("startOrdering");
+    explain.innerHTML =
+      (window.loyaltyConfig.reward_text || t("loginExplain"))
+      .replace(/\n/g,"<br>");
+
+  } else {
+
+    // ✅ ONLY ORDER (no loyalty messaging)
+    title.innerText = t("loginToOrder");
+
+    explain.innerHTML = lang === "mr"
+      ? "ऑर्डर करण्यासाठी तुमचे नाव आणि मोबाईल नंबर टाका."
+      : "Enter your name and mobile number to place your order.";
+
+  }
+
+  // =====================
+  // 🔥 OPEN MODAL
+  // =====================
+  modal.style.display = "flex";
+
+  setTimeout(()=>{
+    document.getElementById("loyaltyName").focus();
+  },200);
 }
+  
 function closeModal(){
 document.getElementById("loyaltyModal").style.display="none"
 }
