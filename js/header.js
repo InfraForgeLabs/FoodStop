@@ -1,6 +1,6 @@
 import { applyBrand } from "/js/branding.js";
 
-export async function renderHeader(pageName = "") {
+export async function renderHeader(pageName = "", forceRefresh = false) {
 
   // Prevent duplicate header
   if (document.querySelector("header")) return;
@@ -41,5 +41,5 @@ export async function renderHeader(pageName = "") {
   }
 
   // Apply branding (logo + name)
-  await applyBrand(pageName);
+  await applyBrand(pageName, forceRefresh);
 }
