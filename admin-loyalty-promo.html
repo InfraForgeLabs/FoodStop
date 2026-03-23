@@ -108,6 +108,7 @@
     <div id="loyaltyStatus" class="status"></div>
   </div>
 
+  
   <!-- CREATE PROMO -->
   <div class="card">
     <h3>Create Promo</h3>
@@ -127,6 +128,11 @@
     <div id="promoStatus" class="status"></div>
   </div>
 
+  <div class="card">
+    <h3>Active Loyalty Program</h3>
+    <div id="loyaltyPreview">Loading...</div>
+  </div>
+  
   <!-- PROMOS -->
   <div class="card">
     <h3>Promotions</h3>
@@ -151,29 +157,45 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 // ================= LOYALTY =================
 async function loadLoyalty(){
-  const d = await api("/api/admin/loyalty-config");
 
+  const d = await api("/api/admin/loyalty-config");
   if (!d) return;
 
   const c = d.config || {};
 
+  // Fill inputs
   loyaltyEnabled.checked = !!c.enabled;
   visitTarget.value = c.visit_target || 10;
   rewardType.value = c.reward_type || "discount";
   rewardValue.value = c.reward_value || "";
+
+  // 🔥 PREVIEW UI
+  if (!c || !c.enabled) {
+    loyaltyPreview.innerHTML = "<p>❌ Loyalty is disabled</p>";
+    return;
+  }
+
+  loyaltyPreview.innerHTML = `
+    <div style="background:#111;padding:12px;border-radius:10px;">
+      <p>🎯 <b>${c.visit_target}</b> visits required</p>
+      <p>🎁 Reward: 
+        ${
+          c.reward_type === "discount"
+            ? `₹${c.reward_value} Discount`
+            : `Free Item (${c.reward_value})`
+        }
+      </p>
+      <p style="color:#00ff88;">✅ Active</p>
+    </div>
+  `;
 }
-
+  
 async function saveLoyalty(){
-
-  await api("/api/admin/loyalty-config", "POST", {
-    enabled: loyaltyEnabled.checked,
-    type: "visit_based",
-    visit_target: Number(visitTarget.value || 10),
-    reward_type: rewardType.value,
-    reward_value: rewardValue.value
-  });
+  await api("/api/admin/loyalty-config", "POST", {...});
 
   loyaltyStatus.innerText = "✅ Saved";
+
+  loadLoyalty(); // 🔥 IMPORTANT
 }
 
 // ================= PROMO =================
