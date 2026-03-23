@@ -20,7 +20,6 @@ let seenOrders = new Set();
 document.addEventListener("DOMContentLoaded", () => {
   console.log("✅ DOM READY");
 
-  setLocationFromToken();
   updateTodayDate();
   
   loadKOT();
@@ -28,28 +27,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 document.addEventListener("click", initAudio, { once: true });
-
-/* ===== LOCATION FROM JWT ===== */
-
-function setLocationFromToken() {
-
-  const token = localStorage.getItem("token");
-  if (!token) return;
-
-  try {
-    const payload = JSON.parse(
-      atob(token.split(".")[1])
-    );
-
-    if (payload.location_name) {
-      document.getElementById("kitchenTitle").innerText =
-        `FoodStop Kitchen - ${payload.location_name}`;
-    }
-
-  } catch (err) {
-    console.error("JWT decode error:", err);
-  }
-}
 
 /* ===== DATE ===== */
 
