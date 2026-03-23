@@ -69,12 +69,20 @@ margin-bottom:22px;
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
   gap:14px;
-
-  max-height: 60vh;   /* 👈 controls visible height */
-  overflow-y: auto;   /* 👈 enables vertical scroll */
-  padding-right: 6px; /* 👈 avoid scrollbar overlap */
 }
 
+.menu-scroll{
+  max-height: calc(100vh - 280px);  /* adjust if needed */
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.category-bar{
+  position: sticky;
+  top: 0;
+  background:#1a1a1a;
+  z-index: 10;
+}
+  
 button:active{
 transform:scale(.96);
 }
@@ -1093,11 +1101,15 @@ c.innerHTML=`
 <div id="loyaltyBox"></div>
 </div>
 
-<div class="panel">
+<div class="panel menu-panel">
 
-<div id="categoryBar" class="category-bar"></div>
+  <div class="menu-scroll">
 
-<div id="menuGrid" class="menu-grid"></div>
+    <div id="categoryBar" class="category-bar"></div>
+
+    <div id="menuGrid" class="menu-grid"></div>
+
+  </div>
 
 </div>
 
