@@ -104,11 +104,6 @@
 </head>
 <body>
 
-<header>
-  <img src="/logo.png">
-  <span id="headerTitle">FoodStop Menu</span>
-</header>
-
 <div class="container">
 
   <div class="nav">
@@ -548,9 +543,16 @@ async function toggleItem(id) {
   await loadMenu();
 })();
 
-  
 </script>
 
+<script type="module">
+import { renderHeader } from "/js/header.js";
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await renderHeader("Menu");
+});
+</script>
+  
 </body>
 </html>
 
