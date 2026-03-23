@@ -156,20 +156,20 @@ function renderSection(section) {
   const groups = {};
 
   // =====================
-  // GROUP VARIANTS BY BASE NAME
+  // ✅ SMART GROUPING
   // =====================
   sections[section].forEach(item => {
 
-    let base;
+    let base = null;
 
-    // ✅ If item has variant → group by base name
+    // ✅ Detect variant pattern "(...)"
     if (item.item_name.includes("(")) {
       base = item.item_name.split("(")[0].trim();
     }
 
-    // ✅ Otherwise → treat as standalone item (no grouping)
-    else {
-      base = item.item_name + "_single_" + item.id;
+    // ❌ NO grouping for standalone items
+    if (!base) {
+      base = "__single__" + item.id; // unique key
     }
 
     if (!groups[base]) {
@@ -181,57 +181,60 @@ function renderSection(section) {
   });
 
   // =====================
-  // RENDER GROUPS
+  // ✅ RENDER GROUPS
   // =====================
-  Object.keys(groups).forEach(base => {
+  Object.entries(groups).forEach(([base, items]) => {
 
-  const items = groups[base];
-
-  // ✅ Only show title if multiple variants
-  if(items.length > 1){
-
-    const title = document.createElement("div");
-    title.className = "menu-group-title";
-    title.innerText = base;
-
-    modalGrid.appendChild(title);
-  }
+    const isVariantGroup =
+      items.length > 1 && !base.startsWith("__single__");
 
     // =====================
-    // SORT VARIANTS
+    // ✅ SHOW GROUP TITLE ONLY FOR VARIANTS
     // =====================
-    groups[base].sort((a,b)=>{
+    if (isVariantGroup) {
 
-      const aRec = a.item_name.includes("Rumali Roti");
-      const bRec = b.item_name.includes("Rumali Roti");
+      const title = document.createElement("div");
+      title.className = "menu-group-title";
+      title.innerText = base;
 
-      if(aRec && !bRec) return -1;
-      if(!aRec && bRec) return 1;
+      modalGrid.appendChild(title);
+    }
+
+    // =====================
+    // ✅ SORT (optional but nice)
+    // =====================
+    items.sort((a,b)=>{
+
+      const aRumali = a.item_name.includes("Rumali");
+      const bRumali = b.item_name.includes("Rumali");
+
+      if(aRumali && !bRumali) return -1;
+      if(!aRumali && bRumali) return 1;
 
       return a.item_name.localeCompare(b.item_name);
-
     });
 
     // =====================
-    // RENDER ITEMS
+    // ✅ RENDER ITEMS
     // =====================
-    groups[base].forEach(item => {
+    items.forEach(item => {
 
-      let variant = item.item_name;
+      let displayName = item.item_name;
 
-      if (item.item_name.includes("(")) {
-        variant = item.item_name.split("(")[1].replace(")", "").trim();
-      }
-
-      // ✅ If only one item → show full name
-      if(groups[base].length === 1){
-        variant = item.item_name;
+      // ✅ If variant → show only variant part
+      if (isVariantGroup && item.item_name.includes("(")) {
+        displayName = item.item_name
+          .split("(")[1]
+          .replace(")", "")
+          .trim();
       }
 
       const div = document.createElement("div");
       div.className = "menu-item";
 
-      // ✅ FIX: COMBO DETECTION
+      // =====================
+      // ✅ COMBO DETECTION
+      // =====================
       const isCombo = item.combo_items && item.combo_items.length;
 
       if (isCombo) {
@@ -239,7 +242,7 @@ function renderSection(section) {
       }
 
       // =====================
-      // 🔥 COMBO DISPLAY (FIXED)
+      // ✅ COMBO DISPLAY
       // =====================
       let comboHTML = "";
 
@@ -271,12 +274,12 @@ function renderSection(section) {
       }
 
       // =====================
-      // 🔥 CARD UI
+      // ✅ CARD UI
       // =====================
       div.innerHTML = `
         <div class="menu-name">
-          ${variant}
-          ${variant.includes("Rumali Roti") ? "★" : ""}
+          ${displayName}
+          ${displayName.includes("Rumali") ? "★" : ""}
         </div>
 
         <div class="menu-price">₹${item.price}</div>
