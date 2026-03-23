@@ -20,7 +20,8 @@ export async function renderHeader(pageName = "") {
   `;
 
   // Inject header at top
-  document.body.insertAdjacentHTML("afterbegin", headerHTML);
+  document.querySelector(".container")
+    .insertAdjacentHTML("beforebegin", headerHTML);
 
   // Apply branding (name + logo)
   await applyBrand(pageName);
