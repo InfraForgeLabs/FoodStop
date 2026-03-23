@@ -160,10 +160,16 @@ function renderSection(section) {
   // =====================
   sections[section].forEach(item => {
 
-    let base = item.item_name;
+    let base;
 
+    // ✅ If item has variant → group by base name
     if (item.item_name.includes("(")) {
       base = item.item_name.split("(")[0].trim();
+    }
+
+    // ✅ Otherwise → treat as standalone item (no grouping)
+    else {
+      base = item.item_name + "_single_" + item.id;
     }
 
     if (!groups[base]) {
