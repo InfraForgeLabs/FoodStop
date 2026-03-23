@@ -1241,6 +1241,7 @@ function renderSection(section, sections, grid){
         d.onclick = openModal
       }
 
+      // VARIANT NAME
       let variantName = i.item_name
 
       if(i.item_name.includes("(")){
@@ -1248,6 +1249,7 @@ function renderSection(section, sections, grid){
         variantName = parts[1].replace(")","").trim()
       }
 
+      // BADGES
       let badgeHTML = ""
 
       const badgeText = lang==="mr"
@@ -1264,6 +1266,7 @@ function renderSection(section, sections, grid){
         badgeHTML = `<div class="badge badge-loved">${badgeText}</div>`
       }
 
+      // COMBO DISPLAY
       let comboHTML = ""
 
       if(i.type === "combo" && i.combo_items){
@@ -1287,28 +1290,22 @@ function renderSection(section, sections, grid){
         `
       }
 
+      // FINAL CARD (NO QTY, ONLY ADD BUTTON)
       d.innerHTML = `
         ${badgeHTML}
+
         <div class="menu-name">${variantName}</div>
+
         <div class="price">₹${i.price}</div>
+
         ${comboHTML}
 
         ${customer ? `
-        <div class="qty-control">
-
           <button class="small-btn"
-          id="minus-${i.id}"
-          onclick="decreaseQty(${i.id})"
-          disabled>−</button>
-
-          <span id="qty-${i.id}">0</span>
-
-          <button class="small-btn"
-          onclick="increaseQty(${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})">
-            +
+          onclick="handleAddClick(this, ${i.id}, decodeURIComponent('${encodeURIComponent(i.item_name)}'), ${i.price})"
+          style="margin-top:10px;width:100%">
+            ${lang==="mr" ? "जोडा" : "Add"}
           </button>
-
-        </div>
         ` : ``}
       `;
 
@@ -1318,9 +1315,7 @@ function renderSection(section, sections, grid){
 
   })
 
-  syncMenuWithCart()
 }
-
   
 /* cart */
 
@@ -1400,6 +1395,21 @@ function decreaseQty(id){
   }
 
   renderCart();
+}
+
+function handleAddClick(btn, id, name, price){
+
+  increaseQty(id, name, price);
+
+  // 🔥 instant feedback
+  btn.innerText = lang==="mr" ? "जोडले ✓" : "Added ✓";
+  btn.style.background = "#00aa55";
+
+  setTimeout(()=>{
+    btn.innerText = lang==="mr" ? "जोडा" : "Add";
+    btn.style.background = "#e50914";
+  }, 700);
+
 }
   
 function renderCart(){
@@ -1563,7 +1573,6 @@ function renderCart(){
   // 🔥 SAVE CART
   // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
-  syncMenuWithCart();
 }
   
 
@@ -2123,14 +2132,6 @@ async function placeOrder(){
     cart = []
     localStorage.removeItem("foodstop_cart")
 
-    document.querySelectorAll("[id^='qty-']").forEach(el=>{
-      el.innerText="0"
-    })
-
-    document.querySelectorAll("[id^='minus-']").forEach(btn=>{
-      btn.disabled=true
-    })
-
     renderCart()
 
     showMessage(
@@ -2357,30 +2358,7 @@ activeOrders.push({kot,status})
 return card
 }
 
-function syncMenuWithCart(){
 
-  // reset all
-  document.querySelectorAll("[id^='qty-']").forEach(el=>{
-    el.innerText = "0"
-  })
-
-  document.querySelectorAll("[id^='minus-']").forEach(btn=>{
-    btn.disabled = true
-  })
-
-  // apply cart values
-  cart.forEach(item=>{
-
-    const qty = document.getElementById("qty-"+item.id)
-    const minus = document.getElementById("minus-"+item.id)
-
-    if(qty) qty.innerText = item.quantity
-    if(minus) minus.disabled = false
-
-  })
-
-}
-  
 function reorder(items){
 
   if(typeof items === "string"){
