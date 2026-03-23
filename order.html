@@ -2581,7 +2581,7 @@ let res
 
 try{
   res = await fetch(
-    API_BASE + "/public/customer-orders/" + customer.mobile
+    API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
   )
 }catch(e){
   console.warn("History API failed")
