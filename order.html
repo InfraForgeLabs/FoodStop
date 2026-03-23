@@ -2418,7 +2418,7 @@ itemsHTML += `
 
 container.innerHTML += `
 <div class="panel">
-<h3>FS-${String(order.kot_number).padStart(4,"0")}</h3>
+<h3>${order.order_no || `#${order.kot_number}`}</h3>
 <b>${t(order.status)}</b><br><br>
 ${itemsHTML}
 <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
@@ -2457,7 +2457,7 @@ card.className="status-card "+status
 card.id="order-"+kot
 
 card.innerHTML=`
-<h2>FS-${String(kot).padStart(4,"0")}</h2>
+<h2>${orderNo}</h2>   <!-- ✅ FIX -->
 <h3>${t(status)}</h3>
 
 <div style="
@@ -2485,7 +2485,7 @@ container.appendChild(card)
 }
 
 if(!activeOrders.find(o=>o.kot===kot)){
-activeOrders.push({kot,status})
+activeOrders.push({kot,status,orderNo}) // ✅ store orderNo
 }
 
 return card
@@ -2750,7 +2750,7 @@ function startPolling(){
         el.className = "status-card " + displayStatus
 
         el.innerHTML = `
-          <h2>FS-${String(order.kot).padStart(4,"0")}</h2>
+          <h2>${order.orderNo || `#${order.kot}`}</h2>
           <h3>${t(data.status)}</h3>
 
           <div style="
