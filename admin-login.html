@@ -228,10 +228,15 @@ if (file) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const uploadRes = await fetch("/upload-logo", {
+  const uploadRes = await fetch("/api/upload-logo", {
     method: "POST",
     body: formData
   });
+
+  if (!uploadRes.ok) {
+    alert("Logo upload failed");
+    return;
+  }
 
   const uploadData = await uploadRes.json();
   logo_url = uploadData.url;
