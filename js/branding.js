@@ -15,12 +15,14 @@ export async function getBrand() {
   if (!res || !res.success) {
     return {
       brand_name: "POS System",
+      location_name: "", // ✅ add fallback
       logo_url: "/logo.png"
     };
   }
 
   BRAND = {
     brand_name: res.brand_name || "POS System",
+    location_name: res.location_name || "", // 🔥 ADD THIS
     logo_url: res.logo_url || "/logo.png"
   };
 
