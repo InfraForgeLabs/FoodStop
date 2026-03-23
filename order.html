@@ -1325,39 +1325,6 @@ function renderSection(section, sections, grid){
   syncMenuWithCart()
 }
 
-  // =====================
-  // CATEGORY BAR
-  // =====================
-  let first = true
-
-  Object.keys(sections).forEach(section => {
-
-    const btn = document.createElement("div")
-    btn.className = "category-btn"
-    btn.innerText = section
-
-    btn.onclick = () => {
-
-      document.querySelectorAll(".category-btn")
-        .forEach(b => b.classList.remove("active"))
-
-      btn.classList.add("active")
-
-      renderSection(section)
-
-    }
-
-    if(bar) bar.appendChild(btn)
-
-    if(first){
-      btn.classList.add("active")
-      renderSection(section)
-      first = false
-    }
-
-  })
-
-}
   
 /* cart */
 
