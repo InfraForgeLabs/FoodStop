@@ -517,10 +517,6 @@ if(!customer) customer=null
 let reviewURL=null
 let mapURL=null
 
-let currentGroup = null
-let currentGroupLabel = null
-let groupItems = []
-
 let lang = localStorage.getItem("foodstop_lang") || "en"
   
 let currentVisits = 0
@@ -1210,8 +1206,9 @@ function renderSection(section, sections, grid){
 
   grid.innerHTML = ""
 
-  let currentGroup = null
-  let groupItems = []
+ let currentGroup = null
+ let currentGroupLabel = null   // ✅ ADD THIS
+ let groupItems = []
 
   // =====================
   // ✅ FIX: NO SORT (use backend order)
@@ -1237,6 +1234,7 @@ function renderSection(section, sections, grid){
         renderGroup(currentGroupLabel, groupItems)
         groupItems = []
         currentGroup = null
+        currentGroupLabel = null 
       }
 
       renderSingle(item)
