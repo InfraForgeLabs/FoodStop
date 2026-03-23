@@ -14,7 +14,37 @@
     }
 
     h2 {
-      margin-bottom: 20px;
+      margin: 10px 0 20px;
+    }
+
+    .nav {
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-bottom:20px;
+    }
+
+    button {
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      background: #2a2a2a;
+      color: white;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .active {
+      background: #00c853;
+    }
+
+    .logout {
+      margin-left:auto;
+      background:#ff3b3b;
     }
 
     .card {
@@ -22,7 +52,6 @@
       padding: 16px;
       margin-bottom: 20px;
       border-radius: 10px;
-      box-shadow: 0 0 10px rgba(0,0,0,0.4);
     }
 
     .grid {
@@ -36,22 +65,11 @@
       padding: 10px;
       border-radius: 6px;
       border: none;
-      outline: none;
     }
 
-    button {
-      margin-top: 12px;
-      padding: 10px;
+    .primary {
       background: #ff6b00;
-      border: none;
-      border-radius: 6px;
-      color: white;
-      cursor: pointer;
-      font-weight: bold;
-    }
-
-    button:hover {
-      background: #ff7f1f;
+      margin-top: 12px;
     }
 
     .promo-card {
@@ -60,17 +78,27 @@
       margin-top: 10px;
       border-radius: 8px;
     }
-
-    label {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
   </style>
 </head>
 <body>
 
-  <h2>🎯 Admin: Loyalty & Promotions</h2>
+  <!-- ===================== -->
+  <!-- 🔥 NAVIGATION -->
+  <!-- ===================== -->
+  <div class="nav">
+    <button id="btnMenu">Menu</button>
+    <button id="btnKOT">KOT</button>
+    <button id="btnReports">Reports</button>
+    <button id="btnInventory">Inventory</button>
+    <button id="btnRecipes">Recipes</button>
+    <button id="btnSettings">Settings</button>
+
+    <button id="btnLoyalty" class="active">Loyalty & Promo</button>
+
+    <button id="btnLogout" class="logout">Logout</button>
+  </div>
+
+  <h2 id="headerTitle">FoodStop Loyalty</h2>
 
   <!-- ===================== -->
   <!-- 🔥 LOYALTY CONFIG -->
@@ -84,19 +112,18 @@
     </label>
 
     <div class="grid">
-      <input id="visitTarget" type="number" placeholder="Visits Target (e.g. 10)" />
+      <input id="visitTarget" type="number" placeholder="Visits Target (10)" />
 
       <select id="rewardType">
-        <option value="discount">Discount (₹)</option>
-        <option value="free_item">Free Item (ID)</option>
+        <option value="discount">Discount ₹</option>
+        <option value="free_item">Free Item</option>
       </select>
 
       <input id="rewardValue" placeholder="Value (₹ or Item ID)" />
     </div>
 
-    <button onclick="saveLoyalty()">💾 Save Loyalty</button>
+    <button class="primary" onclick="saveLoyalty()">💾 Save Loyalty</button>
   </div>
-
 
   <!-- ===================== -->
   <!-- 🔥 CREATE PROMO -->
@@ -105,7 +132,7 @@
     <h3>Create Promotion</h3>
 
     <div class="grid">
-      <input id="promoCode" placeholder="Promo Code (SAVE20)" />
+      <input id="promoCode" placeholder="SAVE20" />
 
       <select id="promoType">
         <option value="flat">Flat ₹</option>
@@ -117,9 +144,8 @@
       <input id="promoExpiry" type="datetime-local" />
     </div>
 
-    <button onclick="createPromo()">➕ Create Promo</button>
+    <button class="primary" onclick="createPromo()">➕ Create Promo</button>
   </div>
-
 
   <!-- ===================== -->
   <!-- 🔥 PROMO LIST -->
@@ -131,11 +157,89 @@
 
 
 <script>
-const API = "/admin"; // change if needed
+// =====================
+// JWT Decode
+// =====================
+function decodeJWT(token) {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(
+      base64.length + (4 - base64.length % 4) % 4,
+      '='
+    );
+    return JSON.parse(atob(padded));
+  } catch {
+    return null;
+  }
+}
 
-// ==========================
-// 🔥 LOAD LOYALTY CONFIG
-// ==========================
+// =====================
+// Logout
+// =====================
+function logout() {
+  localStorage.removeItem("token");
+  window.location.href = "/admin-login.html";
+}
+
+// =====================
+// Page Name
+// =====================
+function getPageName() {
+  return "Loyalty & Promo";
+}
+
+// =====================
+// INIT AUTH + NAV
+// =====================
+document.addEventListener("DOMContentLoaded", () => {
+
+  const token = localStorage.getItem("token");
+
+  if (!token) {
+    window.location.href = "/admin-login.html";
+    return;
+  }
+
+  const payload = decodeJWT(token);
+
+  if (!payload) {
+    logout();
+    return;
+  }
+
+  // Header
+  const header = document.getElementById("headerTitle");
+  if (payload.location_name) {
+    header.innerText =
+      `FoodStop ${getPageName()} - ${payload.location_name}`;
+  }
+
+  // Navigation
+  document.getElementById("btnMenu").onclick = () => location.href="/admin-menu.html";
+  document.getElementById("btnKOT").onclick = () => location.href="/admin-kot.html";
+  document.getElementById("btnReports").onclick = () => location.href="/admin-reports.html";
+  document.getElementById("btnInventory").onclick = () => location.href="/admin-inventory.html";
+  document.getElementById("btnRecipes").onclick = () => location.href="/admin-recipes.html";
+  document.getElementById("btnSettings").onclick = () => location.href="/admin-settings.html";
+  document.getElementById("btnLoyalty").onclick = () => location.href="/admin-loyalty-promo.html";
+  document.getElementById("btnLogout").onclick = logout;
+
+  // Load Data
+  loadLoyalty();
+  loadPromos();
+});
+
+
+// =====================
+// API BASE
+// =====================
+const API = "/admin";
+
+
+// =====================
+// LOAD LOYALTY
+// =====================
 async function loadLoyalty() {
   const res = await fetch(`${API}/loyalty-config`, {
     headers: { Authorization: localStorage.token }
@@ -151,9 +255,9 @@ async function loadLoyalty() {
 }
 
 
-// ==========================
-// 🔥 SAVE LOYALTY
-// ==========================
+// =====================
+// SAVE LOYALTY
+// =====================
 async function saveLoyalty() {
   const body = {
     enabled: document.getElementById("loyaltyEnabled").checked,
@@ -175,9 +279,9 @@ async function saveLoyalty() {
 }
 
 
-// ==========================
-// 🔥 CREATE PROMO
-// ==========================
+// =====================
+// CREATE PROMO
+// =====================
 async function createPromo() {
   const body = {
     code: document.getElementById("promoCode").value.toUpperCase(),
@@ -197,13 +301,15 @@ async function createPromo() {
   });
 
   alert("🎉 Promo created");
+
+  document.getElementById("promoCode").value = "";
   loadPromos();
 }
 
 
-// ==========================
-// 🔥 LOAD PROMOS
-// ==========================
+// =====================
+// LOAD PROMOS
+// =====================
 async function loadPromos() {
   const res = await fetch(`${API}/promotions`, {
     headers: { Authorization: localStorage.token }
@@ -226,14 +332,6 @@ async function loadPromos() {
     </div>
   `).join("");
 }
-
-
-// ==========================
-// 🔥 INIT
-// ==========================
-loadLoyalty();
-loadPromos();
-
 </script>
 
 </body>
