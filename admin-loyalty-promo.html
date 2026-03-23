@@ -95,52 +95,45 @@
       Enable Loyalty
     </label>
 
+    <!-- 🔥 MODE SELECT -->
     <div class="grid">
+      <select id="loyaltyType">
+        <option value="points_based">Points Based</option>
+        <option value="visit_based">Visit Based</option>
+      </select>
+    </div>
+
+    <!-- 🔥 POINTS -->
+    <div id="pointsSection" class="grid">
       <input id="pointsPerVisit" type="number" placeholder="Points per order" />
       <input id="pointsRequired" type="number" placeholder="Points required" />
-      <select id="rewardType">
-        <option value="free_item">Free Item</option>
-      </select>
+    </div>
+
+    <!-- 🔥 VISITS -->
+    <div id="visitSection" class="grid" style="display:none;">
+      <input id="visitTarget" type="number" placeholder="Visits required" />
+    </div>
+
+    <!-- 🔥 REWARD -->
+    <div class="grid">
       <select id="rewardValue"></select>
     </div>
+
     <div id="itemPreview" style="margin-top:8px;color:#00ff88;"></div>
 
     <button class="btn-primary" onclick="saveLoyalty()">Save</button>
     <div id="loyaltyStatus" class="status"></div>
   </div>
 
-  
-  <!-- CREATE PROMO -->
-  <div class="card">
-    <h3>Create Promo</h3>
-
-    <div class="grid">
-      <input id="promoCode" placeholder="SAVE20" />
-      <select id="promoType">
-        <option value="flat">Flat</option>
-        <option value="percent">Percent</option>
-      </select>
-      <input id="promoValue" placeholder="Value" />
-      <input id="promoExpiry" type="datetime-local" />
-    </div>
-
-    <button class="btn-primary" onclick="createPromo()">Create</button>
-    <div id="promoStatus" class="status"></div>
-  </div>
-
+  <!-- PREVIEW -->
   <div class="card">
     <h3>Active Loyalty Program</h3>
     <div id="loyaltyPreview">Loading...</div>
   </div>
-  
-  <!-- PROMOS -->
-  <div class="card">
-    <h3>Promotions</h3>
-    <div id="promoList">Loading...</div>
-  </div>
 
 </div>
 
+  
 <!-- HEADER -->
 <script type="module">
 import { renderHeader } from "/js/header.js";
@@ -155,7 +148,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 <script>
 
-// ================= LOYALTY =================
+// ================= MODE SWITCH =================
+loyaltyType.addEventListener("change", () => {
+
+  if (loyaltyType.value === "points_based") {
+    pointsSection.style.display = "grid";
+    visitSection.style.display = "none";
+  } else {
+    pointsSection.style.display = "none";
+    visitSection.style.display = "grid";
+  }
+
+});
+
+// ================= LOAD LOYALTY =================
 async function loadLoyalty(){
 
   const d = await api("/api/admin/loyalty-config");
@@ -163,40 +169,76 @@ async function loadLoyalty(){
 
   const c = d.config || {};
 
-  // Fill inputs
   loyaltyEnabled.checked = !!c.enabled;
-  pointsPerVisit.value = c.points_per_visit || 5;
-  pointsRequired.value = c.visit_target || 50;
+  loyaltyType.value = c.type || "points_based";
+
+  // 🔥 MODE UI
+  if (c.type === "points_based") {
+    pointsSection.style.display = "grid";
+    visitSection.style.display = "none";
+
+    pointsPerVisit.value = c.points_per_visit || 5;
+    pointsRequired.value = c.visit_target || 50;
+
+  } else {
+    pointsSection.style.display = "none";
+    visitSection.style.display = "grid";
+
+    visitTarget.value = c.visit_target || 10;
+  }
+
   rewardValue.value = c.reward_value || "";
 
-  // ❌ If disabled
-  if (!c || !c.enabled) {
+  // ❌ Disabled
+  if (!c.enabled) {
     loyaltyPreview.innerHTML = "<p>❌ Loyalty is disabled</p>";
     return;
   }
 
-  // ✅ ONLY FREE ITEM (no discount anymore)
-  const rewardDisplay = `Free Item: ${c.reward_item_name} (₹${c.reward_item_price})`;
+  // 🔥 MODE DISPLAY
+  let modeDisplay = "";
 
-  // ✅ FINAL UI
-  loyaltyPreview.innerHTML = `
-    <div style="background:#111;padding:12px;border-radius:10px;">
+  if (c.type === "points_based") {
+    modeDisplay = `
       <p>⭐ Earn ${c.points_per_visit} points per order</p>
       <p>🎯 ${c.visit_target} points required</p>
+    `;
+  } else {
+    modeDisplay = `
+      <p>🎯 ${c.visit_target} visits required</p>
+    `;
+  }
+
+  // 🔥 REWARD DISPLAY
+  const rewardDisplay = `Free Item: ${c.reward_item_name} (₹${c.reward_item_price})`;
+
+  loyaltyPreview.innerHTML = `
+    <div style="background:#111;padding:12px;border-radius:10px;">
+      ${modeDisplay}
       <p>🎁 Reward: ${rewardDisplay}</p>
       <p style="color:#00ff88;">✅ Active</p>
     </div>
   `;
 }
 
+// ================= SAVE =================
 async function saveLoyalty(){
 
   await api("/api/admin/loyalty-config", "POST", {
     enabled: loyaltyEnabled.checked,
-    type: "points_based", // 🔥 FIXED
-    visit_target: Number(pointsRequired.value || 50), // points required
-    points_per_visit: Number(pointsPerVisit.value || 5), // 🔥 NEW
-    reward_type: "free_item", // 🔥 FIXED (no discount)
+    type: loyaltyType.value,
+
+    visit_target:
+      loyaltyType.value === "points_based"
+        ? Number(pointsRequired.value || 50)
+        : Number(visitTarget.value || 10),
+
+    points_per_visit:
+      loyaltyType.value === "points_based"
+        ? Number(pointsPerVisit.value || 5)
+        : 0,
+
+    reward_type: "free_item",
     reward_value: rewardValue.value
   });
 
@@ -284,6 +326,7 @@ async function deletePromo(id){
   loadPromos();
 }
 
+// ================= MENU ITEMS =================
 let menuItems = [];
 
 async function loadMenuItems(){
@@ -299,7 +342,6 @@ async function loadMenuItems(){
     </option>
   `).join("");
 
-  // 🔥 ADD THIS HERE
   rewardValue.addEventListener("change", updateItemPreview);
 
   updateItemPreview();
@@ -307,21 +349,17 @@ async function loadMenuItems(){
 
 function updateItemPreview(){
 
-  const selectedId = rewardValue.value;
-
-  const item = menuItems.find(i => i.id == selectedId);
+  const item = menuItems.find(i => i.id == rewardValue.value);
 
   if (!item) return;
 
-  document.getElementById("itemPreview").innerHTML =
-    `💰 Price: ₹${item.price}`;
+  itemPreview.innerHTML = `💰 Price: ₹${item.price}`;
 }
-  
-// INIT
+
+// ================= INIT =================
 document.addEventListener("DOMContentLoaded", async () => {
-  await loadMenuItems(); // 🔥 FIRST
-  await loadLoyalty();   // 🔥 AFTER
-  loadPromos();
+  await loadMenuItems();
+  await loadLoyalty();
 });
 
 </script>
