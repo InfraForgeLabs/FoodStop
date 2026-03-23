@@ -6,23 +6,30 @@ export async function renderHeader(pageName = "") {
 
   const headerHTML = `
     <header style="
+      width:100%;
+      background:#e00000;
       display:flex;
+      justify-content:center;
       align-items:center;
-      gap:12px;
-      padding:10px 20px;
-      background:#b30000;   /* 🔥 RED BACKGROUND */
-      color:white;
+      padding:12px 0;
     ">
-      <img id="brandLogo" src="/logo.png" style="
-        height:40px;
-        border-radius:6px;
-        background:white;
-        padding:2px;
+      <div style="
+        display:flex;
+        align-items:center;
+        gap:12px;
       ">
-      <span id="headerTitle" style="
-        font-size:18px;
-        font-weight:600;
-      "></span>
+        <img id="brandLogo" src="/logo.png" style="
+          height:40px;
+          border-radius:6px;
+          background:white;
+          padding:3px;
+        ">
+        <span id="headerTitle" style="
+          color:white;
+          font-size:20px;
+          font-weight:700;
+        "></span>
+      </div>
     </header>
   `;
 
