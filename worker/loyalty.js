@@ -1,178 +1,212 @@
-export function generateRewardCode() {
+export function generateRewardCode(brand_name) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "FS-";
+
+  const brandCode = brand_name
+    .replace(/[^a-zA-Z]/g, "")
+    .substring(0, 3)
+    .toUpperCase();
+
+  let code = brandCode + "-";
+
   for (let i = 0; i < 6; i++) {
     code += chars[Math.floor(Math.random() * chars.length)];
   }
+
   return code;
 }
 
-/* Language Messages */
 
+// =====================
+// MESSAGES (GENERIC)
+// =====================
 const MSG = {
-
   en: {
     noMobile: "Mobile number missing",
     customerNotFound: "Customer not found",
     rewardAvailable: "Reward already available. Please redeem it first.",
-    alreadyVisited: "Visit already recorded. Next visit allowed tomorrow.",
-    visitRecorded: "Visit recorded! Shawarma progress updated",
-    rewardUnlocked: "FREE Shawarma unlocked! Use this code on your next visit.",
+    alreadyVisited: "Visit already recorded. Try again later.",
+    visitRecorded: "Visit recorded!",
+    rewardUnlocked: "Reward unlocked! Use this on your next visit.",
   },
-
   mr: {
     noMobile: "मोबाइल नंबर दिलेला नाही",
     customerNotFound: "ग्राहक सापडला नाही",
     rewardAvailable: "रिवॉर्ड आधी वापरा",
-    alreadyVisited: "आजची व्हिजिट आधीच झाली आहे. पुढील व्हिजिट उद्या करता येईल.",
-    visitRecorded: "व्हिजिट नोंदवली! शावरमा प्रगती वाढली",
-    rewardUnlocked: "अभिनंदन! FREE शावरमा मिळाला. पुढील व्हिजिटमध्ये हा कोड वापरा.",
+    alreadyVisited: "व्हिजिट आधीच झाली आहे",
+    visitRecorded: "व्हिजिट नोंदवली",
+    rewardUnlocked: "रिवॉर्ड मिळाला!",
   }
-
 };
 
 
-/* Loyalty Processor */
+// =====================
+// LOYALTY PROCESSOR (MULTI TENANT)
+// =====================
+export async function processLoyalty(
+  c,
+  mobile,
+  locationId,
+  lang = "en"
+) {
 
-export async function processLoyalty(c, mobile, lang = "en") {
+  const DB = c.env.DB;
 
-  console.log("🟡 processLoyalty called:", mobile);
+  try {
 
-  if (!mobile) {
-    return {
-      success: false,
-      message: MSG[lang].noMobile
-    };
-  }
-
-  const customer = await c.env.DB.prepare(`
-    SELECT *
-    FROM loyalty_customers
-    WHERE mobile = ?
-  `).bind(mobile).first();
-
-  if (!customer) {
-    return {
-      success: false,
-      message: MSG[lang].customerNotFound
-    };
-  }
-
-  if (customer.reward_status === "available") {
-    return {
-      success: false,
-      message: MSG[lang].rewardAvailable
-    };
-  }
-
-  /* 12 hour eligibility check */
-
-  const eligible = await c.env.DB.prepare(`
-    SELECT id
-    FROM loyalty_customers
-    WHERE id = ?
-    AND (
-      last_visit_at IS NULL
-      OR last_visit_at <= datetime('now', '+5 hours', '+30 minutes', '-12 hours')
-    )
-  `)
-  .bind(customer.id)
-  .first();
-
-  if (!eligible) {
-
-    const nextVisit = await c.env.DB.prepare(`
-      SELECT datetime(last_visit_at,'+12 hours') AS next_time
+    // =====================
+    // 1️⃣ GET CUSTOMER
+    // =====================
+    const customer = await DB.prepare(`
+      SELECT id, visits, reward_status, points
       FROM loyalty_customers
-      WHERE id = ?
+      WHERE mobile = ? AND location_id = ?
     `)
-    .bind(customer.id)
+    .bind(mobile, locationId)
     .first();
 
-    return {
-      success: false,
-      message: MSG[lang].alreadyVisited,
-      next_visit_at: nextVisit?.next_time
-    };
-  }
+    if (!customer) {
+      throw new Error("Customer not found");
+    }
 
-  const newVisits = (customer.visits || 0) + 1;
+    // =====================
+    // 2️⃣ GET CONFIG
+    // =====================
+    const config = await DB.prepare(`
+      SELECT * FROM loyalty_configs
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .first();
 
-  console.log("🟢 Incrementing visits:", newVisits);
+    if (!config || !config.enabled) {
+      return;
+    }
 
-  /* Reward unlock */
+    // =====================
+    // 3️⃣ VISIT BASED SYSTEM
+    // =====================
+    if (config.type === "visit_based") {
 
-  if (newVisits >= 9) {
+      const newVisits = (customer.visits || 0) + 1;
+      const target = config.visit_target || 10;
 
-    let rewardCode;
-    let exists;
+      // 🎯 REWARD HIT
+      if (newVisits >= target) {
 
-    do {
+        // 🔥 get brand name safely
+        const location = await DB.prepare(`
+          SELECT brand_name FROM locations WHERE id = ?
+        `).bind(locationId).first();
 
-      rewardCode = generateRewardCode();
+        const brandName = location?.brand_name || "FS";
 
-      exists = await c.env.DB.prepare(`
-        SELECT id
-        FROM loyalty_rewards
-        WHERE reward_code = ?
+        const code = generateRewardCode(brandName);
+
+        await DB.prepare(`
+          UPDATE loyalty_customers
+          SET visits = 0,
+              reward_status = 'available',
+              reward_code = ?,
+              last_visit_at = datetime('now','+5 hours','+30 minutes')
+          WHERE id = ?
+        `)
+        .bind(code, customer.id)
+        .run();
+
+        return {
+          success: true,
+          reward_unlocked: true,
+          reward_code: code
+        };
+      }
+
+      // ➕ NORMAL VISIT
+      await DB.prepare(`
+        UPDATE loyalty_customers
+        SET visits = ?,
+            last_visit_at = datetime('now','+5 hours','+30 minutes')
+        WHERE id = ?
       `)
-      .bind(rewardCode)
-      .first();
+      .bind(newVisits, customer.id)
+      .run();
 
-    } while (exists);
+      return {
+        success: true,
+        visits: newVisits,
+        target
+      };
+    }
 
-    await c.env.DB.prepare(`
-      UPDATE loyalty_customers
-      SET visits = 0,
-          reward_status = 'available',
-          reward_code = ?,
-          last_visit_at = datetime('now', '+5 hours', '+30 minutes')
-      WHERE id = ?
-    `)
-    .bind(rewardCode, customer.id)
-    .run();
+    // =====================
+    // 4️⃣ POINTS SYSTEM
+    // =====================
+    if (config.type === "points") {
 
-    await c.env.DB.prepare(`
-      INSERT INTO loyalty_rewards (
-        customer_id,
-        reward_code,
-        status,
-        created_at
-      )
-      VALUES (?, ?, 'active',
-        datetime('now', '+5 hours', '+30 minutes')
-      )
-    `)
-    .bind(customer.id, rewardCode)
-    .run();
+      const pointsEarned = Math.floor(
+        (config.points_per_order || 0)
+      );
 
-    console.log("🎉 Reward unlocked:", rewardCode);
+      const newPoints = (customer.points || 0) + pointsEarned;
 
-    return {
-      success: true,
-      message: MSG[lang].rewardUnlocked,
-      reward_code: rewardCode
-    };
+      await DB.prepare(`
+        UPDATE loyalty_customers
+        SET points = ?
+        WHERE id = ?
+      `)
+      .bind(newPoints, customer.id)
+      .run();
+
+      return {
+        success: true,
+        points_earned: pointsEarned,
+        total_points: newPoints
+      };
+    }
+
+    // =====================
+    // 5️⃣ TIER SYSTEM
+    // =====================
+    if (config.type === "tier") {
+
+      const tiers = await DB.prepare(`
+        SELECT *
+        FROM loyalty_tiers
+        WHERE location_id = ?
+        ORDER BY min_points ASC
+      `)
+      .bind(locationId)
+      .all();
+
+      const allTiers = tiers.results || [];
+
+      let newTier = "bronze";
+
+      for (const t of allTiers) {
+        if ((customer.points || 0) >= t.min_points) {
+          newTier = t.tier_name;
+        }
+      }
+
+      await DB.prepare(`
+        UPDATE loyalty_customers
+        SET tier = ?
+        WHERE id = ?
+      `)
+      .bind(newTier, customer.id)
+      .run();
+
+      return {
+        success: true,
+        tier: newTier
+      };
+    }
+
+    return;
+
+  } catch (err) {
+
+    console.error("PROCESS LOYALTY ERROR:", err);
+    throw err;
 
   }
-
-  /* Normal visit */
-
-  await c.env.DB.prepare(`
-    UPDATE loyalty_customers
-    SET visits = ?,
-        last_visit_at = datetime('now', '+5 hours', '+30 minutes')
-    WHERE id = ?
-  `)
-  .bind(newVisits, customer.id)
-  .run();
-
-  console.log("🟢 Visit recorded");
-
-  return {
-    success: true,
-    message: MSG[lang].visitRecorded,
-    visits: newVisits
-  };
-
 }

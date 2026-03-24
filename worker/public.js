@@ -5,16 +5,21 @@ const app = new Hono();
 
 
 // =====================
-// GET PUBLIC MENU
+// GET PUBLIC MENU (WITH BRANDING + COMBO + LOYALTY)
 // =====================
 app.get("/public/menu/:code", async (c) => {
 
   const code = c.req.param("code");
 
+  // =====================
+  // LOAD LOCATION
+  // =====================
   const location = await c.env.DB.prepare(`
     SELECT
       id,
       location_name,
+      brand_name,
+      logo_url,
       latitude,
       longitude,
       google_review_url,
@@ -27,32 +32,166 @@ app.get("/public/menu/:code", async (c) => {
     return c.json({ error: "Invalid location" }, 404);
   }
 
+  const locationId = location.id;
 
+  // =====================
+  // LOAD MENU ITEMS
+  // =====================
   const items = await c.env.DB.prepare(`
-    SELECT id, item_name, price, section
+    SELECT id, item_name, price, section, combo_items
     FROM menu_items
     WHERE location_id = ?
     AND is_active = 1
-  `).bind(location.id).all();
+  `).bind(locationId).all();
 
-  /* Check if shift is open */
+  const allItems = items.results || [];
 
+  // =====================
+  // ITEM MAP
+  // =====================
+  const itemMap = {};
+  allItems.forEach(i => {
+    itemMap[i.id] = i;
+  });
+
+  // =====================
+  // SHIFT STATUS
+  // =====================
   const shift = await c.env.DB.prepare(`
     SELECT id
     FROM shifts
     WHERE location_id = ?
     AND is_open = 1
     LIMIT 1
-  `).bind(location.id).first();
+  `).bind(locationId).first();
 
+  // =====================
+  // 🔥 LOAD LOYALTY CONFIG (NEW)
+  // =====================
+  const loyalty = await c.env.DB.prepare(`
+    SELECT enabled, type, visit_target,
+           reward_type, reward_value
+    FROM loyalty_configs
+    WHERE location_id = ?
+  `).bind(locationId).first();
+
+  // =====================
+  // 🔥 CHECK PROMO ENABLED (NEW)
+  // =====================
+  const promoExists = await c.env.DB.prepare(`
+    SELECT id
+    FROM promotions
+    WHERE location_id = ?
+    AND is_active = 1
+    AND valid_until >= datetime('now','+5 hours','+30 minutes')
+    LIMIT 1
+  `).bind(locationId).first();
+
+  // =====================
+  // POPULAR ITEMS
+  // =====================
+  const ranked = await c.env.DB.prepare(`
+    SELECT
+      oi.item_name,
+      SUM(oi.quantity) as total_orders
+    FROM order_items oi
+    JOIN orders o ON oi.order_id = o.id
+    WHERE o.location_id = ?
+    AND o.created_at >= datetime('now','-7 days')
+    GROUP BY oi.item_name
+    ORDER BY total_orders DESC
+  `).bind(locationId).all();
+
+  const rankedList = ranked.results || [];
+  const popularLimit = Math.floor(rankedList.length * 0.3);
+
+  // =====================
+  // BUILD MENU
+  // =====================
+  const menuItems = allItems.map(item => {
+
+    if (item.combo_items) {
+
+      let ids = [];
+
+      try {
+        ids = JSON.parse(item.combo_items);
+      } catch (e) {
+        ids = [];
+      }
+
+      item.type = "combo";
+
+      item.combo_items = ids.map(id => ({
+        item_name: itemMap[id]?.item_name || "Item"
+      }));
+    }
+
+    const index = rankedList.findIndex(r => r.item_name === item.item_name);
+
+    if (index === 0) {
+      item.badge = "most_loved";
+      item.badge_en = "👑 Most Loved";
+      item.badge_mr = "👑 सर्वात आवडता";
+    } else if (index > 0 && index <= 2) {
+      item.badge = "bestseller";
+      item.badge_en = "🔥 Bestseller";
+      item.badge_mr = "🔥 सर्वाधिक विक्री";
+    } else if (index > 2 && index <= popularLimit) {
+      item.badge = "popular";
+      item.badge_en = "⭐ Popular";
+      item.badge_mr = "⭐ लोकप्रिय";
+    }
+
+    return item;
+  });
+
+  // =====================
+  // 🔥 BUILD LOYALTY RESPONSE (SAFE)
+  // =====================
+  let loyaltyResponse = { enabled: false };
+
+  if (loyalty && loyalty.enabled) {
+
+    let rewardText = "";
+
+    if (loyalty.reward_type === "discount") {
+      rewardText = `Get ₹${loyalty.reward_value} OFF`;
+    }
+
+    if (loyalty.reward_type === "free_item") {
+      rewardText = "Free Item Reward";
+    }
+
+    loyaltyResponse = {
+      enabled: true,
+      type: loyalty.type,
+      visit_target: loyalty.visit_target,
+      reward_type: loyalty.reward_type,
+      reward_value: loyalty.reward_value,
+      reward_text: rewardText
+    };
+  }
+
+  // =====================
+  // RESPONSE
+  // =====================
   return c.json({
     location_name: location.location_name,
+    brand_name: location.brand_name || "FoodStop",
+    logo_url: location.logo_url || "/logo.png",
     latitude: location.latitude,
     longitude: location.longitude,
     google_review_url: location.google_review_url,
     google_map_url: location.google_map_url,
     shift_open: shift ? true : false,
-    items: items.results
+
+    // 🔥 NEW
+    loyalty: loyaltyResponse,
+    promo_enabled: promoExists ? true : false,
+
+    // existing
+    items: menuItems
   });
 
 });
@@ -120,7 +259,7 @@ app.post("/public/start-session/:code", async (c) => {
   /* cleanup sessions older than 10 days */
   await c.env.DB.prepare(`
     DELETE FROM public_sessions
-    WHERE expires_at < datetime('now','-10 days')
+    WHERE expires_at < datetime('now','+5 hours','+30 minutes')
   `).run();
 
   await c.env.DB.prepare(`
@@ -146,60 +285,70 @@ app.post("/public/start-session/:code", async (c) => {
 });
 
 // =====================
-// CREATE PUBLIC ORDER (WITH OPTIONAL MOBILE + GEO VALIDATION)
+// CREATE PUBLIC ORDER (FINAL - WITH BRAND ORDER ID)
 // =====================
 app.post("/public/order", async (c) => {
 
-  const { location_code, items, mobile, session_token } = await c.req.json();
+  let body = {};
 
-  if (!location_code || !items || items.length === 0) {
+  try {
+    body = await c.req.json();
+  } catch (err) {
+    console.log("❌ JSON PARSE ERROR:", err);
+    return c.json({ error: "Invalid JSON" }, 400);
+  }
+
+  const location_code = String(body?.location_code || "").trim();
+  const items = Array.isArray(body?.items) ? body.items : [];
+  const mobile = body?.mobile;
+  const session_token = String(body?.session_token || "").trim();
+
+  if (!location_code || items.length === 0) {
     return c.json({ error: "Invalid request" }, 400);
   }
 
   try {
 
     // =====================
-    // GET LOCATION
+    // 1️⃣ LOCATION (UPDATED)
     // =====================
-
     const location = await c.env.DB.prepare(`
-      SELECT id, latitude, longitude
+      SELECT id, code, brand_name
       FROM locations
       WHERE code = ?
+      LIMIT 1
     `)
     .bind(location_code)
     .first();
 
-    if (!location) {
+    console.log("🔥 LOCATION FROM DB:", location);
+
+    if (!location || !location.id) {
       return c.json({ error: "Invalid location" }, 404);
     }
 
+    const locationId = Number(location.id);
 
     // =====================
-    // SESSION
+    // 2️⃣ SESSION
     // =====================
-
     const session = await c.env.DB.prepare(`
       SELECT id
       FROM public_sessions
       WHERE session_token = ?
       AND location_id = ?
-      AND expires_at > datetime('now')
+      AND expires_at > datetime('now','+5 hours','+30 minutes')
     `)
-    .bind(session_token, location.id)
+    .bind(session_token, locationId)
     .first();
 
     if (!session) {
-      return c.json({
-        success:false,
-        error_code:"INVALID_SESSION"
-      },400);
+      return c.json({ success:false, error_code:"INVALID_SESSION" },400);
     }
 
     // =====================
-    // CHECK OPEN SHIFT
+    // 3️⃣ SHIFT
     // =====================
-
     const shift = await c.env.DB.prepare(`
       SELECT id
       FROM shifts
@@ -207,24 +356,51 @@ app.post("/public/order", async (c) => {
       AND is_open = 1
       LIMIT 1
     `)
-    .bind(location.id)
+    .bind(locationId)
     .first();
 
-    if (!shift) {
-      return c.json({
-        success: false,
-        error_code: "CART_CLOSED"
-      }, 400);
+    if (!shift || !shift.id) {
+      return c.json({ success:false, error_code:"CART_CLOSED" },400);
     }
 
-    // =====================
-    // VALIDATE ITEMS + TOTAL
-    // =====================
+    const shiftId = Number(shift.id);
 
+    // =====================
+    // 4️⃣ PROCESS ITEMS
+    // =====================
     let total = 0;
     const finalItems = [];
 
     for (const item of items) {
+
+      // 🔥 COMBO
+      if (item?.combo_id && Array.isArray(item?.items)) {
+
+        const comboName = String(item?.item_name || "Combo");
+        const comboPrice = Number(item?.price || 0);
+        const qty = Number(item?.quantity || 1);
+
+        total += comboPrice * qty;
+
+        finalItems.push({
+          item_name: comboName,
+          price: comboPrice,
+          quantity: qty
+        });
+
+        for (const sub of item.items) {
+          finalItems.push({
+            item_name: "  ↳ " + String(sub?.name || "Item"),
+            price: 0,
+            quantity: qty
+          });
+        }
+
+        continue;
+      }
+
+      // 🔹 NORMAL ITEM
+      if (item?.is_addon || item?.type === "addon") continue;
 
       const dbItem = await c.env.DB.prepare(`
         SELECT id, item_name, price
@@ -233,54 +409,79 @@ app.post("/public/order", async (c) => {
         AND location_id = ?
         AND is_active = 1
       `)
-      .bind(item.id, location.id)
+      .bind(Number(item?.id || 0), locationId)
       .first();
 
       if (!dbItem) continue;
 
-      const qty = Number(item.quantity) || 1;
+      const qty = Number(item?.quantity || 1);
 
-      total += dbItem.price * qty;
+      let itemPrice = Number(dbItem.price || 0);
+      let addonNames = [];
+
+      // 🔥 ADDONS
+      if (Array.isArray(item?.addons)) {
+        for (const addon of item.addons) {
+
+          const dbAddon = await c.env.DB.prepare(`
+            SELECT id, item_name, price
+            FROM menu_items
+            WHERE id = ?
+            AND location_id = ?
+            AND is_active = 1
+          `)
+          .bind(Number(addon?.id || 0), locationId)
+          .first();
+
+          if (!dbAddon) continue;
+
+          itemPrice += Number(dbAddon.price || 0);
+          addonNames.push(dbAddon.item_name);
+        }
+      }
+
+      total += itemPrice * qty;
+
+      const finalName = addonNames.length
+        ? `${dbItem.item_name} (${addonNames.join(", ")})`
+        : dbItem.item_name;
 
       finalItems.push({
-        item_name: dbItem.item_name,
-        price: dbItem.price,
+        item_name: finalName,
+        price: itemPrice,
         quantity: qty
       });
     }
 
     if (finalItems.length === 0) {
-      return c.json({
-        success: false,
-        error_code: "INVALID_ITEMS"
-      }, 400);
+      return c.json({ success:false, error_code:"INVALID_ITEMS" },400);
     }
 
     // =====================
-    // ATOMIC KOT GENERATION
+    // 5️⃣ KOT
     // =====================
-
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
       WHERE id = ?
       RETURNING kot_counter
     `)
-    .bind(shift.id)
+    .bind(shiftId)
     .first();
 
     if (!kotUpdate) {
-      return c.json({
-        success: false,
-        error_code: "KOT_FAILED"
-      }, 500);
+      return c.json({ success:false, error_code:"KOT_FAILED" },500);
     }
 
-    const nextKot = kotUpdate.kot_counter;
+    const nextKot = Number(kotUpdate.kot_counter || 0);
 
     // =====================
-    // INSERT ORDER
+    // 6️⃣ INSERT ORDER
     // =====================
+    const safeMobile =
+      (typeof mobile === "string" && mobile.trim())
+        ? mobile.trim()
+        : "";
 
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
@@ -297,56 +498,69 @@ app.post("/public/order", async (c) => {
       )
     `)
     .bind(
-      location.id,
-      shift.id,
+      locationId,
+      shiftId,
       nextKot,
-      total,
-      mobile || null
+      Number(total || 0),
+      safeMobile
     )
     .run();
 
-    const orderId = result.meta.last_row_id;
+    const orderId = Number(result?.meta?.last_row_id || 0);
+
+    if (!orderId) {
+      throw new Error("Order insert failed");
+    }
 
     // =====================
-    // INSERT ORDER ITEMS
+    // 7️⃣ INSERT ITEMS
     // =====================
-
-    await c.env.DB.batch(
-      finalItems.map(item =>
-        c.env.DB.prepare(`
-          INSERT INTO order_items (
-            order_id,
-            item_name,
-            price,
-            quantity
-          )
-          VALUES (?, ?, ?, ?)
-        `)
-        .bind(orderId, item.item_name, item.price, item.quantity)
-      )
+    const queries = finalItems.map(item =>
+      c.env.DB.prepare(`
+        INSERT INTO order_items (
+          order_id,
+          item_name,
+          price,
+          quantity
+        )
+        VALUES (?, ?, ?, ?)
+      `).bind(orderId, item.item_name, item.price, item.quantity)
     );
 
+    await c.env.DB.batch(queries);
+
     // =====================
-    // RESPONSE
+    // 8️⃣ BRAND ORDER NUMBER 🔥
     // =====================
+    // ✅ SAFE BRAND NAME
+    console.log("🔥 BRAND NAME:", location.brand_name);
+
+    const brandName = (location && location.brand_name && location.brand_name.trim())
+      ? location.brand_name
+      : "FoodStop";
+
+    // ✅ GENERATE SHORT CODE
+    const shortBrand = brandName
+      .replace(/[^a-zA-Z]/g, "")
+      .substring(0,3)
+      .toUpperCase();
 
     return c.json({
       success: true,
-      order_no: `${location_code}-${String(nextKot).padStart(4,"0")}`,
+      order_no: `${shortBrand}-${String(nextKot).padStart(4,"0")}`,
       kot_number: nextKot,
-      total
+      total: Number(total || 0)
     });
 
   } catch (err) {
 
-    console.error("PUBLIC ORDER ERROR:", err);
+    console.error("💥 ORDER ERROR:", err);
 
     return c.json({
-      success: false,
-      error_code: "SERVER_ERROR"
-    }, 500);
+      success:false,
+      error_code:"SERVER_ERROR"
+    },500);
   }
-
 });
 
 // =====================
@@ -447,20 +661,40 @@ app.get("/public/order-status/:code/:kot", async (c) => {
   }
 });
 
-app.get("/public/customer-orders/:mobile", async (c) => {
+app.get("/public/customer-orders/:mobile/:code", async (c) => {
 
   const mobile = c.req.param("mobile");
+  const code = c.req.param("code");
 
   try {
 
+    // =====================
+    // GET LOCATION ID
+    // =====================
+    const location = await c.env.DB.prepare(`
+      SELECT id
+      FROM locations
+      WHERE code = ?
+    `)
+    .bind(code)
+    .first();
+
+    if(!location){
+      return c.json({ orders: [] });
+    }
+
+    // =====================
+    // FETCH ORDERS (FILTERED)
+    // =====================
     const orders = await c.env.DB.prepare(`
       SELECT id, kot_number, status, created_at
       FROM orders
       WHERE customer_mobile = ?
+      AND location_id = ?
       AND created_at >= datetime('now','-30 days')
       ORDER BY created_at DESC
     `)
-    .bind(mobile)
+    .bind(mobile, location.id)
     .all();
 
     const result = [];
@@ -489,6 +723,8 @@ app.get("/public/customer-orders/:mobile", async (c) => {
     });
 
   } catch (err) {
+
+    console.error("CUSTOMER ORDERS ERROR:", err);
 
     return c.json({ orders: [] });
 
@@ -577,33 +813,99 @@ app.get("/public/locations", async (c) => {
 // =====================
 
 app.post("/public/loyalty-register", async (c) => {
-  const { name, mobile } = await c.req.json();
 
-  const exists = await c.env.DB.prepare(`
-    SELECT id FROM loyalty_customers WHERE mobile = ?
-  `).bind(mobile).first();
+  try {
 
-  if(!exists){
-    await c.env.DB.prepare(`
-      INSERT INTO loyalty_customers (name,mobile,visits,reward_status)
-      VALUES (?, ?, 0, 'none')
-    `).bind(name,mobile).run();
+    const body = await c.req.json();
+
+    const name = String(body?.name || "").trim();
+    const mobile = String(body?.mobile || "").trim();
+    const location_code = String(body?.location_code || "").trim();
+
+    // ✅ VALIDATION
+    if (!mobile || !location_code) {
+      return c.json({
+        success:false,
+        error:"MISSING_FIELDS"
+      }, 400);
+    }
+
+    // =====================
+    // GET LOCATION
+    // =====================
+    const location = await c.env.DB.prepare(`
+      SELECT id FROM locations WHERE code = ?
+    `)
+    .bind(location_code)
+    .first();
+
+    if (!location || !location.id) {
+      return c.json({
+        success:false,
+        error:"INVALID_LOCATION"
+      }, 404);
+    }
+
+    // =====================
+    // CHECK EXISTING
+    // =====================
+    const exists = await c.env.DB.prepare(`
+      SELECT id FROM loyalty_customers 
+      WHERE mobile = ? AND location_id = ?
+    `)
+    .bind(mobile, location.id)
+    .first();
+
+    // =====================
+    // INSERT IF NOT EXISTS
+    // =====================
+    if (!exists) {
+
+      await c.env.DB.prepare(`
+        INSERT INTO loyalty_customers 
+        (name, mobile, location_id, visits, reward_status)
+        VALUES (?, ?, ?, 0, 'none')
+      `)
+      .bind(name || "Customer", mobile, location.id)
+      .run();
+    }
+
+    return c.json({ success:true });
+
+  } catch (err) {
+
+    console.error("LOYALTY REGISTER ERROR:", err);
+
+    return c.json({
+      success:false,
+      error:"SERVER_ERROR"
+    }, 500);
+
   }
 
-  return c.json({ success:true });
 });
 
 
-app.get("/public/loyalty-status/:mobile", async (c) => {
+app.get("/public/loyalty-status/:mobile/:code", async (c) => {
 
   const mobile = c.req.param("mobile");
+  const code = c.req.param("code");
+
+  // ✅ get location
+  const location = await c.env.DB.prepare(`
+    SELECT id FROM locations WHERE code = ?
+  `).bind(code).first();
+
+  if (!location) {
+    return c.json({ exists: false });
+  }
 
   const customer = await c.env.DB.prepare(`
     SELECT name, visits, reward_status, reward_code
     FROM loyalty_customers
-    WHERE mobile = ?
+    WHERE mobile = ? AND location_id = ?
   `)
-  .bind(mobile)
+  .bind(mobile, location.id)
   .first();
 
   if (!customer) {
@@ -665,13 +967,13 @@ app.post("/public/loyalty-checkin", async (c) => {
       }, 400);
 
     // =====================
-    // FETCH CUSTOMER
+    // FETCH CUSTOMER (FIXED)
     // =====================
 
     const customer = await c.env.DB.prepare(`
       SELECT * FROM loyalty_customers
-      WHERE mobile = ?
-    `).bind(mobile).first();
+      WHERE mobile = ? AND location_id = ?
+    `).bind(mobile, location.id).first();
 
     if (!customer)
       return c.json({
@@ -716,39 +1018,43 @@ app.post("/public/loyalty-checkin", async (c) => {
     }
 
     // =====================
-    // PROCESS LOYALTY
+    // PROCESS LOYALTY (FIXED)
     // =====================
 
-    await processLoyalty(c, mobile, lang);
+    await processLoyalty(c, mobile, location.id, lang);
+
+    // =====================
+    // FETCH UPDATED (FIXED)
+    // =====================
 
     const updated = await c.env.DB.prepare(`
       SELECT visits, reward_status, reward_code, review_done, review_remind_at
       FROM loyalty_customers
-      WHERE mobile = ?
-    `).bind(mobile).first();
+      WHERE mobile = ? AND location_id = ?
+    `).bind(mobile, location.id).first();
 
-    const remindAt = updated.review_remind_at ?? 1;
+    const remindAt = updated?.review_remind_at ?? 1;
 
     const show_review =
-      (updated.review_done ?? 0) === 0 &&
-      updated.visits >= remindAt;
+      (updated?.review_done ?? 0) === 0 &&
+      (updated?.visits ?? 0) >= remindAt;
 
     console.log("LOYALTY DEBUG:", {
       mobile,
-      visits: updated.visits,
-      reward_status: updated.reward_status,
-      review_done: updated.review_done,
-      review_remind_at: updated.review_remind_at,
+      visits: updated?.visits,
+      reward_status: updated?.reward_status,
+      review_done: updated?.review_done,
+      review_remind_at: updated?.review_remind_at,
       remindAt,
       show_review
-    })
+    });
 
     return c.json({
       success:true,
-      visits: updated.visits,
-      reward_status: updated.reward_status,
-      reward_code: updated.reward_code,
-      review_done: updated.review_done ?? 0,
+      visits: updated?.visits ?? 0,
+      reward_status: updated?.reward_status,
+      reward_code: updated?.reward_code,
+      review_done: updated?.review_done ?? 0,
       review_remind_at: remindAt,
       show_review
     });
@@ -774,18 +1080,26 @@ app.post("/public/review-done", async (c) => {
 
   try {
 
-    const { mobile } = await c.req.json();
+    const { mobile, location_code } = await c.req.json();
 
-    if(!mobile){
+    if(!mobile || !location_code){
+      return c.json({ success:false });
+    }
+
+    const location = await c.env.DB.prepare(`
+      SELECT id FROM locations WHERE code = ?
+    `).bind(location_code).first();
+
+    if (!location) {
       return c.json({ success:false });
     }
 
     await c.env.DB.prepare(`
       UPDATE loyalty_customers
       SET review_done = 1
-      WHERE mobile = ?
+      WHERE mobile = ? AND location_id = ?
     `)
-    .bind(mobile)
+    .bind(mobile, location.id)
     .run();
 
     return c.json({ success:true });
@@ -802,21 +1116,31 @@ app.post("/public/review-done", async (c) => {
 
 app.post("/public/review-remind", async (c)=>{
 
-  const {mobile, visits} = await c.req.json()
+  const { mobile, visits, location_code } = await c.req.json();
 
-  if(!mobile){
-    return c.json({success:false})
+  if(!mobile || !location_code){
+    return c.json({success:false});
   }
 
-  const remindAt = (visits || 0) + 5
+  const location = await c.env.DB.prepare(`
+    SELECT id FROM locations WHERE code = ?
+  `).bind(location_code).first();
+
+  if (!location) {
+    return c.json({ success:false });
+  }
+
+  const remindAt = (visits || 0) + 5;
 
   await c.env.DB.prepare(`
     UPDATE loyalty_customers
     SET review_remind_at = ?
-    WHERE mobile = ?
-  `).bind(remindAt, mobile).run()
+    WHERE mobile = ? AND location_id = ?
+  `)
+  .bind(remindAt, mobile, location.id)
+  .run();
 
-  return c.json({success:true})
-})
+  return c.json({success:true});
+});
 
 export default app;

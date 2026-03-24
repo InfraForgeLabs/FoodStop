@@ -13,31 +13,51 @@ app.post("/signup", async (c) => {
     username,
     email,
     password,
+    brand_name,
     location_name,
     latitude,
     longitude,
     google_review_url,
-    google_map_url
+    google_map_url,
+    logo_url
   } = await c.req.json();
 
-  if (!username || !password || !email || !location_name || !latitude || !longitude) {
+  // ✅ validation
+  if (!username || !password || !email || !brand_name || !location_name || !latitude || !longitude) {
     return c.json({ error: "All fields required" }, 400);
   }
 
   const hashed = await hashPassword(password);
 
-  // ===== AUTO GENERATE LOCATION CODE =====
-  // Take first 3 letters of location name (remove spaces)
-  let baseCode = location_name
-    .replace(/[^a-zA-Z]/g, "")   // remove spaces & special chars
+  // =========================
+  // 🔥 AUTO GENERATE LOCATION CODE (BRAND + LOCATION)
+  // =========================
+
+  let brandCode = brand_name
+    .replace(/[^a-zA-Z]/g, "")
     .substring(0, 3)
     .toUpperCase();
 
-  if (baseCode.length < 3) {
-    baseCode = (baseCode + "XXX").substring(0, 3);
+  let locationCode = location_name
+    .replace(/[^a-zA-Z]/g, "")
+    .substring(0, 3)
+    .toUpperCase();
+
+  // fallback safety
+  if (brandCode.length < 3) {
+    brandCode = (brandCode + "XXX").substring(0, 3);
   }
 
-  // Ensure uniqueness (if same code exists, add number)
+  if (locationCode.length < 3) {
+    locationCode = (locationCode + "XXX").substring(0, 3);
+  }
+
+  let baseCode = `${brandCode}-${locationCode}`;
+
+  // =========================
+  // 🔁 ENSURE UNIQUE CODE
+  // =========================
+
   let finalCode = baseCode;
   let counter = 1;
 
@@ -48,13 +68,17 @@ app.post("/signup", async (c) => {
 
     if (!existing) break;
 
-    finalCode = baseCode + counter;
+    finalCode = `${baseCode}${counter}`;
     counter++;
   }
 
-  // ===== INSERT LOCATION =====
+  // =========================
+  // 💾 INSERT LOCATION
+  // =========================
+
   const result = await c.env.DB.prepare(`
     INSERT INTO locations (
+      brand_name,
       location_name,
       admin_username,
       admin_email,
@@ -63,26 +87,34 @@ app.post("/signup", async (c) => {
       longitude,
       google_review_url,
       google_map_url,
-      code
+      code,
+      logo_url
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
-    .bind(
-      location_name,
-      username,
-      email,
-      hashed,
-      latitude,
-      longitude,
-      google_review_url || null,
-      google_map_url || null,
-      finalCode
-    )
-    .run();
+  .bind(
+    brand_name,
+    location_name,
+    username,
+    email,
+    hashed,
+    latitude,
+    longitude,
+    google_review_url || null,
+    google_map_url || null,
+    finalCode,
+    logo_url || null
+  )
+  .run();
+
+  // =========================
+  // 🔐 TOKEN
+  // =========================
 
   const token = await sign(
     {
       location_id: result.meta.last_row_id,
+      brand_name,
       location_name,
       location_code: finalCode,
       latitude: parseFloat(latitude),
@@ -122,7 +154,9 @@ app.post("/login", async (c) => {
   const token = await sign(
     {
       location_id: user.id,
+      brand_name: user.brand_name,
       location_name: user.location_name,
+      logo_url: user.logo_url,
       location_code: user.code,
       latitude: user.latitude,
       longitude: user.longitude,
@@ -184,11 +218,15 @@ app.get("/location/get", async (c) => {
 
   const location = await c.env.DB.prepare(`
     SELECT
-    location_name,
-    latitude,
-    longitude,
-    google_review_url,
-    google_map_url
+      id,
+      code,
+      brand_name,
+      location_name,
+      logo_url,
+      latitude,
+      longitude,
+      google_review_url,
+      google_map_url
     FROM locations
     WHERE id = ?
   `)
@@ -197,6 +235,7 @@ app.get("/location/get", async (c) => {
 
   return c.json({
     success: true,
+    location_code: location.code, // 🔥 MAIN FIX
     ...location
   });
 });
@@ -209,29 +248,42 @@ app.post("/location/update", async (c) => {
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const { latitude, longitude } = await c.req.json();
+  const body = await c.req.json();
+  const { logo_url } = body;
 
-  if (!latitude || !longitude) {
-    return c.json({ error: "Latitude and longitude required" }, 400);
-  }
+  try {
 
-  await c.env.DB.prepare(`
-    UPDATE locations
-    SET latitude = ?,
-        longitude = ?,
-        google_review_url = ?,
-        google_map_url = ?
-    WHERE id = ?  `)
-    .bind(
-      latitude,
-      longitude,
-      google_review_url || null,
-      google_map_url || null,
-      payload.location_id
-    )
+    // 🔥 STEP 1: Get old logo
+    const existing = await c.env.DB.prepare(
+      "SELECT logo_url FROM locations WHERE id = ?"
+    ).bind(payload.location_id).first();
+
+    // 🔥 STEP 2: Delete old logo if new one provided
+    if (logo_url && existing?.logo_url) {
+
+      const oldFile = existing.logo_url.split("/").pop();
+
+      if (oldFile) {
+        await c.env.R2_BUCKET.delete(oldFile);
+        console.log("Old logo deleted:", oldFile);
+      }
+    }
+
+    // 🔥 STEP 3: Update DB
+    await c.env.DB.prepare(`
+      UPDATE locations
+      SET logo_url = COALESCE(?, logo_url)
+      WHERE id = ?
+    `)
+    .bind(logo_url ?? null, payload.location_id)
     .run();
 
-  return c.json({ success: true });
+    return c.json({ success: true });
+
+  } catch (e) {
+    console.error("UPDATE ERROR:", e);
+    return c.json({ error: "Update failed" }, 500);
+  }
 });
 
 // =====================
@@ -260,4 +312,70 @@ app.post("/change-password", async (c) => {
 
   return c.json({ success: true });
 });
+
+// =====================
+// LOGO UPLOAD
+// =====================
+app.post("/upload-logo", async (c) => {
+
+  const formData = await c.req.formData();
+  const file = formData.get("file");
+
+  if (!file) {
+    return c.json({ error: "No file uploaded" }, 400);
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    return c.json({ error: "Max 2MB allowed" }, 400);
+  }
+
+  // ✅ FIX: get extension safely
+  const ext = file.name?.split(".").pop() || "png";
+
+  // ✅ clean structure (future ready)
+  const fileName = `logo_${Date.now()}.${ext}`;
+
+  await c.env.R2_BUCKET.put(fileName, file.stream(), {
+    httpMetadata: {
+      contentType: file.type,
+      cacheControl: "public, max-age=31536000"
+    }
+  });
+
+  const url = `https://pub-6548f60007e94e4196e75696ee2a76e0.r2.dev/${fileName}`;
+
+  return c.json({ url });
+});
+
+// =====================
+// SERVE LOGO (NO CORS)
+// =====================
+app.get("/api/logo/:file", async (c) => {
+  let file = c.req.param("file");
+
+  // remove query params
+  if (file.includes("?")) {
+    file = file.split("?")[0];
+  }
+
+  const obj = await c.env.R2_BUCKET.get(file);
+
+  if (!obj) return c.text("Not found", 404);
+
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": obj.httpMetadata?.contentType || "image/png",
+
+      // 🔥 FULL CORS FIX
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "*",
+
+      // 🔥 PERFORMANCE
+      "Cache-Control": "public, max-age=31536000"
+    }
+  });
+});
+
 export default app;
+

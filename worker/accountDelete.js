@@ -15,6 +15,34 @@ app.post("/account/delete", async (c) => {
   try {
 
     // ======================
+    // GET LOGO BEFORE DELETE (NEW)
+    // ======================
+
+    const location = await c.env.DB.prepare(`
+      SELECT logo_url FROM locations WHERE id = ?
+    `).bind(locationId).first();
+
+    // ======================
+    // DELETE LOGO FROM R2 (NEW)
+    // ======================
+
+    if (location?.logo_url) {
+      try {
+        const url = location.logo_url;
+
+        // extract file key from URL
+        const key = url.split(".r2.dev/")[1];
+
+        if (key) {
+          await c.env.R2_BUCKET.delete(key);
+        }
+
+      } catch (e) {
+        console.error("R2 DELETE ERROR:", e);
+      }
+    }
+
+    // ======================
     // ORDERS
     // ======================
 
@@ -87,13 +115,13 @@ app.post("/account/delete", async (c) => {
 
 
     // ======================
-    // LOYALTY (global table)
+    // OVERHEAD EXPENSES (ADDED)
     // ======================
 
     await c.env.DB.prepare(`
-      DELETE FROM loyalty_customers
-    `).run();
-
+      DELETE FROM overhead_expenses
+      WHERE location_id = ?
+    `).bind(locationId).run();
 
     // ======================
     // LOCATION (LAST)

@@ -5,67 +5,189 @@ const app = new Hono();
 
 
 // =====================
-// GET MENU ITEMS (WITH LIVE COST + MARGIN)
+// GET MENU ITEMS (SAFE + COMBO SUPPORT)
 // =====================
 app.get("/menu", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
 
-  const items = await c.env.DB.prepare(`
-    SELECT
-      m.id,
-      m.item_name,
-      m.price,
-      m.section,
-      m.is_active,
-      m.recipe_id,
+  try {
 
-      r.name as recipe_name,
+    const result = await c.env.DB.prepare(`
+      SELECT
+        m.id,
+        m.item_name,
+        m.price,
+        m.section,
+        m.group_name,   -- ✅ ADDED
+        m.is_active,
+        m.recipe_id,
+        m.combo_items,
 
-      IFNULL(r.calculated_cost_per_unit, 0) as cost_per_unit,
+        r.name as recipe_name,
 
-      (m.price - IFNULL(r.calculated_cost_per_unit, 0)) as margin,
+        IFNULL(r.calculated_cost_per_unit, 0) as cost_per_unit,
 
-      CASE 
-        WHEN m.price > 0 THEN 
-          ROUND(
-            ((m.price - IFNULL(r.calculated_cost_per_unit, 0)) / m.price) * 100
-          )
-        ELSE 0
-      END as margin_percent
+        (m.price - IFNULL(r.calculated_cost_per_unit, 0)) as margin,
 
-    FROM menu_items m
+        CASE 
+          WHEN m.price > 0 THEN 
+            ROUND(
+              ((m.price - IFNULL(r.calculated_cost_per_unit, 0)) / m.price) * 100
+            )
+          ELSE 0
+        END as margin_percent
 
-    LEFT JOIN production_recipes r
-      ON m.recipe_id = r.id
-      AND m.location_id = r.location_id
+      FROM menu_items m
 
-    WHERE m.location_id = ?
+      LEFT JOIN production_recipes r
+        ON m.recipe_id = r.id
+        AND m.location_id = r.location_id
 
-    ORDER BY m.id DESC
-  `)
-  .bind(payload.location_id)
-  .all();
+      WHERE m.location_id = ?
 
-  return c.json({ items: items.results });
+      ORDER BY m.id DESC
+    `)
+    .bind(payload.location_id)
+    .all();
+
+    const items = result.results || [];
+
+    // =====================
+    // PROCESS COMBOS
+    // =====================
+    for (const item of items) {
+
+      if (!item.combo_items) {
+        item.combo_items = null;
+        continue;
+      }
+
+      let comboIds = [];
+
+      try {
+        comboIds = JSON.parse(item.combo_items);
+      } catch {
+        item.combo_items = [];
+        continue;
+      }
+
+      if (!Array.isArray(comboIds) || comboIds.length === 0) {
+        item.combo_items = [];
+        continue;
+      }
+
+      const placeholders = comboIds.map(() => "?").join(",");
+
+      // 🔥 FETCH COMBO ITEMS
+      let comboRows = { results: [] };
+
+      try {
+
+        comboRows = await c.env.DB.prepare(`
+          SELECT id, item_name, price
+          FROM menu_items
+          WHERE id IN (${placeholders})
+          AND location_id = ?
+        `)
+        .bind(...comboIds, payload.location_id)
+        .all();
+
+      } catch (err) {
+
+        console.error("COMBO FETCH ERROR:", err);
+        item.combo_items = [];
+        continue;
+      }
+
+      item.combo_items = comboRows.results || [];
+
+      // 🔥 CALCULATE COMBO COST
+      let comboCostRow = { cost: 0 };
+
+      try {
+
+        comboCostRow = await c.env.DB.prepare(`
+          SELECT 
+            SUM(IFNULL(r.calculated_cost_per_unit,0)) as cost
+          FROM menu_items m
+          LEFT JOIN production_recipes r
+            ON m.recipe_id = r.id
+          WHERE m.id IN (${placeholders})
+          AND m.location_id = ?
+        `)
+        .bind(...comboIds, payload.location_id)
+        .first();
+
+      } catch (err) {
+
+        console.error("COMBO COST ERROR:", err);
+      }
+
+      const cost = Number(comboCostRow?.cost || 0);
+
+      item.cost_per_unit = cost;
+      item.margin = item.price - cost;
+
+      item.margin_percent =
+        item.price > 0
+          ? Math.round((item.margin / item.price) * 100)
+          : 0;
+    }
+
+    return c.json({ items });
+
+  } catch (err) {
+
+    console.error("MENU API ERROR:", err);
+
+    return c.json({
+      error: "Failed to load menu",
+      details: err.message
+    }, 500);
+  }
+
 });
 
 // =====================
-// ADD MENU ITEM
+// ADD MENU ITEM (UPDATED WITH GROUP_NAME)
 // =====================
 app.post("/menu/add", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
-
-  const { name, price, section, recipe_id } = await c.req.json();
-
-  if (!name || typeof price !== "number" || !section) {
-    return c.json({ error: "Missing fields" }, 400);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
   }
 
+  let { name, price, section, recipe_id, combo_items } = await c.req.json();
+
+  name = name?.trim();
+  price = Number(price);
+
+  if (!name || !price || !section) {
+    return c.json({ error: "Missing required fields" }, 400);
+  }
+
+  // =====================
+  // ✅ AUTO GROUP NAME (FINAL FIX)
+  // =====================
+  let group_name = null;
+
+  if (name.includes("(")) {
+    const match = name.match(/^(.+?)\s*\(/);
+    if (match) {
+      group_name = match[1].trim();
+    }
+  }
+
+  // =====================
+  // VALIDATE RECIPE
+  // =====================
   if (recipe_id) {
+
     const recipe = await c.env.DB.prepare(`
       SELECT id
       FROM production_recipes
@@ -79,34 +201,60 @@ app.post("/menu/add", async (c) => {
     if (!recipe) {
       return c.json({ error: "Invalid final recipe selected" }, 400);
     }
+
   }
 
+  // =====================
+  // VALIDATE COMBO ITEMS
+  // =====================
+  if (combo_items) {
+
+    if (!Array.isArray(combo_items)) {
+      return c.json({ error: "combo_items must be an array" }, 400);
+    }
+
+    if (combo_items.length === 0) {
+      combo_items = null;
+    }
+
+    // combo cannot have recipe
+    recipe_id = null;
+
+  }
+
+  // =====================
+  // INSERT MENU ITEM (UPDATED)
+  // =====================
   await c.env.DB.prepare(`
     INSERT INTO menu_items (
       location_id,
       item_name,
       price,
       section,
+      group_name,   -- ✅ ADDED
       recipe_id,
+      combo_items,
       is_active,
       created_at
     )
-    VALUES (?, ?, ?, ?, ?, 1,
+    VALUES (?, ?, ?, ?, ?, ?, ?, 1,
       datetime('now', '+5 hours', '+30 minutes')
     )
   `)
   .bind(
     payload.location_id,
-    name.trim(),
+    name,
     price,
     section,
-    recipe_id || null
+    group_name,   // ✅ ADDED
+    recipe_id || null,
+    combo_items ? JSON.stringify(combo_items) : null
   )
   .run();
 
   return c.json({ success: true });
-});
 
+});
 
 // =====================
 // UPDATE MENU ITEM

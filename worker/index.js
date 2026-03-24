@@ -8,6 +8,7 @@ import shiftRoutes from "./shift.js";
 import inventoryRoutes from "./inventory.js";
 import productionRoutes from "./production.js";
 import publicRoutes from "./public.js";
+import loyaltyPromo from "./loyalty-promo.js";
 
 const app = new Hono();
 
@@ -48,5 +49,6 @@ app.route("/api", shiftRoutes);
 app.route("/api", inventoryRoutes);
 app.route("/api", productionRoutes);
 app.route("/api", publicRoutes);
+app.route("/api", loyaltyPromo);
 
 export default app;
