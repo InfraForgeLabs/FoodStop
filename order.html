@@ -2608,17 +2608,14 @@ async function loadCustomerOrders(){
 
     const el = document.getElementById("order-" + kot)
 
-    // =====================
-    // 🆕 FIRST TIME ORDER
-    // =====================
+    // 🆕 FIRST TIME
     if(prevStatus === undefined){
       orderState.set(kot, newStatus)
       createOrderCard(orderNo, kot, newStatus)
+      return
     }
 
-    // =====================
     // 🔁 STATUS UPDATE (UI ONLY)
-    // =====================
     if(prevStatus !== newStatus){
 
       console.log(`🔄 ${kot}: ${prevStatus} → ${newStatus}`)
@@ -2632,6 +2629,9 @@ async function loadCustomerOrders(){
       }
     }
 
+  })
+
+  // ✅ START POLLING OUTSIDE LOOP (CRITICAL FIX)
   if(!polling && data.orders.length > 0){
     startPolling()
   }
