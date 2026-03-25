@@ -2169,127 +2169,122 @@ async function autoCheckIn(kot){
 }
   
   
-function showReviewPrompt(isReminder = false){
+function showReviewPrompt(){
 
-let skipBtn=""
+  if(!customer) return
 
-if(isReminder){
-skipBtn=`
-<br>
-<button onclick="closeMessageModal()"
-style="
-width:100%;
-background:#222;
-padding:10px;
-border-radius:8px;
-border:none;
-color:#aaa;
-cursor:pointer;
-font-size:14px;
-">
-${t("skip")}
-</button>
-`
+  const html = `
+  <div style="text-align:center">
+
+    ${t("reviewExplain")}
+
+    <br><br>
+
+    <a href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}"
+    target="_blank"
+    onclick="markReviewDone(); closeMessageModal();"
+    style="
+      display:block;
+      width:100%;
+      background:#4285F4;
+      padding:14px;
+      border-radius:10px;
+      text-decoration:none;
+      color:white;
+      font-weight:bold;
+      font-size:16px;
+      text-align:center;
+    ">
+      ⭐ ${t("reviewBtn")}
+    </a>
+
+    <br>
+
+    <button onclick="remindReviewLater()"
+    style="
+      width:100%;
+      background:#2c2c2c;
+      padding:12px;
+      border-radius:10px;
+      border:none;
+      color:#ddd;
+      cursor:pointer;
+    ">
+      ${t("reviewLater")}
+    </button>
+
+  </div>
+  `
+
+  document.getElementById("modalTitle").innerText = t("reviewTitle")
+  document.getElementById("modalText").innerHTML = html
+
+  const ok = document.getElementById("modalOkBtn")
+  if(ok) ok.style.display = "none"
+
+  document.getElementById("messageModal").style.display = "flex"
 }
 
-const html=`
-
-<div style="text-align:center">
-
-${t("reviewExplain")}
-
-<br><br>
-
-<a href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}"
-target="_blank"
-onclick="markReviewDone(); closeMessageModal();"
-style="
-display:block;
-width:100%;
-background:#4285F4;
-padding:14px;
-border-radius:10px;
-text-decoration:none;
-color:white;
-font-weight:bold;
-font-size:16px;
-text-align:center;
-box-sizing:border-box;
-">
-⭐ ${t("reviewBtn")}
-</a>
-
-<br>
-
-<button onclick="remindReviewLater()"
-style="
-width:100%;
-background:#2c2c2c;
-padding:12px;
-border-radius:10px;
-border:none;
-color:#ddd;
-cursor:pointer;
-font-size:14px;
-">
-${t("reviewLater")}
-</button>
-
-${skipBtn}
-
-</div>
-`
-
-document.getElementById("modalTitle").innerText=t("reviewTitle")
-document.getElementById("modalText").innerHTML=html
-
-/* hide OK button */
-const ok=document.getElementById("modalOkBtn")
-if(ok) ok.style.display="none"
-
-document.getElementById("messageModal").style.display="flex"
-
-}
-  
 async function markReviewDone(){
 
-if(!customer) return
+  if(!customer) return
 
-try{
+  // 🚫 prevent duplicate calls
+  if(localStorage.getItem("review_done_global")){
+    console.log("⭐ Review already marked")
+    return
+  }
 
-await fetch(API_BASE+"/public/review-done",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({
-mobile: customer.mobile,
-location_code: locationCode  
-})
-})
+  try{
 
-}catch(e){}
+    console.log("⭐ Marking review done:", customer.mobile)
 
+    const res = await fetch(API_BASE+"/public/review-done",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        mobile: customer.mobile,
+        location_code: locationCode
+      })
+    })
+
+    if(res.ok){
+      console.log("✅ Review marked successfully")
+
+      // 🔒 prevent future popups
+      localStorage.setItem("review_done_global","1")
+    }else{
+      console.warn("⚠️ Review API failed:", res.status)
+    }
+
+  }catch(e){
+    console.warn("❌ Review done API error:", e)
+  }
 }
 
 async function remindReviewLater(){
 
-if(!customer) return
-localStorage.setItem("reviewLater","1")  
+  if(!customer) return
 
-try{
+  localStorage.setItem("reviewLater","1")  
 
-await fetch(API_BASE+"/public/review-remind",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({
-mobile:customer.mobile,
-visits:currentVisits
-})
-})
+  try{
 
-}catch(e){}
+    await fetch(API_BASE+"/public/review-remind",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        mobile: customer.mobile,
+        visits: currentVisits || 0,
+        location_code: locationCode   // ✅ REQUIRED FIX
+      })
+    })
 
-closeMessageModal()
+  }catch(e){
+    console.warn("Review remind API failed")
+  }
 
+  closeMessageModal()
 }
   
 /* modal */
@@ -2970,9 +2965,9 @@ function startPolling(){
     activeOrders = activeOrders
       .map(o => ({
         ...o,
-       kot: Number(o.kot)
+        kot: Number(o.kot)
       }))
-    .filter(o => !isNaN(o.kot) && o.kot > 0)
+      .filter(o => !isNaN(o.kot) && o.kot > 0)
 
     if(activeOrders.length === 0){
       clearInterval(polling)
@@ -3010,23 +3005,17 @@ function startPolling(){
       }
 
       if(!data.status) continue
-      if(data.status === order.status) continue
 
       const el = document.getElementById("order-" + kot)
       if(!el) continue
 
       let message = ""
 
-      if(data.status === "pending"){
-        message = t("pendingMsg")
-      }
-
-      if(data.status === "confirmed"){
-        message = t("preparingMsg")
-      }
+      if(data.status === "pending") message = t("pendingMsg")
+      if(data.status === "confirmed") message = t("preparingMsg")
 
       // =====================
-      // 🟢 READY
+      // 🟢 READY (FINAL LOGIC)
       // =====================
       if(data.status === "ready"){
 
@@ -3052,27 +3041,33 @@ function startPolling(){
           localStorage.setItem(vibKey, "1")
         }
 
-        // 🎯 AUTO CHECK-IN
-        console.log("🎯 Attempt check-in:", kot)
+        // =====================
+        // ⏳ READY FLOW (10s DELAY)
+        // =====================
+        const readyKey = "ready_flow_started_" + kot
 
-        const success = await autoCheckIn(kot)
+        if(!localStorage.getItem(readyKey)){
 
-        if(success){
-          setTimeout(()=>{
-            showMessage(
-              t("loyaltyTitle"),
-              t("checkinSuccess")
-            )
-          }, 500)
-        }
+          console.log("⏳ READY FLOW STARTED:", kot)
 
-        // ⭐ REVIEW AFTER 10s
-        const reviewKey = "review_shown_" + kot
-        if(!localStorage.getItem(reviewKey)){
-          setTimeout(()=>{
-            showReviewPrompt()
-          }, 10000)
-          localStorage.setItem(reviewKey, "1")
+          localStorage.setItem(readyKey, "1")
+
+          setTimeout(() => {
+
+            // 🎯 AUTO CHECK-IN (background)
+            console.log("🚀 Auto check-in:", kot)
+            autoCheckIn(kot)
+
+            // ⭐ REVIEW POPUP (ALWAYS unless done)
+            const reviewKey = "review_shown_" + kot
+
+            if(!localStorage.getItem("review_done_global") && !localStorage.getItem(reviewKey)){
+              console.log("⭐ Showing review popup:", kot)
+              showReviewPrompt()
+              localStorage.setItem(reviewKey, "1")
+            }
+
+          }, 10000) // 🔥 10 sec delay
         }
 
         el.scrollIntoView({ behavior:"smooth", block:"center" })
@@ -3082,7 +3077,9 @@ function startPolling(){
         message = t("paymentMsg")
       }
 
+      // =====================
       // 🎨 UI UPDATE
+      // =====================
       el.className = "status-card " + data.status
 
       el.innerHTML = `
@@ -3100,7 +3097,9 @@ function startPolling(){
 
       order.status = data.status
 
-      // 🧹 CLEANUP
+      // =====================
+      // 🧹 CLEANUP AFTER PAID
+      // =====================
       if(data.status === "paid"){
         setTimeout(()=>{
 
@@ -3113,6 +3112,7 @@ function startPolling(){
           localStorage.removeItem("ready_sound_" + kot)
           localStorage.removeItem("ready_vib_" + kot)
           localStorage.removeItem("review_shown_" + kot)
+          localStorage.removeItem("ready_flow_started_" + kot)
 
         },10000)
       }
