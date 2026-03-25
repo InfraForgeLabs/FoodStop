@@ -491,14 +491,13 @@ async function previewDiscount(orderId) {
 
   const previewBox = document.getElementById(`preview-${orderId}`);
   const totalSpan = document.getElementById(`total-${orderId}`);
-  const original = totalSpan?.dataset?.original;
+  const original = Number(totalSpan?.dataset?.original || 0);
 
-  // restore original if no codes
   if (!loyaltyCode && !promoCode) {
 
     if (previewBox) previewBox.innerHTML = "";
 
-    if (totalSpan && original) {
+    if (totalSpan) {
       totalSpan.innerText = original;
     }
 
@@ -521,30 +520,37 @@ async function previewDiscount(orderId) {
   }
 
   const html = `
-    <div style="color:#00ff88;">
+    <div style="color:#ccc;">
       Original: ₹${res.original_amount}
     </div>
+
+    ${res.points_discount > 0 ? `
+      <div style="color:#00ffaa;">
+        Points: -₹${res.points_discount}
+      </div>` : ""}
+
     ${res.loyalty_discount > 0 ? `
       <div style="color:#ffaa00;">
         Loyalty: -₹${res.loyalty_discount}
       </div>` : ""}
+
     ${res.promo_discount > 0 ? `
       <div style="color:#ffaa00;">
         Promo: -₹${res.promo_discount}
       </div>` : ""}
-    <div style="font-weight:bold;margin-top:4px;">
+
+    <div style="font-weight:bold;margin-top:6px;color:#00ff88;">
       Final: ₹${res.final_amount}
     </div>
   `;
 
   if (previewBox) previewBox.innerHTML = html;
 
-  // update visible total
   if (totalSpan) {
     totalSpan.innerText = res.final_amount;
   }
-
 }
+
 
 // =====================
 // GENERATE KOT
@@ -672,11 +678,31 @@ card.innerHTML = `
 <div style="margin:10px 0;">
   <strong>
     Total: ₹
-      <span id="total-${order.id}"
-            data-original="${order.final_amount ?? order.total_amount}">
-        ${order.final_amount ?? order.total_amount}
-      </span>
+    <span id="total-${order.id}"
+          data-original="${order.total_amount}">
+      ${order.final_amount ?? order.total_amount}
+    </span>
   </strong>
+
+  ${
+    order.points_discount > 0
+      ? `
+        <div style="
+          margin-top:6px;
+          padding:6px;
+          background:#002b1a;
+          border:1px solid #00ff88;
+          border-radius:6px;
+          color:#00ff88;
+          font-size:12px;
+          text-align:center;
+          font-weight:bold;
+        ">
+          💰 Points Applied: -₹${order.points_discount}
+        </div>
+      `
+      : ""
+  }
 </div>
 
 <div style="display:flex;flex-direction:column;gap:6px;">
@@ -792,7 +818,14 @@ async function collectMoney(orderId) {
     return;
   }
 
-  alert(`Money collected | Final ₹${res.final_amount}`);
+  alert(
+  `Payment Done
+
+  Points: ₹${res.points_discount || 0}
+  Promo: ₹${res.promo_discount || 0}
+
+  Final: ₹${res.final_amount}`
+  );
   await loadPaymentQueue();
 }
 
