@@ -501,6 +501,7 @@ let placingOrder = false
 let sessionToken = localStorage.getItem("foodstop_session") || null
   
 let pendingOrder = JSON.parse(localStorage.getItem("foodstop_pending_order")) || null
+let appliedPointsDiscount = 0;
   
 let customer=JSON.parse(localStorage.getItem("loyaltyUser"))
 if(!customer) customer=null
@@ -593,6 +594,8 @@ visitsRemaining:"visits remaining",
 progress:"Reward Progress",
 freeReward:"Free reward. Use on your next visit",
 checkinSuccess:"Visit recorded! Reward progress updated",
+usePoints:"Use Points",
+discountApplied:"Discount Applied",
 },
 
 mr:{
@@ -654,7 +657,9 @@ rewardAvailable:"रिवॉर्ड उपलब्ध!",
 visitsRemaining:"भेटी बाकी",  
 progress:"रिवॉर्ड प्रगती",
 freeReward:"फ्री रिवॉर्ड. पुढील भेटीत वापरा",
-checkinSuccess:"व्हिजिट नोंदवली! रिवॉर्ड प्रगती वाढली",  
+checkinSuccess:"व्हिजिट नोंदवली! रिवॉर्ड प्रगती वाढली",
+usePoints:"पॉइंट्स वापरा",
+discountApplied:"सवलत लागू केली",  
 }
 
 }
@@ -1613,13 +1618,17 @@ function renderCart(){
 
   list.innerHTML = "";
 
+  const discount = appliedPointsDiscount || 0;
+
   // =====================
   // 🔥 EMPTY CART
   // =====================
   if(cart.length === 0){
 
     list.innerHTML = `<i>${t("cartEmpty")}</i>`;
-    document.getElementById("cartTotal").innerText = "₹0";
+
+    const finalTotal = Math.max(0 - discount, 0);
+    document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
     const sticky = document.getElementById("stickyOrderBtn");
 
@@ -1637,7 +1646,7 @@ function renderCart(){
 
       } else {
 
-        sticky.innerText = `${t("place")} ₹0`;
+        sticky.innerText = `${t("place")} ₹${finalTotal}`;
         sticky.disabled = true;
         sticky.onclick = placeOrder;
 
@@ -1646,10 +1655,7 @@ function renderCart(){
     }
 
     localStorage.setItem("foodstop_cart", JSON.stringify(cart));
-
-    // 🔥 refresh menu (IMPORTANT)
     refreshMenuUI();
-
     return;
   }
 
@@ -1736,9 +1742,32 @@ function renderCart(){
   });
 
   // =====================
+  // 🔥 APPLY DISCOUNT
+  // =====================
+  const finalTotal = Math.max(total - discount, 0);
+
+  if(discount > 0){
+
+    list.innerHTML += `
+      <div style="
+        margin-top:10px;
+        padding:10px;
+        background:#002b1a;
+        border:1px solid #00ff88;
+        border-radius:8px;
+        color:#00ff88;
+        font-weight:bold;
+        text-align:center;
+      ">
+        🎁 ${(t("discountApplied") || "Discount Applied")}: -₹${discount}
+      </div>
+    `;
+  }
+
+  // =====================
   // 🔥 TOTAL
   // =====================
-  document.getElementById("cartTotal").innerText = "₹" + total;
+  document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
   // =====================
   // 🔥 STICKY BUTTON
@@ -1759,7 +1788,7 @@ function renderCart(){
 
     } else {
 
-      sticky.innerText = `${t("place")} ₹${total}`;
+      sticky.innerText = `${t("place")} ₹${finalTotal}`;
       sticky.disabled = false;
       sticky.onclick = placeOrder;
 
@@ -1772,10 +1801,9 @@ function renderCart(){
   // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 
-  // 🔥 CRITICAL: refresh menu counts
   refreshMenuUI();
 }
-
+  
 function refreshMenuUI(){
 
   cart.forEach(item => {
@@ -1885,20 +1913,14 @@ async function initLoyalty(){
   const type = window.loyaltyConfig.type || "visit_based";
 
   // =====================
-  // 🎁 DYNAMIC REWARD
+  // 🎁 REWARD TEXT
   // =====================
   const rewardName = window.loyaltyConfig.reward_item_name;
   const rewardPrice = window.loyaltyConfig.reward_item_price;
 
-  let rewardText = "";
-
-  if (rewardName){
-    rewardText = rewardPrice
-      ? `${rewardName} (₹${rewardPrice})`
-      : rewardName;
-  } else {
-    rewardText = lang==="mr" ? "रिवॉर्ड" : "Reward";
-  }
+  let rewardText = rewardName
+    ? (rewardPrice ? `${rewardName} (₹${rewardPrice})` : rewardName)
+    : (lang==="mr" ? "रिवॉर्ड" : "Reward");
 
   // =====================
   // 🟢 VISIT BASED
@@ -1917,7 +1939,6 @@ async function initLoyalty(){
       </div>
     `;
 
-    // 🎉 READY
     if (data.reward_status === "available"){
 
       html += `
@@ -1969,12 +1990,45 @@ async function initLoyalty(){
       </div>
     `;
 
+    // ✅ REWARD AVAILABLE
     if (canRedeem){
+
       html += `
         <div style="margin-top:8px;color:#00ff88;text-align:center;font-weight:bold;">
           🎉 ${t("rewardAvailable")}
         </div>
       `;
+
+      // ✅ SHOW BUTTON (ONLY IF NOT USED)
+      if (!appliedPointsDiscount){
+
+        html += `
+          <button onclick="usePointsReward()"
+            style="margin-top:10px;background:#00aa55;width:100%">
+            🎁 ${t("usePoints")}
+          </button>
+        `;
+      }
+
+      // ✅ AFTER APPLY
+      if (appliedPointsDiscount){
+
+        html += `
+          <div style="
+            margin-top:10px;
+            background:#002b1a;
+            border:1px solid #00ff88;
+            padding:10px;
+            border-radius:8px;
+            text-align:center;
+            color:#00ff88;
+            font-weight:bold;
+          ">
+            🎁 ${t("discountApplied")}: ₹${appliedPointsDiscount}
+          </div>
+        `;
+      }
+
     }
   }
 
@@ -1989,18 +2043,58 @@ async function initLoyalty(){
   box.innerHTML = html;
 }
   
-  
+async function usePointsReward(){
+
+  if(!customer) return;
+
+  try{
+
+    const res = await fetch(API_BASE + "/public/redeem-points", {
+      method: "POST",
+      headers: { "Content-Type":"application/json" },
+      body: JSON.stringify({
+        mobile: customer.mobile,
+        location_code: locationCode
+      })
+    });
+
+    const data = await res.json();
+
+    if(!data.success){
+      showMessage(getBrandTitle(), data.message);
+      return;
+    }
+
+    appliedPointsDiscount = data.discount_value || 0;
+
+    showMessage(
+      getBrandTitle(),
+      `${t("discountApplied")}: ₹${appliedPointsDiscount}`
+    );
+
+    renderCart();
+    initLoyalty(); // 🔥 refresh loyalty UI
+
+  }catch(e){
+    showMessage(getBrandTitle(), "Failed to redeem points");
+  }
+}  
   
 async function checkInLoyalty(){
   console.warn("Manual check-in disabled")
   return
 }
 
-async function autoCheckIn(){
+async function autoCheckIn(kot){
 
   if(!customer) return
   if(!isSessionValid()) return
-  if(localStorage.getItem("autoCheckinDone")) return
+  if(!kot) return   // ✅ safety
+
+  const key = "checkin_done_" + kot;
+
+  // ✅ PER ORDER LOCK
+  if(localStorage.getItem(key)) return;
 
   try{
 
@@ -2010,7 +2104,8 @@ async function autoCheckIn(){
       body:JSON.stringify({
         mobile:customer.mobile,
         location_code:locationCode,
-        lang:lang
+        lang:lang,
+        kot: kot   // 🔥 CRITICAL FIX
       })
     })
 
@@ -2021,25 +2116,39 @@ async function autoCheckIn(){
 
     const data = await res.json()
 
-    console.log("AUTO CHECKIN:", data)
+    // =====================
+    // ❌ HANDLE FAIL CASES (IMPORTANT)
+    // =====================
+    if(!data.success){
 
-    if(data.success){
+      // silently ignore expected cases
+      if([
+        "ALREADY_REWARDED",
+        "ORDER_NOT_READY",
+        "VISIT_LIMIT"
+      ].includes(data.error_code)){
+        return
+      }
 
-      localStorage.setItem("autoCheckinDone","1")
-
-      initLoyalty()
-
-      showMessage(
-        t("loyaltyTitle"),
-        data.message || t("checkinSuccess")
-      )
-
+      console.warn("Check-in failed:", data.error_code)
+      return
     }
+
+    // =====================
+    // ✅ SUCCESS
+    // =====================
+    localStorage.setItem(key, "1")
+
+    initLoyalty()
+
+    showMessage(
+      t("loyaltyTitle"),
+      data.message || t("checkinSuccess")
+    )
 
   } catch(e){
     console.warn("Auto check-in failed:", e)
   }
-
 }
   
   
@@ -2311,11 +2420,17 @@ async function placeOrder(){
       : "Sending Order..."
   }
 
+  // =====================
+  // 🔥 ADD DISCOUNT HERE
+  // =====================
+  const discount = appliedPointsDiscount || 0;
+
   const payload = {
     location_code: locationCode,
     mobile: customer?.mobile || null,
     session_token: sessionToken,
     lang: lang,
+    discount: discount, // ✅ IMPORTANT
     items: cart.map(i => {
 
       if(i.isCombo){
@@ -2377,14 +2492,12 @@ async function placeOrder(){
 
       showMessage(getBrandTitle(), msg)
 
-      // 🔥 RESET BUTTON PROPERLY
       resetOrderButton()
-
       return
     }
 
     // =====================
-    // ✅ SUCCESS CASE
+    // ✅ SUCCESS
     // =====================
 
     const card = createOrderCard(
@@ -2399,11 +2512,13 @@ async function placeOrder(){
       })
     },200)
 
-    // 🔥 CLEAR CART
+    // 🔥 CLEAR CART + RESET DISCOUNT
     cart = []
+    appliedPointsDiscount = 0   // ✅ VERY IMPORTANT
     localStorage.removeItem("foodstop_cart")
 
     renderCart()
+    initLoyalty() // 🔥 refresh loyalty UI
 
     showMessage(
       getBrandTitle(),
@@ -2412,17 +2527,14 @@ async function placeOrder(){
 
     if(!polling) startPolling()
 
-    // 🔥 SINGLE SOURCE RESET
     setTimeout(()=>{
       resetOrderButton()
     }, 200)
 
   } catch(err){
 
-    // 🔥 RESET BUTTON
     resetOrderButton()
 
-    // 🔥 SAVE OFFLINE ORDER
     pendingOrder = payload
 
     localStorage.setItem(
@@ -2440,7 +2552,6 @@ async function placeOrder(){
   }
 
 }
-
   
 async function loadCustomerOrders(){
 
@@ -2895,7 +3006,7 @@ function startPolling(){
           const checkinKey = "checkin_done_" + order.kot
 
           if(!localStorage.getItem(checkinKey)){
-            await autoCheckIn()
+            await autoCheckIn(order.kot)
             localStorage.setItem(checkinKey, "1")
           }
 
