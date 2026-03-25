@@ -278,7 +278,103 @@ async function saveLoyalty(){
 
   loadLoyalty();
 }
-  
+  async function loadLoyalty(){
+
+  const d = await api("/api/admin/loyalty-config");
+  if (!d) return;
+
+  const c = d.config || {};
+
+  loyaltyEnabled.checked = !!c.enabled;
+  loyaltyType.value = c.type || "points_based";
+
+  // 🔥 MODE UI
+  if (c.type === "points_based") {
+
+    pointsSection.style.display = "grid";
+    visitSection.style.display = "none";
+    rewardSection.style.display = "none"; // 🔥
+
+    pointsPerVisit.value = c.points_per_visit || 5;
+    pointsRequired.value = c.visit_target || 50;
+
+  } else {
+
+    pointsSection.style.display = "none";
+    visitSection.style.display = "grid";
+    rewardSection.style.display = "grid"; // 🔥
+
+    visitTarget.value = c.visit_target || 10;
+    rewardValue.value = c.reward_value || "";
+  }
+
+  // ❌ Disabled
+  if (!c.enabled) {
+    loyaltyPreview.innerHTML = "<p>❌ Loyalty is disabled</p>";
+    return;
+  }
+
+  // 🔥 MODE DISPLAY
+  let modeDisplay = "";
+
+  if (c.type === "points_based") {
+    modeDisplay = `
+      <p>⭐ Earn ${c.points_per_visit} points per order</p>
+      <p>🎯 ${c.visit_target} points required</p>
+    `;
+  } else {
+    modeDisplay = `
+      <p>🎯 ${c.visit_target} visits required</p>
+    `;
+  }
+
+  // 🔥 REWARD DISPLAY
+  let rewardDisplay = "";
+
+  if (c.type === "visit_based") {
+    rewardDisplay = `Free Item: ${c.reward_item_name} (₹${c.reward_item_price})`;
+  } else {
+    rewardDisplay = `Reward unlocked at ${c.visit_target} points`;
+  }
+
+  loyaltyPreview.innerHTML = `
+    <div style="background:#111;padding:12px;border-radius:10px;">
+      ${modeDisplay}
+      <p>🎁 ${rewardDisplay}</p>
+      <p style="color:#00ff88;">✅ Active</p>
+    </div>
+  `;
+}
+
+async function saveLoyalty(){
+
+  await api("/api/admin/loyalty-config", "POST", {
+    enabled: loyaltyEnabled.checked,
+    type: loyaltyType.value,
+
+    visit_target:
+      loyaltyType.value === "points_based"
+        ? Number(pointsRequired.value || 50)
+        : Number(visitTarget.value || 10),
+
+    points_per_visit:
+      loyaltyType.value === "points_based"
+        ? Number(pointsPerVisit.value || 5)
+        : 0,
+
+    reward_type: "free_item",
+
+    // 🔥 FIX: ONLY send item for visit mode
+    reward_value:
+      loyaltyType.value === "visit_based"
+        ? rewardValue.value
+        : null
+  });
+
+  loyaltyStatus.innerText = "✅ Saved";
+
+  loadLoyalty();
+}  
 // ================= PROMO =================
 async function createPromo(){
 
