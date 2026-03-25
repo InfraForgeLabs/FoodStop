@@ -2104,14 +2104,19 @@ async function autoCheckIn(kot){
 
   if(!customer) return
   if(!isSessionValid()) return
-  if(!kot) return   // ✅ safety
+  if(!kot) return
 
-  const key = "checkin_done_" + kot;
+  const key = "checkin_done_" + kot
 
-  // ✅ PER ORDER LOCK
-  if(localStorage.getItem(key)) return;
+  if(localStorage.getItem(key)) return
 
   try{
+
+    console.log("🚀 AUTO CHECK-IN START:", {
+      kot,
+      mobile: customer.mobile,
+      location: locationCode
+    })
 
     const res = await fetch(API_BASE+"/public/loyalty-checkin",{
       method:"POST",
@@ -2120,38 +2125,55 @@ async function autoCheckIn(kot){
         mobile:customer.mobile,
         location_code:locationCode,
         lang:lang,
-        kot: kot   // 🔥 CRITICAL FIX
+        kot: Number(kot)   // 🔥 FORCE NUMBER (IMPORTANT)
       })
     })
 
     if(!res.ok){
-      console.warn("Auto check-in API error")
+      console.warn("❌ API ERROR:", res.status)
       return
     }
 
     const data = await res.json()
 
+    console.log("📦 CHECK-IN RESPONSE:", data)
+
     // =====================
-    // ❌ HANDLE FAIL CASES (IMPORTANT)
+    // ❌ FAILURE HANDLING (FULL)
     // =====================
     if(!data.success){
 
-      // silently ignore expected cases
+      const code = data.error_code
+
+      console.warn("❌ CHECK-IN FAILED:", code)
+
+      // 🔥 SHOW IMPORTANT ERRORS (DON'T HIDE)
+      if([
+        "ORDER_NOT_FOUND",
+        "CUSTOMER_NOT_FOUND",
+        "INVALID_LOCATION"
+      ].includes(code)){
+        alert("CHECKIN ERROR: " + code)
+        return
+      }
+
+      // silent ignore (expected)
       if([
         "ALREADY_REWARDED",
         "ORDER_NOT_READY",
         "VISIT_LIMIT"
-      ].includes(data.error_code)){
+      ].includes(code)){
         return
       }
 
-      console.warn("Check-in failed:", data.error_code)
       return
     }
 
     // =====================
     // ✅ SUCCESS
     // =====================
+    console.log("✅ CHECK-IN SUCCESS:", data)
+
     localStorage.setItem(key, "1")
 
     initLoyalty()
@@ -2161,8 +2183,8 @@ async function autoCheckIn(kot){
       data.message || t("checkinSuccess")
     )
 
-  } catch(e){
-    console.warn("Auto check-in failed:", e)
+  }catch(e){
+    console.error("💥 AUTO CHECK-IN CRASH:", e)
   }
 }
   
