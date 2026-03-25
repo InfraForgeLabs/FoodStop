@@ -2956,7 +2956,6 @@ function startPolling(){
 
   polling = setInterval(async()=>{
 
-    // 🔥 CLEAN INVALID ORDERS
     activeOrders = activeOrders.filter(o => o.kot && !isNaN(o.kot))
 
     if(activeOrders.length === 0){
@@ -2994,7 +2993,6 @@ function startPolling(){
         continue
       }
 
-      // 🚫 NO CHANGE → SKIP
       if(data.status === order.status) continue
 
       const el = document.getElementById("order-" + kot)
@@ -3017,7 +3015,7 @@ function startPolling(){
       }
 
       // =====================
-      // 🟢 READY (SOUND + VIBRATE + CHECK-IN)
+      // 🟢 READY (MAIN LOGIC)
       // =====================
       if(data.status === "ready"){
 
@@ -3043,7 +3041,7 @@ function startPolling(){
           localStorage.setItem(vibKey, "1")
         }
 
-        // 🎯 AUTO CHECK-IN (SAFE + RETRY)
+        // 🎯 AUTO CHECK-IN
         const checkinKey = "checkin_done_" + kot
 
         if(!localStorage.getItem(checkinKey)){
@@ -3054,34 +3052,39 @@ function startPolling(){
 
           if(success){
             localStorage.setItem(checkinKey, "1")
-          }else{
-            console.log("⏳ Will retry check-in next poll...")
+
+            // ⭐ SHOW CHECK-IN SUCCESS FIRST
+            setTimeout(()=>{
+              showMessage(
+                t("loyaltyTitle"),
+                t("checkinSuccess")
+              )
+            }, 500)
           }
         }
 
-        // 👀 SCROLL INTO VIEW
-        el.scrollIntoView({ behavior:"smooth", block:"center" })
-      }
-
-      // =====================
-      // 💰 PAID (REVIEW POPUP)
-      // =====================
-      if(data.status === "paid"){
-
-        message = t("paymentMsg")
-
+        // ⭐ REVIEW POPUP AFTER 10 SEC
         const reviewKey = "review_shown_" + kot
 
         if(!localStorage.getItem(reviewKey)){
 
-          console.log("⭐ Showing review popup")
-
           setTimeout(()=>{
+            console.log("⭐ Showing review popup after delay")
             showReviewPrompt()
-          }, 1500)
+          }, 10000) // ⏱️ 10 seconds delay
 
           localStorage.setItem(reviewKey, "1")
         }
+
+        // 👀 SCROLL
+        el.scrollIntoView({ behavior:"smooth", block:"center" })
+      }
+
+      // =====================
+      // 💰 PAID
+      // =====================
+      if(data.status === "paid"){
+        message = t("paymentMsg")
       }
 
       // =====================
@@ -3115,7 +3118,7 @@ function startPolling(){
 
           activeOrders = activeOrders.filter(o => o.kot !== kot)
 
-          // 🔥 OPTIONAL: CLEAN LOCALSTORAGE KEYS
+          // 🔥 CLEAN LOCAL KEYS
           localStorage.removeItem("checkin_done_" + kot)
           localStorage.removeItem("ready_sound_" + kot)
           localStorage.removeItem("ready_vib_" + kot)
