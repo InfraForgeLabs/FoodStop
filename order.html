@@ -2533,11 +2533,12 @@ async function placeOrder(){
 
     const card = createOrderCard(orderNo, kot)
 
+    // (optional) scroll only for brand new orders
     if(card){
       setTimeout(()=>{
         card.scrollIntoView({
-          behavior:"smooth",
-          block:"center"
+          behavior: "smooth",
+          block: "center"
         })
       },200)
     }
