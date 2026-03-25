@@ -131,6 +131,29 @@
     <div id="loyaltyPreview">Loading...</div>
   </div>
 
+  <div class="card">
+  <h3>Create Promo</h3>
+
+  <div class="grid">
+    <input id="promoCode" placeholder="SAVE20" />
+    <select id="promoType">
+      <option value="flat">Flat</option>
+      <option value="percent">Percent</option>
+    </select>
+    <input id="promoValue" placeholder="Value" />
+    <input id="promoExpiry" type="datetime-local" />
+  </div>
+
+  <button class="btn-primary" onclick="createPromo()">Create</button>
+  <div id="promoStatus" class="status"></div>
+</div>
+
+<!-- PROMOTIONS -->
+<div class="card">
+  <h3>Promotions</h3>
+  <div id="promoList">Loading...</div>
+</div>
+
 </div>
 
   
