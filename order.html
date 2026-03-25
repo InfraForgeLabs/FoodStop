@@ -147,39 +147,7 @@ from{box-shadow:0 0 6px #00ff88;}
 to{box-shadow:0 0 20px #00ff88;}
 }
 
-/* Shawarma Progress */
 
-.shawarma-wrapper{
-width:100%;
-height:26px;
-background:#222;
-border-radius:30px;
-overflow:visible;
-border:1px solid #333;
-margin-top:10px;
-position:relative;
-}
-
-.shawarma-fill{
-height:100%;
-background:linear-gradient(
-90deg,
-#ffb347,
-#ff7a00,
-#ff3b3b,
-#ff7a00
-);
-background-size:200% 100%;
-animation:shawarmaFlow 3s linear infinite;
-transition:width .7s ease;
-}
-
-@keyframes shawarmaFlow{
-0%{background-position:0%}
-100%{background-position:200%}
-}
-
-.shawarma-text{text-align:center;margin-top:8px;font-weight:bold;}
 
 /* review buttons */
 
@@ -337,6 +305,44 @@ background:#333;
 min-width:36px;
 }
 
+.reward-wrapper{
+width:100%;
+height:26px;
+background:#222;
+border-radius:30px;
+overflow:visible;
+border:1px solid #333;
+margin-top:10px;
+position:relative;
+}
+
+.reward-fill{
+height:100%;
+background:linear-gradient(
+90deg,
+#ffb347,
+#ff7a00,
+#ff3b3b,
+#ff7a00
+);
+background-size:200% 100%;
+animation:rewardFlow 3s linear infinite;
+transition:width .7s ease;
+}
+
+@keyframes rewardFlow{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+.reward-emoji{
+position:absolute;
+top:-12px;
+font-size:20px;
+transform:translateX(-50%);
+transition:left .7s ease;
+pointer-events:none;
+}
   
 .menu-item{
 background:#141414;
@@ -371,19 +377,7 @@ background:#4aa3ff;
 background:#ffb347;
 color:black;
 }  
-.shawarma-wrapper{
-position:relative;
-}
-
-.shawarma-emoji{
-position:absolute;
-top:-12px;
-font-size:20px;
-transform:translateX(-50%);
-transition:left .7s ease;
-pointer-events:none;
-}
-
+  
 .menu-name{
 font-weight:bold;
 font-size:15px;
@@ -580,7 +574,7 @@ continueBtn:"Continue",
 enterDetails:"Please enter your name and mobile number.",
 networkError:"Network error. Please try again.",
 paymentMsg:"Payment received. Thank you!",
-loginExplain:"Get FREE Classic Shawarma after 10 visits.\n\nWe use your mobile number only to:\n• track your order\n• give loyalty rewards\n• prevent fake orders", 
+loginExplain:"Earn rewards on every visit. \n\nWe use your mobile number only to:\n• track your order\n• give loyalty rewards\n• prevent fake orders", 
 keepOpen:"Please keep this page open to receive live order updates.",  
 loginOrder:"Login to Order & Loyalty",
 loginToOrder:"Login to Order",
@@ -642,7 +636,7 @@ continueBtn:"पुढे जा",
 enterDetails:"कृपया तुमचे नाव आणि मोबाईल नंबर टाका.",
 networkError:"नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.",
 paymentMsg:"पेमेंट मिळाले. धन्यवाद!",
-loginExplain:"१० भेटींनंतर FREE शावरमा मिळवा.\n\nतुमचा मोबाईल नंबर फक्त या कारणांसाठी वापरला जाईल:\n• तुमचा ऑर्डर ट्रॅक करण्यासाठी\n• लॉयल्टी रिवॉर्ड देण्यासाठी\n• खोटे ऑर्डर टाळण्यासाठी",
+loginExplain:"प्रत्येक भेटीत रिवॉर्ड मिळवा. \n\nतुमचा मोबाईल नंबर फक्त या कारणांसाठी वापरला जाईल:\n• तुमचा ऑर्डर ट्रॅक करण्यासाठी\n• लॉयल्टी रिवॉर्ड देण्यासाठी\n• खोटे ऑर्डर टाळण्यासाठी",
 keepOpen:"ऑर्डर अपडेट मिळण्यासाठी कृपया ही पेज बंद करू नका.",
 loginOrder:"ऑर्डर आणि लॉयल्टीसाठी लॉगिन करा",
 loginToOrder:"ऑर्डर करण्यासाठी लॉगिन करा",
@@ -1951,10 +1945,10 @@ async function initLoyalty(){
         ${rewardName} ${lang==="mr" ? "प्रगती" : "Progress"}
       </div>
 
-      <div class="shawarma-wrapper">
-        <div class="shawarma-fill" style="width:${percent}%"></div>
-        <div class="shawarma-emoji" style="left:${percent}%">🎯</div>
-      </div>
+     <div class="reward-wrapper">
+       <div class="reward-fill" style="width:${percent}%"></div>
+       <div class="reward-emoji" style="left:${percent}%">🎯</div>
+     </div>
 
       <div style="
         margin-top:8px;
