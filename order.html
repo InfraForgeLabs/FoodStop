@@ -542,7 +542,7 @@ const TEXT={
 en:{
 title:"FoodStop Order",
 loyaltyTitle:"FoodStop Rewards",
-loyaltyExplain:"Earn a FREE Classic Shawarma after 10 visits.",
+loyaltyExplain:"Earn rewards on every visit.",
 join:"Join Loyalty Program",
 logout:"Logout",
 progress:"Shawarma Progress",
@@ -591,7 +591,14 @@ sessionExpired:"Session expired. Please scan the QR code again.",
 orderProcessing:"Order already being processed. Please wait...",
 reviewLater:"Remind Me Later",
 skip:"Skip",
-reorder:"Reorder"
+reorder:"Reorder",
+loyaltyExplain:"Earn rewards on every visit.",
+rewardReady:"Reward Ready!",
+useNextVisit:"Use on next visit",
+yourPoints:"Your Points",
+pointsRequired:"points required",
+rewardAvailable:"Reward available!",
+visitsRemaining:"visits remaining",  
 },
 
 mr:{
@@ -646,7 +653,14 @@ sessionExpired:"सेशन संपले. कृपया पुन्हा
 orderProcessing:"ऑर्डर आधीच प्रक्रिया होत आहे. कृपया थांबा...",
 reviewLater:"नंतर आठवण करून द्या",
 skip:"वगळा",
-reorder:"पुन्हा ऑर्डर करा"  
+reorder:"पुन्हा ऑर्डर करा",
+loyaltyExplain:"प्रत्येक भेटीत रिवॉर्ड मिळवा.",
+rewardReady:"रिवॉर्ड तयार आहे!",
+useNextVisit:"पुढील भेटीत वापरा",
+yourPoints:"तुमचे पॉइंट्स",
+pointsRequired:"पॉइंट्स लागतील",
+rewardAvailable:"रिवॉर्ड उपलब्ध!",
+visitsRemaining:"भेटी बाकी",  
 }
 
 }
@@ -1152,7 +1166,13 @@ c.innerHTML=`
     ? `
       <!-- ✅ LOYALTY DESCRIPTION -->
       <p>
-        ${window.loyaltyConfig.reward_text || t("loyaltyExplain")}
+       ${window.loyaltyConfig.reward_item_name
+         ? (lang==="mr"
+             ? `${window.loyaltyConfig.reward_item_name} मिळवा`
+             : `Get ${window.loyaltyConfig.reward_item_name}`
+           )
+         : t("loyaltyExplain")
+        }
       </p>
 
       <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
@@ -1837,7 +1857,7 @@ async function initLoyalty(){
   }
 
   // =====================
-  // 🔥 BASE USER HEADER (ALWAYS SHOWN)
+  // USER HEADER
   // =====================
   let html = `
     <div style="margin-bottom:10px">
@@ -1847,20 +1867,16 @@ async function initLoyalty(){
   `;
 
   // =====================
-  // ❌ LOYALTY DISABLED
+  // LOYALTY DISABLED
   // =====================
   if (!window.loyaltyConfig?.enabled){
-
-    html += `
-      <button onclick="logout()">${t("logout")}</button>
-    `;
-
+    html += `<button onclick="logout()">${t("logout")}</button>`;
     box.innerHTML = html;
     return;
   }
 
   // =====================
-  // FETCH LOYALTY DATA
+  // FETCH DATA
   // =====================
   let data;
 
@@ -1870,8 +1886,6 @@ async function initLoyalty(){
     );
     data = await res.json();
   }catch(e){
-    console.warn("Loyalty fetch failed");
-    
     html += `<button onclick="logout()">${t("logout")}</button>`;
     box.innerHTML = html;
     return;
@@ -1879,8 +1893,18 @@ async function initLoyalty(){
 
   const type = window.loyaltyConfig.type || "visit_based";
 
+  // =====================
+  // 🎁 COMMON REWARD (DYNAMIC)
+  // =====================
+  const rewardName = window.loyaltyConfig.reward_item_name || "Reward";
+  const rewardPrice = window.loyaltyConfig.reward_item_price || "";
+
+  const rewardText = rewardPrice
+    ? `${rewardName} (₹${rewardPrice})`
+    : rewardName;
+
   // =====================================================
-  // 🟢 VISIT BASED SYSTEM
+  // 🟢 VISIT BASED
   // =====================================================
   if (type === "visit_based"){
 
@@ -1890,12 +1914,19 @@ async function initLoyalty(){
     const percent = Math.min((visits / target) * 100, 100);
     const remaining = Math.max(target - visits, 0);
 
-    const rewardText =
-      window.loyaltyConfig.reward_text ||
-      (lang==="mr"
-        ? `${target} भेटींनंतर रिवॉर्ड`
-        : `Reward after ${target} visits`);
+    // 🎁 SHOW REWARD ITEM
+    html += `
+    <div style="
+      margin-top:10px;
+      text-align:center;
+      color:#00ffaa;
+      font-weight:bold;
+    ">
+      🎁 ${rewardText}
+    </div>
+    `;
 
+    // 🎯 REWARD READY
     if (data.reward_status === "available"){
 
       html += `
@@ -1907,8 +1938,9 @@ async function initLoyalty(){
         margin-top:10px;
         text-align:center;
       ">
-        🎁 ${rewardText}<br>
-        ${t("code")}: <b>${data.reward_code}</b>
+        🎉 ${lang==="mr" ? "रिवॉर्ड तयार आहे!" : "Reward Ready!"}<br>
+        ${t("code")}: <b>${data.reward_code}</b><br><br>
+        ${lang==="mr" ? "पुढील भेटीत वापरा" : "Use on next visit"}
       </div>
       `;
 
@@ -1937,12 +1969,28 @@ async function initLoyalty(){
   }
 
   // =====================================================
-  // 🔵 POINTS SYSTEM
+  // 🔵 POINTS BASED (FIXED)
   // =====================================================
-  if (type === "points"){
+  if (type === "points_based"){
 
     const points = data.points || 0;
+    const required = window.loyaltyConfig.visit_target || 50;
 
+    const canRedeem = points >= required;
+
+    // 🎁 REWARD ITEM
+    html += `
+    <div style="
+      margin-top:10px;
+      text-align:center;
+      color:#00ffaa;
+      font-weight:bold;
+    ">
+      🎁 ${rewardText}
+    </div>
+    `;
+
+    // 💰 POINTS UI
     html += `
     <div style="
       margin-top:12px;
@@ -1953,91 +2001,50 @@ async function initLoyalty(){
       text-align:center;
     ">
       <div style="
-        font-size:24px;
-        font-weight:bold;
+        font-size:26px;
         color:#00ffaa;
+        font-weight:bold;
       ">
         💰 ${points}
       </div>
 
       <div style="
+        margin-top:6px;
         font-size:13px;
         color:#bbb;
-        margin-top:6px;
       ">
         ${lang==="mr" ? "तुमचे पॉइंट्स" : "Your Points"}
       </div>
-    </div>
 
-    <div style="
-      margin-top:10px;
-      font-size:13px;
-      color:#bbb;
-      text-align:center;
-    ">
-      ${window.loyaltyConfig.reward_text ||
-        (lang==="mr"
-          ? "पॉइंट्स कमवा आणि नंतर वापरा"
-          : "Earn points and redeem on next order")}
+      <div style="
+        margin-top:10px;
+        font-size:13px;
+        color:#ffb347;
+      ">
+        🎯 ${required} ${
+          lang==="mr" ? "पॉइंट्स लागतील" : "points required"
+        }
+      </div>
     </div>
     `;
-  }
 
-  // =====================================================
-  // 🟡 TIER SYSTEM
-  // =====================================================
-  if (type === "tier"){
-
-    const tier = (data.tier || "bronze").toLowerCase();
-
-    let badge = "🥉 Bronze";
-    let color = "#cd7f32";
-    let glow = "";
-
-    if (tier === "silver"){
-      badge = "🥈 Silver";
-      color = "#c0c0c0";
-      glow = "0 0 10px #c0c0c0";
+    // ✅ REWARD AVAILABLE
+    if (canRedeem){
+      html += `
+      <div style="
+        margin-top:10px;
+        text-align:center;
+        color:#00ff88;
+        font-weight:bold;
+      ">
+        🎉 ${lang==="mr" ? "रिवॉर्ड उपलब्ध!" : "Reward available!"}
+      </div>
+      `;
     }
-
-    if (tier === "gold"){
-      badge = "🥇 Gold";
-      color = "#ffd700";
-      glow = "0 0 12px #ffd700";
-    }
-
-    html += `
-    <div style="
-      margin-top:12px;
-      padding:16px;
-      border-radius:14px;
-      background:#111;
-      border:2px solid ${color};
-      text-align:center;
-      font-weight:bold;
-      color:${color};
-      box-shadow:${glow};
-      font-size:18px;
-    ">
-      ${badge} Member
-    </div>
-
-    <div style="
-      margin-top:10px;
-      font-size:13px;
-      color:#bbb;
-      text-align:center;
-    ">
-      ${window.loyaltyConfig.reward_text ||
-        (lang==="mr"
-          ? "तुमच्या टियरनुसार फायदे मिळतात"
-          : "Benefits applied automatically based on your tier")}
-    </div>
-    `;
   }
 
   // =====================
-  // 🔥 LOGOUT (ALWAYS)
+  // LOGOUT
   // =====================
   html += `
     <br><br>
@@ -2046,6 +2053,7 @@ async function initLoyalty(){
 
   box.innerHTML = html;
 }
+  
   
 async function checkInLoyalty(){
   console.warn("Manual check-in disabled")
