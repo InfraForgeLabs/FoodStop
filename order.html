@@ -3037,9 +3037,8 @@ function startPolling(){
           const reviewKey = "review_shown_" + kot
 
           if(
-            !localStorage.getItem("review_done_global") &&
-            !localStorage.getItem("reviewLater") &&
-            !localStorage.getItem(reviewKey)
+             !localStorage.getItem("review_done_global") &&
+             !localStorage.getItem(reviewKey)
           ){
             setTimeout(() => {
               console.log("⭐ Showing review popup:", kot)
@@ -3050,7 +3049,15 @@ function startPolling(){
         }
 
         // 📍 SCROLL (safe always)
-        el.scrollIntoView({ behavior:"smooth", block:"center" })
+        if(!readyHandled.has(kot)){
+
+          readyHandled.add(kot)
+
+          el.scrollIntoView({
+            behavior:"smooth",
+            block:"center"
+         })
+       }
       }
 
       if(data.status === "paid"){
