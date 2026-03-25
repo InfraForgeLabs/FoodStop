@@ -1843,16 +1843,13 @@ async function initLoyalty(){
   // =====================
   if (!customer){
     box.innerHTML = `
-     <button onclick="openModal()">
-      ${t("loginToOrder")}
-    </button>
-  `;
+      <button onclick="openModal()">
+        ${t("loginToOrder")}
+      </button>
+    `;
     return;
   }
 
-  // =====================
-  // USER HEADER
-  // =====================
   let html = `
     <div style="margin-bottom:10px">
       👋 <strong>${customer.name}</strong><br>
@@ -1870,7 +1867,7 @@ async function initLoyalty(){
   }
 
   // =====================
-  // FETCH DATA
+  // FETCH STATUS
   // =====================
   let data;
 
@@ -1888,18 +1885,24 @@ async function initLoyalty(){
   const type = window.loyaltyConfig.type || "visit_based";
 
   // =====================
-  // 🎁 COMMON REWARD (DYNAMIC)
+  // 🎁 DYNAMIC REWARD
   // =====================
-  const rewardName = window.loyaltyConfig.reward_item_name || "Reward";
-  const rewardPrice = window.loyaltyConfig.reward_item_price || "";
+  const rewardName = window.loyaltyConfig.reward_item_name;
+  const rewardPrice = window.loyaltyConfig.reward_item_price;
 
-  const rewardText = rewardPrice
-    ? `${rewardName} (₹${rewardPrice})`
-    : rewardName;
+  let rewardText = "";
 
-  // =====================================================
+  if (rewardName){
+    rewardText = rewardPrice
+      ? `${rewardName} (₹${rewardPrice})`
+      : rewardName;
+  } else {
+    rewardText = lang==="mr" ? "रिवॉर्ड" : "Reward";
+  }
+
+  // =====================
   // 🟢 VISIT BASED
-  // =====================================================
+  // =====================
   if (type === "visit_based"){
 
     const visits = data.visits || 0;
@@ -1908,133 +1911,69 @@ async function initLoyalty(){
     const percent = Math.min((visits / target) * 100, 100);
     const remaining = Math.max(target - visits, 0);
 
-    // 🎁 SHOW REWARD ITEM
     html += `
-    <div style="
-      margin-top:10px;
-      text-align:center;
-      color:#00ffaa;
-      font-weight:bold;
-    ">
-      🎁 ${rewardText}
-    </div>
+      <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
+        🎁 ${rewardText}
+      </div>
     `;
 
-    // 🎯 REWARD READY
+    // 🎉 READY
     if (data.reward_status === "available"){
 
       html += `
-      <div style="
-        background:#003d1f;
-        border:1px solid #00ff88;
-        padding:12px;
-        border-radius:10px;
-        margin-top:10px;
-        text-align:center;
-      ">
-        🎉 ${lang==="mr" ? "रिवॉर्ड तयार आहे!" : "Reward Ready!"}<br>
+      <div style="background:#003d1f;border:1px solid #00ff88;padding:12px;border-radius:10px;margin-top:10px;text-align:center;">
+        🎉 ${t("rewardReady")}<br>
         ${t("code")}: <b>${data.reward_code}</b><br><br>
-        ${lang==="mr" ? "पुढील भेटीत वापरा" : "Use on next visit"}
+        ${t("useNextVisit")}
       </div>
       `;
 
     } else {
 
       html += `
-      <div style="margin-top:10px">
-        ${rewardName} ${lang==="mr" ? "प्रगती" : "Progress"}
+      <div class="reward-wrapper">
+        <div class="reward-fill" style="width:${percent}%"></div>
+        <div class="reward-emoji" style="left:${percent}%">🎯</div>
       </div>
 
-     <div class="reward-wrapper">
-       <div class="reward-fill" style="width:${percent}%"></div>
-       <div class="reward-emoji" style="left:${percent}%">🎯</div>
-     </div>
-
-      <div style="
-        margin-top:8px;
-        text-align:center;
-        color:#ffb347;
-        font-weight:bold;
-      ">
-        🎯 ${remaining} ${
-          lang==="mr" ? "भेटी बाकी" : "visits remaining"
-        }
+      <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
+        🎯 ${remaining} ${t("visitsRemaining")}
       </div>
       `;
     }
   }
 
-  // =====================================================
-  // 🔵 POINTS BASED (FIXED)
-  // =====================================================
+  // =====================
+  // 🔵 POINTS BASED
+  // =====================
   if (type === "points_based"){
 
     const points = data.points || 0;
     const required = window.loyaltyConfig.visit_target || 50;
 
+    const percent = Math.min((points / required) * 100, 100);
     const canRedeem = points >= required;
 
-    // 🎁 REWARD ITEM
     html += `
-    <div style="
-      margin-top:10px;
-      text-align:center;
-      color:#00ffaa;
-      font-weight:bold;
-    ">
-      🎁 ${rewardText}
-    </div>
+      <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
+        🎁 ${rewardText}
+      </div>
+
+      <div class="reward-wrapper">
+        <div class="reward-fill" style="width:${percent}%"></div>
+        <div class="reward-emoji" style="left:${percent}%">💰</div>
+      </div>
+
+      <div style="margin-top:8px;text-align:center;font-weight:bold;">
+        💰 ${points} / ${required}
+      </div>
     `;
 
-    // 💰 POINTS UI
-    html += `
-    <div style="
-      margin-top:12px;
-      padding:16px;
-      border-radius:12px;
-      background:#111;
-      border:1px solid #00ffaa;
-      text-align:center;
-    ">
-      <div style="
-        font-size:26px;
-        color:#00ffaa;
-        font-weight:bold;
-      ">
-        💰 ${points}
-      </div>
-
-      <div style="
-        margin-top:6px;
-        font-size:13px;
-        color:#bbb;
-      ">
-        ${lang==="mr" ? "तुमचे पॉइंट्स" : "Your Points"}
-      </div>
-
-      <div style="
-        margin-top:10px;
-        font-size:13px;
-        color:#ffb347;
-      ">
-        🎯 ${required} ${
-          lang==="mr" ? "पॉइंट्स लागतील" : "points required"
-        }
-      </div>
-    </div>
-    `;
-
-    // ✅ REWARD AVAILABLE
     if (canRedeem){
       html += `
-      <div style="
-        margin-top:10px;
-        text-align:center;
-        color:#00ff88;
-        font-weight:bold;
-      ">
-        🎉 ${lang==="mr" ? "रिवॉर्ड उपलब्ध!" : "Reward available!"}
-      </div>
+        <div style="margin-top:8px;color:#00ff88;text-align:center;font-weight:bold;">
+          🎉 ${t("rewardAvailable")}
+        </div>
       `;
     }
   }
@@ -2049,6 +1988,7 @@ async function initLoyalty(){
 
   box.innerHTML = html;
 }
+  
   
   
 async function checkInLoyalty(){
