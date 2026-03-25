@@ -2936,12 +2936,19 @@ function reorder(items){
 /* polling */
 
 function startPolling(){
-
+  
+  console.log("🚀 POLLING ACTIVE ORDERS:", activeOrders)
+  
   if(polling) return
 
   polling = setInterval(async()=>{
 
-    activeOrders = activeOrders.filter(o => o.kot && !isNaN(o.kot))
+    activeOrders = activeOrders
+      .map(o => ({
+        ...o,
+       kot: Number(o.kot)
+      }))
+    .filter(o => !isNaN(o.kot) && o.kot > 0)
 
     if(activeOrders.length === 0){
       clearInterval(polling)
