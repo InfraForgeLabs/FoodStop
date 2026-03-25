@@ -332,7 +332,13 @@ let menuItems = [];
 async function loadMenuItems(){
 
   const d = await api("/api/admin/menu-items");
-  if (!d) return;
+
+  // 🔥 SAFETY CHECK
+  if (!d || !d.items) {
+    console.error("Menu items failed:", d);
+    rewardValue.innerHTML = `<option>No items found</option>`;
+    return;
+  }
 
   menuItems = d.items;
 
@@ -346,7 +352,7 @@ async function loadMenuItems(){
 
   updateItemPreview();
 }
-
+  
 function updateItemPreview(){
 
   const item = menuItems.find(i => i.id == rewardValue.value);
