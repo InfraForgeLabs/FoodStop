@@ -2589,6 +2589,9 @@ async function loadCustomerOrders(){
 
   console.log("API ORDERS:", data.orders)
 
+  // 🔥 IMPORTANT
+  activeOrders = []
+
   data.orders.forEach(order => {
 
     let kot = order.kot_number ?? order.kot ?? order.id
@@ -2610,8 +2613,18 @@ async function loadCustomerOrders(){
 
     // 🆕 FIRST TIME
     if(prevStatus === undefined){
+
       orderState.set(kot, newStatus)
+
       createOrderCard(orderNo, kot, newStatus)
+
+      // 🔥 CRITICAL FIX
+      activeOrders.push({
+        kot: kot,
+        status: newStatus,
+        orderNo: orderNo
+      })
+
       return
     }
 
@@ -2629,10 +2642,17 @@ async function loadCustomerOrders(){
       }
     }
 
+    // 🔥 ALSO KEEP TRACK EVEN IF NOT FIRST TIME
+    activeOrders.push({
+      kot: kot,
+      status: newStatus,
+      orderNo: orderNo
+    })
+
   })
 
-  // ✅ START POLLING OUTSIDE LOOP (CRITICAL FIX)
-  if(!polling && data.orders.length > 0){
+  // ✅ START POLLING
+  if(!polling && activeOrders.length > 0){
     startPolling()
   }
 }
