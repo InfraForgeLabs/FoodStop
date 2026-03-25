@@ -1867,185 +1867,193 @@ lang==="mr" ? "रद्द करा" : "Cancel"
 
 async function initLoyalty(){
 
-  const box = document.getElementById("loyaltyBox");
-  if (!box) return;
+const box = document.getElementById("loyaltyBox");
+if (!box) return;
 
-  // =====================
-  // NOT LOGGED IN
-  // =====================
-  if (!customer){
-    box.innerHTML = `
-      <button onclick="openModal()">
-        ${t("loginToOrder")}
-      </button>
+// =====================
+// NOT LOGGED IN
+// =====================
+if (!customer){
+box.innerHTML = `       <button onclick="openModal()">
+        ${t("loginToOrder")}       </button>
     `;
-    return;
-  }
+return;
+}
 
-  let html = `
-    <div style="margin-bottom:10px">
-      👋 <strong>${customer.name}</strong><br>
-      <span style="font-size:13px;color:#aaa">${customer.mobile}</span>
+let html = `     <div style="margin-bottom:10px">
+      👋 <strong>${customer.name}</strong><br>       <span style="font-size:13px;color:#aaa">${customer.mobile}</span>     </div>
+  `;
+
+// =====================
+// LOYALTY DISABLED
+// =====================
+if (!window.loyaltyConfig?.enabled){
+html += `<button onclick="logout()">${t("logout")}</button>`;
+box.innerHTML = html;
+return;
+}
+
+// =====================
+// FETCH STATUS
+// =====================
+let data;
+
+try{
+const res = await fetch(
+API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
+);
+data = await res.json();
+}catch(e){
+html += `<button onclick="logout()">${t("logout")}</button>`;
+box.innerHTML = html;
+return;
+}
+
+// 🔥 DEBUG (remove later if needed)
+console.log("LOYALTY DEBUG:", {
+type: window.loyaltyConfig?.type,
+points: data?.points,
+visits: data?.visits,
+required: window.loyaltyConfig?.visit_target,
+appliedPointsDiscount
+});
+
+const type = window.loyaltyConfig.type || "visit_based";
+
+const rewardName = window.loyaltyConfig.reward_item_name;
+const rewardPrice = window.loyaltyConfig.reward_item_price;
+
+let rewardText = rewardName
+? (rewardPrice ? `${rewardName} (₹${rewardPrice})` : rewardName)
+: (lang==="mr" ? "रिवॉर्ड" : "Reward");
+
+// =====================
+// 🟢 VISIT BASED
+// =====================
+if (type === "visit_based"){
+
+const visits = data.visits || 0;
+const target = window.loyaltyConfig.visit_target || 10;
+
+const percent = Math.min((visits / target) * 100, 100);
+const remaining = Math.max(target - visits, 0);
+
+html += `
+  <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
+    🎁 ${rewardText}
+  </div>
+`;
+
+if (data.reward_status === "available"){
+
+  html += `
+  <div style="background:#003d1f;border:1px solid #00ff88;padding:12px;border-radius:10px;margin-top:10px;text-align:center;">
+    🎉 ${t("rewardReady")}<br>
+    ${t("code")}: <b>${data.reward_code}</b><br><br>
+    ${t("useNextVisit")}
+  </div>
+  `;
+
+} else {
+
+  html += `
+  <div class="reward-wrapper">
+    <div class="reward-fill" style="width:${percent}%"></div>
+    <div class="reward-emoji" style="left:${percent}%">🎯</div>
+  </div>
+
+  <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
+    🎯 ${remaining} ${t("visitsRemaining")}
+  </div>
+  `;
+}
+
+}
+
+// =====================
+// 🔵 POINTS BASED (FIXED)
+// =====================
+if (type === "points_based"){
+
+const points = data.points || 0;
+const required = window.loyaltyConfig.visit_target || 50;
+
+const percent = Math.min((points / required) * 100, 100);
+const canRedeem = points >= required;
+
+html += `
+  <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
+    🎁 ${rewardText}
+  </div>
+
+  <div class="reward-wrapper">
+    <div class="reward-fill" style="width:${percent}%"></div>
+    <div class="reward-emoji" style="left:${percent}%">💰</div>
+  </div>
+
+  <div style="margin-top:8px;text-align:center;font-weight:bold;">
+    💰 ${points} / ${required}
+  </div>
+`;
+
+// ✅ ALWAYS SHOW STATUS
+if (canRedeem){
+
+  html += `
+    <div style="margin-top:8px;color:#00ff88;text-align:center;font-weight:bold;">
+      🎉 ${t("rewardAvailable")}
     </div>
   `;
 
-  // =====================
-  // LOYALTY DISABLED
-  // =====================
-  if (!window.loyaltyConfig?.enabled){
-    html += `<button onclick="logout()">${t("logout")}</button>`;
-    box.innerHTML = html;
-    return;
-  }
-
-  // =====================
-  // FETCH STATUS
-  // =====================
-  let data;
-
-  try{
-    const res = await fetch(
-      API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
-    );
-    data = await res.json();
-  }catch(e){
-    html += `<button onclick="logout()">${t("logout")}</button>`;
-    box.innerHTML = html;
-    return;
-  }
-
-  const type = window.loyaltyConfig.type || "visit_based";
-
-  // =====================
-  // 🎁 REWARD TEXT
-  // =====================
-  const rewardName = window.loyaltyConfig.reward_item_name;
-  const rewardPrice = window.loyaltyConfig.reward_item_price;
-
-  let rewardText = rewardName
-    ? (rewardPrice ? `${rewardName} (₹${rewardPrice})` : rewardName)
-    : (lang==="mr" ? "रिवॉर्ड" : "Reward");
-
-  // =====================
-  // 🟢 VISIT BASED
-  // =====================
-  if (type === "visit_based"){
-
-    const visits = data.visits || 0;
-    const target = window.loyaltyConfig.visit_target || 10;
-
-    const percent = Math.min((visits / target) * 100, 100);
-    const remaining = Math.max(target - visits, 0);
-
-    html += `
-      <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-        🎁 ${rewardText}
-      </div>
-    `;
-
-    if (data.reward_status === "available"){
-
-      html += `
-      <div style="background:#003d1f;border:1px solid #00ff88;padding:12px;border-radius:10px;margin-top:10px;text-align:center;">
-        🎉 ${t("rewardReady")}<br>
-        ${t("code")}: <b>${data.reward_code}</b><br><br>
-        ${t("useNextVisit")}
-      </div>
-      `;
-
-    } else {
-
-      html += `
-      <div class="reward-wrapper">
-        <div class="reward-fill" style="width:${percent}%"></div>
-        <div class="reward-emoji" style="left:${percent}%">🎯</div>
-      </div>
-
-      <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-        🎯 ${remaining} ${t("visitsRemaining")}
-      </div>
-      `;
-    }
-  }
-
-  // =====================
-  // 🔵 POINTS BASED
-  // =====================
-  if (type === "points_based"){
-
-    const points = data.points || 0;
-    const required = window.loyaltyConfig.visit_target || 50;
-
-    const percent = Math.min((points / required) * 100, 100);
-    const canRedeem = points >= required;
-
-    html += `
-      <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-        🎁 ${rewardText}
-      </div>
-
-      <div class="reward-wrapper">
-        <div class="reward-fill" style="width:${percent}%"></div>
-        <div class="reward-emoji" style="left:${percent}%">💰</div>
-      </div>
-
-      <div style="margin-top:8px;text-align:center;font-weight:bold;">
-        💰 ${points} / ${required}
-      </div>
-    `;
-
-    // ✅ REWARD AVAILABLE
-    if (canRedeem){
-
-      html += `
-        <div style="margin-top:8px;color:#00ff88;text-align:center;font-weight:bold;">
-          🎉 ${t("rewardAvailable")}
-        </div>
-      `;
-
-      // ✅ SHOW BUTTON (ONLY IF NOT USED)
-      if (!appliedPointsDiscount){
-
-        html += `
-          <button onclick="usePointsReward()"
-            style="margin-top:10px;background:#00aa55;width:100%">
-            🎁 ${t("usePoints")}
-          </button>
-        `;
-      }
-
-      // ✅ AFTER APPLY
-      if (appliedPointsDiscount){
-
-        html += `
-          <div style="
-            margin-top:10px;
-            background:#002b1a;
-            border:1px solid #00ff88;
-            padding:10px;
-            border-radius:8px;
-            text-align:center;
-            color:#00ff88;
-            font-weight:bold;
-          ">
-            🎁 ${t("discountApplied")}: ₹${appliedPointsDiscount}
-          </div>
-        `;
-      }
-
-    }
-  }
-
-  // =====================
-  // LOGOUT
-  // =====================
+  // ✅ BUTTON (NOW ALWAYS VISIBLE WHEN ELIGIBLE)
   html += `
-    <br><br>
-    <button onclick="logout()">${t("logout")}</button>
+    <button onclick="usePointsReward()"
+      ${appliedPointsDiscount ? "disabled" : ""}
+      style="
+        margin-top:10px;
+        width:100%;
+        background:${appliedPointsDiscount ? "#555" : "#00aa55"};
+        opacity:${appliedPointsDiscount ? "0.6" : "1"};
+      ">
+      🎁 ${
+        appliedPointsDiscount
+          ? (lang==="mr" ? "वापरले" : "Applied")
+          : t("usePoints")
+      }
+    </button>
+  `;
+}
+
+// ✅ AFTER APPLY (SHOW MESSAGE)
+if (appliedPointsDiscount){
+
+  html += `
+    <div style="
+      margin-top:10px;
+      background:#002b1a;
+      border:1px solid #00ff88;
+      padding:10px;
+      border-radius:8px;
+      text-align:center;
+      color:#00ff88;
+      font-weight:bold;
+    ">
+      🎁 ${t("discountApplied")}: ₹${appliedPointsDiscount}
+    </div>
+  `;
+}
+
+}
+
+// =====================
+// LOGOUT
+// =====================
+html += `     <br><br>     <button onclick="logout()">${t("logout")}</button>
   `;
 
-  box.innerHTML = html;
+box.innerHTML = html;
 }
+
   
 async function usePointsReward(){
 
