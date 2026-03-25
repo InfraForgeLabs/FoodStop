@@ -2102,15 +2102,22 @@ async function checkInLoyalty(){
 
 async function autoCheckIn(kot){
 
+  // 🔥 FIX 1: HARD VALIDATION
+  kot = Number(kot)
+
   if(!customer) return false
   if(!isSessionValid()) return false
-  if(!kot) return false
+
+  if(!kot || isNaN(kot)){
+    console.warn("❌ Invalid KOT in autoCheckIn:", kot)
+    return false
+  }
 
   const checkinKey = "checkin_done_" + kot;
 
-  // 🚫 PREVENT DUPLICATE CHECK-IN
+  // 🚫 PREVENT DUPLICATE
   if(localStorage.getItem(checkinKey)){
-    console.log("⛔ Check-in already done for KOT:", kot)
+    console.log("⛔ Already checked-in:", kot)
     return false
   }
 
@@ -2122,10 +2129,10 @@ async function autoCheckIn(kot){
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
-        mobile:customer.mobile,
-        location_code:locationCode,
-        lang:lang,
-        kot: Number(kot)
+        mobile: customer.mobile,
+        location_code: locationCode,
+        lang: lang,
+        kot: kot
       })
     })
 
@@ -2140,32 +2147,26 @@ async function autoCheckIn(kot){
 
     if(!data.success){
 
-      const code = data.error_code
-
-      console.warn("❌ CHECK-IN FAILED:", code)
-
-      if([
-        "ORDER_NOT_FOUND",
-        "CUSTOMER_NOT_FOUND",
-        "INVALID_LOCATION"
-      ].includes(code)){
-        alert("CHECKIN ERROR: " + code)
-      }
+      console.warn("❌ CHECK-IN FAILED:", data.error_code)
 
       return false
     }
 
-    // ✅ MARK AS DONE (CRITICAL FIX)
+    // ✅ MARK SUCCESS
     localStorage.setItem(checkinKey, "1")
 
     console.log("✅ CHECK-IN SUCCESS")
 
-    initLoyalty()
+    // 🔥 FORCE REFRESH LOYALTY (IMPORTANT)
+    await initLoyalty()
 
-    showMessage(
-      t("loyaltyTitle"),
-      data.message || t("checkinSuccess")
-    )
+    // 🔥 SHOW MESSAGE AFTER SMALL DELAY (UI FIX)
+    setTimeout(()=>{
+      showMessage(
+        t("loyaltyTitle"),
+        data.message || t("checkinSuccess")
+      )
+    }, 500)
 
     return true
 
@@ -2966,9 +2967,10 @@ function startPolling(){
 
     for (const order of [...activeOrders]) {
 
-      const kot = Number(order.kot)
+      // 🔥 FIXED KOT EXTRACTION
+      const kot = Number(order.kot || order.kot_number || order.id)
 
-      if(!kot){
+      if(!kot || isNaN(kot)){
         console.warn("❌ Skipping invalid order:", order)
         continue
       }
@@ -3041,26 +3043,20 @@ function startPolling(){
           localStorage.setItem(vibKey, "1")
         }
 
-        // 🎯 AUTO CHECK-IN
-        const checkinKey = "checkin_done_" + kot
+        // 🎯 AUTO CHECK-IN (NO LOCK HERE)
+        console.log("🎯 Attempt check-in:", kot)
 
-        if(!localStorage.getItem(checkinKey)){
+        const success = await autoCheckIn(kot)
 
-          console.log("🎯 Attempt check-in:", kot)
-
-          const success = await autoCheckIn(kot)
-
-          if(success){
-            localStorage.setItem(checkinKey, "1")
-
-            // ⭐ SHOW CHECK-IN SUCCESS FIRST
-            setTimeout(()=>{
-              showMessage(
-                t("loyaltyTitle"),
-                t("checkinSuccess")
-              )
-            }, 500)
-          }
+        if(success){
+          setTimeout(()=>{
+            showMessage(
+              t("loyaltyTitle"),
+              t("checkinSuccess")
+            )
+          }, 500)
+        } else {
+          console.log("⏳ Will retry check-in next poll:", kot)
         }
 
         // ⭐ REVIEW POPUP AFTER 10 SEC
@@ -3071,12 +3067,11 @@ function startPolling(){
           setTimeout(()=>{
             console.log("⭐ Showing review popup after delay")
             showReviewPrompt()
-          }, 10000) // ⏱️ 10 seconds delay
+          }, 10000)
 
           localStorage.setItem(reviewKey, "1")
         }
 
-        // 👀 SCROLL
         el.scrollIntoView({ behavior:"smooth", block:"center" })
       }
 
@@ -3118,7 +3113,7 @@ function startPolling(){
 
           activeOrders = activeOrders.filter(o => o.kot !== kot)
 
-          // 🔥 CLEAN LOCAL KEYS
+          // 🔥 CLEAN KEYS
           localStorage.removeItem("checkin_done_" + kot)
           localStorage.removeItem("ready_sound_" + kot)
           localStorage.removeItem("ready_vib_" + kot)
@@ -3131,7 +3126,7 @@ function startPolling(){
 
   }, 3000)
 }
-
+  
 function resetOrderButton(){
 
   const stickyBtn = document.getElementById("stickyOrderBtn")
