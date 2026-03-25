@@ -2581,78 +2581,129 @@ async function placeOrder(){
   
 async function loadCustomerOrders(){
 
-  if(!customer) return
+if(!customer) return
 
-  const container = document.getElementById("ordersContainer")
-  if(container) container.innerHTML = ""
+const container = document.getElementById("ordersContainer")
 
-  let res
+let res
 
-  try{
-    res = await fetch(
-      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
-    )
-  }catch(e){
-    console.warn("Orders API failed")
-    return
+try{
+res = await fetch(
+API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
+)
+}catch(e){
+console.warn("Orders API failed")
+return
+}
+
+if(!res.ok) return
+
+let data
+
+try{
+data = await res.json()
+}catch(e){
+console.warn("Invalid JSON")
+return
+}
+
+if(!data.orders) return
+
+console.log("API ORDERS:", data.orders)
+
+data.orders.forEach(order => {
+
+let kot = order.kot_number ?? order.kot ?? order.id
+kot = Number(kot)
+
+if(isNaN(kot) || kot <= 0){
+  console.warn("❌ Invalid KOT from API:", order)
+  return
+}
+
+const orderNo = order.order_no && order.order_no.trim()
+  ? order.order_no
+  : formatOrderNo(kot)
+
+const existing = activeOrders.find(o => o.kot === kot)
+
+// =====================
+// ✅ EXISTING ORDER
+// =====================
+if(existing){
+
+  const wasReady = existing.status === "ready"
+  const isNowReady = order.status === "ready"
+
+  // 🔄 update status memory
+  existing.status = order.status
+
+  const el = document.getElementById("order-" + kot)
+
+  if(el){
+
+    // 🔄 update UI class
+    el.className = "status-card " + order.status
+
+    // 🔄 update text safely
+    const h3 = el.querySelector("h3")
+    if(h3) h3.innerText = t(order.status)
+
   }
 
-  if(!res.ok) return
+  // =====================
+  // 🔥 SCROLL ONLY ON READY TRANSITION
+  // =====================
+  if(!wasReady && isNowReady){
 
-  let data
+    if(el){
+      el.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      })
+    }
 
-  try{
-    data = await res.json()
-  }catch(e){
-    console.warn("Invalid JSON")
-    return
+    // 🔊 play sound
+    document.getElementById("readySound")?.play()
+
   }
 
-  if(!data.orders) return
+}
 
-  console.log("API ORDERS:", data.orders)
+// =====================
+// 🆕 NEW ORDER
+// =====================
+else{
 
-  const newOrders = []
+  const card = createOrderCard(orderNo, kot, order.status)
 
-  data.orders.forEach(order => {
-
-    console.log("RAW ORDER FROM API:", order)
-
-    // 🔥 BULLETPROOF KOT EXTRACTION
-    let kot = order.kot_number ?? order.kot ?? order.id
-    kot = Number(kot)
-
-    if(isNaN(kot) || kot <= 0){
-      console.warn("❌ Invalid KOT from API:", order)
-      return
-    }
-
-    const orderNo = order.order_no && order.order_no.trim()
-      ? order.order_no
-      : formatOrderNo(kot)
-
-    newOrders.push({
-      kot: kot,
-      status: order.status,
-      orderNo: orderNo
-    })
-
-    if(!document.getElementById("order-" + kot)){
-      if(!isNaN(kot) && kot > 0){
-        createOrderCard(orderNo, kot, order.status)
-      }
-    }
-
+  activeOrders.push({
+    kot: kot,
+    status: order.status,
+    orderNo: orderNo
   })
 
-  activeOrders = newOrders
-
-  console.log("🔥 ACTIVE ORDERS:", activeOrders)
-
-  if(activeOrders.length > 0 && !polling){
-    startPolling()
+  // (optional) scroll only for brand new orders
+  if(card){
+    setTimeout(()=>{
+      card.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      })
+    },200)
   }
+
 }
+
+})
+
+console.log("🔥 ACTIVE ORDERS:", activeOrders)
+
+if(activeOrders.length > 0 && !polling){
+startPolling()
+}
+}
+
   
   
 async function loadOrderHistory(){
