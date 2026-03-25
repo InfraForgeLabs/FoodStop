@@ -2437,9 +2437,6 @@ async function placeOrder(){
       : "Sending Order..."
   }
 
-  // =====================
-  // 🔥 ADD DISCOUNT HERE
-  // =====================
   const discount = appliedPointsDiscount || 0;
 
   const payload = {
@@ -2447,7 +2444,7 @@ async function placeOrder(){
     mobile: customer?.mobile || null,
     session_token: sessionToken,
     lang: lang,
-    discount: discount, // ✅ IMPORTANT
+    discount: discount,
     items: cart.map(i => {
 
       if(i.isCombo){
@@ -2480,8 +2477,10 @@ async function placeOrder(){
 
     const data = await res.json()
 
+    console.log("🧾 ORDER API RESPONSE:", data) // 🔥 DEBUG
+
     // =====================
-    // ❌ ERROR CASE
+    // ❌ ERROR
     // =====================
     if(!data.success){
 
@@ -2490,11 +2489,9 @@ async function placeOrder(){
       let msg = t("ordersClosed")
 
       if(data.error_code === "INVALID_SESSION"){  
-
         localStorage.removeItem("foodstop_session")
         localStorage.removeItem("visitSession")  
         sessionToken = null
-
         msg = t("sessionExpired")
       }
       else if(data.error_code === "CART_CLOSED"){
@@ -2508,34 +2505,49 @@ async function placeOrder(){
       }
 
       showMessage(getBrandTitle(), msg)
-
       resetOrderButton()
       return
     }
 
     // =====================
-    // ✅ SUCCESS
+    // ✅ SAFE KOT HANDLING (🔥 FIX)
     // =====================
+    const kot = Number(data.kot_number)
 
-    const card = createOrderCard(
-      data.order_no,
-      data.kot_number
-    )
+    if(isNaN(kot) || kot <= 0){
+      console.error("❌ INVALID KOT FROM API:", data)
 
-    setTimeout(()=>{
-      card.scrollIntoView({
-        behavior:"smooth",
-        block:"center"
-      })
-    },200)
+      showMessage(
+        getBrandTitle(),
+        "Order placed but tracking failed. Please contact counter."
+      )
 
-    // 🔥 CLEAR CART + RESET DISCOUNT
+      resetOrderButton()
+      return
+    }
+
+    const orderNo = data.order_no || formatOrderNo(kot)
+
+    const card = createOrderCard(orderNo, kot)
+
+    if(card){
+      setTimeout(()=>{
+        card.scrollIntoView({
+          behavior:"smooth",
+          block:"center"
+        })
+      },200)
+    }
+
+    // =====================
+    // 🔥 CLEAR CART
+    // =====================
     cart = []
-    appliedPointsDiscount = 0   // ✅ VERY IMPORTANT
+    appliedPointsDiscount = 0
     localStorage.removeItem("foodstop_cart")
 
     renderCart()
-    initLoyalty() // 🔥 refresh loyalty UI
+    initLoyalty()
 
     showMessage(
       getBrandTitle(),
@@ -2549,6 +2561,8 @@ async function placeOrder(){
     }, 200)
 
   } catch(err){
+
+    console.error("💥 ORDER ERROR:", err)
 
     resetOrderButton()
 
@@ -2731,27 +2745,34 @@ el.style.display = "none"
 
 }
   
-function createOrderCard(orderNo,kot,status="pending"){
+function createOrderCard(orderNo, kot, status = "pending"){
 
   const safeKot = Number(kot)
 
-  if(!safeKot){
+  // 🚫 HARD BLOCK INVALID KOT (CRITICAL FIX)
+  if(isNaN(safeKot) || safeKot <= 0){
     console.warn("🚫 BLOCKED invalid KOT:", kot)
-    return document.createElement("div")
+    return null
   }
 
-  let message=""
-  if(status==="pending") message=t("pendingMsg")
-  if(status==="confirmed") message=t("preparingMsg")
-  if(status==="ready") message=t("readyMsg")
-  if(status==="paid") message=t("paymentMsg")
+  // 🧹 PREVENT DUPLICATE DOM CARDS
+  if(document.getElementById("order-" + safeKot)){
+    return document.getElementById("order-" + safeKot)
+  }
 
-  const card=document.createElement("div")
-  card.className="status-card "+status
-  card.id="order-"+safeKot
+  let message = ""
 
-  card.innerHTML=`
-    <h2>${orderNo}</h2>
+  if(status === "pending") message = t("pendingMsg")
+  if(status === "confirmed") message = t("preparingMsg")
+  if(status === "ready") message = t("readyMsg")
+  if(status === "paid") message = t("paymentMsg")
+
+  const card = document.createElement("div")
+  card.className = "status-card " + status
+  card.id = "order-" + safeKot
+
+  card.innerHTML = `
+    <h2>${orderNo || formatOrderNo(safeKot)}</h2>
     <h3>${t(status)}</h3>
 
     <div style="margin-top:12px;color:#ffaa00;">
@@ -2763,14 +2784,15 @@ function createOrderCard(orderNo,kot,status="pending"){
     </div>
   `
 
-  const container=document.getElementById("ordersContainer")
+  const container = document.getElementById("ordersContainer")
   if(container) container.appendChild(card)
 
-  if(!activeOrders.find(o=>o.kot===safeKot)){
+  // 🔥 SAFE PUSH (NO INVALID DATA)
+  if(!activeOrders.find(o => o.kot === safeKot)){
     activeOrders.push({
       kot: safeKot,
       status,
-      orderNo
+      orderNo: orderNo || formatOrderNo(safeKot)
     })
   }
 
