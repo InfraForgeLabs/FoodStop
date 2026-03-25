@@ -529,6 +529,9 @@ function formatOrderNo(kot) {
   const prefix = getOrderPrefix();
   return `${prefix}-${String(kot).padStart(4, "0")}`;
 }  
+
+const orderState = new Map();   // kot -> lastStatus
+const readyHandled = new Set(); // kot already scrolled
   
 /* translations */
 
@@ -2560,117 +2563,110 @@ async function placeOrder(){
   
 async function loadCustomerOrders(){
 
-if(!customer) return
+  if(!customer) return
 
-const container = document.getElementById("ordersContainer")
+  let res
 
-let res
+  try{
+    res = await fetch(
+      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
+    )
+  }catch(e){
+    console.warn("Orders API failed")
+    return
+  }
 
-try{
-res = await fetch(
-API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
-)
-}catch(e){
-console.warn("Orders API failed")
-return
-}
+  if(!res.ok) return
 
-if(!res.ok) return
+  let data
 
-let data
+  try{
+    data = await res.json()
+  }catch(e){
+    console.warn("Invalid JSON")
+    return
+  }
 
-try{
-data = await res.json()
-}catch(e){
-console.warn("Invalid JSON")
-return
-}
+  if(!data.orders) return
 
-if(!data.orders) return
+  console.log("API ORDERS:", data.orders)
 
-console.log("API ORDERS:", data.orders)
+  data.orders.forEach(order => {
 
-data.orders.forEach(order => {
+    let kot = order.kot_number ?? order.kot ?? order.id
+    kot = Number(kot)
 
-let kot = order.kot_number ?? order.kot ?? order.id
-kot = Number(kot)
+    if(isNaN(kot) || kot <= 0){
+      console.warn("❌ Invalid KOT:", order)
+      return
+    }
 
-if(isNaN(kot) || kot <= 0){
-  console.warn("❌ Invalid KOT from API:", order)
-  return
-}
+    const orderNo = order.order_no?.trim()
+      ? order.order_no
+      : formatOrderNo(kot)
 
-const orderNo = order.order_no && order.order_no.trim()
-  ? order.order_no
-  : formatOrderNo(kot)
+    const newStatus = order.status
+    const prevStatus = orderState.get(kot)
 
-const existing = activeOrders.find(o => o.kot === kot)
+    const el = document.getElementById("order-" + kot)
 
-// =====================
-// ✅ EXISTING ORDER
-// =====================
-if(existing){
+    // =====================
+    // 🆕 FIRST TIME ORDER
+    // =====================
+   if(prevStatus === undefined){
 
-const prevStatus = existing.status   // ✅ store OLD status first
-const newStatus = order.status
+      orderState.set(kot, newStatus)
 
-const el = document.getElementById("order-" + kot)
+      createOrderCard(orderNo, kot, newStatus)
+      return
+    }
 
-if(el){
+    // =====================
+    // 🔁 STATUS CHANGED
+    // =====================
+    if(prevStatus !== newStatus){
 
-el.className = "status-card " + newStatus
+      console.log(`🔄 ${kot}: ${prevStatus} → ${newStatus}`)
 
-const h3 = el.querySelector("h3")
-if(h3) h3.innerText = t(newStatus)
+      orderState.set(kot, newStatus)
 
-}
+      if(el){
+        el.className = "status-card " + newStatus
 
-// 🔥 ONLY SCROLL ON REAL TRANSITION
-if(prevStatus !== "ready" && newStatus === "ready"){
+        const h3 = el.querySelector("h3")
+        if(h3) h3.innerText = t(newStatus)
+      }
 
-console.log("🎯 SCROLL TRIGGERED ON READY:", kot)
+      // =====================
+      // 🎯 SCROLL ONLY ONCE
+      // =====================
+      if(newStatus === "ready" && !readyHandled.has(kot)){
 
-if(el){
-  el.scrollIntoView({
-    behavior: "smooth",
-    block: "center"
+        readyHandled.add(kot)
+
+        console.log("🎯 SCROLL ONCE:", kot)
+
+        if(el){
+          const rect = el.getBoundingClientRect()
+
+          if(rect.top < 0 || rect.bottom > window.innerHeight){
+            el.scrollIntoView({
+              behavior: "smooth",
+              block: "center"
+            })
+          }
+        }
+
+        document.getElementById("readySound")?.play()
+      }
+    }
+
   })
+
+  if(!polling && data.orders.length > 0){
+    startPolling()
+  }
 }
-
-document.getElementById("readySound")?.play()
-
-}
-
-// ✅ update AFTER logic
-existing.status = newStatus
-}
-
-
-// =====================
-// 🆕 NEW ORDER
-// =====================
-else{
-
-  const card = createOrderCard(orderNo, kot, order.status)
-
-  activeOrders.push({
-    kot: kot,
-    status: order.status,
-    orderNo: orderNo
-  })
-
-
-}
-
-})
-
-console.log("🔥 ACTIVE ORDERS:", activeOrders)
-
-if(activeOrders.length > 0 && !polling){
-startPolling()
-}
-}
-
   
   
 async function loadOrderHistory(){
@@ -2762,15 +2758,16 @@ function createOrderCard(orderNo, kot, status = "pending"){
 
   const safeKot = Number(kot)
 
-  // 🚫 HARD BLOCK INVALID KOT (CRITICAL FIX)
+  // 🚫 HARD BLOCK INVALID KOT
   if(isNaN(safeKot) || safeKot <= 0){
     console.warn("🚫 BLOCKED invalid KOT:", kot)
     return null
   }
 
   // 🧹 PREVENT DUPLICATE DOM CARDS
-  if(document.getElementById("order-" + safeKot)){
-    return document.getElementById("order-" + safeKot)
+  const existing = document.getElementById("order-" + safeKot)
+  if(existing){
+    return existing
   }
 
   let message = ""
@@ -2798,15 +2795,8 @@ function createOrderCard(orderNo, kot, status = "pending"){
   `
 
   const container = document.getElementById("ordersContainer")
-  if(container) container.appendChild(card)
-
-  // 🔥 SAFE PUSH (NO INVALID DATA)
-  if(!activeOrders.find(o => o.kot === safeKot)){
-    activeOrders.push({
-      kot: safeKot,
-      status,
-      orderNo: orderNo || formatOrderNo(safeKot)
-    })
+  if(container){
+    container.appendChild(card)
   }
 
   return card
