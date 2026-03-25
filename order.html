@@ -2601,43 +2601,49 @@ async function loadCustomerOrders(){
 
   if(!data.orders) return
 
+  console.log("API ORDERS:", data.orders)   // 🔥 DEBUG
+
   data.orders.forEach(order => {
 
-    // =====================
-    // ✅ ALWAYS CREATE SAFE orderNo
-    // =====================
+    // 🔥 SAFE KOT EXTRACTION
+    const kot = Number(order.kot_number)
+
+    if(!kot){
+      console.warn("❌ Invalid KOT from API:", order)
+      return
+    }
+
     const orderNo = order.order_no && order.order_no.trim()
       ? order.order_no
-      : formatOrderNo(order.kot_number)
-    
+      : formatOrderNo(kot)
+
     // =====================
-    // ✅ STORE FIRST (SOURCE OF TRUTH)
+    // ✅ STORE (FIXED)
     // =====================
-    if(!activeOrders.find(o => o.kot === order.kot_number)){
+    if(!activeOrders.find(o => o.kot === kot)){
       activeOrders.push({
-        kot: order.kot_number,
+        kot: kot,              // 🔥 ALWAYS NUMBER
         status: order.status,
         orderNo: orderNo
       })
     }
 
     // =====================
-    // ✅ THEN CREATE CARD
+    // ✅ CREATE CARD
     // =====================
-    if(!document.getElementById("order-"+order.kot_number)){
+    if(!document.getElementById("order-"+kot)){
       createOrderCard(
         orderNo,
-        order.kot_number,
+        kot,
         order.status
       )
     }
 
   })
 
-  // =====================
-  // ✅ START POLLING
-  // =====================
-  if(data.orders.length > 0 && !polling){
+  console.log("ACTIVE ORDERS:", activeOrders) // 🔥 DEBUG
+
+  if(activeOrders.length > 0 && !polling){
     startPolling()
   }
 
@@ -2951,19 +2957,29 @@ function startPolling(){
 
     for (const order of [...activeOrders]) {
 
+      // =====================
+      // 🔥 SAFE KOT EXTRACTION (CRITICAL FIX)
+      // =====================
+      const kot = Number(order.kot)
+
+      if(!kot){
+        console.warn("❌ Skipping invalid order (no kot):", order)
+        continue
+      }
+
       let res
 
       try{
         res = await fetch(
-          API_BASE + "/public/order-status/" + locationCode + "/" + order.kot
+          `${API_BASE}/public/order-status/${locationCode}/${kot}`
         )
       }catch(e){
-        console.warn("Network error in polling")
+        console.warn("🌐 Network error in polling")
         continue
       }
 
       if(!res.ok){
-        console.warn("Order status API error")
+        console.warn("❌ Order status API error:", res.status, kot)
         continue
       }
 
@@ -2971,14 +2987,14 @@ function startPolling(){
       try{
         data = await res.json()
       }catch(e){
-        console.warn("Invalid order status response")
+        console.warn("❌ Invalid order status response")
         continue
       }
 
       // 🚫 no change → skip
       if(data.status === order.status) continue
 
-      const el = document.getElementById("order-" + order.kot)
+      const el = document.getElementById("order-" + kot)
       if(!el) continue
 
       let message = ""
@@ -3003,10 +3019,10 @@ function startPolling(){
         const snd = document.getElementById("readySound")
         const lastSound = localStorage.getItem("lastReadySound")
 
-        if(snd && lastSound !== String(order.kot)){
+        if(snd && lastSound !== String(kot)){
           snd.currentTime = 0
           snd.play().catch(()=>{})
-          localStorage.setItem("lastReadySound", String(order.kot))
+          localStorage.setItem("lastReadySound", String(kot))
         }
 
         /* 📳 VIBRATION */
@@ -3014,33 +3030,36 @@ function startPolling(){
           if(navigator.vibrate) navigator.vibrate(200)
         }catch(e){}
 
-        /* 🔽 SCROLL TO CARD */
+        /* 🔽 SCROLL */
         el.scrollIntoView({
           behavior:"smooth",
           block:"center"
         })
 
         /* =====================
-           🔥 AUTO CHECK-IN FIX
+           🔥 AUTO CHECK-IN (POINTS FIX)
         ===================== */
 
         try{
-          const checkinKey = "checkin_done_" + order.kot
+          const checkinKey = "checkin_done_" + kot
 
           if(!localStorage.getItem(checkinKey)){
-            await autoCheckIn(order.kot)   // ✅ TRIGGER LOYALTY
+            console.log("🎯 Triggering loyalty check-in for:", kot)
+
+            await autoCheckIn(kot)
+
             localStorage.setItem(checkinKey, "1")
           }
 
         }catch(e){
-          console.warn("Auto check-in failed:", e)
+          console.warn("❌ Auto check-in failed:", e)
         }
 
         /* =====================
            ⭐ REVIEW POPUP
         ===================== */
 
-        const reviewKey = "review_order_" + order.kot
+        const reviewKey = "review_order_" + kot
 
         if(!localStorage.getItem(reviewKey)){
 
@@ -3070,7 +3089,7 @@ function startPolling(){
       el.className = "status-card " + data.status
 
       el.innerHTML = `
-        <h2>${order.orderNo || formatOrderNo(order.kot)}</h2>
+        <h2>${order.orderNo || formatOrderNo(kot)}</h2>
         <h3>${t(data.status)}</h3>
 
         <div style="
@@ -3091,7 +3110,7 @@ function startPolling(){
         </div>
       `
 
-      // ✅ update local state
+      // ✅ update state
       order.status = data.status
 
       /* =====================
@@ -3102,10 +3121,10 @@ function startPolling(){
 
         setTimeout(()=>{
 
-          const card = document.getElementById("order-" + order.kot)
+          const card = document.getElementById("order-" + kot)
           if(card) card.remove()
 
-          activeOrders = activeOrders.filter(o => o.kot !== order.kot)
+          activeOrders = activeOrders.filter(o => o.kot !== kot)
 
         }, 10000)
       }
