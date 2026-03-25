@@ -2952,9 +2952,9 @@ function reorder(items){
 /* polling */
 
 function startPolling(){
-  
+
   console.log("🚀 POLLING ACTIVE ORDERS:", activeOrders)
-  
+
   if(polling) return
 
   polling = setInterval(async()=>{
@@ -3004,14 +3004,17 @@ function startPolling(){
       if(data.status === "confirmed") message = t("preparingMsg")
 
       // =====================
-      // 🟢 READY (FINAL FIXED LOGIC)
+      // 🟢 READY (FINAL STABLE LOGIC)
       // =====================
       if(data.status === "ready"){
 
         message = t("readyMsg")
 
-        const readyKey = "ready_handled_" + kot
+        const readyKey  = "ready_handled_" + kot
+        const scrollKey = "ready_scrolled_" + kot
+        const reviewKey = "review_shown_" + customer.mobile + "_" + kot
 
+        // 🔥 MAIN READY TRIGGER (ONLY ONCE EVER)
         if(!localStorage.getItem(readyKey)){
 
           console.log("🔥 READY TRIGGER:", kot)
@@ -3030,15 +3033,13 @@ function startPolling(){
             try{ navigator.vibrate(200) }catch(e){}
           }
 
-          // 🎯 AUTO CHECK-IN (CRITICAL)
+          // 🎯 AUTO CHECK-IN
           autoCheckIn(kot)
 
-          // ⭐ REVIEW POPUP
-          const reviewKey = "review_shown_" + kot
-
+          // ⭐ REVIEW POPUP (RELIABLE)
           if(
-             !localStorage.getItem("review_done_global") &&
-             !localStorage.getItem(reviewKey)
+            !localStorage.getItem("review_done_global") &&
+            !localStorage.getItem(reviewKey)
           ){
             setTimeout(() => {
               console.log("⭐ Showing review popup:", kot)
@@ -3048,16 +3049,16 @@ function startPolling(){
           }
         }
 
-        // 📍 SCROLL (safe always)
-        if(!readyHandled.has(kot)){
+        // 📍 SCROLL ONLY ONCE (PERSISTENT)
+        if(!localStorage.getItem(scrollKey)){
 
-          readyHandled.add(kot)
+          localStorage.setItem(scrollKey, "1")
 
           el.scrollIntoView({
             behavior:"smooth",
             block:"center"
-         })
-       }
+          })
+        }
       }
 
       if(data.status === "paid"){
@@ -3095,10 +3096,11 @@ function startPolling(){
 
           activeOrders = activeOrders.filter(o => o.kot !== kot)
 
-          // 🔥 CLEAN ALL LOCKS
+          // 🔥 CLEAN ALL LOCKS (FIXED KEYS)
           localStorage.removeItem("checkin_done_" + kot)
           localStorage.removeItem("ready_handled_" + kot)
-          localStorage.removeItem("review_shown_" + kot)
+          localStorage.removeItem("ready_scrolled_" + kot)
+          localStorage.removeItem("review_shown_" + customer.mobile + "_" + kot)
 
         },10000)
       }
