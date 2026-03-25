@@ -115,7 +115,7 @@
     </div>
 
     <!-- 🔥 REWARD -->
-    <div class="grid">
+    <div id="rewardSection" class="grid">
       <select id="rewardValue"></select>
     </div>
 
@@ -175,11 +175,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 loyaltyType.addEventListener("change", () => {
 
   if (loyaltyType.value === "points_based") {
+
     pointsSection.style.display = "grid";
     visitSection.style.display = "none";
+
+    rewardSection.style.display = "none";   // 🔥 HIDE ITEM
+    itemPreview.innerHTML = "";             // 🔥 CLEAR PREVIEW
+
   } else {
+
     pointsSection.style.display = "none";
     visitSection.style.display = "grid";
+
+    rewardSection.style.display = "grid";   // 🔥 SHOW ITEM
+
   }
 
 });
