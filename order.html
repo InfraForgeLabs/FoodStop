@@ -2628,7 +2628,8 @@ async function loadCustomerOrders(){
   data.orders.forEach(order => {
 
     // 🔥 SAFE KOT EXTRACTION
-    const kot = Number(order.kot_number)
+    console.log("RAW ORDER FROM API:", order)
+    const kot = Number(order.kot_number || order.kot || order.id)
 
     if(!kot){
       console.warn("❌ Invalid KOT from API:", order)
