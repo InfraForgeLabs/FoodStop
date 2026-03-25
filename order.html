@@ -545,8 +545,6 @@ loyaltyTitle:"FoodStop Rewards",
 loyaltyExplain:"Earn rewards on every visit.",
 join:"Join Loyalty Program",
 logout:"Logout",
-progress:"Shawarma Progress",
-freeReward:"FREE Classic Shawarma. Use on your next visit",
 code:"Code",
 checkin:"Check-In This Visit",
 cart:"Your Cart",
@@ -582,7 +580,6 @@ continueBtn:"Continue",
 enterDetails:"Please enter your name and mobile number.",
 networkError:"Network error. Please try again.",
 paymentMsg:"Payment received. Thank you!",
-checkinSuccess:"Visit recorded! Shawarma progress updated",
 loginExplain:"Get FREE Classic Shawarma after 10 visits.\n\nWe use your mobile number only to:\n• track your order\n• give loyalty rewards\n• prevent fake orders", 
 keepOpen:"Please keep this page open to receive live order updates.",  
 loginOrder:"Login to Order & Loyalty",
@@ -599,6 +596,9 @@ yourPoints:"Your Points",
 pointsRequired:"points required",
 rewardAvailable:"Reward available!",
 visitsRemaining:"visits remaining",  
+progress:"Reward Progress",
+freeReward:"Free reward. Use on your next visit",
+checkinSuccess:"Visit recorded! Reward progress updated",
 },
 
 mr:{
@@ -607,9 +607,7 @@ loyaltyTitle:"FoodStop रिवॉर्ड्स",
 loyaltyExplain:"१० भेटींनंतर FREE क्लासिक शावरमा मिळवा.",
 join:"लॉयल्टी प्रोग्राममध्ये सामील व्हा",
 logout:"लॉगआउट",
-progress:"शावरमा प्रगती",
 checkin:"या भेटीसाठी चेक-इन",
-freeReward:"FREE क्लासिक शावरमा. पुढील व्हिजिटमध्ये वापरा",
 code:"कोड",
 cart:"तुमचा कार्ट",
 place:"ऑर्डर करा",
@@ -644,7 +642,6 @@ continueBtn:"पुढे जा",
 enterDetails:"कृपया तुमचे नाव आणि मोबाईल नंबर टाका.",
 networkError:"नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.",
 paymentMsg:"पेमेंट मिळाले. धन्यवाद!",
-checkinSuccess:"व्हिजिट नोंदवली! शावरमा प्रगती वाढली",
 loginExplain:"१० भेटींनंतर FREE शावरमा मिळवा.\n\nतुमचा मोबाईल नंबर फक्त या कारणांसाठी वापरला जाईल:\n• तुमचा ऑर्डर ट्रॅक करण्यासाठी\n• लॉयल्टी रिवॉर्ड देण्यासाठी\n• खोटे ऑर्डर टाळण्यासाठी",
 keepOpen:"ऑर्डर अपडेट मिळण्यासाठी कृपया ही पेज बंद करू नका.",
 loginOrder:"ऑर्डर आणि लॉयल्टीसाठी लॉगिन करा",
@@ -661,6 +658,9 @@ yourPoints:"तुमचे पॉइंट्स",
 pointsRequired:"पॉइंट्स लागतील",
 rewardAvailable:"रिवॉर्ड उपलब्ध!",
 visitsRemaining:"भेटी बाकी",  
+progress:"रिवॉर्ड प्रगती",
+freeReward:"फ्री रिवॉर्ड. पुढील भेटीत वापरा",
+checkinSuccess:"व्हिजिट नोंदवली! रिवॉर्ड प्रगती वाढली",  
 }
 
 }
@@ -1947,7 +1947,9 @@ async function initLoyalty(){
     } else {
 
       html += `
-      <div style="margin-top:10px">${t("progress")}</div>
+      <div style="margin-top:10px">
+        ${rewardName} ${lang==="mr" ? "प्रगती" : "Progress"}
+      </div>
 
       <div class="shawarma-wrapper">
         <div class="shawarma-fill" style="width:${percent}%"></div>
