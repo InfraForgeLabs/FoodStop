@@ -1525,7 +1525,9 @@ function renderSection(section, sections, grid){
 /* cart */
 
 function increaseQty(id, name, price){
-
+   
+  appliedPointsDiscount = 0; 
+  
   const menuItem = lastMenu.find(i => i.id === id);
 
   const isCombo = menuItem?.type === "combo" && menuItem?.combo_items;
@@ -1572,7 +1574,9 @@ function increaseQty(id, name, price){
 }
   
 function decreaseQty(id){
-
+  
+  appliedPointsDiscount = 0; 
+  
   // FIRST: try combo
   let comboIndex = cart.findIndex(x => x.id === id && x.isCombo);
 
@@ -1759,7 +1763,7 @@ function renderCart(){
         font-weight:bold;
         text-align:center;
       ">
-        🎁 ${(t("discountApplied") || "Discount Applied")}: -₹${discount}
+        💰 ${t("discountApplied")}: -₹${discount}
       </div>
     `;
   }
@@ -2047,6 +2051,17 @@ async function usePointsReward(){
 
   if(!customer) return;
 
+  // ✅ PREVENT DOUBLE APPLY
+  if(appliedPointsDiscount > 0){
+    showMessage(
+      getBrandTitle(),
+      lang==="mr"
+        ? "पॉइंट्स आधीच वापरले आहेत"
+        : "Points already applied"
+    );
+    return;
+  }
+
   try{
 
     const res = await fetch(API_BASE + "/public/redeem-points", {
@@ -2073,12 +2088,12 @@ async function usePointsReward(){
     );
 
     renderCart();
-    initLoyalty(); // 🔥 refresh loyalty UI
+    initLoyalty();
 
   }catch(e){
     showMessage(getBrandTitle(), "Failed to redeem points");
   }
-}  
+}
   
 async function checkInLoyalty(){
   console.warn("Manual check-in disabled")
