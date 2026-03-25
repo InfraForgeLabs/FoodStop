@@ -1091,8 +1091,6 @@ async function loadLocation(code){
 
   /* 🔥 SAFE DATA */
 
-  localStorage.removeItem("autoCheckinDone")
-
   reviewURL = data.google_review_url || null
   mapURL = data.google_map_url || null
 
@@ -2613,16 +2611,13 @@ async function loadCustomerOrders(){
     // =====================
     // 🆕 FIRST TIME ORDER
     // =====================
-   if(prevStatus === undefined){
-
+    if(prevStatus === undefined){
       orderState.set(kot, newStatus)
-
       createOrderCard(orderNo, kot, newStatus)
-      return
     }
 
     // =====================
-    // 🔁 STATUS CHANGED
+    // 🔁 STATUS UPDATE (UI ONLY)
     // =====================
     if(prevStatus !== newStatus){
 
@@ -2632,36 +2627,10 @@ async function loadCustomerOrders(){
 
       if(el){
         el.className = "status-card " + newStatus
-
         const h3 = el.querySelector("h3")
         if(h3) h3.innerText = t(newStatus)
       }
-
-      // =====================
-      // 🎯 SCROLL ONLY ONCE
-      // =====================
-      if(newStatus === "ready" && !readyHandled.has(kot)){
-
-        readyHandled.add(kot)
-
-        console.log("🎯 SCROLL ONCE:", kot)
-
-        if(el){
-          const rect = el.getBoundingClientRect()
-
-          if(rect.top < 0 || rect.bottom > window.innerHeight){
-            el.scrollIntoView({
-              behavior: "smooth",
-              block: "center"
-            })
-          }
-        }
-
-        document.getElementById("readySound")?.play()
-      }
     }
-
-  })
 
   if(!polling && data.orders.length > 0){
     startPolling()
@@ -2971,10 +2940,7 @@ function startPolling(){
   polling = setInterval(async()=>{
 
     activeOrders = activeOrders
-      .map(o => ({
-        ...o,
-        kot: Number(o.kot)
-      }))
+      .map(o => ({ ...o, kot: Number(o.kot) }))
       .filter(o => !isNaN(o.kot) && o.kot > 0)
 
     if(activeOrders.length === 0){
@@ -2986,14 +2952,9 @@ function startPolling(){
     for (const order of [...activeOrders]) {
 
       const kot = Number(order.kot)
-
-      if(isNaN(kot) || kot <= 0){
-        console.warn("❌ Skipping invalid order:", order)
-        continue
-      }
+      if(isNaN(kot) || kot <= 0) continue
 
       let res
-
       try{
         res = await fetch(
           `${API_BASE}/public/order-status/${locationCode}/${kot}`
@@ -3023,61 +2984,52 @@ function startPolling(){
       if(data.status === "confirmed") message = t("preparingMsg")
 
       // =====================
-      // 🟢 READY (FINAL LOGIC)
+      // 🟢 READY (FINAL FIXED LOGIC)
       // =====================
       if(data.status === "ready"){
 
         message = t("readyMsg")
 
-        // 🔊 SOUND (ONCE)
-        const soundKey = "ready_sound_" + kot
-        if(!localStorage.getItem(soundKey)){
+        const readyKey = "ready_handled_" + kot
+
+        if(!localStorage.getItem(readyKey)){
+
+          console.log("🔥 READY TRIGGER:", kot)
+
+          localStorage.setItem(readyKey, "1")
+
+          // 🔊 SOUND
           const snd = document.getElementById("readySound")
           if(snd){
             snd.currentTime = 0
             snd.play().catch(()=>{})
           }
-          localStorage.setItem(soundKey, "1")
-        }
 
-        // 📳 VIBRATION (ONCE)
-        const vibKey = "ready_vib_" + kot
-        if(!localStorage.getItem(vibKey)){
+          // 📳 VIBRATION
           if(navigator.vibrate){
             try{ navigator.vibrate(200) }catch(e){}
           }
-          localStorage.setItem(vibKey, "1")
-        }
 
-        // =====================
-        // ⏳ READY FLOW (10s DELAY)
-        // =====================
-        const readyKey = "ready_flow_started_" + kot
+          // 🎯 AUTO CHECK-IN (CRITICAL)
+          autoCheckIn(kot)
 
-        if(!localStorage.getItem(readyKey)){
+          // ⭐ REVIEW POPUP
+          const reviewKey = "review_shown_" + kot
 
-          console.log("⏳ READY FLOW STARTED:", kot)
-
-          localStorage.setItem(readyKey, "1")
-
-          setTimeout(() => {
-
-            // 🎯 AUTO CHECK-IN (background)
-            console.log("🚀 Auto check-in:", kot)
-            autoCheckIn(kot)
-
-            // ⭐ REVIEW POPUP (ALWAYS unless done)
-            const reviewKey = "review_shown_" + kot
-
-            if(!localStorage.getItem("review_done_global") && !localStorage.getItem(reviewKey)){
+          if(
+            !localStorage.getItem("review_done_global") &&
+            !localStorage.getItem("reviewLater") &&
+            !localStorage.getItem(reviewKey)
+          ){
+            setTimeout(() => {
               console.log("⭐ Showing review popup:", kot)
               showReviewPrompt()
               localStorage.setItem(reviewKey, "1")
-            }
-
-          }, 10000) // 🔥 10 sec delay
+            }, 2000)
+          }
         }
 
+        // 📍 SCROLL (safe always)
         el.scrollIntoView({ behavior:"smooth", block:"center" })
       }
 
@@ -3116,15 +3068,13 @@ function startPolling(){
 
           activeOrders = activeOrders.filter(o => o.kot !== kot)
 
+          // 🔥 CLEAN ALL LOCKS
           localStorage.removeItem("checkin_done_" + kot)
-          localStorage.removeItem("ready_sound_" + kot)
-          localStorage.removeItem("ready_vib_" + kot)
+          localStorage.removeItem("ready_handled_" + kot)
           localStorage.removeItem("review_shown_" + kot)
-          localStorage.removeItem("ready_flow_started_" + kot)
 
         },10000)
       }
-
     }
 
   }, 3000)
