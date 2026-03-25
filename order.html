@@ -1979,71 +1979,58 @@ const points = data.points || 0;
 const required = window.loyaltyConfig.visit_target || 50;
 
 const percent = Math.min((points / required) * 100, 100);
-const canRedeem = true;
+const canRedeem = points >= required;
 
-html += `
-  <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-    🎁 ${rewardText}
-  </div>
+html += ` <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
+🎁 ${rewardText} </div>
 
-  <div class="reward-wrapper">
-    <div class="reward-fill" style="width:${percent}%"></div>
-    <div class="reward-emoji" style="left:${percent}%">💰</div>
-  </div>
+<div class="reward-wrapper">
+  <div class="reward-fill" style="width:${percent}%"></div>
+  <div class="reward-emoji" style="left:${percent}%">💰</div>
+</div>
 
-  <div style="margin-top:8px;text-align:center;font-weight:bold;">
-    💰 ${points} / ${required}
-  </div>
+<div style="margin-top:8px;text-align:center;font-weight:bold;">
+  💰 ${points} / ${required}
+</div>
+
 `;
 
-// ✅ ALWAYS SHOW STATUS
-if (canRedeem){
-
-  html += `
-    <div style="margin-top:8px;color:#00ff88;text-align:center;font-weight:bold;">
-      🎉 ${t("rewardAvailable")}
-    </div>
-  `;
-
-  // ✅ BUTTON (NOW ALWAYS VISIBLE WHEN ELIGIBLE)
-  html += `
-    <button onclick="usePointsReward()"
-      ${appliedPointsDiscount ? "disabled" : ""}
+// 🔥 ALWAYS SHOW BUTTON (even if not eligible)
+html += `    <button onclick="usePointsReward()"
+      ${!canRedeem || appliedPointsDiscount ? "disabled" : ""}
       style="
         margin-top:10px;
         width:100%;
-        background:${appliedPointsDiscount ? "#555" : "#00aa55"};
-        opacity:${appliedPointsDiscount ? "0.6" : "1"};
+        background:${canRedeem ? "#00aa55" : "#555"};
+        opacity:${canRedeem ? "1" : "0.6"};
       ">
       🎁 ${
         appliedPointsDiscount
           ? (lang==="mr" ? "वापरले" : "Applied")
-          : t("usePoints")
-      }
-    </button>
+          : canRedeem
+            ? t("usePoints")
+            : (lang==="mr"
+                ?`${required - points} पॉइंट्स बाकी`                :`Need ${required - points} points`)
+      }     </button>
   `;
-}
 
-// ✅ AFTER APPLY (SHOW MESSAGE)
+// ✅ AFTER APPLY
 if (appliedPointsDiscount){
-
-  html += `
-    <div style="
-      margin-top:10px;
-      background:#002b1a;
-      border:1px solid #00ff88;
-      padding:10px;
-      border-radius:8px;
-      text-align:center;
-      color:#00ff88;
-      font-weight:bold;
-    ">
-      🎁 ${t("discountApplied")}: ₹${appliedPointsDiscount}
-    </div>
-  `;
+html += `       <div style="
+        margin-top:10px;
+        background:#002b1a;
+        border:1px solid #00ff88;
+        padding:10px;
+        border-radius:8px;
+        text-align:center;
+        color:#00ff88;
+        font-weight:bold;
+      ">
+        🎁 ${t("discountApplied")}: ₹${appliedPointsDiscount}       </div>
+    `;
+}
 }
 
-}
 
 // =====================
 // LOGOUT
@@ -2624,43 +2611,41 @@ const existing = activeOrders.find(o => o.kot === kot)
 // =====================
 if(existing){
 
-  const wasReady = existing.status === "ready"
-  const isNowReady = order.status === "ready"
+const prevStatus = existing.status   // ✅ store OLD status first
+const newStatus = order.status
 
-  // 🔄 update status memory
-  existing.status = order.status
+const el = document.getElementById("order-" + kot)
 
-  const el = document.getElementById("order-" + kot)
+if(el){
 
-  if(el){
+el.className = "status-card " + newStatus
 
-    // 🔄 update UI class
-    el.className = "status-card " + order.status
-
-    // 🔄 update text safely
-    const h3 = el.querySelector("h3")
-    if(h3) h3.innerText = t(order.status)
-
-  }
-
-  // =====================
-  // 🔥 SCROLL ONLY ON READY TRANSITION
-  // =====================
-  if(!wasReady && isNowReady){
-
-    if(el){
-      el.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-      })
-    }
-
-    // 🔊 play sound
-    document.getElementById("readySound")?.play()
-
-  }
+const h3 = el.querySelector("h3")
+if(h3) h3.innerText = t(newStatus)
 
 }
+
+// 🔥 ONLY SCROLL ON REAL TRANSITION
+if(prevStatus !== "ready" && newStatus === "ready"){
+
+```
+console.log("🎯 SCROLL TRIGGERED ON READY:", kot)
+
+if(el){
+  el.scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  })
+}
+
+document.getElementById("readySound")?.play()
+
+}
+
+// ✅ update AFTER logic
+existing.status = newStatus
+}
+
 
 // =====================
 // 🆕 NEW ORDER
