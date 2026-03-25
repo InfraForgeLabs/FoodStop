@@ -2629,7 +2629,9 @@ async function loadCustomerOrders(){
     })
 
     if(!document.getElementById("order-" + kot)){
-      createOrderCard(orderNo, kot, order.status)
+      if(!isNaN(kot) && kot > 0){
+        createOrderCard(orderNo, kot, order.status)
+      }
     }
 
   })
