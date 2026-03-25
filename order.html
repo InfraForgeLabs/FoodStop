@@ -2994,6 +2994,7 @@ function startPolling(){
         continue
       }
 
+      // 🚫 NO CHANGE → SKIP
       if(data.status === order.status) continue
 
       const el = document.getElementById("order-" + kot)
@@ -3001,28 +3002,48 @@ function startPolling(){
 
       let message = ""
 
-      if(data.status === "pending") message = t("pendingMsg")
-      if(data.status === "confirmed") message = t("preparingMsg")
+      // =====================
+      // 🟡 PENDING
+      // =====================
+      if(data.status === "pending"){
+        message = t("pendingMsg")
+      }
 
+      // =====================
+      // 🔵 PREPARING
+      // =====================
+      if(data.status === "confirmed"){
+        message = t("preparingMsg")
+      }
+
+      // =====================
+      // 🟢 READY (SOUND + VIBRATE + CHECK-IN)
+      // =====================
       if(data.status === "ready"){
 
         message = t("readyMsg")
 
-        // 🔊 sound
-        const snd = document.getElementById("readySound")
-        if(snd){
-          snd.currentTime = 0
-          snd.play().catch(()=>{})
+        // 🔊 SOUND (ONLY ONCE)
+        const soundKey = "ready_sound_" + kot
+        if(!localStorage.getItem(soundKey)){
+          const snd = document.getElementById("readySound")
+          if(snd){
+            snd.currentTime = 0
+            snd.play().catch(()=>{})
+          }
+          localStorage.setItem(soundKey, "1")
         }
 
-        // 📳 vibration
-        if(navigator.vibrate){
-          try{ navigator.vibrate(200) }catch(e){}
+        // 📳 VIBRATION (ONLY ONCE)
+        const vibKey = "ready_vib_" + kot
+        if(!localStorage.getItem(vibKey)){
+          if(navigator.vibrate){
+            try{ navigator.vibrate(200) }catch(e){}
+          }
+          localStorage.setItem(vibKey, "1")
         }
 
-        el.scrollIntoView({ behavior:"smooth", block:"center" })
-
-        // 🔥 AUTO CHECK-IN (FIXED RETRY LOGIC)
+        // 🎯 AUTO CHECK-IN (SAFE + RETRY)
         const checkinKey = "checkin_done_" + kot
 
         if(!localStorage.getItem(checkinKey)){
@@ -3037,13 +3058,35 @@ function startPolling(){
             console.log("⏳ Will retry check-in next poll...")
           }
         }
+
+        // 👀 SCROLL INTO VIEW
+        el.scrollIntoView({ behavior:"smooth", block:"center" })
       }
 
+      // =====================
+      // 💰 PAID (REVIEW POPUP)
+      // =====================
       if(data.status === "paid"){
+
         message = t("paymentMsg")
+
+        const reviewKey = "review_shown_" + kot
+
+        if(!localStorage.getItem(reviewKey)){
+
+          console.log("⭐ Showing review popup")
+
+          setTimeout(()=>{
+            showReviewPrompt()
+          }, 1500)
+
+          localStorage.setItem(reviewKey, "1")
+        }
       }
 
+      // =====================
       // 🎨 UI UPDATE
+      // =====================
       el.className = "status-card " + data.status
 
       el.innerHTML = `
@@ -3061,13 +3104,23 @@ function startPolling(){
 
       order.status = data.status
 
-      // 🧹 cleanup
+      // =====================
+      // 🧹 CLEANUP AFTER PAID
+      // =====================
       if(data.status === "paid"){
         setTimeout(()=>{
+
           const card = document.getElementById("order-" + kot)
           if(card) card.remove()
 
           activeOrders = activeOrders.filter(o => o.kot !== kot)
+
+          // 🔥 OPTIONAL: CLEAN LOCALSTORAGE KEYS
+          localStorage.removeItem("checkin_done_" + kot)
+          localStorage.removeItem("ready_sound_" + kot)
+          localStorage.removeItem("ready_vib_" + kot)
+          localStorage.removeItem("review_shown_" + kot)
+
         },10000)
       }
 
