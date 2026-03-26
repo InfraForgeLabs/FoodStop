@@ -2194,8 +2194,8 @@ async function usePointsReward(){
     ){
       showMessage(
         getBrandTitle(),
-        data.message || "⏱️ Please wait before using reward again"
-      );
+        `⏱️ Reward already used\n\n${data.message || "You can use reward again after cooldown"}`
+     );
       return;
     }
 
