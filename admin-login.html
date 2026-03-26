@@ -127,18 +127,25 @@ async function login(username, password) {
   // 🔥 GET LOCATION
   const locRes = await api("/api/location/get", "GET");
 
-  if (!locRes || !locRes.success || !locRes.location_code){
+  if (
+    !locRes ||
+    !locRes.success ||
+    !locRes.location_code ||
+    !locRes.location_id
+  ) {
     alert("Location not found");
     return;
   }
 
-  const loc = locRes.location_code;
+  const locationId = Number(locRes.location_id);
+  const locationCode = locRes.location_code;
 
-  // ✅ SAVE for future
-  localStorage.setItem("admin_location_code", loc);
+  // ✅ SAVE BOTH
+  localStorage.setItem("location_id", locationId);
+  localStorage.setItem("admin_location_code", locationCode);
 
-  // ✅ REDIRECT WITH LOC
-  window.location.href = "admin-billing.html?loc=" + loc;
+  // ✅ REDIRECT
+  window.location.href = "admin-billing.html?loc=" + locationCode;
 }
   
 async function loadBrand() {
@@ -315,17 +322,17 @@ async function register(username, password) {
     return;
   }
 
-  const loc = locRes.location_code;
+  const locationId = locRes.location_id;
+  const locationCode = locRes.location_code;
 
-  // =====================
-  // SAVE LOC (IMPORTANT)
-  // =====================
-  localStorage.setItem("admin_location_code", loc);
+  // ✅ SAVE BOTH
+  localStorage.setItem("location_id", locationId);
+  localStorage.setItem("admin_location_code", locationCode);
 
   // =====================
   // REDIRECT WITH LOC
   // =====================
-  window.location.href = "admin-billing.html?loc=" + loc;
+  window.location.href = "admin-billing.html?loc=" + locationCode;
 }
   
 </script>
