@@ -1933,7 +1933,7 @@ return;
 }
 
 // =====================
-// FETCH STATUS
+// FETCH STATUS (FIXED - REDEEM COOLDOWN ONLY)
 // =====================
 let data;
 let isCooldown = false;
@@ -1957,34 +1957,40 @@ try{
 
   console.log("📦 LOYALTY STATUS RESPONSE:", data);
 
-  if (data?.error_code === "COOLDOWN_ACTIVE") {
+  // =====================
+  // ✅ REDEEM COOLDOWN (CORRECT)
+  // =====================
+  if (data.last_redeemed_at) {
 
-    console.log("⛔ COOLDOWN ACTIVE");
+    const last = new Date(data.last_redeemed_at);
+    const now = new Date();
 
-    isCooldown = true;
+    const cooldownMs = 12 * 60 * 60 * 1000; // 12h
 
-    let nextTimeStr = data.message || "";
-    let match = nextTimeStr.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
+    if ((now - last) < cooldownMs) {
 
-    targetTime = match
-      ? new Date(match[0].replace(" ", "T") + "+05:30")
-      : null;
+      console.log("⛔ REDEEM COOLDOWN ACTIVE");
 
-    html += `
-      <div style="
-        margin-top:12px;
-        padding:14px;
-        border-radius:12px;
-        background:#2c1a1a;
-        border:1px solid #ff4444;
-        color:#ff7777;
-        text-align:center;
-        font-weight:bold;
-        font-size:15px;
-      ">
-        ⏱️ <span id="cooldownTimer">Loading...</span>
-      </div>
-    `;
+      isCooldown = true;
+
+      targetTime = new Date(last.getTime() + cooldownMs);
+
+      html += `
+        <div style="
+          margin-top:12px;
+          padding:14px;
+          border-radius:12px;
+          background:#2c1a1a;
+          border:1px solid #ff4444;
+          color:#ff7777;
+          text-align:center;
+          font-weight:bold;
+          font-size:15px;
+        ">
+          ⏱️ <span id="cooldownTimer">Loading...</span>
+        </div>
+      `;
+    }
   }
 
 } catch(e){
@@ -2015,7 +2021,7 @@ if (type === "points_based"){
   const required = window.loyaltyConfig.visit_target || 50;
 
   const percent = Math.min((points / required) * 100, 100);
-  const isUnlocked = points >= required && !isCooldown;
+  const isUnlocked = points >= required;
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
@@ -2037,7 +2043,7 @@ if (type === "points_based"){
     <div style="text-align:center;margin-top:12px;">
       <button 
         onclick="${isUnlocked ? 'usePointsReward()' : ''}"
-        ${(!isUnlocked) ? 'disabled' : ''}
+        ${(!isUnlocked || isCooldown) ? 'disabled' : ''}
         style="min-width:160px;">
         ${
           isCooldown
