@@ -1933,7 +1933,7 @@ return;
 }
 
 // =====================
-// FETCH STATUS (FIXED - REDEEM COOLDOWN ONLY)
+// FETCH STATUS
 // =====================
 let data;
 let isCooldown = false;
@@ -1958,21 +1958,18 @@ try{
   console.log("📦 LOYALTY STATUS RESPONSE:", data);
 
   // =====================
-  // ✅ REDEEM COOLDOWN (CORRECT)
+  // ✅ REDEEM COOLDOWN
   // =====================
   if (data.last_redeemed_at) {
 
     const last = new Date(data.last_redeemed_at);
     const now = new Date();
 
-    const cooldownMs = 12 * 60 * 60 * 1000; // 12h
+    const cooldownMs = 12 * 60 * 60 * 1000;
 
     if ((now - last) < cooldownMs) {
 
-      console.log("⛔ REDEEM COOLDOWN ACTIVE");
-
       isCooldown = true;
-
       targetTime = new Date(last.getTime() + cooldownMs);
 
       html += `
@@ -2039,18 +2036,46 @@ if (type === "points_based"){
       ${points} / ${required} ${t("pointsRequired")}
     </div>
 
-    <!-- CENTERED BUTTON -->
     <div style="text-align:center;margin-top:12px;">
       <button 
-        onclick="${isUnlocked ? 'usePointsReward()' : ''}"
-        ${(!isUnlocked || isCooldown) ? 'disabled' : ''}
+        onclick="usePointsReward()"
+        ${(!isUnlocked) ? 'disabled' : ''}
         style="min-width:160px;">
         ${
-          isCooldown
-            ? "⏱️ Wait"
-            : (isUnlocked ? `🎉 ${t("usePoints")}` : `🔒 ${t("usePoints")}`)
+          isUnlocked
+            ? (isCooldown ? "⏱️ Wait" : `🎉 ${t("usePoints")}`)
+            : `🔒 ${t("usePoints")}`
         }
       </button>
+    </div>
+  `;
+}
+
+// =====================
+// 🟢 VISIT BASED (RESTORED)
+// =====================
+if (type === "visit_based"){
+
+  const visits = data.visits || 0;
+  const target = window.loyaltyConfig.visit_target || 10;
+
+  const percent = Math.min((visits / target) * 100, 100);
+  const isUnlocked = visits >= target;
+
+  html += `
+    <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
+      🎁 ${rewardText}
+    </div>
+
+    <div class="reward-wrapper">
+      <div class="reward-fill" style="width:${percent}%"></div>
+      <div class="reward-emoji" style="left:${percent}%">
+        ${isUnlocked ? "🎉" : "📍"}
+      </div>
+    </div>
+
+    <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
+      ${visits} / ${target} ${t("visitsRemaining")}
     </div>
   `;
 }
@@ -2066,7 +2091,7 @@ html += `
 box.innerHTML = html;
 
 // =====================
-// ⏳ TIMER FIX (ADDED ONLY)
+// ⏳ TIMER (UNCHANGED)
 // =====================
 if (isCooldown) {
 
