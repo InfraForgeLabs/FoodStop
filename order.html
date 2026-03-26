@@ -1165,9 +1165,10 @@ function renderPage(items){
 
 const c=document.getElementById("mainContainer")
 
-// ✅ FIX: define variables OUTSIDE template
+// ✅ variables
 const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
 const target = window.loyaltyConfig?.visit_target || 10;
+const type = window.loyaltyConfig?.type || "visit_based";
 
 c.innerHTML=`
 
@@ -1187,14 +1188,24 @@ c.innerHTML=`
     ? `
       <!-- ✅ LOYALTY DESCRIPTION -->
       <p>
-       ${
-         rewardItem
-           ? (lang==="mr"
-                 ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
-                 : `🎁 Get FREE ${rewardItem} after ${target} visits`
-             )
-           : t("loyaltyExplain")
-       }
+        ${
+          type === "points_based"
+            ? (lang==="mr"
+                ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
+                : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
+              )
+            : (
+                rewardItem && rewardItem !== "Reward"
+                  ? (lang==="mr"
+                      ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
+                      : `🎁 Get FREE ${rewardItem} after ${target} visits`
+                    )
+                  : (lang==="mr"
+                      ? `🎁 ${target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा`
+                      : `🎁 Unlock a FREE reward after ${target} visits`
+                    )
+              )
+        }
       </p>
 
       <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
