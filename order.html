@@ -2169,61 +2169,7 @@ async function usePointsReward(){
   try{
 
     // =====================
-    // 🔥 CHECK COOLDOWN FIRST
-    // =====================
-    const redeemCheck = await fetch(API_BASE + "/public/redeem-points", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mobile: customer.mobile,
-        location_code: locationCode,
-        check_only: true   // 🔥 IMPORTANT (no deduction)
-      })
-    });
-
-    const redeemData = await redeemCheck.json();
-
-    // ❌ COOLDOWN BLOCK HERE
-    if(!redeemData.success){
-
-      if(
-        redeemData.error_code === "COOLDOWN_ACTIVE" ||
-        redeemData.error === "COOLDOWN_ACTIVE"
-      ){
-
-        let formattedTime = "";
-
-        if(redeemData.message){
-          const match = redeemData.message.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
-
-          if(match){
-            const date = new Date(match[0]);
-
-            formattedTime = date.toLocaleString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: true
-            });
-          }
-        }
-
-        const msg = formattedTime
-          ? `🎁 You can earn reward points after\n\n⏱️ ${formattedTime}`
-          : (redeemData.message || "⏱️ Come back later");
-
-        showMessage(getBrandTitle(), msg);
-        return;
-      }
-
-      // other errors
-      showMessage(getBrandTitle(), redeemData.message || "Failed");
-      return;
-    }
-
-    // =====================
-    // 🔥 FETCH LATEST POINTS
+    // 🔥 FETCH LATEST DATA (NO DEDUCTION)
     // =====================
     const res = await fetch(
       API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
@@ -2243,7 +2189,41 @@ async function usePointsReward(){
     const required = window.loyaltyConfig.visit_target || 50;
     const rewardValue = window.loyaltyConfig.reward_item_price || 50;
 
-    // ❌ NOT ENOUGH
+    // =====================
+    // ⏱️ COOLDOWN CHECK (FRONTEND)
+    // =====================
+    if(data.last_redeemed_at){
+
+      const last = new Date(data.last_redeemed_at);
+      const now = new Date();
+
+      const diff = now - last;
+      const cooldown = 12 * 60 * 60 * 1000;
+
+      if(diff < cooldown){
+
+        const nextTime = new Date(last.getTime() + cooldown);
+
+        const formatted = nextTime.toLocaleString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
+        });
+
+        showMessage(
+          getBrandTitle(),
+          `🎁 You can redeem points after\n\n⏱️ ${formatted}`
+        );
+
+        return;
+      }
+    }
+
+    // =====================
+    // ❌ NOT ENOUGH POINTS
+    // =====================
     if((data.points || 0) < required){
       showMessage(
         getBrandTitle(),
