@@ -339,7 +339,7 @@ async function loadPromos() {
 
   const locationId = localStorage.getItem("location_id");
 
-  const res = await api(`/api/promotions/active?location_id=${locationId}`);
+  const res = await api(`/admin/promotions/active?location_id=${locationId}`);
 
   console.log("PROMOS:", res);
 
