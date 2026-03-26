@@ -2930,6 +2930,7 @@ async function loadCustomerOrders(){
           !localStorage.getItem("reviewLater")
         ){
           setTimeout(()=>{
+            closeMessageModal()
             showReviewPrompt()
           }, 1200)
         }
