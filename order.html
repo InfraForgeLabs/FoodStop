@@ -1946,15 +1946,21 @@ let rewardText = rewardName
 : (lang==="mr" ? "रिवॉर्ड" : "Reward");
 
 // =====================
-// 🟢 VISIT BASED (TARGET - 1 FIXED UI)
+// 🟢 VISIT BASED (TARGET - 1 LOGIC + FULL UI)
 // =====================
 if (type === "visit_based"){
 
   const visits = data.visits || 0;
   const target = window.loyaltyConfig.visit_target || 10;
 
+  // 🔥 backend logic (reward triggers early)
+  const effectiveTarget = target - 1;
+
+  // 🔥 progress bar (fast feel)
   const percent = Math.min((visits / effectiveTarget) * 100, 100);
-  const remaining = Math.max(effectiveTarget - visits, 0);
+
+  // 🔥 UI should show FULL target
+  const remaining = Math.max(target - visits, 0);
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
@@ -2003,6 +2009,15 @@ if (type === "visit_based"){
   // =====================
   else {
 
+    // 🔥 better UX labels
+    let progressText = "";
+
+    if (remaining === 1){
+      progressText = `🔥 1 ${t("visitsRemaining")} - Almost there!`;
+    } else {
+      progressText = `🎯 ${remaining} ${t("visitsRemaining")}`;
+    }
+
     html += `
     <div class="reward-wrapper">
       <div class="reward-fill" style="width:${percent}%"></div>
@@ -2012,11 +2027,7 @@ if (type === "visit_based"){
     </div>
 
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-      ${
-        remaining === 1
-        ? `🔥 1 ${t("visitsRemaining")} - Almost there!`
-        : `🎯 ${remaining} ${t("visitsRemaining")}`
-      }
+      ${progressText}
     </div>
     `;
   }
