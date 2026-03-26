@@ -2169,7 +2169,7 @@ async function usePointsReward(){
   try{
 
     // =====================
-    // 🔥 FETCH LATEST DATA (NO DEDUCTION)
+    // 🔥 FETCH LATEST DATA
     // =====================
     const res = await fetch(
       API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
@@ -2190,7 +2190,7 @@ async function usePointsReward(){
     const rewardValue = window.loyaltyConfig.reward_item_price || 50;
 
     // =====================
-    // ⏱️ COOLDOWN CHECK (FRONTEND)
+    // ⏱️ COOLDOWN CHECK (POPUP LIKE AUTOCHECKIN)
     // =====================
     if(data.last_redeemed_at){
 
@@ -2214,7 +2214,7 @@ async function usePointsReward(){
 
         showMessage(
           getBrandTitle(),
-          `🎁 You can redeem points after\n\n⏱️ ${formatted}`
+          `🎁 Reward already used\n\n⏱️ You can redeem again after\n${formatted}`
         );
 
         return;
