@@ -2700,14 +2700,15 @@ async function loadCustomerOrders(){
 
     const el = document.getElementById("order-" + kot)
 
+    // =====================
     // 🆕 FIRST TIME
+    // =====================
     if(prevStatus === undefined){
 
       orderState.set(kot, newStatus)
 
       createOrderCard(orderNo, kot, newStatus)
 
-      // 🔥 CRITICAL FIX
       activeOrders.push({
         kot: kot,
         status: newStatus,
@@ -2717,7 +2718,9 @@ async function loadCustomerOrders(){
       return
     }
 
-    // 🔁 STATUS UPDATE (UI ONLY)
+    // =====================
+    // 🔁 STATUS UPDATE
+    // =====================
     if(prevStatus !== newStatus){
 
       console.log(`🔄 ${kot}: ${prevStatus} → ${newStatus}`)
@@ -2729,9 +2732,33 @@ async function loadCustomerOrders(){
         const h3 = el.querySelector("h3")
         if(h3) h3.innerText = t(newStatus)
       }
+
+      // =====================
+      // 🎯 READY STATE LOGIC (FINAL FIX)
+      // =====================
+      if(newStatus === "ready"){
+
+        console.log("🔥 READY TRIGGER:", kot)
+
+        // ✅ CHECK-IN (SAFE, AUTO LOCKED)
+        autoCheckIn(kot)
+
+        // ✅ REVIEW POPUP (NO SPAM)
+        if(
+          !localStorage.getItem("review_done_global") &&
+          !localStorage.getItem("reviewLater")
+        ){
+          setTimeout(()=>{
+            showReviewPrompt()
+          }, 1200)
+        }
+      }
+
     }
 
-    // 🔥 ALSO KEEP TRACK EVEN IF NOT FIRST TIME
+    // =====================
+    // TRACK ACTIVE
+    // =====================
     activeOrders.push({
       kot: kot,
       status: newStatus,
@@ -2740,7 +2767,9 @@ async function loadCustomerOrders(){
 
   })
 
-  // ✅ START POLLING
+  // =====================
+  // START POLLING
+  // =====================
   if(!polling && activeOrders.length > 0){
     startPolling()
   }
