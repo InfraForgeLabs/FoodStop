@@ -2161,26 +2161,49 @@ async function usePointsReward(){
     return;
   }
 
-  // 🚫 PREVENT DOUBLE CLICK / SPAM
-  const btn = document.querySelector(`button[onclick="usePointsReward()"]`);
-  if(btn){
-    btn.disabled = true;
-    btn.innerText = "Processing...";
-  }
-
+  // 🚫 ALREADY APPLIED
   if(appliedPointsDiscount > 0){
     showMessage(getBrandTitle(), "Points already applied");
-    if(btn){
-      btn.disabled = false;
-      btn.innerText = "🎉 " + t("usePoints");
-    }
     return;
+  }
+
+  // =====================
+  // ⚡ INSTANT COOLDOWN CHECK (NO API)
+  // =====================
+  const lastRedeem = localStorage.getItem("last_redeemed_at");
+
+  if(lastRedeem){
+
+    const last = new Date(lastRedeem);
+    const now = new Date();
+
+    const cooldown = 12 * 60 * 60 * 1000;
+
+    if((now - last) < cooldown){
+
+      const nextTime = new Date(last.getTime() + cooldown);
+
+      const formatted = nextTime.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+
+      showMessage(
+        getBrandTitle(),
+        `🎁 You can redeem reward after\n\n⏱️ ${formatted}`
+      );
+
+      return; // 🚫 HARD BLOCK HERE
+    }
   }
 
   try{
 
     // =====================
-    // 🔥 FETCH LATEST DATA
+    // 🔥 FETCH (ONLY IF NOT BLOCKED)
     // =====================
     const res = await fetch(
       API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
@@ -2190,16 +2213,11 @@ async function usePointsReward(){
 
     if(!data.exists){
       showMessage(getBrandTitle(), "Customer not found");
-
-      if(btn){
-        btn.disabled = false;
-        btn.innerText = "🎉 " + t("usePoints");
-      }
       return;
     }
 
     // =====================
-    // ❗ HANDLE API COOLDOWN
+    // ❗ API COOLDOWN (SAFETY)
     // =====================
     if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
 
@@ -2208,9 +2226,12 @@ async function usePointsReward(){
         data.message || "⏱️ Please try again later"
       );
 
-      // 🔥 FORCE UI UPDATE
-      await initLoyalty();
+      // 🔥 STORE LOCALLY FOR NEXT TIME (KEY)
+      if(data.message){
+        localStorage.setItem("last_redeemed_at", new Date().toISOString());
+      }
 
+      await initLoyalty();
       return;
     }
 
@@ -2224,17 +2245,17 @@ async function usePointsReward(){
     const rewardValue = window.loyaltyConfig.reward_item_price || 50;
 
     // =====================
-    // ⏱️ CLIENT COOLDOWN CHECK
+    // ⏱️ BACKUP COOLDOWN CHECK
     // =====================
     if(data.last_redeemed_at){
 
       const last = new Date(data.last_redeemed_at);
-      const now = new Date();
+      localStorage.setItem("last_redeemed_at", last.toISOString());
 
-      const diff = now - last;
+      const now = new Date();
       const cooldown = 12 * 60 * 60 * 1000;
 
-      if(diff < cooldown){
+      if((now - last) < cooldown){
 
         const nextTime = new Date(last.getTime() + cooldown);
 
@@ -2251,9 +2272,6 @@ async function usePointsReward(){
           `🎁 You can redeem reward after\n\n⏱️ ${formatted}`
         );
 
-        // 🔥 FORCE UI UPDATE
-        await initLoyalty();
-
         return;
       }
     }
@@ -2262,17 +2280,10 @@ async function usePointsReward(){
     // ❌ NOT ENOUGH POINTS
     // =====================
     if((data.points || 0) < required){
-
       showMessage(
         getBrandTitle(),
         `❌ You have only ${data.points} points`
       );
-
-      if(btn){
-        btn.disabled = false;
-        btn.innerText = "🎉 " + t("usePoints");
-      }
-
       return;
     }
 
@@ -2288,19 +2299,8 @@ async function usePointsReward(){
 
     renderCart();
 
-    if(btn){
-      btn.disabled = true;
-      btn.innerText = "✅ Applied";
-    }
-
   }catch(e){
-
     showMessage(getBrandTitle(), "Failed to check points");
-
-    if(btn){
-      btn.disabled = false;
-      btn.innerText = "🎉 " + t("usePoints");
-    }
   }
 }
   
