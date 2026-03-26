@@ -1946,45 +1946,83 @@ let rewardText = rewardName
 : (lang==="mr" ? "रिवॉर्ड" : "Reward");
 
 // =====================
-// 🟢 VISIT BASED
+// 🟢 VISIT BASED (TARGET - 1 FIXED UI)
 // =====================
 if (type === "visit_based"){
 
-const visits = data.visits || 0;
-const target = window.loyaltyConfig.visit_target || 10;
+  const visits = data.visits || 0;
+  const target = window.loyaltyConfig.visit_target || 10;
 
-const percent = Math.min((visits / target) * 100, 100);
-const remaining = Math.max(target - visits, 0);
+  // 🔥 IMPORTANT FIX (TARGET - 1 LOGIC)
+  const effectiveTarget = target - 1;
 
-html += `
-  <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-    🎁 ${rewardText}
-  </div>
-`;
-
-if (data.reward_status === "available"){
+  const percent = Math.min((visits / effectiveTarget) * 100, 100);
+  const remaining = Math.max(effectiveTarget - visits, 0);
 
   html += `
-  <div style="background:#003d1f;border:1px solid #00ff88;padding:12px;border-radius:10px;margin-top:10px;text-align:center;">
-    🎉 ${t("rewardReady")}<br>
-    ${t("code")}: <b>${data.reward_code}</b><br><br>
-    ${t("useNextVisit")}
-  </div>
+    <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
+      🎁 ${rewardText}
+    </div>
   `;
 
-} else {
+  // =====================
+  // 🎉 REWARD AVAILABLE
+  // =====================
+  if (data.reward_status === "available"){
 
-  html += `
-  <div class="reward-wrapper">
-    <div class="reward-fill" style="width:${percent}%"></div>
-    <div class="reward-emoji" style="left:${percent}%">🎯</div>
-  </div>
+    html += `
+    <div style="
+      background:#003d1f;
+      border:2px solid #00ff88;
+      padding:14px;
+      border-radius:12px;
+      margin-top:12px;
+      text-align:center;
+      box-shadow:0 0 12px #00ff88;
+    ">
 
-  <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-    🎯 ${remaining} ${t("visitsRemaining")}
-  </div>
-  `;
-}
+      <div style="font-size:18px;font-weight:bold;margin-bottom:6px;">
+        🎉 ${t("rewardReady")}
+      </div>
+
+      <div style="font-size:16px;margin-bottom:10px;">
+        ${t("code")}: <b>${data.reward_code}</b>
+      </div>
+
+      <div style="
+        font-size:14px;
+        color:#ffb347;
+        font-weight:bold;
+      ">
+        👉 ${t("useNextVisit")}
+      </div>
+
+    </div>
+    `;
+
+  } 
+  // =====================
+  // 📊 PROGRESS
+  // =====================
+  else {
+
+    html += `
+    <div class="reward-wrapper">
+      <div class="reward-fill" style="width:${percent}%"></div>
+      <div class="reward-emoji" style="left:${percent}%">
+        ${remaining === 1 ? "🔥" : "🎯"}
+      </div>
+    </div>
+
+    <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
+      ${
+        remaining === 1
+        ? `🔥 1 ${t("visitsRemaining")} - Almost there!`
+        : `🎯 ${remaining} ${t("visitsRemaining")}`
+      }
+    </div>
+    `;
+  }
 
 }
 
