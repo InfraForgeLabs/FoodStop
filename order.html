@@ -1948,7 +1948,6 @@ try{
 
   console.log("📦 RAW RESPONSE:", raw);
 
-  // ✅ ALWAYS KEEP DATA SAFE
   data = {
     ...raw,
     points: raw.points || 0,
@@ -1958,22 +1957,17 @@ try{
 
   console.log("📦 LOYALTY STATUS RESPONSE:", data);
 
-  // =====================
-  // ⏱️ COOLDOWN (NON-BLOCKING)
-  // =====================
   if (data?.error_code === "COOLDOWN_ACTIVE") {
 
     console.log("⛔ COOLDOWN ACTIVE");
 
     isCooldown = true;
 
-    // extract time
     let nextTimeStr = data.message || "";
     let match = nextTimeStr.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
 
     targetTime = match ? new Date(match[0]) : null;
 
-    // ✅ ADD (NOT REPLACE)
     html += `
       <div style="
         margin-top:12px;
@@ -2011,92 +2005,7 @@ let rewardText = rewardName
 : (lang==="mr" ? "रिवॉर्ड" : "Reward");
 
 // =====================
-// 🟢 VISIT BASED (FINAL CLEAN)
-// =====================
-if (type === "visit_based"){
-
-  const visits = data.visits || 0;
-  const target = window.loyaltyConfig.visit_target || 10;
-
-  const percent = Math.min((visits / target) * 100, 100);
-  const remaining = Math.max(target - visits, 0);
-
-  html += `
-    <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-      🎁 ${rewardText}
-    </div>
-  `;
-
-  // =====================
-  // 🎉 REWARD READY (AT TARGET)
-  // =====================
-  if (data.reward_status === "available"){
-
-    html += `
-    <div id="rewardCard" style="
-      background:#003d1f;
-      border:2px solid #00ff88;
-      padding:16px;
-      border-radius:14px;
-      margin-top:12px;
-      text-align:center;
-      box-shadow:0 0 16px #00ff88;
-      animation:glow 1.2s infinite alternate;
-    ">
-
-      <div style="font-size:20px;font-weight:bold;margin-bottom:8px;">
-        🎉 ${t("rewardReady")}
-      </div>
-
-      <div style="font-size:18px;margin-bottom:12px;">
-        ${t("code")}: <b style="font-size:20px">${data.reward_code}</b>
-      </div>
-
-      <div style="
-        font-size:15px;
-        color:#00ff88;
-        font-weight:bold;
-      ">
-        👉 ${lang==="mr" ? "आता वापरा!" : "Use now!"}
-      </div>
-
-    </div>
-    `;
-
-  } 
-                                   
-  // =====================
-  // 📊 PROGRESS
-  // =====================
-  else {
-
-    let progressText = "";
-
-    if (remaining === 1){
-      progressText = `🔥 1 ${t("visitsRemaining")} - Almost there!`;
-    } else {
-      progressText = `🎯 ${remaining} ${t("visitsRemaining")}`;
-    }
-
-    html += `
-    <div class="reward-wrapper">
-      <div class="reward-fill" style="width:${percent}%"></div>
-      <div class="reward-emoji" style="left:${percent}%">
-        ${remaining === 1 ? "🔥" : "🎯"}
-      </div>
-    </div>
-
-    <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-      ${progressText}
-    </div>
-    `;
-  }
-
-}
-
-
-// =====================
-// 🟡 POINTS BASED (FINAL FULL PATCH)
+// 🟡 POINTS BASED
 // =====================
 if (type === "points_based"){
 
@@ -2111,7 +2020,6 @@ if (type === "points_based"){
       🎁 ${rewardText}
     </div>
 
-    <!-- PROGRESS BAR -->
     <div class="reward-wrapper">
       <div class="reward-fill" style="width:${percent}%"></div>
       <div class="reward-emoji" style="left:${percent}%">
@@ -2119,44 +2027,26 @@ if (type === "points_based"){
       </div>
     </div>
 
-    <!-- POINTS TEXT -->
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
       ${points} / ${required} ${t("pointsRequired")}
     </div>
 
-    <!-- REWARD CARD WHEN READY -->
-    ${isUnlocked ? `
-    <div id="rewardCard" style="
-      background:#003d1f;
-      border:2px solid #00ff88;
-      padding:16px;
-      border-radius:14px;
-      margin-top:12px;
-      text-align:center;
-      box-shadow:0 0 16px #00ff88;
-      animation:glow 1.2s infinite alternate;
-    ">
-      <div style="font-size:20px;font-weight:bold;margin-bottom:6px;">
-        🎉 ${t("rewardReady")}
-      </div>
-    </div>
-    ` : ""}
-
-    <!-- USE POINTS BUTTON (ALWAYS VISIBLE) -->
-    <button 
+    <!-- CENTERED BUTTON -->
+    <div style="text-align:center;margin-top:12px;">
+      <button 
         onclick="${isUnlocked ? 'usePointsReward()' : ''}"
-          ${(!isUnlocked) ? 'disabled' : ''}
-          style="...">
-  
-          ${
-            isCooldown
-              ? "⏱️ Wait"
-              : (isUnlocked ? `🎉 ${t("usePoints")}` : `🔒 ${t("usePoints")}`)
-         }
-     </button>
+        ${(!isUnlocked) ? 'disabled' : ''}
+        style="min-width:160px;">
+        ${
+          isCooldown
+            ? "⏱️ Wait"
+            : (isUnlocked ? `🎉 ${t("usePoints")}` : `🔒 ${t("usePoints")}`)
+        }
+      </button>
+    </div>
   `;
 }
-  
+
 // =====================
 // LOGOUT
 // =====================
@@ -2168,7 +2058,41 @@ html += `
 box.innerHTML = html;
 
 // =====================
-// 🔥 AUTO SCROLL TO REWARD
+// ⏳ TIMER FIX (ADDED ONLY)
+// =====================
+if (isCooldown) {
+
+  const timerEl = document.getElementById("cooldownTimer");
+
+  if (timerEl && targetTime) {
+
+    function updateTimer() {
+      const now = new Date();
+      const diff = targetTime - now;
+
+      if (diff <= 0) {
+        timerEl.innerText = "✅ Ready now!";
+        setTimeout(() => initLoyalty(), 1000);
+        return;
+      }
+
+      const hrs = Math.floor(diff / (1000 * 60 * 60));
+      const mins = Math.floor((diff / (1000 * 60)) % 60);
+      const secs = Math.floor((diff / 1000) % 60);
+
+      timerEl.innerText = `Come back in ${hrs}h ${mins}m ${secs}s`;
+    }
+
+    updateTimer();
+    setInterval(updateTimer, 1000);
+
+  } else if (timerEl) {
+    timerEl.innerText = data.message || "Come back later";
+  }
+}
+
+// =====================
+// AUTO SCROLL
 // =====================
 setTimeout(() => {
   const rewardEl = document.getElementById("rewardCard");
