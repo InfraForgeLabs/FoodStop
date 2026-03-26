@@ -436,7 +436,6 @@ async function loadMenuItems(){
 
   const d = await api("/api/admin/menu-items");
 
-  // 🔥 SAFETY CHECK
   if (!d || !d.items) {
     console.error("Menu items failed:", d);
     rewardValue.innerHTML = `<option>No items found</option>`;
@@ -478,7 +477,6 @@ promoType.addEventListener("change", () => {
 // ================= INIT =================
 document.addEventListener("DOMContentLoaded", async () => {
   await loadMenuItems();
-  loadSections(); 
   await loadLoyalty();
   loadPromos();
 });
