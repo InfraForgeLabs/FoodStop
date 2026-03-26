@@ -2027,7 +2027,7 @@ if (type === "visit_based"){
 
 
 // =====================
-// 🟡 POINTS BASED (ADDED PATCH)
+// 🟡 POINTS BASED (FINAL FULL PATCH)
 // =====================
 if (type === "points_based"){
 
@@ -2035,20 +2035,28 @@ if (type === "points_based"){
   const required = window.loyaltyConfig.points_required || 50;
 
   const percent = Math.min((points / required) * 100, 100);
-  const remaining = Math.max(required - points, 0);
+  const isUnlocked = points >= required;
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
       🎁 ${rewardText}
     </div>
-  `;
 
-  // =====================
-  // 🎉 REWARD READY
-  // =====================
-  if(points >= required){
+    <!-- PROGRESS BAR -->
+    <div class="reward-wrapper">
+      <div class="reward-fill" style="width:${percent}%"></div>
+      <div class="reward-emoji" style="left:${percent}%">
+        ${isUnlocked ? "🎉" : "🎯"}
+      </div>
+    </div>
 
-    html += `
+    <!-- POINTS TEXT -->
+    <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
+      ${points} / ${required} ${t("pointsRequired")}
+    </div>
+
+    <!-- REWARD CARD WHEN READY -->
+    ${isUnlocked ? `
     <div id="rewardCard" style="
       background:#003d1f;
       border:2px solid #00ff88;
@@ -2059,49 +2067,33 @@ if (type === "points_based"){
       box-shadow:0 0 16px #00ff88;
       animation:glow 1.2s infinite alternate;
     ">
-
-      <div style="font-size:20px;font-weight:bold;margin-bottom:8px;">
+      <div style="font-size:20px;font-weight:bold;margin-bottom:6px;">
         🎉 ${t("rewardReady")}
       </div>
+    </div>
+    ` : ""}
 
-      <div style="font-size:16px;margin-bottom:10px;">
-        ${points} / ${required} ${t("pointsRequired")}
-      </div>
-
-      <button onclick="usePointsReward()" style="
-        margin-top:10px;
-        padding:12px 16px;
-        border-radius:8px;
-        background:#00aa55;
+    <!-- USE POINTS BUTTON (ALWAYS VISIBLE) -->
+    <button 
+      onclick="${isUnlocked ? 'usePointsReward()' : ''}"
+      ${!isUnlocked ? 'disabled' : ''}
+      style="
+        margin-top:12px;
+        width:100%;
+        padding:14px;
+        border-radius:10px;
         border:none;
         font-weight:bold;
-        cursor:pointer;
-      ">
-        ${t("usePoints")}
-      </button>
-
-    </div>
-    `;
-  }
-
-  // =====================
-  // 📊 PROGRESS
-  // =====================
-  else {
-
-    html += `
-    <div class="reward-wrapper">
-      <div class="reward-fill" style="width:${percent}%"></div>
-      <div class="reward-emoji" style="left:${percent}%">
-        🎯
-      </div>
-    </div>
-
-    <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-      ${points} / ${required} ${t("pointsRequired")}
-    </div>
-    `;
-  }
+        font-size:16px;
+        cursor:${isUnlocked ? 'pointer' : 'not-allowed'};
+        background:${isUnlocked ? '#00aa55' : '#444'};
+        color:${isUnlocked ? 'white' : '#999'};
+        opacity:${isUnlocked ? '1' : '0.6'};
+      "
+    >
+      ${isUnlocked ? `🎉 ${t("usePoints")}` : `🔒 ${t("usePoints")}`}
+    </button>
+  `;
 }
   
 // =====================
