@@ -1941,9 +1941,9 @@ let targetTime = null;
 
 try{
   const res = await fetch(
-    API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
+    API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang,
+    { cache: "no-store" }
   );
-
   const raw = await res.json();
 
   console.log("📦 RAW RESPONSE:", raw);
@@ -2000,7 +2000,12 @@ try{
   return;
 }
   
-const type = window.loyaltyConfig.type || "visit_based";
+let type = window.loyaltyConfig.type || "visit_based";
+
+// 🔥 AUTO FIX FROM DATA (CRITICAL)
+if ((data.points || 0) > 0) {
+  type = "points_based";
+}
 
 const rewardName = window.loyaltyConfig.reward_item_name;
 const rewardPrice = window.loyaltyConfig.reward_item_price;
@@ -2364,7 +2369,9 @@ async function autoCheckIn(kot){
     // =====================
     localStorage.setItem(checkinKey, "1")
 
-    await initLoyalty()
+    setTimeout(() => {
+      initLoyalty();
+    }, 300);
 
     return true
 
