@@ -2151,11 +2151,8 @@ if (btn) {
 
     // ⛔ COOLDOWN → POPUP
     if (isCooldown) {
-      showMessage(
-        getBrandTitle(),
-        "⏱️ Reward is on cooldown. Please try later."
-      );
-      return;
+      usePointsReward(); // 🔥 let backend decide + show time
+      return; 
     }
 
     // ✅ APPLY DISCOUNT
