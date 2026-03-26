@@ -2155,21 +2155,18 @@ async function usePointsReward(){
     return;
   }
 
-  // =====================
-  // ⚡ INSTANT FEEDBACK (VERY IMPORTANT)
-  // =====================
+  // ⚡ LOADING
   showMessage(getBrandTitle(), "⏳ Checking reward...");
 
   try{
 
-    // =====================
-    // 🔥 ALWAYS CHECK DB (NO LOCAL STORAGE)
-    // =====================
     const res = await fetch(
       API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
     );
 
     const data = await res.json();
+
+    console.log("🎯 POINT CHECK:", data);
 
     if(!data.exists){
       showMessage(getBrandTitle(), "Customer not found");
@@ -2177,38 +2174,7 @@ async function usePointsReward(){
     }
 
     // =====================
-    // ⛔ COOLDOWN (PRIMARY BLOCK)
-    // =====================
-    if(data.last_redeemed_at){
-
-      const last = new Date(data.last_redeemed_at);
-      const now = new Date();
-
-      const cooldown = 12 * 60 * 60 * 1000;
-
-      if((now - last) < cooldown){
-
-        const nextTime = new Date(last.getTime() + cooldown);
-
-        const formatted = nextTime.toLocaleString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true
-        });
-
-        showMessage(
-          getBrandTitle(),
-          `🎁 You can redeem reward after\n\n⏱️ ${formatted}`
-        );
-
-        return; // 🔴 HARD BLOCK
-      }
-    }
-
-    // =====================
-    // ❗ API COOLDOWN (fallback safety)
+    // ⛔ COOLDOWN (ONLY SOURCE OF TRUTH)
     // =====================
     if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
 
@@ -2217,7 +2183,6 @@ async function usePointsReward(){
         data.message || "⏱️ Please try again later"
       );
 
-      await initLoyalty();
       return;
     }
 
@@ -2230,6 +2195,17 @@ async function usePointsReward(){
       showMessage(
         getBrandTitle(),
         `❌ You have only ${data.points} points`
+      );
+      return;
+    }
+
+    // =====================
+    // ❌ REWARD NOT READY
+    // =====================
+    if(data.reward_status !== "available"){
+      showMessage(
+        getBrandTitle(),
+        "Reward not available yet"
       );
       return;
     }
@@ -2249,6 +2225,9 @@ async function usePointsReward(){
     renderCart();
 
   }catch(e){
+
+    console.error("💥 ERROR:", e);
+
     showMessage(getBrandTitle(), "Failed to check points");
   }
 }
