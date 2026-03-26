@@ -2168,49 +2168,46 @@ async function usePointsReward(){
 
   try{
 
-    // 🔥 CALL BACKEND (CHECK COOLDOWN + VALIDATION)
-    const res = await fetch(API_BASE + "/public/redeem-points", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mobile: customer.mobile,
-        location_code: locationCode
-      })
-    });
+    // 🔥 FETCH LATEST POINTS (ONLY CHECK)
+    const res = await fetch(
+      API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
+    );
 
     const data = await res.json();
 
-    // =====================
-    // ❌ COOLDOWN UI FIX
-    // =====================
-    if(!data.success){
-
-      if(data.message?.toLowerCase().includes("cooldown")){
-        showMessage(
-          getBrandTitle(),
-          "⏱️ You recently used points.\n\nPlease try again later."
-        );
-        return;
-      }
-
-      showMessage(getBrandTitle(), data.message || "Failed");
+    if(!data.exists){
+      showMessage(getBrandTitle(), "Customer not found");
       return;
     }
 
-    // =====================
-    // ✅ APPLY DISCOUNT
-    // =====================
-    appliedPointsDiscount = data.discount_value || 50;
+    // ✅ SYNC LOCAL
+    customer.points = data.points;
+    localStorage.setItem("loyaltyUser", JSON.stringify(customer));
+
+    const required = window.loyaltyConfig.visit_target || 50;
+    const rewardValue = window.loyaltyConfig.reward_item_price || 50;
+
+    // ❌ NOT ENOUGH
+    if((data.points || 0) < required){
+      showMessage(
+        getBrandTitle(),
+        `❌ You have only ${data.points} points`
+      );
+      return;
+    }
+
+    // ✅ APPLY ONLY (NO DB CHANGE)
+    appliedPointsDiscount = rewardValue;
 
     showMessage(
       getBrandTitle(),
-      `🎉 Discount Applied: ₹${appliedPointsDiscount}`
+      `🎉 Discount Applied: ₹${rewardValue}`
     );
 
     renderCart();
 
   }catch(e){
-    showMessage(getBrandTitle(), "Network error");
+    showMessage(getBrandTitle(), "Failed to check points");
   }
 }
   
