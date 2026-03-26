@@ -15,7 +15,7 @@ app.post("/account/delete", async (c) => {
   try {
 
     // ======================
-    // GET LOGO BEFORE DELETE (NEW)
+    // GET LOGO BEFORE DELETE
     // ======================
 
     const location = await c.env.DB.prepare(`
@@ -23,20 +23,15 @@ app.post("/account/delete", async (c) => {
     `).bind(locationId).first();
 
     // ======================
-    // DELETE LOGO FROM R2 (NEW)
+    // DELETE LOGO FROM R2
     // ======================
 
     if (location?.logo_url) {
       try {
-        const url = location.logo_url;
-
-        // extract file key from URL
-        const key = url.split(".r2.dev/")[1];
-
+        const key = location.logo_url.split(".r2.dev/")[1];
         if (key) {
           await c.env.R2_BUCKET.delete(key);
         }
-
       } catch (e) {
         console.error("R2 DELETE ERROR:", e);
       }
@@ -55,6 +50,38 @@ app.post("/account/delete", async (c) => {
 
     await c.env.DB.prepare(`
       DELETE FROM orders
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+
+    // ======================
+    // LOYALTY SYSTEM (ADDED)
+    // ======================
+
+    await c.env.DB.prepare(`
+      DELETE FROM loyalty_rewards
+      WHERE customer_id IN (
+        SELECT id FROM loyalty_customers WHERE location_id = ?
+      )
+    `).bind(locationId).run();
+
+    await c.env.DB.prepare(`
+      DELETE FROM loyalty_customers
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+    await c.env.DB.prepare(`
+      DELETE FROM loyalty_configs
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+
+    // ======================
+    // SESSIONS (ADDED)
+    // ======================
+
+    await c.env.DB.prepare(`
+      DELETE FROM public_sessions
       WHERE location_id = ?
     `).bind(locationId).run();
 
@@ -115,13 +142,14 @@ app.post("/account/delete", async (c) => {
 
 
     // ======================
-    // OVERHEAD EXPENSES (ADDED)
+    // OVERHEAD EXPENSES
     // ======================
 
     await c.env.DB.prepare(`
       DELETE FROM overhead_expenses
       WHERE location_id = ?
     `).bind(locationId).run();
+
 
     // ======================
     // LOCATION (LAST)
