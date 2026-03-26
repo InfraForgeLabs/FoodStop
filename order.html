@@ -1953,9 +1953,6 @@ if (type === "visit_based"){
   const visits = data.visits || 0;
   const target = window.loyaltyConfig.visit_target || 10;
 
-  // 🔥 IMPORTANT FIX (TARGET - 1 LOGIC)
-  const effectiveTarget = target - 1;
-
   const percent = Math.min((visits / effectiveTarget) * 100, 100);
   const remaining = Math.max(effectiveTarget - visits, 0);
 
