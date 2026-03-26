@@ -2168,42 +2168,14 @@ async function usePointsReward(){
   }
 
   // =====================
-  // ⚡ INSTANT COOLDOWN CHECK (NO API)
+  // ⚡ INSTANT FEEDBACK (VERY IMPORTANT)
   // =====================
-  const lastRedeem = localStorage.getItem("last_redeemed_at");
-
-  if(lastRedeem){
-
-    const last = new Date(lastRedeem);
-    const now = new Date();
-
-    const cooldown = 12 * 60 * 60 * 1000;
-
-    if((now - last) < cooldown){
-
-      const nextTime = new Date(last.getTime() + cooldown);
-
-      const formatted = nextTime.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
-
-      showMessage(
-        getBrandTitle(),
-        `🎁 You can redeem reward after\n\n⏱️ ${formatted}`
-      );
-
-      return; // 🚫 HARD BLOCK HERE
-    }
-  }
+  showMessage(getBrandTitle(), "⏳ Checking reward...");
 
   try{
 
     // =====================
-    // 🔥 FETCH (ONLY IF NOT BLOCKED)
+    // 🔥 ALWAYS CHECK DB (NO LOCAL STORAGE)
     // =====================
     const res = await fetch(
       API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
@@ -2217,42 +2189,13 @@ async function usePointsReward(){
     }
 
     // =====================
-    // ❗ API COOLDOWN (SAFETY)
-    // =====================
-    if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
-
-      showMessage(
-        getBrandTitle(),
-        data.message || "⏱️ Please try again later"
-      );
-
-      // 🔥 STORE LOCALLY FOR NEXT TIME (KEY)
-      if(data.message){
-        localStorage.setItem("last_redeemed_at", new Date().toISOString());
-      }
-
-      await initLoyalty();
-      return;
-    }
-
-    // =====================
-    // ✅ SYNC LOCAL
-    // =====================
-    customer.points = data.points;
-    localStorage.setItem("loyaltyUser", JSON.stringify(customer));
-
-    const required = window.loyaltyConfig.visit_target || 50;
-    const rewardValue = window.loyaltyConfig.reward_item_price || 50;
-
-    // =====================
-    // ⏱️ BACKUP COOLDOWN CHECK
+    // ⛔ COOLDOWN (PRIMARY BLOCK)
     // =====================
     if(data.last_redeemed_at){
 
       const last = new Date(data.last_redeemed_at);
-      localStorage.setItem("last_redeemed_at", last.toISOString());
-
       const now = new Date();
+
       const cooldown = 12 * 60 * 60 * 1000;
 
       if((now - last) < cooldown){
@@ -2272,13 +2215,29 @@ async function usePointsReward(){
           `🎁 You can redeem reward after\n\n⏱️ ${formatted}`
         );
 
-        return;
+        return; // 🔴 HARD BLOCK
       }
+    }
+
+    // =====================
+    // ❗ API COOLDOWN (fallback safety)
+    // =====================
+    if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
+
+      showMessage(
+        getBrandTitle(),
+        data.message || "⏱️ Please try again later"
+      );
+
+      await initLoyalty();
+      return;
     }
 
     // =====================
     // ❌ NOT ENOUGH POINTS
     // =====================
+    const required = window.loyaltyConfig.visit_target || 50;
+
     if((data.points || 0) < required){
       showMessage(
         getBrandTitle(),
@@ -2290,6 +2249,8 @@ async function usePointsReward(){
     // =====================
     // ✅ APPLY DISCOUNT
     // =====================
+    const rewardValue = window.loyaltyConfig.reward_item_price || 50;
+
     appliedPointsDiscount = rewardValue;
 
     showMessage(
