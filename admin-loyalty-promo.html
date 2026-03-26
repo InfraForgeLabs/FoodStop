@@ -141,7 +141,6 @@
       <option value="percent">Percent</option>
     </select>
     <input id="promoValue" placeholder="Value" />
-    <input id="promoExpiry" type="datetime-local" />
   </div>
 
   <button class="btn-primary" onclick="createPromo()">Create</button>
@@ -317,17 +316,14 @@ async function createPromo(){
   await api("/api/admin/promotions", "POST", {
     code: promoCode.value.toUpperCase(),
     type: promoType.value,
-    value: Number(promoValue.value || 0),
-
-    // ✅ IMPORTANT FIX
-    valid_until: promoExpiry.value || null
+    value: Number(promoValue.value || 0)
+    // ❌ no valid_until at all
   });
 
   promoStatus.innerText = "🎉 Created";
 
   promoCode.value = "";
   promoValue.value = "";
-  promoExpiry.value = "";
 
   loadPromos();
 }
