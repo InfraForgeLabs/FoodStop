@@ -1165,6 +1165,10 @@ function renderPage(items){
 
 const c=document.getElementById("mainContainer")
 
+// ✅ FIX: define variables OUTSIDE template
+const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
+const target = window.loyaltyConfig?.visit_target || 10;
+
 c.innerHTML=`
 
 <div class="panel">
@@ -1183,14 +1187,12 @@ c.innerHTML=`
     ? `
       <!-- ✅ LOYALTY DESCRIPTION -->
       <p>
-       const rewardItem = window.loyaltyConfig.reward_item_name || "Reward";
-       const target = window.loyaltyConfig.visit_target || 10;
-
-       ${rewardItem
-         ? (lang==="mr"
-               ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
-               : `🎁 Get FREE ${rewardItem} after ${target} visits`
-           )
+       ${
+         rewardItem
+           ? (lang==="mr"
+                 ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
+                 : `🎁 Get FREE ${rewardItem} after ${target} visits`
+             )
            : t("loyaltyExplain")
        }
       </p>
