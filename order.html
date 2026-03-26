@@ -1966,7 +1966,9 @@ try{
     let nextTimeStr = data.message || "";
     let match = nextTimeStr.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
 
-    targetTime = match ? new Date(match[0]) : null;
+    targetTime = match
+      ? new Date(match[0].replace(" ", "T") + "+05:30")
+      : null;
 
     html += `
       <div style="
