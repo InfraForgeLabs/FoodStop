@@ -1183,13 +1183,16 @@ c.innerHTML=`
     ? `
       <!-- ✅ LOYALTY DESCRIPTION -->
       <p>
-       ${window.loyaltyConfig.reward_item_name
+       const rewardItem = window.loyaltyConfig.reward_item_name || "Reward";
+       const target = window.loyaltyConfig.visit_target || 10;
+
+       ${rewardItem
          ? (lang==="mr"
-             ? `${window.loyaltyConfig.reward_item_name} मिळवा`
-             : `Get ${window.loyaltyConfig.reward_item_name}`
+               ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
+               : `🎁 Get FREE ${rewardItem} after ${target} visits`
            )
-         : t("loyaltyExplain")
-        }
+           : t("loyaltyExplain")
+       }
       </p>
 
       <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
