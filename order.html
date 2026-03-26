@@ -2275,15 +2275,35 @@ async function autoCheckIn(kot){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
 
-      // 🔥 NEW → SHOW COOLDOWN MESSAGE
+      // 🔥 NEW → SHOW COOLDOWN MESSAGE (IMPROVED UI ONLY)
       if(
         data.error_code === "COOLDOWN_ACTIVE" ||
         data.error === "COOLDOWN_ACTIVE"
       ){
-        showMessage(
-          getBrandTitle(),
-          `⏱️ ${data.message || "Come back later to record next visit"}`
-       );
+
+        let formattedTime = "";
+
+        if(data.message){
+          const match = data.message.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
+
+          if(match){
+            const date = new Date(match[0]);
+
+            formattedTime = date.toLocaleString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true
+            });
+          }
+        }
+
+        const msg = formattedTime
+          ? `🎁 You can earn reward points after\n\n⏱️ ${formattedTime}`
+          : (data.message || "⏱️ Come back later to record next visit");
+
+        showMessage(getBrandTitle(), msg);
       }
 
       // 🔒 LOCK FOR THESE CASES
