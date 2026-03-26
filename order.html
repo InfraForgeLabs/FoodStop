@@ -2155,7 +2155,7 @@ async function usePointsReward(){
 
   if(!customer) return;
 
-  // 🚫 EMPTY CART BLOCK
+  // 🚫 EMPTY CART
   if(cart.length === 0){
     showMessage(getBrandTitle(), t("cartEmpty"));
     return;
@@ -2166,69 +2166,54 @@ async function usePointsReward(){
     return;
   }
 
-  const required = window.loyaltyConfig.visit_target || 50;
-  const rewardValue = window.loyaltyConfig.reward_item_price || 50;
-
   try{
 
-    const res = await fetch(
-      API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
-    );
+    // 🔥 CALL BACKEND (CHECK COOLDOWN + VALIDATION)
+    const res = await fetch(API_BASE + "/public/redeem-points", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mobile: customer.mobile,
+        location_code: locationCode
+      })
+    });
 
     const data = await res.json();
 
     // =====================
-    // ❌ CUSTOMER NOT FOUND
+    // ❌ COOLDOWN UI FIX
     // =====================
-    if(!data.exists){
-      showMessage(getBrandTitle(), "Customer not found");
+    if(!data.success){
+
+      if(data.message?.toLowerCase().includes("cooldown")){
+        showMessage(
+          getBrandTitle(),
+          "⏱️ You recently used points.\n\nPlease try again later."
+        );
+        return;
+      }
+
+      showMessage(getBrandTitle(), data.message || "Failed");
       return;
     }
 
     // =====================
-    // 🔥 COOLDOWN FIX (NEW)
+    // ✅ APPLY DISCOUNT
     // =====================
-    if(
-      data.error_code === "COOLDOWN_ACTIVE" ||
-      data.error === "COOLDOWN_ACTIVE"
-    ){
-      showMessage(
-        getBrandTitle(),
-        `⏱️ Reward already used\n\n${data.message || "You can use reward again after cooldown"}`
-     );
-      return;
-    }
-
-    // =====================
-    // ✅ SYNC POINTS
-    // =====================
-    customer.points = data.points;
-    localStorage.setItem("loyaltyUser", JSON.stringify(customer));
-
-    // =====================
-    // ❌ NOT ENOUGH POINTS
-    // =====================
-    if((data.points || 0) < required){
-      showMessage(getBrandTitle(), "Not enough points");
-      return;
-    }
-
-    // =====================
-    // ✅ APPLY ONLY (NO DB CHANGE)
-    // =====================
-    appliedPointsDiscount = rewardValue;
+    appliedPointsDiscount = data.discount_value || 50;
 
     showMessage(
       getBrandTitle(),
-      `Discount Applied: ₹${rewardValue}`
+      `🎉 Discount Applied: ₹${appliedPointsDiscount}`
     );
 
     renderCart();
 
   }catch(e){
-    showMessage(getBrandTitle(), "Failed to check points");
+    showMessage(getBrandTitle(), "Network error");
   }
 }
+  
   
 async function checkInLoyalty(){
   console.warn("Manual check-in disabled")
