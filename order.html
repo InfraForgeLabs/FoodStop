@@ -1982,17 +1982,20 @@ let rewardText = rewardName
 : (lang==="mr" ? "रिवॉर्ड" : "Reward");
 
 // =====================
-// 🟡 POINTS BASED (FIXED)
+// 🟡 POINTS BASED (CONTINUOUS FIX)
 // =====================
 if (type === "points_based"){
 
   const points = data.points || 0;
   const required = window.loyaltyConfig.visit_target || 50;
 
-  const percent = Math.min((points / required) * 100, 100);
+  // 🔥 CALCULATE MULTIPLE REWARDS
+  const rewardCount = Math.floor(points / required);
+  const remainingPoints = points % required;
 
-  const isUnlocked =
-    points >= required || data.reward_status === "available";
+  const percent = Math.min((remainingPoints / required) * 100, 100);
+
+  const isUnlocked = rewardCount > 0;
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
@@ -2009,8 +2012,8 @@ if (type === "points_based"){
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
       ${
         isUnlocked
-          ? "🎉 Reward Ready!"
-          : `${points} / ${required} ${t("pointsRequired")}`
+          ? `🎉 ${rewardCount} Reward${rewardCount > 1 ? "s" : ""} Ready`
+          : `${remainingPoints} / ${required} ${t("pointsRequired")}`
       }
     </div>
 
@@ -2019,10 +2022,11 @@ if (type === "points_based"){
         id="pointsRewardBtn"
         data-cooldown="${isCooldown}"
         data-unlocked="${isUnlocked}"
+        data-rewardcount="${rewardCount}"
         style="min-width:160px;">
         ${
           isUnlocked
-            ? (isCooldown ? "⏱️ Wait" : `🎉 ${t("usePoints")}`)
+            ? (isCooldown ? "⏱️ Wait" : `🎉 Use Reward`)
             : `🔒 ${t("usePoints")}`
         }
       </button>
@@ -2217,7 +2221,7 @@ async function usePointsReward(){
     }
 
     // =====================
-    // ⛔ COOLDOWN (BACKEND ONLY SOURCE)
+    // ⛔ COOLDOWN
     // =====================
     if(data.error_code === "COOLDOWN_ACTIVE"){
       showMessage(
@@ -2228,31 +2232,23 @@ async function usePointsReward(){
     }
 
     // =====================
-    // ❌ NOT ENOUGH POINTS
+    // 🔥 CONTINUOUS POINT LOGIC
     // =====================
     const required = window.loyaltyConfig.visit_target || 50;
+    const points = data.points || 0;
 
-    if((data.points || 0) < required){
+    const rewardCount = Math.floor(points / required);
+
+    if(rewardCount <= 0){
       showMessage(
         getBrandTitle(),
-        `❌ You have only ${data.points} points`
+        `❌ You have only ${points} points`
       );
       return;
     }
 
     // =====================
-    // ❌ REWARD NOT READY
-    // =====================
-    if(data.reward_status !== "available"){
-      showMessage(
-        getBrandTitle(),
-        "Reward not available yet"
-      );
-      return;
-    }
-
-    // =====================
-    // ✅ APPLY DISCOUNT
+    // ✅ APPLY DISCOUNT (1 REWARD PER ORDER)
     // =====================
     const rewardValue = window.loyaltyConfig.reward_item_price || 50;
 
