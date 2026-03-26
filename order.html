@@ -2182,7 +2182,25 @@ async function usePointsReward(){
       return;
     }
 
+    // =====================
+    // ❗ HANDLE API COOLDOWN (IMPORTANT FIX)
+    // =====================
+    if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
+
+      showMessage(
+        getBrandTitle(),
+        data.message || "⏱️ Please try again later"
+      );
+
+      // 🔥 FORCE UI REFRESH (THIS FIXES YOUR ISSUE)
+      await initLoyalty();
+
+      return;
+    }
+
+    // =====================
     // ✅ SYNC LOCAL
+    // =====================
     customer.points = data.points;
     localStorage.setItem("loyaltyUser", JSON.stringify(customer));
 
@@ -2190,7 +2208,7 @@ async function usePointsReward(){
     const rewardValue = window.loyaltyConfig.reward_item_price || 50;
 
     // =====================
-    // ⏱️ COOLDOWN CHECK (POPUP LIKE AUTOCHECKIN)
+    // ⏱️ COOLDOWN CHECK (CLIENT SIDE)
     // =====================
     if(data.last_redeemed_at){
 
@@ -2216,6 +2234,9 @@ async function usePointsReward(){
           getBrandTitle(),
           `🎁 You can redeem reward after\n\n⏱️ ${formatted}`
         );
+
+        // 🔥 FORCE UI REFRESH (KEY FIX)
+        await initLoyalty();
 
         return;
       }
