@@ -444,6 +444,9 @@ async function loadMenuItems(){
 
   menuItems = d.items;
 
+  // 🔥 FIX: update sections AFTER data loads
+  loadSections();
+
   rewardValue.innerHTML = d.items.map(i => `
     <option value="${i.id}">
       ${i.item_name} (₹${i.price})
