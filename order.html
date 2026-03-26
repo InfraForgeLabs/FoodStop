@@ -1941,40 +1941,55 @@ try{
   const res = await fetch(
     API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
   );
+
   data = await res.json();
 
-  // =====================
-  // ⏱️ HANDLE COOLDOWN (🔥 NEW)
-  // =====================
-  if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
+  console.log("📦 LOYALTY STATUS RESPONSE:", data);
 
-    html += `
+  // =====================
+  // ⏱️ COOLDOWN (FINAL FIX)
+  // =====================
+  if (data?.error_code === "COOLDOWN_ACTIVE") {
+
+    console.log("⛔ COOLDOWN ACTIVE UI");
+
+    // 🔥 FULL OVERRIDE (NOT +=)
+    html = `
+      <div style="margin-bottom:10px">
+        👋 <strong>${customer.name}</strong><br>
+        <span style="font-size:13px;color:#aaa">${customer.mobile}</span>
+      </div>
+
       <div style="
         margin-top:12px;
-        padding:12px;
-        border-radius:10px;
+        padding:14px;
+        border-radius:12px;
         background:#2c1a1a;
         border:1px solid #ff4444;
         color:#ff7777;
         text-align:center;
         font-weight:bold;
+        font-size:15px;
       ">
         ⏱️ ${data.message || "Come back later"}
       </div>
-    `;
 
-    html += `
-      <br><br>
+      <br>
       <button onclick="logout()">${t("logout")}</button>
     `;
 
     box.innerHTML = html;
-    return;
+
+    return; // 🔥 HARD STOP (prevents points UI)
   }
 
 } catch(e){
+
+  console.warn("⚠️ Loyalty fetch failed:", e);
+
   html += `<button onclick="logout()">${t("logout")}</button>`;
   box.innerHTML = html;
+
   return;
 }
   
