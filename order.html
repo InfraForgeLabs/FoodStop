@@ -2062,7 +2062,7 @@ if (type === "visit_based"){
 if (type === "points_based"){
 
   const points = data.points || 0;
-  const required = window.loyaltyConfig.points_required || 50;
+  const required = window.loyaltyConfig.visit_target || 50;
 
   const percent = Math.min((points / required) * 100, 100);
   const isUnlocked = points >= required;
@@ -2160,7 +2160,7 @@ async function usePointsReward(){
     return;
   }
 
-  const required = window.loyaltyConfig.points_required || 50;
+  const required = window.loyaltyConfig.visit_target || 50;
   const rewardValue = window.loyaltyConfig.reward_item_price || 50;
 
   try{
