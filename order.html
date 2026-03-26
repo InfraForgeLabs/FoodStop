@@ -2015,7 +2015,7 @@ if (type === "points_based"){
 
     <div style="text-align:center;margin-top:12px;">
       <button 
-        onclick="usePointsReward()"
+        id="pointsRewardBtn"
         ${(!isUnlocked) ? 'disabled' : ''}
         style="min-width:160px;">
         ${
@@ -2124,6 +2124,34 @@ html += `
 
 box.innerHTML = html;
 
+// =====================
+// 🔥 FIX BUTTON CLICK
+// =====================
+const btn = document.getElementById("pointsRewardBtn");
+
+if (btn) {
+
+  btn.addEventListener("click", () => {
+
+    console.log("✅ BUTTON CLICKED");
+
+    // ⛔ COOLDOWN BLOCK
+    if (btn.innerText.includes("Wait")) {
+      showMessage(
+        getBrandTitle(),
+        "⏱️ Reward is on cooldown. Please try later."
+      );
+      return;
+    }
+
+    // ✅ APPLY REWARD
+    usePointsReward();
+
+  });
+
+}
+
+  
 // =====================
 // AUTO SCROLL
 // =====================
