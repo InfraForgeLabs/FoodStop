@@ -318,13 +318,16 @@ async function createPromo(){
     code: promoCode.value.toUpperCase(),
     type: promoType.value,
     value: Number(promoValue.value || 0),
-    valid_until: promoExpiry.value
+
+    // ✅ IMPORTANT FIX
+    valid_until: promoExpiry.value || null
   });
 
   promoStatus.innerText = "🎉 Created";
 
   promoCode.value = "";
   promoValue.value = "";
+  promoExpiry.value = "";
 
   loadPromos();
 }
