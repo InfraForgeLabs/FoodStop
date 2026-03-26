@@ -2155,6 +2155,12 @@ async function usePointsReward(){
 
   if(!customer) return;
 
+  // 🚫 NEW FIX → EMPTY CART BLOCK
+  if(cart.length === 0){
+    showMessage(getBrandTitle(), t("cartEmpty"));
+    return;
+  }
+
   if(appliedPointsDiscount > 0){
     showMessage(getBrandTitle(), "Points already applied");
     return;
@@ -2165,7 +2171,6 @@ async function usePointsReward(){
 
   try{
 
-    // ✅ FETCH LATEST POINTS FROM SERVER
     const res = await fetch(
       API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode
     );
@@ -2177,17 +2182,16 @@ async function usePointsReward(){
       return;
     }
 
-    // 🔥 UPDATE LOCAL CACHE (IMPORTANT)
+    // ✅ sync latest points
     customer.points = data.points;
     localStorage.setItem("loyaltyUser", JSON.stringify(customer));
 
-    // ❌ CHECK USING REAL DATA
     if((data.points || 0) < required){
       showMessage(getBrandTitle(), "Not enough points");
       return;
     }
 
-    // ✅ APPLY DISCOUNT ONLY (NO DB CHANGE)
+    // ✅ APPLY ONLY (NO DB CHANGE)
     appliedPointsDiscount = rewardValue;
 
     showMessage(
