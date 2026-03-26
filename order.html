@@ -2155,7 +2155,7 @@ async function usePointsReward(){
 
   if(!customer) return;
 
-  // 🚫 NEW FIX → EMPTY CART BLOCK
+  // 🚫 EMPTY CART BLOCK
   if(cart.length === 0){
     showMessage(getBrandTitle(), t("cartEmpty"));
     return;
@@ -2177,21 +2177,45 @@ async function usePointsReward(){
 
     const data = await res.json();
 
+    // =====================
+    // ❌ CUSTOMER NOT FOUND
+    // =====================
     if(!data.exists){
       showMessage(getBrandTitle(), "Customer not found");
       return;
     }
 
-    // ✅ sync latest points
+    // =====================
+    // 🔥 COOLDOWN FIX (NEW)
+    // =====================
+    if(
+      data.error_code === "COOLDOWN_ACTIVE" ||
+      data.error === "COOLDOWN_ACTIVE"
+    ){
+      showMessage(
+        getBrandTitle(),
+        data.message || "⏱️ Please wait before using reward again"
+      );
+      return;
+    }
+
+    // =====================
+    // ✅ SYNC POINTS
+    // =====================
     customer.points = data.points;
     localStorage.setItem("loyaltyUser", JSON.stringify(customer));
 
+    // =====================
+    // ❌ NOT ENOUGH POINTS
+    // =====================
     if((data.points || 0) < required){
       showMessage(getBrandTitle(), "Not enough points");
       return;
     }
 
+    // =====================
     // ✅ APPLY ONLY (NO DB CHANGE)
+    // =====================
     appliedPointsDiscount = rewardValue;
 
     showMessage(
@@ -2268,6 +2292,17 @@ async function autoCheckIn(kot){
     if(!data.success){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
+
+      // 🔥 NEW → SHOW COOLDOWN MESSAGE
+      if(
+        data.error_code === "COOLDOWN_ACTIVE" ||
+        data.error === "COOLDOWN_ACTIVE"
+      ){
+        showMessage(
+          getBrandTitle(),
+          data.message || "⏱️ Check-in already used recently. Try again later."
+        );
+      }
 
       // 🔒 LOCK FOR THESE CASES
       if(
