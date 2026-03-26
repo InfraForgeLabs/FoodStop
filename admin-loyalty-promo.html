@@ -338,9 +338,18 @@ async function createPromo(){
 
   loadPromos();
 }
+  
 function loadSections() {
 
-  const sections = [...new Set(menuItems.map(i => i.section))];
+  if (!menuItems || !menuItems.length) return;
+
+  const sections = [
+    ...new Set(
+      menuItems
+        .map(i => i.section)
+        .filter(Boolean)
+    )
+  ];
 
   promoSection.innerHTML = `
     <option value="">All Items</option>
@@ -456,6 +465,16 @@ function updateItemPreview(){
   itemPreview.innerHTML = `💰 Price: ₹${item.price}`;
 }
 
+promoType.addEventListener("change", () => {
+
+  if (promoType.value === "b2g1") {
+    promoValue.style.display = "none";
+  } else {
+    promoValue.style.display = "block";
+  }
+
+});
+  
 // ================= INIT =================
 document.addEventListener("DOMContentLoaded", async () => {
   await loadMenuItems();
