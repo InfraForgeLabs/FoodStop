@@ -1922,44 +1922,46 @@ return;
 let data;
 
 try{
-const res = await fetch(
-API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
-);
-data = await res.json();
+  const res = await fetch(
+    API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
+  );
+  data = await res.json();
 
-// =====================
-// ⏱️ HANDLE COOLDOWN (🔥 NEW)
-// =====================
-if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
+  // =====================
+  // ⏱️ HANDLE COOLDOWN (🔥 NEW)
+  // =====================
+  if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
 
-  html += `
-    <div style="
-      margin-top:12px;
-      padding:12px;
-      border-radius:10px;
-      background:#2c1a1a;
-      border:1px solid #ff4444;
-      color:#ff7777;
-      text-align:center;
-      font-weight:bold;
-    ">
-      ⏱️ ${data.message || "Come back later"}
-    </div>
-  `;
+    html += `
+      <div style="
+        margin-top:12px;
+        padding:12px;
+        border-radius:10px;
+        background:#2c1a1a;
+        border:1px solid #ff4444;
+        color:#ff7777;
+        text-align:center;
+        font-weight:bold;
+      ">
+        ⏱️ ${data.message || "Come back later"}
+      </div>
+    `;
 
-  html += `
-    <br><br>
-    <button onclick="logout()">${t("logout")}</button>
-  `;
+    html += `
+      <br><br>
+      <button onclick="logout()">${t("logout")}</button>
+    `;
 
+    box.innerHTML = html;
+    return;
+  }
+
+} catch(e){
+  html += `<button onclick="logout()">${t("logout")}</button>`;
   box.innerHTML = html;
   return;
-}catch(e){
-html += `<button onclick="logout()">${t("logout")}</button>`;
-box.innerHTML = html;
-return;
 }
-
+  
 const type = window.loyaltyConfig.type || "visit_based";
 
 const rewardName = window.loyaltyConfig.reward_item_name;
