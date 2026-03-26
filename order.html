@@ -1926,6 +1926,34 @@ const res = await fetch(
 API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
 );
 data = await res.json();
+
+// =====================
+// ⏱️ HANDLE COOLDOWN (🔥 NEW)
+// =====================
+if(!data.success && data.error_code === "COOLDOWN_ACTIVE"){
+
+  html += `
+    <div style="
+      margin-top:12px;
+      padding:12px;
+      border-radius:10px;
+      background:#2c1a1a;
+      border:1px solid #ff4444;
+      color:#ff7777;
+      text-align:center;
+      font-weight:bold;
+    ">
+      ⏱️ ${data.message || "Come back later"}
+    </div>
+  `;
+
+  html += `
+    <br><br>
+    <button onclick="logout()">${t("logout")}</button>
+  `;
+
+  box.innerHTML = html;
+  return;
 }catch(e){
 html += `<button onclick="logout()">${t("logout")}</button>`;
 box.innerHTML = html;
@@ -2188,7 +2216,7 @@ async function autoCheckIn(kot){
 
   const checkinKey = "checkin_done_" + kot;
 
-  // 🔒 SINGLE LOCK (ONLY HERE)
+  // 🔒 HARD LOCK (PREVENT SPAM)
   if(localStorage.getItem(checkinKey)){
     console.log("⛔ Already checked-in:", kot)
     return false
@@ -2209,27 +2237,44 @@ async function autoCheckIn(kot){
       })
     })
 
+    // =====================
+    // ❌ HARD FAIL (500 / 404 / etc)
+    // =====================
     if(!res.ok){
+
       console.warn("❌ API ERROR:", res.status)
+
+      // 🔒 STOP RETRY IF SERVER FAIL
+      localStorage.setItem(checkinKey, "error")
+
       return false
     }
 
     const data = await res.json()
     console.log("📦 CHECK-IN RESPONSE:", data)
 
+    // =====================
+    // ❌ BUSINESS FAIL
+    // =====================
     if(!data.success){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
 
-      // prevent infinite retry if already rewarded
-      if(data.error_code === "ALREADY_REWARDED"){
+      // 🔒 LOCK FOR THESE CASES
+      if(
+        data.error_code === "ALREADY_REWARDED" ||
+        data.error_code === "COOLDOWN_ACTIVE" ||
+        data.error_code === "ORDER_NOT_READY"
+      ){
         localStorage.setItem(checkinKey, "1")
       }
 
       return false
     }
 
+    // =====================
     // ✅ SUCCESS
+    // =====================
     localStorage.setItem(checkinKey, "1")
 
     await initLoyalty()
@@ -2237,7 +2282,12 @@ async function autoCheckIn(kot){
     return true
 
   }catch(e){
+
     console.error("💥 AUTO CHECK-IN CRASH:", e)
+
+    // 🔒 STOP LOOP
+    localStorage.setItem(checkinKey, "error")
+
     return false
   }
 }
