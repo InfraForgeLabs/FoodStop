@@ -2494,17 +2494,61 @@ function closeModal(){
   document.body.style.width = "";
 }
 
-function showMessage(title,text){
+function showMessage(title, text){
 
-document.getElementById("modalTitle").innerText=title
-document.getElementById("modalText").innerText=text
+  document.getElementById("modalTitle").innerText = title;
 
-const ok=document.getElementById("modalOkBtn")
-if(ok) ok.style.display="block"
+  // 🔥 detect cooldown message
+  const isCooldown = String(text).includes("⏱️") || String(text).toLowerCase().includes("wait");
 
-document.getElementById("messageModal").style.display="flex"
+  if(isCooldown){
 
+    document.getElementById("modalText").innerHTML = `
+      <div style="
+        text-align:center;
+        padding:10px;
+      ">
+        <div style="
+          font-size:40px;
+          margin-bottom:10px;
+        ">⏱️</div>
+
+        <div style="
+          font-size:16px;
+          font-weight:bold;
+          color:#ff7777;
+          line-height:1.5;
+        ">
+          ${text}
+        </div>
+
+        <div style="
+          margin-top:10px;
+          font-size:13px;
+          color:#bbb;
+        ">
+          ${
+            lang==="mr"
+            ? "कृपया थोडा वेळ थांबा"
+            : "Please try again later"
+          }
+        </div>
+      </div>
+    `;
+
+  } else {
+
+    // normal message
+    document.getElementById("modalText").innerText = text;
+
+  }
+
+  const ok = document.getElementById("modalOkBtn");
+  if(ok) ok.style.display = "block";
+
+  document.getElementById("messageModal").style.display = "flex";
 }
+  
 
 function closeMessageModal(){
 
