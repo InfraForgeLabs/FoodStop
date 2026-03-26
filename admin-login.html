@@ -317,7 +317,12 @@ async function register(username, password) {
   // =====================
   const locRes = await api("/api/location/get", "GET");
 
-  if (!locRes || !locRes.success || !locRes.location_code) {
+  if (
+    !locRes ||
+    !locRes.success ||
+    !locRes.location_code ||
+    !locRes.location_id
+  ) {
     alert("Location not found after registration");
     return;
   }
