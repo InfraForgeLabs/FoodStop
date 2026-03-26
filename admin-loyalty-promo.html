@@ -134,15 +134,22 @@
   <div class="card">
   <h3>Create Promo</h3>
 
-  <div class="grid">
-    <input id="promoCode" placeholder="SAVE20" />
-    <select id="promoType">
-      <option value="flat">Flat</option>
-      <option value="percent">Percent</option>
-    </select>
-    <input id="promoValue" placeholder="Value" />
-  </div>
+<div class="grid">
+  <input id="promoCode" placeholder="SAVE20" />
 
+  <select id="promoType">
+    <option value="flat">Flat</option>
+    <option value="percent">Percent</option>
+    <option value="b2g1">B2G1</option> <!-- 🔥 NEW -->
+  </select>
+
+  <input id="promoValue" placeholder="Value" />
+
+  <!-- 🔥 SECTION SELECT -->
+  <select id="promoSection">
+    <option value="">All Items</option>
+  </select>
+</div>
   <button class="btn-primary" onclick="createPromo()">Create</button>
   <div id="promoStatus" class="status"></div>
 </div>
@@ -316,8 +323,12 @@ async function createPromo(){
   await api("/api/admin/promotions", "POST", {
     code: promoCode.value.toUpperCase(),
     type: promoType.value,
-    value: Number(promoValue.value || 0)
-    // ❌ no valid_until at all
+
+    value: promoType.value === "b2g1"
+      ? 0
+      : Number(promoValue.value || 0),
+
+    section: promoSection.value || null   // 🔥 FIX
   });
 
   promoStatus.innerText = "🎉 Created";
@@ -327,7 +338,16 @@ async function createPromo(){
 
   loadPromos();
 }
+function loadSections() {
 
+  const sections = [...new Set(menuItems.map(i => i.section))];
+
+  promoSection.innerHTML = `
+    <option value="">All Items</option>
+    ${sections.map(s => `<option value="${s}">${s}</option>`).join("")}
+  `;
+}
+  
 // ================= LOAD PROMOS =================
 async function loadPromos(){
 
@@ -428,6 +448,7 @@ function updateItemPreview(){
 // ================= INIT =================
 document.addEventListener("DOMContentLoaded", async () => {
   await loadMenuItems();
+  loadSections(); 
   await loadLoyalty();
   loadPromos();
 });
