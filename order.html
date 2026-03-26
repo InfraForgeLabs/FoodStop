@@ -1936,36 +1936,45 @@ return;
 // FETCH STATUS
 // =====================
 let data;
+let isCooldown = false;
+let targetTime = null;
 
 try{
   const res = await fetch(
     API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang
   );
 
-  data = await res.json();
+  const raw = await res.json();
+
+  console.log("📦 RAW RESPONSE:", raw);
+
+  // ✅ ALWAYS KEEP DATA SAFE
+  data = {
+    ...raw,
+    points: raw.points || 0,
+    visits: raw.visits || 0,
+    reward_status: raw.reward_status || "none"
+  };
 
   console.log("📦 LOYALTY STATUS RESPONSE:", data);
 
   // =====================
-  // ⏱️ COOLDOWN WITH LIVE TIMER
+  // ⏱️ COOLDOWN (NON-BLOCKING)
   // =====================
   if (data?.error_code === "COOLDOWN_ACTIVE") {
 
-    console.log("⛔ COOLDOWN ACTIVE UI");
+    console.log("⛔ COOLDOWN ACTIVE");
 
-    // 🔥 Extract time from message OR fallback
+    isCooldown = true;
+
+    // extract time
     let nextTimeStr = data.message || "";
-
     let match = nextTimeStr.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
 
-    let targetTime = match ? new Date(match[0]) : null;
+    targetTime = match ? new Date(match[0]) : null;
 
-    html = `
-      <div style="margin-bottom:10px">
-        👋 <strong>${customer.name}</strong><br>
-        <span style="font-size:13px;color:#aaa">${customer.mobile}</span>
-      </div>
-
+    // ✅ ADD (NOT REPLACE)
+    html += `
       <div style="
         margin-top:12px;
         padding:14px;
@@ -1979,44 +1988,7 @@ try{
       ">
         ⏱️ <span id="cooldownTimer">Loading...</span>
       </div>
-
-      <br>
-      <button onclick="logout()">${t("logout")}</button>
     `;
-
-    box.innerHTML = html;
-
-    // =====================
-    // ⏳ LIVE TIMER FUNCTION
-    // =====================
-    if (targetTime) {
-
-      const timerEl = document.getElementById("cooldownTimer");
-
-      function updateTimer() {
-        const now = new Date();
-        const diff = targetTime - now;
-
-        if (diff <= 0) {
-          timerEl.innerText = "Ready now!";
-          return;
-        }
-
-        const hrs = Math.floor(diff / (1000 * 60 * 60));
-        const mins = Math.floor((diff / (1000 * 60)) % 60);
-        const secs = Math.floor((diff / 1000) % 60);
-
-        timerEl.innerText = `Come back in ${hrs}h ${mins}m ${secs}s`;
-      }
-
-      updateTimer();
-      setInterval(updateTimer, 1000);
-    } else {
-      document.getElementById("cooldownTimer").innerText =
-        data.message || "Come back later";
-    }
-
-    return; // keep full override version
   }
 
 } catch(e){
@@ -2132,7 +2104,7 @@ if (type === "points_based"){
   const required = window.loyaltyConfig.visit_target || 50;
 
   const percent = Math.min((points / required) * 100, 100);
-  const isUnlocked = points >= required;
+  const isUnlocked = points >= required && !isCooldown;
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
@@ -2172,24 +2144,16 @@ if (type === "points_based"){
 
     <!-- USE POINTS BUTTON (ALWAYS VISIBLE) -->
     <button 
-      onclick="${isUnlocked ? 'usePointsReward()' : ''}"
-      ${!isUnlocked ? 'disabled' : ''}
-      style="
-        margin-top:12px;
-        width:100%;
-        padding:14px;
-        border-radius:10px;
-        border:none;
-        font-weight:bold;
-        font-size:16px;
-        cursor:${isUnlocked ? 'pointer' : 'not-allowed'};
-        background:${isUnlocked ? '#00aa55' : '#444'};
-        color:${isUnlocked ? 'white' : '#999'};
-        opacity:${isUnlocked ? '1' : '0.6'};
-      "
-    >
-      ${isUnlocked ? `🎉 ${t("usePoints")}` : `🔒 ${t("usePoints")}`}
-    </button>
+        onclick="${isUnlocked ? 'usePointsReward()' : ''}"
+          ${(!isUnlocked) ? 'disabled' : ''}
+          style="...">
+  
+          ${
+            isCooldown
+              ? "⏱️ Wait"
+              : (isUnlocked ? `🎉 ${t("usePoints")}` : `🔒 ${t("usePoints")}`)
+         }
+     </button>
   `;
 }
   
