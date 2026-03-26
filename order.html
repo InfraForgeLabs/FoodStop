@@ -1982,14 +1982,13 @@ let rewardText = rewardName
 : (lang==="mr" ? "रिवॉर्ड" : "Reward");
 
 // =====================
-// 🟡 POINTS BASED (CONTINUOUS FIX)
+// 🟡 POINTS BASED (UI FIX)
 // =====================
 if (type === "points_based"){
 
   const points = data.points || 0;
   const required = window.loyaltyConfig.visit_target || 50;
 
-  // 🔥 CALCULATE MULTIPLE REWARDS
   const rewardCount = Math.floor(points / required);
   const remainingPoints = points % required;
 
@@ -1999,7 +1998,7 @@ if (type === "points_based"){
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-      🎁 ${rewardText}
+      ⭐ ${points} ${t("yourPoints")}
     </div>
 
     <div class="reward-wrapper">
@@ -2012,7 +2011,7 @@ if (type === "points_based"){
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
       ${
         isUnlocked
-          ? `🎉 ${rewardCount} Reward${rewardCount > 1 ? "s" : ""} Ready`
+          ? `🎁 ${rewardCount} reward${rewardCount > 1 ? "s" : ""} available`
           : `${remainingPoints} / ${required} ${t("pointsRequired")}`
       }
     </div>
