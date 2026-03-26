@@ -40,7 +40,7 @@ const MSG = {
 
 
 // =====================
-// LOYALTY PROCESSOR (MULTI TENANT)
+// LOYALTY PROCESSOR (FINAL PRODUCTION FIXED)
 // =====================
 export async function processLoyalty(
   c,
@@ -53,55 +53,123 @@ export async function processLoyalty(
 
   try {
 
+    console.log("🚀 LOYALTY START", { mobile, locationId });
+
     // =====================
-    // 1️⃣ GET CUSTOMER
+    // 1️⃣ CUSTOMER
     // =====================
     const customer = await DB.prepare(`
-      SELECT id, visits, reward_status, points
+      SELECT id, visits, reward_status, reward_code, points, last_visit_at
       FROM loyalty_customers
       WHERE mobile = ? AND location_id = ?
     `)
     .bind(mobile, locationId)
     .first();
 
-    if (!customer) {
+    if (!customer){
+      console.log("❌ CUSTOMER NOT FOUND");
       throw new Error("Customer not found");
     }
 
+    console.log("👤 CUSTOMER DATA:", customer);
+
     // =====================
-    // 2️⃣ GET CONFIG
+    // 2️⃣ CONFIG
     // =====================
     const config = await DB.prepare(`
-      SELECT * FROM loyalty_configs
+      SELECT *
+      FROM loyalty_configs
       WHERE location_id = ?
     `)
     .bind(locationId)
     .first();
 
-    if (!config || !config.enabled) {
+    if (!config || !config.enabled){
+      console.log("⚠️ LOYALTY DISABLED");
       return;
     }
 
+    console.log("⚙️ CONFIG:", config);
+
     // =====================
-    // 3️⃣ VISIT BASED SYSTEM
+    // 🟢 VISIT BASED
     // =====================
     if (config.type === "visit_based") {
 
-      const newVisits = (customer.visits || 0) + 1;
       const target = config.visit_target || 10;
+      const currentVisits = customer.visits || 0;
 
-      // 🎯 REWARD HIT
-      if (newVisits >= target) {
+      console.log("📊 VISIT STATE:", {
+        currentVisits,
+        target,
+        reward_status: customer.reward_status
+      });
 
-        // 🔥 get brand name safely
+      // 🚫 Already has reward
+      if (customer.reward_status === "available") {
+        console.log("⛔ REWARD ALREADY AVAILABLE");
+        return {
+          success: true,
+          reward_code: customer.reward_code,
+          message: "Use your reward first"
+        };
+      }
+
+      // =====================
+      // ⏱️ COOLDOWN (IST SQL BASED)
+      // =====================
+      const cooldown = await DB.prepare(`
+        SELECT 
+          CASE 
+            WHEN datetime(last_visit_at, '+12 hours') > datetime('now','+5 hours','+30 minutes')
+            THEN 1 ELSE 0 
+          END as blocked
+        FROM loyalty_customers
+        WHERE id = ?
+      `)
+      .bind(customer.id)
+      .first();
+
+      if (cooldown?.blocked) {
+
+        console.log("⛔ COOLDOWN BLOCKED");
+
+        return {
+          success: false,
+          error_code: "VISIT_COOLDOWN",
+          message: "Check-in already done. Try again later"
+        };
+      }
+
+      // =====================
+      // ➕ CALCULATE NEW VISIT
+      // =====================
+      const newVisits = currentVisits + 1;
+
+      console.log("➕ VISIT INCREMENT:", {
+        before: currentVisits,
+        after: newVisits,
+        targetMinus1: target - 1
+      });
+
+      // =====================
+      // 🎯 REWARD GENERATION
+      // =====================
+      if (newVisits === target) {
+
+        console.log("🎉 REWARD CONDITION MET!");
+
         const location = await DB.prepare(`
           SELECT brand_name FROM locations WHERE id = ?
-        `).bind(locationId).first();
+        `)
+        .bind(locationId)
+        .first();
 
-        const brandName = location?.brand_name || "FS";
+        const code = generateRewardCode(location?.brand_name || "FS");
 
-        const code = generateRewardCode(brandName);
+        console.log("🎁 GENERATED CODE:", code);
 
+        // ✅ UPDATE CUSTOMER
         await DB.prepare(`
           UPDATE loyalty_customers
           SET visits = 0,
@@ -113,14 +181,39 @@ export async function processLoyalty(
         .bind(code, customer.id)
         .run();
 
+        console.log("✅ REWARD SAVED IN loyalty_customers");
+
+        // =====================
+        // 🧾 INSERT INTO HISTORY
+        // =====================
+        await DB.prepare(`
+          INSERT INTO loyalty_rewards (
+            customer_id,
+            reward_code,
+            status,
+            created_at
+          )
+          VALUES (?, ?, 'active', datetime('now','+5 hours','+30 minutes'))
+        `)
+        .bind(customer.id, code)
+        .run();
+
+        console.log("🧾 REWARD INSERTED INTO loyalty_rewards");
+
         return {
           success: true,
-          reward_unlocked: true,
-          reward_code: code
+          reward_ready: true,
+          reward_code: code,
+          visits: target,
+          use_next_visit: false
         };
       }
 
-      // ➕ NORMAL VISIT
+      // =====================
+      // ➕ NORMAL VISIT UPDATE
+      // =====================
+      console.log("➡️ NORMAL VISIT UPDATE");
+
       await DB.prepare(`
         UPDATE loyalty_customers
         SET visits = ?,
@@ -130,6 +223,8 @@ export async function processLoyalty(
       .bind(newVisits, customer.id)
       .run();
 
+      console.log("✅ VISIT UPDATED:", newVisits);
+
       return {
         success: true,
         visits: newVisits,
@@ -138,19 +233,26 @@ export async function processLoyalty(
     }
 
     // =====================
-    // 4️⃣ POINTS SYSTEM
+    // 🔵 POINTS BASED
     // =====================
-    if (config.type === "points") {
+    if (config.type === "points_based") {
 
-      const pointsEarned = Math.floor(
-        (config.points_per_order || 0)
-      );
+      console.log("💰 POINTS FLOW");
 
-      const newPoints = (customer.points || 0) + pointsEarned;
+      const earn = Number(config.points_per_order || 10);
+      const required = config.visit_target || 50;
+
+      const newPoints = (customer.points || 0) + earn;
+
+      console.log("💰 POINT UPDATE:", {
+        old: customer.points,
+        new: newPoints
+      });
 
       await DB.prepare(`
         UPDATE loyalty_customers
-        SET points = ?
+        SET points = ?,
+            last_visit_at = datetime('now','+5 hours','+30 minutes')
         WHERE id = ?
       `)
       .bind(newPoints, customer.id)
@@ -158,55 +260,113 @@ export async function processLoyalty(
 
       return {
         success: true,
-        points_earned: pointsEarned,
-        total_points: newPoints
+        points_earned: earn,
+        total_points: newPoints,
+        required_points: required,
+        can_redeem: newPoints >= required
       };
     }
-
-    // =====================
-    // 5️⃣ TIER SYSTEM
-    // =====================
-    if (config.type === "tier") {
-
-      const tiers = await DB.prepare(`
-        SELECT *
-        FROM loyalty_tiers
-        WHERE location_id = ?
-        ORDER BY min_points ASC
-      `)
-      .bind(locationId)
-      .all();
-
-      const allTiers = tiers.results || [];
-
-      let newTier = "bronze";
-
-      for (const t of allTiers) {
-        if ((customer.points || 0) >= t.min_points) {
-          newTier = t.tier_name;
-        }
-      }
-
-      await DB.prepare(`
-        UPDATE loyalty_customers
-        SET tier = ?
-        WHERE id = ?
-      `)
-      .bind(newTier, customer.id)
-      .run();
-
-      return {
-        success: true,
-        tier: newTier
-      };
-    }
-
-    return;
 
   } catch (err) {
-
-    console.error("PROCESS LOYALTY ERROR:", err);
+    console.error("💥 LOYALTY ERROR:", err);
     throw err;
-
   }
 }
+
+// =====================
+// REDEEM POINTS (ON ORDER)
+// =====================
+export async function redeemPoints(c, mobile, locationId) {
+
+  const DB = c.env.DB;
+
+  const customer = await DB.prepare(`
+    SELECT id, points, last_redeemed_at
+    FROM loyalty_customers
+    WHERE mobile = ? AND location_id = ?
+  `).bind(mobile, locationId).first();
+
+  if (!customer) {
+    return { success: false, message: "Customer not found" };
+  }
+
+  const config = await DB.prepare(`
+    SELECT visit_target, reward_item_price
+    FROM loyalty_configs
+    WHERE location_id = ?
+  `).bind(locationId).first();
+
+  const required = config?.visit_target || 50;
+  const discountValue = config?.reward_item_price || 50; // ₹ discount
+
+  // =====================
+  // ❌ NOT ENOUGH POINTS
+  // =====================
+  if ((customer.points || 0) < required) {
+    return { success: false, message: "Not enough points" };
+  }
+
+  // =====================
+  // ⏱️ 12 HOUR COOLDOWN (IST SQL BASED)
+  // =====================
+  const cooldownData = await DB.prepare(`
+    SELECT 
+      datetime(last_redeemed_at, '+12 hours') as next_time,
+      CASE 
+        WHEN datetime(last_redeemed_at, '+12 hours') > datetime('now','+5 hours','+30 minutes')
+        THEN 1 ELSE 0 
+      END as blocked
+    FROM loyalty_customers
+    WHERE id = ?
+  `)
+  .bind(customer.id)
+  .first();
+
+  if (cooldownData?.blocked) {
+
+    let formattedTime = "";
+
+    if (cooldownData.next_time) {
+
+      const date = new Date(cooldownData.next_time);
+
+      formattedTime = date.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+    }
+
+    return {
+      success: false,
+      error_code: "COOLDOWN_ACTIVE",
+      message: formattedTime
+        ? `🎁 You can redeem points after\n\n⏱️ ${formattedTime}`
+        : "You can redeem again after cooldown"
+    };
+  }
+
+  // =====================
+  // ✅ DEDUCT POINTS
+  // =====================
+  await DB.prepare(`
+    UPDATE loyalty_customers
+    SET points = points - ?,
+        last_redeemed_at = datetime('now','+5 hours','+30 minutes')
+    WHERE id = ?
+  `)
+  .bind(required, customer.id)
+  .run();
+
+  // =====================
+  // ✅ RETURN DISCOUNT
+  // =====================
+  return {
+    success: true,
+    redeemed: true,
+    discount_value: discountValue
+  };
+}
+

@@ -214,7 +214,10 @@ export async function authenticate(c) {
 app.get("/location/get", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  if (!payload || !payload.location_id) {
+    return c.json({ success: false }, 401);
+  }
 
   const location = await c.env.DB.prepare(`
     SELECT
@@ -230,13 +233,25 @@ app.get("/location/get", async (c) => {
     FROM locations
     WHERE id = ?
   `)
-    .bind(payload.location_id)
-    .first();
+  .bind(payload.location_id)
+  .first();
+
+  // 🔥 IMPORTANT FIX
+  if (!location) {
+    return c.json({ success: false });
+  }
 
   return c.json({
     success: true,
-    location_code: location.code, // 🔥 MAIN FIX
-    ...location
+    location_id: location.id,
+    location_code: location.code,
+    brand_name: location.brand_name,
+    location_name: location.location_name,
+    logo_url: location.logo_url,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    google_review_url: location.google_review_url,
+    google_map_url: location.google_map_url
   });
 });
 

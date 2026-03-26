@@ -13,17 +13,17 @@ import loyaltyPromo from "./loyalty-promo.js";
 const app = new Hono();
 
 // =====================
-// CORS (FIXED PROPERLY)
+// CORS (FINAL FIX)
 // =====================
 app.use("*", async (c, next) => {
 
   const headers = {
     "Access-Control-Allow-Origin": "https://foodstop.infraforgelabs.in",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization"
   };
 
-  // Proper 204 with null body
+  // 🔥 Handle preflight
   if (c.req.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
@@ -33,7 +33,7 @@ app.use("*", async (c, next) => {
 
   await next();
 
-  // Attach headers to normal responses
+  // 🔥 Attach headers
   Object.entries(headers).forEach(([key, value]) => {
     c.res.headers.set(key, value);
   });

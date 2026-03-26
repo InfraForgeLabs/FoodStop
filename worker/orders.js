@@ -648,434 +648,496 @@ app.post("/orders/mark-ready", async (c) => {
 });
 
 // =====================
-// PREVIEW DISCOUNT (LOYALTY + PROMO + POINTS + TIERS)
+// PREVIEW DISCOUNT (FINAL - ITEM BASED + DEBUG)
 // =====================
 app.post("/orders/preview-discount", async (c) => {
 
-  try {
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-    const payload = await authenticate(c);
-    if (!payload)
-      return c.json({ error: "Unauthorized" }, 401);
+  const { order_id, loyalty_code, promo_code } = await c.req.json();
 
-    const { order_id, loyalty_code, promo_code, redeem_points } = await c.req.json();
+  console.log("🚀 PREVIEW START:", { order_id, loyalty_code, promo_code });
 
-    if (!order_id)
-      return c.json({ error: "Missing order_id" }, 400);
-
-    const locationId = payload.location_id;
-
-    // =====================
-    // FETCH ORDER
-    // =====================
-    const order = await c.env.DB.prepare(`
-      SELECT total_amount, customer_mobile
-      FROM orders
-      WHERE id = ?
-      AND location_id = ?
-      AND status != 'paid'
-    `)
-    .bind(order_id, locationId)
-    .first();
-
-    if (!order)
-      return c.json({ error: "Order not found" }, 404);
-
-    const originalAmount = Number(order.total_amount || 0);
-    const mobile = order.customer_mobile;
-
-    let loyaltyDiscount = 0;
-    let promoDiscount = 0;
-    let pointsDiscount = 0;
-    let tierDiscount = 0;
-
-    // =====================
-    // LOAD CONFIG
-    // =====================
-    const loyaltyConfig = await c.env.DB.prepare(`
-      SELECT *
-      FROM loyalty_configs
-      WHERE location_id = ?
-    `)
-    .bind(locationId)
-    .first();
-
-    // =====================
-    // CUSTOMER
-    // =====================
-    let customer = null;
-
-    if (mobile) {
-      customer = await c.env.DB.prepare(`
-        SELECT *
-        FROM loyalty_customers
-        WHERE mobile = ?
-        AND location_id = ?
-      `)
-      .bind(mobile, locationId)
-      .first();
-    }
-
-    // =====================
-    // 🔥 1. VISIT BASED (CODE)
-    // =====================
-    if (loyalty_code && loyaltyConfig?.type === "visit_based") {
-
-      const loyaltyCustomer = await c.env.DB.prepare(`
-        SELECT *
-        FROM loyalty_customers
-        WHERE reward_code = ?
-        AND location_id = ?
-        AND reward_status = 'available'
-      `)
-      .bind(loyalty_code, locationId)
-      .first();
-
-      if (!loyaltyCustomer)
-        return c.json({ error: "Invalid loyalty code" }, 400);
-
-      if (loyaltyConfig.reward_type === "discount") {
-        loyaltyDiscount = Number(loyaltyConfig.reward_value || 0);
-      }
-
-      if (loyaltyConfig.reward_type === "free_item") {
-
-        const orderItems = await c.env.DB.prepare(`
-          SELECT item_name, price
-          FROM order_items
-          WHERE order_id = ?
-        `)
-        .bind(order_id)
-        .all();
-
-        const rewardItem = orderItems.results.find(
-          i => i.item_name.toLowerCase().includes(
-            String(loyaltyConfig.reward_value || "").toLowerCase()
-          )
-        );
-
-        if (rewardItem) {
-          loyaltyDiscount = Number(rewardItem.price || 0);
-        }
-      }
-    }
-
-    // =====================
-    // 🔥 2. POINTS REDEMPTION
-    // =====================
-    if (redeem_points && customer && loyaltyConfig?.type === "points") {
-
-      const availablePoints = customer.points || 0;
-
-      const pointsToUse = Math.min(redeem_points, availablePoints);
-
-      // Example: 1 point = ₹1
-      pointsDiscount = pointsToUse;
-
-    }
-
-    // =====================
-    // 🔥 3. TIER DISCOUNT (AUTO)
-    // =====================
-    if (customer && loyaltyConfig?.type === "tier") {
-
-      const tier = await c.env.DB.prepare(`
-        SELECT *
-        FROM loyalty_tiers
-        WHERE location_id = ?
-        AND tier_name = ?
-      `)
-      .bind(locationId, customer.tier || "bronze")
-      .first();
-
-      if (tier) {
-
-        if (tier.benefit_type === "percent") {
-          tierDiscount = Math.round(originalAmount * tier.benefit_value / 100);
-        }
-
-        if (tier.benefit_type === "flat") {
-          tierDiscount = Number(tier.benefit_value || 0);
-        }
-      }
-    }
-
-    // =====================
-    // 🔥 4. PROMO
-    // =====================
-    if (promo_code) {
-
-      const promo = await c.env.DB.prepare(`
-        SELECT *
-        FROM promotions
-        WHERE code = ?
-        AND location_id = ?
-        AND is_active = 1
-        AND valid_until >= datetime('now', '+5 hours', '+30 minutes')
-      `)
-      .bind(promo_code, locationId)
-      .first();
-
-      if (!promo)
-        return c.json({ error: "Invalid promo code" }, 400);
-
-      if (promo.discount_type === "flat") {
-        promoDiscount = Number(promo.discount_value || 0);
-      }
-
-      if (promo.discount_type === "percent") {
-        promoDiscount =
-          Math.round(originalAmount * promo.discount_value / 100);
-      }
-    }
-
-    // =====================
-    // FINAL CALCULATION
-    // =====================
-    let finalAmount =
-      originalAmount
-      - loyaltyDiscount
-      - promoDiscount
-      - pointsDiscount
-      - tierDiscount;
-
-    if (finalAmount < 0)
-      finalAmount = 0;
-
-    return c.json({
-      success: true,
-      original_amount: originalAmount,
-      loyalty_discount: loyaltyDiscount,
-      promo_discount: promoDiscount,
-      points_discount: pointsDiscount,
-      tier_discount: tierDiscount,
-      final_amount: finalAmount
-    });
-
-  } catch (err) {
-
-    console.error("PREVIEW DISCOUNT ERROR:", err);
-
-    return c.json({
-      success: false,
-      error: err.message
-    }, 500);
-
-  }
-
-});
-
-// =====================
-// COLLECT PAYMENT
-// =====================
-app.post("/orders/collect-money", async (c) => {
-
-  try {
-
-    const payload = await authenticate(c);
-    if (!payload)
-      return c.json({ error: "Unauthorized" }, 401);
-
-    const { order_id, payment_type, loyalty_code, promo_code } = await c.req.json();
-
-    const order = await c.env.DB.prepare(`
-      SELECT *
-      FROM orders
-      WHERE id = ?
-      AND location_id = ?
-      AND status != 'paid'
-    `)
+  const order = await c.env.DB.prepare(`
+    SELECT total_amount, final_amount, points_discount
+    FROM orders
+    WHERE id = ?
+    AND location_id = ?
+  `)
     .bind(order_id, payload.location_id)
     .first();
 
-    if (!order)
-      return c.json({ error: "Order not found" }, 404);
+  if (!order) {
+    console.log("❌ ORDER NOT FOUND");
+    return c.json({ error: "Order not found" });
+  }
 
-    if (order.money_collected)
-      return c.json({ error: "Payment already collected" }, 400);
+  const original = order.total_amount;
+  const base = order.final_amount ?? original;
+  const points = order.points_discount || 0;
 
-    let originalAmount = Number(order.total_amount || 0);
+  let loyaltyDiscount = 0;
+  let promoDiscount = 0;
 
-    let loyaltyDiscount = 0;
-    let promoDiscount = 0;
+  console.log("📊 ORDER:", { original, base, points });
 
-    let loyaltyCustomer = null;
+  const config = await c.env.DB.prepare(`
+    SELECT *
+    FROM loyalty_configs
+    WHERE location_id = ?
+  `)
+    .bind(payload.location_id)
+    .first();
 
-    // =====================
-    // LOYALTY REDEMPTION
-    // =====================
-    if (loyalty_code) {
+  console.log("⚙️ CONFIG:", config);
 
-      loyaltyCustomer = await c.env.DB.prepare(`
-        SELECT *
-        FROM loyalty_customers
-        WHERE reward_code = ?
-        AND reward_status = 'available'
-      `)
+  // =====================
+  // 🎁 LOYALTY (ITEM BASED)
+  // =====================
+  if (loyalty_code && config?.type === "visit_based") {
+
+    console.log("🎁 LOYALTY CHECK START");
+
+    const customer = await c.env.DB.prepare(`
+      SELECT id, reward_status
+      FROM loyalty_customers
+      WHERE reward_code = ?
+      AND reward_status = 'available'
+    `)
       .bind(loyalty_code)
       .first();
 
-      if (!loyaltyCustomer)
-        return c.json({ error: "Invalid loyalty code" }, 400);
+    if (!customer) {
+      console.log("❌ INVALID LOYALTY CODE");
+      return c.json({ error: "Invalid loyalty code" });
+    }
 
-      const orderItems = await c.env.DB.prepare(`
-        SELECT *
-        FROM order_items
-        WHERE order_id = ?
-      `)
+    console.log("👤 CUSTOMER VALID");
+
+    const rewardItem = config.reward_item_name?.trim();
+
+    console.log("🎯 REWARD ITEM FROM DB:", rewardItem);
+
+    if (!rewardItem) {
+      console.log("❌ reward_item_name missing in config");
+      return c.json({ error: "Reward config missing" });
+    }
+
+    const items = await c.env.DB.prepare(`
+      SELECT item_name, price, quantity
+      FROM order_items
+      WHERE order_id = ?
+    `)
       .bind(order_id)
       .all();
 
-      const classicItem = orderItems.results.find(
-        i => i.item_name.toLowerCase().includes("classic shawarma")
-      );
+    const orderItems = items.results || [];
 
-      if (!classicItem)
-        return c.json({ error: "Classic Shawarma not in order" }, 400);
+    console.log("🧾 ORDER ITEMS:", orderItems);
 
-      loyaltyDiscount = Number(classicItem.price || 0);
+    let matched = false;
+
+    for (const item of orderItems) {
+
+      const dbName = item.item_name?.trim().toLowerCase();
+      const rewardName = rewardItem.toLowerCase();
+
+      console.log("🔍 MATCH CHECK:", {
+        dbName,
+        rewardName,
+        quantity: item.quantity
+      });
+
+      if (dbName === rewardName && item.quantity > 0) {
+
+        loyaltyDiscount = Number(item.price);
+        matched = true;
+
+        console.log("✅ LOYALTY APPLIED:", {
+          item: item.item_name,
+          discount: loyaltyDiscount
+        });
+
+        break;
+      }
     }
 
-    // =====================
-    // PROMO CODE
-    // =====================
+    if (!matched) {
+      console.log("⚠️ REWARD ITEM NOT FOUND IN ORDER");
+    }
+  }
 
-    if (promo_code) {
+  // =====================
+  // 🏷️ PROMO
+  // =====================
+  if (promo_code) {
 
-      const promo = await c.env.DB.prepare(`
-        SELECT *
-        FROM promotions
-        WHERE code = ?
-        AND is_active = 1
-        AND valid_until >= datetime('now', '+5 hours', '+30 minutes')
-      `)
-      .bind(promo_code)
+    console.log("🏷️ PROMO CHECK:", promo_code);
+
+    const promo = await c.env.DB.prepare(`
+      SELECT *
+      FROM promotions
+      WHERE code = ?
+      AND is_active = 1
+      AND (location_id = ? OR location_id IS NULL)
+    `)
+      .bind(promo_code, payload.location_id)
       .first();
 
-      if (!promo)
-        return c.json({ error: "Invalid promo code" }, 400);
+    if (!promo) {
+      console.log("❌ INVALID PROMO");
+      return c.json({ error: "Invalid promo code" });
+    }
 
-      // =====================
-      // FLAT DISCOUNT
-      // =====================
+    // 🔥 FLAT
+    if (promo.discount_type === "flat") {
+      promoDiscount = Number(promo.discount_value || 0);
+    }
 
+    // 🔥 PERCENT
+    if (promo.discount_type === "percent") {
+      promoDiscount = Math.round(
+        base * Number(promo.discount_value || 0) / 100
+      );
+    }
+
+    // 🔥 B2G1
+    if (promo.discount_type === "b2g1") {
+
+      console.log("🎯 B2G1 START");
+
+      const items = await c.env.DB.prepare(`
+        SELECT item_name, price, quantity
+        FROM order_items
+        WHERE order_id = ?
+      `)
+        .bind(order_id)
+        .all();
+
+      const orderItems = items.results || [];
+
+      let totalFree = 0;
+
+      for (const item of orderItems) {
+
+        const qty = Number(item.quantity || 0);
+        const price = Number(item.price || 0);
+
+        console.log("🧪 ITEM:", {
+          name: item.item_name,
+          qty,
+          price
+        });
+
+        if (qty >= 3) {
+
+          const freeQty = Math.floor(qty / 3);
+          const discount = freeQty * price;
+
+          totalFree += discount;
+
+          console.log("🎁 B2G1 APPLIED:", {
+            freeQty,
+            discount
+          });
+        }
+      }
+
+      promoDiscount = totalFree;
+    }
+
+    console.log("🏷️ PROMO APPLIED:", promoDiscount);
+  }
+
+  // =====================
+  // 💰 FINAL
+  // =====================
+  const final = Math.max(
+    base - loyaltyDiscount - promoDiscount,
+    0
+  );
+
+  console.log("💰 FINAL CALCULATION:", {
+    base,
+    loyaltyDiscount,
+    promoDiscount,
+    final
+  });
+
+  return c.json({
+    success: true,
+    original_amount: original,
+    points_discount: points,
+    loyalty_discount: loyaltyDiscount,
+    promo_discount: promoDiscount,
+    final_amount: final,
+    loyalty_applied_item:
+      loyaltyDiscount > 0 ? config.reward_item_name : null
+  });
+});
+
+// =====================
+// COLLECT PAYMENT (FINAL - FULL + HISTORY + DEBUG)
+// =====================
+app.post("/orders/collect-money", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  const { order_id, payment_type, loyalty_code, promo_code } = await c.req.json();
+
+  console.log("🚀 COLLECT PAYMENT START:", {
+    order_id,
+    payment_type,
+    loyalty_code,
+    promo_code
+  });
+
+  const DB = c.env.DB;
+
+  const order = await DB.prepare(`
+    SELECT *
+    FROM orders
+    WHERE id = ?
+    AND location_id = ?
+  `)
+    .bind(order_id, payload.location_id)
+    .first();
+
+  if (!order) {
+    console.log("❌ ORDER NOT FOUND");
+    return c.json({ error: "Order not found" });
+  }
+
+  const base = order.final_amount ?? order.total_amount;
+  const points = order.points_discount || 0;
+
+  let loyaltyDiscount = 0;
+  let promoDiscount = 0;
+
+  let loyaltyApplied = false;
+  let customerId = null;
+
+  console.log("📊 ORDER BASE:", { base, points });
+
+  // =====================
+  // 🎁 LOYALTY
+  // =====================
+  if (loyalty_code) {
+
+    console.log("🎁 LOYALTY CHECK START");
+
+    const config = await DB.prepare(`
+      SELECT reward_item_name
+      FROM loyalty_configs
+      WHERE location_id = ?
+    `)
+      .bind(payload.location_id)
+      .first();
+
+    const customer = await DB.prepare(`
+      SELECT id, reward_status
+      FROM loyalty_customers
+      WHERE reward_code = ?
+      AND reward_status = 'available'
+    `)
+      .bind(loyalty_code)
+      .first();
+
+    if (!customer) {
+      console.log("❌ INVALID LOYALTY CODE");
+      return c.json({ error: "Invalid loyalty code" });
+    }
+
+    customerId = customer.id;
+
+    const rewardItem = config?.reward_item_name?.trim();
+
+    if (!rewardItem) {
+      console.log("❌ reward_item_name missing");
+      return c.json({ error: "Reward config missing" });
+    }
+
+    const items = await DB.prepare(`
+      SELECT item_name, price, quantity
+      FROM order_items
+      WHERE order_id = ?
+    `)
+      .bind(order_id)
+      .all();
+
+    const orderItems = items.results || [];
+
+    for (const item of orderItems) {
+
+      const dbName = item.item_name?.trim().toLowerCase();
+      const rewardName = rewardItem.toLowerCase();
+
+      if (dbName === rewardName && item.quantity > 0) {
+
+        loyaltyDiscount = Number(item.price);
+        loyaltyApplied = true;
+
+        console.log("✅ LOYALTY APPLIED:", loyaltyDiscount);
+        break;
+      }
+    }
+
+    // mark used
+    if (loyaltyApplied) {
+
+      await DB.prepare(`
+        UPDATE loyalty_customers
+        SET reward_status = 'used',
+            reward_code = NULL
+        WHERE id = ?
+      `)
+        .bind(customerId)
+        .run();
+
+      await DB.prepare(`
+        UPDATE loyalty_rewards
+        SET status = 'redeemed',
+            redeemed_at = datetime('now','+5 hours','+30 minutes')
+        WHERE reward_code = ?
+      `)
+        .bind(loyalty_code)
+        .run();
+
+      console.log("🧾 LOYALTY CONSUMED");
+    }
+  }
+
+  // =====================
+  // 🏷️ PROMO
+  // =====================
+  if (promo_code) {
+
+    console.log("🏷️ PROMO CHECK:", promo_code);
+
+    const promo = await DB.prepare(`
+      SELECT *
+      FROM promotions
+      WHERE code = ?
+      AND is_active = 1
+      AND (location_id = ? OR location_id IS NULL)
+    `)
+      .bind(promo_code, payload.location_id)
+      .first();
+
+    if (promo) {
+
+      // 🔥 FLAT
       if (promo.discount_type === "flat") {
-
         promoDiscount = Number(promo.discount_value || 0);
-
       }
 
-      // =====================
-      // PERCENT DISCOUNT
-      // =====================
-
+      // 🔥 PERCENT
       if (promo.discount_type === "percent") {
-
-        promoDiscount =
-          Math.round(originalAmount * promo.discount_value / 100);
-
+        promoDiscount = Math.round(
+          base * Number(promo.discount_value || 0) / 100
+        );
       }
 
-      // =====================
-      // BUY 2 GET 1 SHAWARMA
-      // =====================
-
+      // 🔥 B2G1
       if (promo.discount_type === "b2g1") {
 
-        const orderItems = await c.env.DB.prepare(`
+        console.log("🎯 B2G1 START");
+
+        const items = await DB.prepare(`
           SELECT item_name, price, quantity
           FROM order_items
           WHERE order_id = ?
         `)
-        .bind(order_id)
-        .all();
+          .bind(order_id)
+          .all();
 
-        let shawarmas = [];
+        const orderItems = items.results || [];
 
-        for (const item of orderItems.results) {
+        let totalFree = 0;
 
-          if (item.item_name.toLowerCase().includes("shawarma")) {
+        for (const item of orderItems) {
 
-            for (let i = 0; i < item.quantity; i++) {
-              shawarmas.push(Number(item.price));
-            }
+          const qty = Number(item.quantity || 0);
+          const price = Number(item.price || 0);
 
+          if (qty >= 3) {
+
+            const freeQty = Math.floor(qty / 3);
+            const discount = freeQty * price;
+
+            totalFree += discount;
+
+            console.log("🎁 B2G1:", {
+              item: item.item_name,
+              freeQty,
+              discount
+            });
           }
-
         }
 
-        if (shawarmas.length >= 3) {
-
-          shawarmas.sort((a, b) => a - b);
-
-          const freeCount = Math.floor(shawarmas.length / 3);
-
-          for (let i = 0; i < freeCount; i++) {
-            promoDiscount += shawarmas[i];
-          }
-
-        }
-
+        promoDiscount = totalFree;
       }
 
+      console.log("🏷️ PROMO APPLIED:", promoDiscount);
+
+    } else {
+      console.log("❌ INVALID PROMO");
     }
+  }
 
-    // =====================
-    // FINAL AMOUNT
-    // =====================
+  // =====================
+  // 💰 FINAL
+  // =====================
+  const final = Math.max(
+    base - loyaltyDiscount - promoDiscount,
+    0
+  );
 
-    let finalAmount =
-      originalAmount - loyaltyDiscount - promoDiscount;
+  console.log("💰 FINAL:", {
+    base,
+    loyaltyDiscount,
+    promoDiscount,
+    final
+  });
 
-    if (finalAmount < 0)
-      finalAmount = 0;
-
-    // =====================
-    // UPDATE ORDER
-    // =====================
-
-    await c.env.DB.prepare(`
-      UPDATE orders
-      SET money_collected = 1,
-          payment_type = ?,
-          final_amount = ?,
-          loyalty_discount = ?,
-          promo_discount = ?,
-          promo_code = ?,
-          loyalty_customer_id = ?
-      WHERE id = ?
-      AND location_id = ?
-    `)
+  // =====================
+  // 💾 UPDATE ORDER
+  // =====================
+  await DB.prepare(`
+    UPDATE orders
+    SET money_collected = 1,
+        payment_type = ?,
+        final_amount = ?,
+        promo_discount = ?,
+        promo_code = ?
+    WHERE id = ?
+  `)
     .bind(
       payment_type,
-      finalAmount,
-      loyaltyDiscount,
+      final,
       promoDiscount,
-      promo_code || null,
-      loyaltyCustomer ? loyaltyCustomer.id : null,
-      order_id,
-      payload.location_id
+      promo_code || null,   // 🔥 THIS FIX
+      order_id
     )
     .run();
 
-    return c.json({
-      success: true,
-      original_amount: originalAmount,
-      loyalty_discount: loyaltyDiscount,
-      promo_discount: promoDiscount,
-      final_amount: finalAmount
-    });
+  console.log("✅ ORDER UPDATED");
 
-  } catch (err) {
-
-    console.error("COLLECT MONEY ERROR:", err);
-
-    return c.json({ error: err.message }, 500);
-  }
+  return c.json({
+    success: true,
+    original_amount: base + points,
+    points_discount: points,
+    loyalty_discount: loyaltyDiscount,
+    promo_discount: promoDiscount,
+    final_amount: final,
+    loyalty_applied_item: loyaltyApplied ? "applied" : null
+  });
 });
 
 // =====================
-// GET FOR PAYMENT
+// GET FOR PAYMENT (FINAL FIXED)
 // =====================
 app.get("/orders/for-payment", async (c) => {
 
@@ -1084,10 +1146,12 @@ app.get("/orders/for-payment", async (c) => {
     return c.json({ error: "Unauthorized" }, 401);
 
   const orders = await c.env.DB.prepare(`
-    SELECT id,
+    SELECT 
+           id,
            kot_number,
            total_amount,
            final_amount,
+           points_discount,
            loyalty_discount,
            promo_discount,
            promo_code,
@@ -1104,7 +1168,6 @@ app.get("/orders/for-payment", async (c) => {
 
   return c.json({ orders: orders.results });
 });
-
 
 // =====================
 // PAYMENT FINALIZE (NO INVENTORY DEDUCTION)

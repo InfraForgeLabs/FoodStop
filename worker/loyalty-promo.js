@@ -4,40 +4,35 @@ import { authenticate } from "./auth.js";
 const app = new Hono();
 
 
-// =====================
-// 🔥 ADMIN: GET LOYALTY CONFIG (POINTS VERSION)
-// =====================
 app.get("/admin/loyalty-config", async (c) => {
   const payload = await authenticate(c);
 
-  const config = await c.env.DB.prepare(`
-    SELECT 
-      enabled,
-      type,
-      visit_target,
-      points_per_visit,
-      reward_type,
-      reward_value,
-      reward_item_name,
-      reward_item_price
-    FROM loyalty_configs
-    WHERE location_id = ?
-  `)
-  .bind(payload.location_id)
-  .first();
+  try {
+    const config = await c.env.DB.prepare(`
+      SELECT 
+        enabled,
+        type,
+        visit_target,
+        points_per_order,
+        reward_type,
+        reward_value,
+        reward_item_name,
+        reward_item_price
+      FROM loyalty_configs
+      WHERE location_id = ?
+    `)
+    .bind(payload.location_id)
+    .first();
 
-  return c.json({
-    config: config || {
-      enabled: 0,
-      type: "points_based",
-      visit_target: 50,
-      points_per_visit: 5,
-      reward_type: "free_item",
-      reward_value: null,
-      reward_item_name: null,
-      reward_item_price: null
-    }
-  });
+    // ✅ RETURN NULL IF NOT CONFIGURED
+    return c.json({
+      config: config || null
+    });
+
+  } catch (err) {
+    console.error("GET LOYALTY ERROR:", err);
+    return c.json({ config: null });
+  }
 });
 
 // =====================
@@ -48,19 +43,36 @@ app.post("/admin/loyalty-config", async (c) => {
   const body = await c.req.json();
 
   const enabled = body.enabled ? 1 : 0;
-  const type = body.type || "visit_based"; // 🔥 OWNER CHOICE
-  const visit_target = Number(body.visit_target || 10);
-  const points_per_visit = Number(body.points_per_visit || 1);
-  const reward_type = body.reward_type || "free_item";
+  const type = body.type;
+  const visit_target = Number(body.visit_target);
+  const points_per_order = Number(body.points_per_order || 0);
+  const reward_type = "free_item";
   const reward_value = body.reward_value || null;
+
+  // ✅ VALIDATION
+  if (!type) {
+    return c.json({ error: "Type required" }, 400);
+  }
+
+  if (!visit_target || visit_target <= 0) {
+    return c.json({ error: "Target required" }, 400);
+  }
+
+  if (type === "points_based" && points_per_order <= 0) {
+    return c.json({ error: "Points per order required" }, 400);
+  }
+
+  if (type === "visit_based" && !reward_value) {
+    return c.json({ error: "Reward item required" }, 400);
+  }
 
   let item = null;
 
-  if (reward_type === "free_item" && reward_value) {
+  if (reward_value) {
     item = await c.env.DB.prepare(`
       SELECT item_name, price
       FROM menu_items
-      WHERE id = ? AND location = ?
+      WHERE id = ? AND location_id = ?
     `)
     .bind(reward_value, payload.location_id)
     .first();
@@ -72,7 +84,7 @@ app.post("/admin/loyalty-config", async (c) => {
       enabled,
       type,
       visit_target,
-      points_per_visit,
+      points_per_order,
       reward_type,
       reward_value,
       reward_item_name,
@@ -85,7 +97,7 @@ app.post("/admin/loyalty-config", async (c) => {
       enabled = excluded.enabled,
       type = excluded.type,
       visit_target = excluded.visit_target,
-      points_per_visit = excluded.points_per_visit,
+      points_per_order = excluded.points_per_order,
       reward_type = excluded.reward_type,
       reward_value = excluded.reward_value,
       reward_item_name = excluded.reward_item_name,
@@ -97,7 +109,7 @@ app.post("/admin/loyalty-config", async (c) => {
     enabled,
     type,
     visit_target,
-    points_per_visit,
+    points_per_order,
     reward_type,
     reward_value,
     item?.item_name || null,
@@ -108,28 +120,38 @@ app.post("/admin/loyalty-config", async (c) => {
   return c.json({ success: true });
 });
 
-
 // =====================
-// 🔥 ADMIN: CREATE / UPDATE PROMO (FINAL FIX)
+// 🔥 ADMIN: CREATE / UPDATE PROMO (FINAL - FIXED)
 // =====================
 app.post("/admin/promotions", async (c) => {
   const payload = await authenticate(c);
   const body = await c.req.json();
 
   const code = body.code?.toUpperCase().trim();
-  const type = body.type || "flat";
+  const type = ["flat", "percent", "b2g1"].includes(body.type)
+    ? body.type
+    : "flat";
+
   const value = Number(body.value || 0);
+  const title = body.title?.trim() || code;
+
+  // ✅ NEW: SECTION SUPPORT
+  const section = body.section || null;
 
   if (!code) {
     return c.json({ error: "Promo code required" }, 400);
   }
 
-  // 🔥 FORMAT IST DATETIME
-  let valid_until;
+  // ❗ B2G1 does not need value
+  if (type !== "b2g1" && value <= 0) {
+    return c.json({ error: "Invalid discount value" }, 400);
+  }
+
+  // ✅ NULL = NO EXPIRY
+  let valid_until = null;
+
   if (body.valid_until && body.valid_until.includes("T")) {
     valid_until = body.valid_until.replace("T", " ") + ":00";
-  } else {
-    valid_until = "2099-12-31 23:59:59";
   }
 
   try {
@@ -137,23 +159,29 @@ app.post("/admin/promotions", async (c) => {
       INSERT INTO promotions (
         location_id,
         code,
+        title,
         discount_type,
         discount_value,
+        section,
         valid_until,
         is_active
       )
-      VALUES (?, ?, ?, ?, ?, 1)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
       ON CONFLICT(code, location_id) DO UPDATE SET
+        title = excluded.title,
         discount_type = excluded.discount_type,
         discount_value = excluded.discount_value,
+        section = excluded.section,
         valid_until = excluded.valid_until,
         is_active = 1
     `)
     .bind(
       payload.location_id,
       code,
+      title,
       type,
       value,
+      section,
       valid_until
     )
     .run();
@@ -167,22 +195,65 @@ app.post("/admin/promotions", async (c) => {
 });
 
 // =====================
-// 🔥 ADMIN: GET PROMOS
+// 🔥 ADMIN: GET PROMOS (FINAL)
 // =====================
 app.get("/admin/promotions", async (c) => {
   const payload = await authenticate(c);
 
-  const promos = await c.env.DB.prepare(`
-    SELECT * FROM promotions
-    WHERE location_id = ?
-    ORDER BY id DESC
-  `)
-  .bind(payload.location_id)
-  .all();
+  if (!payload || !payload.location_id) {
+    return c.json({ promotions: [] }, 401);
+  }
 
-  return c.json({ promotions: promos.results });
+  try {
+    const promos = await c.env.DB.prepare(`
+      SELECT
+        id,
+        code,
+        title,
+        discount_type,
+        discount_value,
+        section,        -- ✅ include section
+        valid_until,
+        is_active
+      FROM promotions
+      WHERE location_id = ?
+      ORDER BY id DESC
+    `)
+    .bind(payload.location_id)
+    .all();
+
+    return c.json({ promotions: promos.results || [] });
+
+  } catch (err) {
+    console.error("GET PROMOS ERROR:", err);
+    return c.json({ promotions: [] });
+  }
 });
 
+// =====================
+// 🔥 BILLING: ACTIVE PROMOS
+// =====================
+app.get("/admin/promotions/active", async (c) => {
+
+  const location_id = Number(c.req.query("location_id"));
+
+  const promos = await c.env.DB.prepare(`
+    SELECT
+      id,
+      code,
+      discount_type,
+      discount_value,
+      section
+    FROM promotions
+    WHERE location_id = ?
+    AND is_active = 1
+    AND (valid_until IS NULL OR valid_until >= datetime('now', '+5 hours', '+30 minutes'))
+  `)
+  .bind(location_id)
+  .all();
+
+  return c.json({ promotions: promos.results || [] });
+});
 
 // =====================
 // 🔥 PUBLIC: GET LOYALTY CONFIG
@@ -241,42 +312,83 @@ export async function applyLoyalty(DB, location_id, mobile) {
 
 
 // =====================
-// 🔥 APPLY PROMO
+// 🔥 APPLY PROMO (FINAL)
 // =====================
-export async function applyPromo(DB, location_id, promo_code, total) {
+export async function applyPromo(DB, location_id, promo_code, total, items) {
 
   if (!promo_code) return 0;
 
   const promo = await DB.prepare(`
-    SELECT * FROM promotions
+    SELECT *
+    FROM promotions
     WHERE code = ?
     AND location_id = ?
     AND is_active = 1
-    AND valid_until >= datetime('now', '+5 hours', '+30 minutes')
+    AND (valid_until IS NULL OR valid_until >= datetime('now', '+5 hours', '+30 minutes'))
   `)
   .bind(promo_code, location_id)
   .first();
 
   if (!promo) return 0;
 
-  // FLAT
+  // =====================
+  // 🔹 FLAT
+  // =====================
   if (promo.discount_type === "flat") {
     return Number(promo.discount_value || 0);
   }
 
-  // PERCENT
+  // =====================
+  // 🔹 PERCENT
+  // =====================
   if (promo.discount_type === "percent") {
-    return Math.round(total * promo.discount_value / 100);
+    return Math.round((total * promo.discount_value) / 100);
   }
 
-  // B2G1 (basic)
+  // =====================
+  // 🔹 B2G1 (SECTION SUPPORT)
+  // =====================
   if (promo.discount_type === "b2g1") {
-    return 0; // (you already handle this logic elsewhere)
+
+    if (!items || items.length === 0) return 0;
+
+    // ✅ FILTER BY SECTION
+    let eligible = items;
+
+    if (promo.section) {
+      eligible = items.filter(i => i.section === promo.section);
+    }
+
+    // expand quantities
+    let expanded = [];
+
+    eligible.forEach(item => {
+      const qty = Number(item.quantity || 1);
+      const price = Number(item.price || 0);
+
+      for (let i = 0; i < qty; i++) {
+        expanded.push(price);
+      }
+    });
+
+    if (expanded.length < 3) return 0;
+
+    // sort ascending (cheapest first)
+    expanded.sort((a, b) => a - b);
+
+    const freeItems = Math.floor(expanded.length / 3);
+
+    let discount = 0;
+
+    for (let i = 0; i < freeItems; i++) {
+      discount += expanded[i];
+    }
+
+    return discount;
   }
 
   return 0;
 }
-
 
 // =====================
 // 🔥 COMBINED DISCOUNT ENGINE
@@ -286,7 +398,8 @@ export async function calculateFinalDiscount(
   location_id,
   mobile,
   promo_code,
-  total
+  total,
+  items
 ) {
 
   let loyaltyDiscount = 0;
@@ -298,7 +411,7 @@ export async function calculateFinalDiscount(
     loyaltyDiscount = loyalty.loyaltyDiscount;
   }
 
-  promoDiscount = await applyPromo(DB, location_id, promo_code, total);
+  promoDiscount = await applyPromo(DB, location_id, promo_code, total, items);
 
   return {
     loyaltyDiscount,
@@ -307,13 +420,19 @@ export async function calculateFinalDiscount(
   };
 }
 
-// TOGGLE PROMO
+// =====================
+// 🔥 TOGGLE PROMO (SAFE)
+// =====================
 app.patch("/admin/promotions/:id", async (c) => {
   const payload = await authenticate(c);
-  const id = c.req.param("id");
+  const id = Number(c.req.param("id"));
   const body = await c.req.json();
 
-  await c.env.DB.prepare(`
+  if (![0, 1].includes(body.is_active)) {
+    return c.json({ error: "Invalid status" }, 400);
+  }
+
+  const res = await c.env.DB.prepare(`
     UPDATE promotions
     SET is_active = ?
     WHERE id = ? AND location_id = ?
@@ -321,41 +440,56 @@ app.patch("/admin/promotions/:id", async (c) => {
   .bind(body.is_active, id, payload.location_id)
   .run();
 
+  if (res.meta.changes === 0) {
+    return c.json({ error: "Promo not found" }, 404);
+  }
+
   return c.json({ success: true });
 });
 
-// DELETE PROMO
+// =====================
+// 🔥 DELETE PROMO (SAFE)
+// =====================
 app.delete("/admin/promotions/:id", async (c) => {
   const payload = await authenticate(c);
-  const id = c.req.param("id");
+  const id = Number(c.req.param("id"));
 
-  await c.env.DB.prepare(`
+  const res = await c.env.DB.prepare(`
     DELETE FROM promotions
     WHERE id = ? AND location_id = ?
   `)
   .bind(id, payload.location_id)
   .run();
 
+  if (res.meta.changes === 0) {
+    return c.json({ error: "Promo not found" }, 404);
+  }
+
   return c.json({ success: true });
 });
 
 // =====================
-// 🔥 GET MENU ITEMS FOR LOYALTY DROPDOWN
+// 🔥 GET MENU ITEMS
 // =====================
 app.get("/admin/menu-items", async (c) => {
   const payload = await authenticate(c);
 
-  const items = await c.env.DB.prepare(`
-    SELECT id, item_name, price
-    FROM menu_items
-    WHERE location = ?
-    AND is_active = 1
-    ORDER BY item_name ASC
-  `)
-  .bind(payload.location_id)
-  .all();
+  try {
+    const items = await c.env.DB.prepare(`
+      SELECT id, item_name, price, section
+      FROM menu_items
+      WHERE location_id = ?
+      AND is_active = 1
+    `)
+    .bind(payload.location_id)
+    .all();
 
-  return c.json({ items: items.results });
+    return c.json({ items: items.results || [] });
+
+  } catch (err) {
+    console.error("MENU ERROR:", err);
+    return c.json({ items: [] });
+  }
 });
 
 export default app;
