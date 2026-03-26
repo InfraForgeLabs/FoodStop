@@ -2300,8 +2300,8 @@ async function autoCheckIn(kot){
       ){
         showMessage(
           getBrandTitle(),
-          data.message || "⏱️ Check-in already used recently. Try again later."
-        );
+          `⏱️ Check-in already done\n\n${data.message || "Come back later to record next visit"}`
+       );
       }
 
       // 🔒 LOCK FOR THESE CASES
