@@ -2151,52 +2151,33 @@ setTimeout(() => {
 
 }
   
-async function usePointsReward(){
+function usePointsReward(){
 
   if(!customer) return;
 
-  // ✅ PREVENT DOUBLE APPLY
   if(appliedPointsDiscount > 0){
-    showMessage(
-      getBrandTitle(),
-      lang==="mr"
-        ? "पॉइंट्स आधीच वापरले आहेत"
-        : "Points already applied"
-    );
+    showMessage(getBrandTitle(), "Points already applied");
     return;
   }
 
-  try{
+  const required = window.loyaltyConfig.points_required || 50;
+  const rewardValue = window.loyaltyConfig.reward_item_price || 50;
 
-    const res = await fetch(API_BASE + "/public/redeem-points", {
-      method: "POST",
-      headers: { "Content-Type":"application/json" },
-      body: JSON.stringify({
-        mobile: customer.mobile,
-        location_code: locationCode
-      })
-    });
-
-    const data = await res.json();
-
-    if(!data.success){
-      showMessage(getBrandTitle(), data.message);
-      return;
-    }
-
-    appliedPointsDiscount = data.discount_value || 0;
-
-    showMessage(
-      getBrandTitle(),
-      `${t("discountApplied")}: ₹${appliedPointsDiscount}`
-    );
-
-    renderCart();
-    initLoyalty();
-
-  }catch(e){
-    showMessage(getBrandTitle(), "Failed to redeem points");
+  // ❌ Check locally
+  if((customer.points || 0) < required){
+    showMessage(getBrandTitle(), "Not enough points");
+    return;
   }
+
+  // ✅ ONLY APPLY DISCOUNT (NO DB CHANGE)
+  appliedPointsDiscount = rewardValue;
+
+  showMessage(
+    getBrandTitle(),
+    `Discount Applied: ₹${rewardValue}`
+  );
+
+  renderCart();
 }
   
 async function checkInLoyalty(){
