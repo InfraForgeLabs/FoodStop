@@ -2220,16 +2220,38 @@ async function usePointsReward(){
     }
 
     // =====================
-    // ⛔ COOLDOWN
+    // ⛔ COOLDOWN (WITH TIME)
     // =====================
     if(data.error_code === "COOLDOWN_ACTIVE"){
-      showMessage(
-        getBrandTitle(),
-        data.message || "⏱️ Please try again later"
-      );
-      return;
+
+      let formatted = "";
+
+      if(data.message){
+
+        const match = data.message.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
+
+        if(match){
+          const date = new Date(match[0]);
+
+          formatted = date.toLocaleString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
+        });
+      }
     }
 
+    showMessage(
+      getBrandTitle(),
+      formatted
+        ? `🎁 You can redeem after\n\n⏱️ ${formatted}`
+        : (data.message || "⏱️ Please try again later")
+    );
+
+    return;
+  }
     // =====================
     // 🔥 CONTINUOUS POINT LOGIC
     // =====================
