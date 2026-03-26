@@ -1937,16 +1937,21 @@ return;
 // =====================
 let data;
 let isCooldown = false;
-let targetTime = null;
 
 try{
   const res = await fetch(
     API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang,
     { cache: "no-store" }
   );
+
   const raw = await res.json();
 
   console.log("📦 RAW RESPONSE:", raw);
+
+  // 🔥 BACKEND IS SOURCE OF TRUTH
+  if (!raw.success && raw.error_code === "COOLDOWN_ACTIVE") {
+    isCooldown = true;
+  }
 
   data = {
     ...raw,
@@ -1956,39 +1961,6 @@ try{
   };
 
   console.log("📦 LOYALTY STATUS RESPONSE:", data);
-
-  // =====================
-  // ✅ REDEEM COOLDOWN
-  // =====================
-  if (data.last_redeemed_at) {
-
-    const last = new Date(data.last_redeemed_at);
-    const now = new Date();
-
-    const cooldownMs = 12 * 60 * 60 * 1000;
-
-    if ((now - last) < cooldownMs) {
-
-      isCooldown = true;
-      targetTime = new Date(last.getTime() + cooldownMs);
-
-      html += `
-        <div style="
-          margin-top:12px;
-          padding:14px;
-          border-radius:12px;
-          background:#2c1a1a;
-          border:1px solid #ff4444;
-          color:#ff7777;
-          text-align:center;
-          font-weight:bold;
-          font-size:15px;
-        ">
-          ⏱️ <span id="cooldownTimer">Loading...</span>
-        </div>
-      `;
-    }
-  }
 
 } catch(e){
 
@@ -2000,12 +1972,7 @@ try{
   return;
 }
   
-let type = window.loyaltyConfig.type || "visit_based";
-
-// 🔥 AUTO FIX FROM DATA (CRITICAL)
-if ((data.points || 0) > 0) {
-  type = "points_based";
-}
+let type = window.loyaltyConfig.type || "visit_based"; // ✅ NO AUTO SWITCH
 
 const rewardName = window.loyaltyConfig.reward_item_name;
 const rewardPrice = window.loyaltyConfig.reward_item_price;
@@ -2023,7 +1990,8 @@ if (type === "points_based"){
   const required = window.loyaltyConfig.visit_target || 50;
 
   const percent = Math.min((points / required) * 100, 100);
-  const isUnlocked = points >= required;
+  const isUnlocked =
+    points >= required || data.reward_status === "available";
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
@@ -2038,7 +2006,11 @@ if (type === "points_based"){
     </div>
 
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-      ${points} / ${required} ${t("pointsRequired")}
+      ${
+        isUnlocked
+          ? "🎉 Reward Ready!"
+          : `${points} / ${required} ${t("pointsRequired")}`
+      }
     </div>
 
     <div style="text-align:center;margin-top:12px;">
@@ -2057,7 +2029,7 @@ if (type === "points_based"){
 }
 
 // =====================
-// 🟢 VISIT BASED (RESTORED)
+// 🟢 VISIT BASED
 // =====================
 if (type === "visit_based"){
 
@@ -2065,7 +2037,9 @@ if (type === "visit_based"){
   const target = window.loyaltyConfig.visit_target || 10;
 
   const percent = Math.min((visits / target) * 100, 100);
-  const isUnlocked = visits >= target;
+
+  const isUnlocked =
+    visits >= target || data.reward_status === "available";
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
@@ -2080,7 +2054,11 @@ if (type === "visit_based"){
     </div>
 
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-      ${visits} / ${target} ${t("visitsRemaining")}
+      ${
+        isUnlocked
+          ? "🎉 Reward Ready!"
+          : `${visits} / ${target} ${t("visitsRemaining")}`
+      }
     </div>
   `;
 }
@@ -2094,40 +2072,6 @@ html += `
 `;
 
 box.innerHTML = html;
-
-// =====================
-// ⏳ TIMER (UNCHANGED)
-// =====================
-if (isCooldown) {
-
-  const timerEl = document.getElementById("cooldownTimer");
-
-  if (timerEl && targetTime) {
-
-    function updateTimer() {
-      const now = new Date();
-      const diff = targetTime - now;
-
-      if (diff <= 0) {
-        timerEl.innerText = "✅ Ready now!";
-        setTimeout(() => initLoyalty(), 1000);
-        return;
-      }
-
-      const hrs = Math.floor(diff / (1000 * 60 * 60));
-      const mins = Math.floor((diff / (1000 * 60)) % 60);
-      const secs = Math.floor((diff / 1000) % 60);
-
-      timerEl.innerText = `Come back in ${hrs}h ${mins}m ${secs}s`;
-    }
-
-    updateTimer();
-    setInterval(updateTimer, 1000);
-
-  } else if (timerEl) {
-    timerEl.innerText = data.message || "Come back later";
-  }
-}
 
 // =====================
 // AUTO SCROLL
