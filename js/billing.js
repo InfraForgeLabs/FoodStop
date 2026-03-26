@@ -337,12 +337,15 @@ function closeCart() {
 // =====================
 async function loadPromos() {
 
-  const res = await api("/api/promotions/active");
+  const locationId = localStorage.getItem("location_id");
+
+  const res = await api(`/api/promotions/active?location_id=${locationId}`);
+
+  console.log("PROMOS:", res);
 
   if (!res || !res.promotions) return;
 
   availablePromos = res.promotions;
-
 }
 
 function addToCart(item) {
