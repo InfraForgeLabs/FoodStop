@@ -2214,7 +2214,7 @@ async function usePointsReward(){
 
         showMessage(
           getBrandTitle(),
-          `🎁 Reward already used\n\n⏱️ You can redeem again after\n${formatted}`
+          `🎁 You can redeem reward after\n\n⏱️ ${formatted}`
         );
 
         return;
@@ -2248,7 +2248,6 @@ async function usePointsReward(){
     showMessage(getBrandTitle(), "Failed to check points");
   }
 }
-  
   
 async function checkInLoyalty(){
   console.warn("Manual check-in disabled")
