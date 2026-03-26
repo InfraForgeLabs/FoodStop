@@ -362,16 +362,27 @@ async function loadPromos(){
 
     const active = p.is_active ? "promo-active" : "promo-inactive";
 
+    // 🔥 FIX: PROPER LABEL
+    let discountText = "";
+
+    if (p.discount_type === "percent") {
+      discountText = `${p.discount_value}% OFF`;
+    } else if (p.discount_type === "flat") {
+      discountText = `₹${p.discount_value} OFF`;
+    } else if (p.discount_type === "b2g1") {
+      discountText = `🎁 Buy 2 Get 1`;
+    }
+
     return `
       <div class="promo-card ${active}">
         <b>${p.code}</b>
-        <p>
-           ${
-             p.discount_type === "percent"
-               ? `${p.discount_value}% OFF`
-               : `₹${p.discount_value} OFF`
-           }
-       </p>
+
+        <p>${discountText}</p>
+
+        <!-- 🔥 NEW: SHOW SECTION -->
+        <p style="color:#888;font-size:13px;">
+          ${p.section ? `📦 ${p.section}` : "🌍 All Items"}
+        </p>
 
         <div class="promo-actions">
           <button class="btn-toggle"
