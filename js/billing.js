@@ -395,7 +395,8 @@ function addToCart(item) {
       id: item.id,
       item_name: item.item_name,
       price: Number(item.price || 0),
-      quantity: 1
+      quantity: 1,
+      section: item.section
     });
   }
 
