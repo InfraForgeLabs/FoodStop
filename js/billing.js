@@ -10,8 +10,20 @@ let availablePromos = [];
 let paymentOrders = [];
 let searching = false;
 
+async function loadLocationData() {
+  const res = await api("/api/location/get");
+
+  if (res?.success) {
+    localStorage.setItem("brand_name", res.brand_name);
+    console.log("✅ Brand loaded:", res.brand_name);
+  } else {
+    console.log("❌ Failed to load location");
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
 
+  await loadLocationData();
   await loadShiftStatus();
   await loadMenu();
   await loadPromos();
@@ -1036,7 +1048,9 @@ function formatRewardCode(input) {
 }
 
 function getBrandPrefix() {
-  const brand = localStorage.getItem("brand_name") || "";
+  const brand = localStorage.getItem("brand_name");
+
+  if (!brand) return ""; // ❌ DO NOT SHOW XXX
 
   let code = brand
     .replace(/[^a-zA-Z]/g, "")
@@ -1052,8 +1066,12 @@ function getBrandPrefix() {
 
 function prefillPrefix(input) {
 
+  const prefix = getBrandPrefix();
+
+  if (!prefix) return; // wait until loaded
+
   if (!input.value) {
-    input.value = getBrandPrefix();
+    input.value = prefix;
   }
 }
 
