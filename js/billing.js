@@ -721,6 +721,7 @@ card.innerHTML = `
 <input id="loyalty-${order.id}" 
        placeholder="Loyalty Code"
        value="${saved.loyalty || ""}"
+       style="text-transform: uppercase;"
        oninput="this.value = this.value.toUpperCase(); previewDiscount(${order.id})">
        
 <div id="preview-${order.id}" 
