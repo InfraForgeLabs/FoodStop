@@ -903,6 +903,15 @@ ${
 </div>
 `;
     container.appendChild(card);
+
+    // 🔥 AUTO RE-APPLY PREVIEW AFTER RENDER
+    setTimeout(() => {
+      const saved = savedState[order.id];
+
+      if (saved?.loyalty || saved?.promo) {
+        previewDiscount(order.id);
+      }
+    }, 50);
   });
 }
 
