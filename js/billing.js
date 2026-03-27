@@ -718,11 +718,12 @@ card.innerHTML = `
 
 <div style="display:flex;flex-direction:column;gap:6px;">
 
-<input id="loyalty-${order.id}" 
-       placeholder="Loyalty Code"
-       value="${saved.loyalty || ""}"
-       style="text-transform: uppercase;"
-       oninput="formatRewardCode(this); previewDiscount(${order.id})">
+<input 
+  id="loyalty-${order.id}" 
+  placeholder="Loyalty Code"
+  maxlength="10"
+  style="text-transform: uppercase;"
+  oninput="formatRewardCode(this); previewDiscount(${order.id})">
        
 <div id="preview-${order.id}" 
      style="margin-top:6px;font-size:13px;"></div>
@@ -1017,15 +1018,18 @@ async function liveSalesUpdater() {
 
 function formatRewardCode(input) {
 
-  // remove everything except letters & numbers
+  // remove invalid chars
   let value = input.value.replace(/[^a-zA-Z0-9]/g, "");
 
   // uppercase
   value = value.toUpperCase();
 
+  // enforce max 9 chars (3 + 6)
+  value = value.substring(0, 9);
+
   // add hyphen after 3 chars
   if (value.length > 3) {
-    value = value.substring(0, 3) + "-" + value.substring(3, 9);
+    value = value.substring(0, 3) + "-" + value.substring(3);
   }
 
   input.value = value;
