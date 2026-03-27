@@ -675,10 +675,12 @@ card.innerHTML = `
   <h3>
     ${order.order_no || "KOT #" + order.kot_number}
     <small style="color:${
-      order.status === "ready" ? "#00ff88" : "#ffaa00"
-    };">
-      ${order.status.toUpperCase()}
-    </small>
+      order.status === "ready" ? "#00ff88" :
+      order.status === "wasted" ? "#ff4444" :
+      "#ffaa00"
+     };">
+     ${order.status.toUpperCase()}
+   </small>
   </h3>
 
 <div style="margin:10px 0;">
