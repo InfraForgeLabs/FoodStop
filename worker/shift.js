@@ -130,7 +130,34 @@ app.post("/shift/close", async (c) => {
     const shiftId = shift.id;
 
     // =====================
-    // SHIFT SUMMARY
+    // HANDLE UNPAID ORDERS (🔥 FIXED LOGIC)
+    // =====================
+
+    // 🟢 NOT COOKED → CANCELLED
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET status = 'cancelled'
+      WHERE shift_id = ?
+      AND status IN ('pending', 'preparing')
+      AND money_collected = 0
+    `)
+    .bind(shiftId)
+    .run();
+
+    // 🔥 COOKED → WASTED
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET status = 'wasted',
+          wasted_reason = 'shift_close_unpaid'
+      WHERE shift_id = ?
+      AND status = 'ready'
+      AND money_collected = 0
+    `)
+    .bind(shiftId)
+    .run();
+
+    // =====================
+    // SHIFT SUMMARY (FIXED)
     // =====================
     const summary = await c.env.DB.prepare(`
       SELECT
@@ -141,7 +168,7 @@ app.post("/shift/close", async (c) => {
         SUM(COALESCE(loyalty_discount,0) + COALESCE(promo_discount,0)) as total_discounts
       FROM orders
       WHERE shift_id = ?
-      AND status = 'paid'
+      AND status = 'closed'
     `)
     .bind(shiftId)
     .first();
@@ -151,31 +178,6 @@ app.post("/shift/close", async (c) => {
     const cashTotal = summary?.cash_total || 0;
     const upiTotal = summary?.upi_total || 0;
     const totalDiscounts = summary?.total_discounts || 0;
-
-    // =====================
-    // DELETE UNPAID ORDER ITEMS
-    // =====================
-    await c.env.DB.prepare(`
-      DELETE FROM order_items
-      WHERE order_id IN (
-        SELECT id FROM orders
-        WHERE shift_id = ?
-        AND status != 'paid'
-      )
-    `)
-    .bind(shiftId)
-    .run();
-
-    // =====================
-    // DELETE UNPAID ORDERS
-    // =====================
-    await c.env.DB.prepare(`
-      DELETE FROM orders
-      WHERE shift_id = ?
-      AND status != 'paid'
-    `)
-    .bind(shiftId)
-    .run();
 
     // =====================
     // CLOSE SHIFT

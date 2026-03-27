@@ -1073,7 +1073,7 @@ app.post("/public/loyalty-checkin", async (c) => {
     const cooldown = await c.env.DB.prepare(`
       SELECT 
         CASE 
-          WHEN datetime(last_visit_at, '+5 hours', '+30 minutes', '+12 hours') 
+          WHEN datetime(last_visit_at, '+12 hours')
                > datetime('now','+5 hours','+30 minutes')
           THEN 1 ELSE 0 
         END as blocked,

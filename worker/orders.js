@@ -802,7 +802,7 @@ app.post("/orders/preview-discount", async (c) => {
       );
     }
 
-    // 🔥 B2G1
+    // 🔥 B2G1 (FIXED)
     if (promo.discount_type === "b2g1") {
 
       console.log("🎯 B2G1 START");
@@ -817,7 +817,8 @@ app.post("/orders/preview-discount", async (c) => {
 
       const orderItems = items.results || [];
 
-      let totalFree = 0;
+      // 🔥 EXPAND ITEMS INTO INDIVIDUAL UNITS
+      let expanded = [];
 
       for (const item of orderItems) {
 
@@ -830,21 +831,35 @@ app.post("/orders/preview-discount", async (c) => {
           price
         });
 
-        if (qty >= 3) {
-
-          const freeQty = Math.floor(qty / 3);
-          const discount = freeQty * price;
-
-          totalFree += discount;
-
-          console.log("🎁 B2G1 APPLIED:", {
-            freeQty,
-            discount
-          });
+        for (let i = 0; i < qty; i++) {
+          expanded.push(price);
         }
       }
 
-      promoDiscount = totalFree;
+      console.log("📦 EXPANDED ITEMS:", expanded);
+
+      if (expanded.length < 3) {
+        promoDiscount = 0;
+      } else {
+
+        // ✅ Sort cheapest first
+        expanded.sort((a, b) => a - b);
+
+        const freeItems = Math.floor(expanded.length / 3);
+
+        let discount = 0;
+
+        for (let i = 0; i < freeItems; i++) {
+          discount += expanded[i];
+        }
+
+        console.log("🎁 B2G1 FINAL:", {
+          freeItems,
+          discount
+        });
+
+        promoDiscount = discount;
+      }
     }
 
     console.log("🏷️ PROMO APPLIED:", promoDiscount);
@@ -877,8 +892,9 @@ app.post("/orders/preview-discount", async (c) => {
   });
 });
 
+
 // =====================
-// COLLECT PAYMENT (FINAL - FULL + HISTORY + DEBUG)
+// COLLECT PAYMENT (FINAL FIXED)
 // =====================
 app.post("/orders/collect-money", async (c) => {
 
@@ -906,7 +922,6 @@ app.post("/orders/collect-money", async (c) => {
     .first();
 
   if (!order) {
-    console.log("❌ ORDER NOT FOUND");
     return c.json({ error: "Order not found" });
   }
 
@@ -919,14 +934,10 @@ app.post("/orders/collect-money", async (c) => {
   let loyaltyApplied = false;
   let customerId = null;
 
-  console.log("📊 ORDER BASE:", { base, points });
-
   // =====================
   // 🎁 LOYALTY
   // =====================
   if (loyalty_code) {
-
-    console.log("🎁 LOYALTY CHECK START");
 
     const config = await DB.prepare(`
       SELECT reward_item_name
@@ -937,7 +948,7 @@ app.post("/orders/collect-money", async (c) => {
       .first();
 
     const customer = await DB.prepare(`
-      SELECT id, reward_status
+      SELECT id
       FROM loyalty_customers
       WHERE reward_code = ?
       AND reward_status = 'available'
@@ -946,7 +957,6 @@ app.post("/orders/collect-money", async (c) => {
       .first();
 
     if (!customer) {
-      console.log("❌ INVALID LOYALTY CODE");
       return c.json({ error: "Invalid loyalty code" });
     }
 
@@ -955,7 +965,6 @@ app.post("/orders/collect-money", async (c) => {
     const rewardItem = config?.reward_item_name?.trim();
 
     if (!rewardItem) {
-      console.log("❌ reward_item_name missing");
       return c.json({ error: "Reward config missing" });
     }
 
@@ -978,43 +987,41 @@ app.post("/orders/collect-money", async (c) => {
 
         loyaltyDiscount = Number(item.price);
         loyaltyApplied = true;
-
-        console.log("✅ LOYALTY APPLIED:", loyaltyDiscount);
         break;
       }
     }
 
-    // mark used
-    if (loyaltyApplied) {
-
-      await DB.prepare(`
-        UPDATE loyalty_customers
-        SET reward_status = 'used',
-            reward_code = NULL
-        WHERE id = ?
-      `)
-        .bind(customerId)
-        .run();
-
-      await DB.prepare(`
-        UPDATE loyalty_rewards
-        SET status = 'redeemed',
-            redeemed_at = datetime('now','+5 hours','+30 minutes')
-        WHERE reward_code = ?
-      `)
-        .bind(loyalty_code)
-        .run();
-
-      console.log("🧾 LOYALTY CONSUMED");
+    // ❌ ITEM NOT IN CART → STOP HERE
+    if (!loyaltyApplied) {
+      return c.json({
+        error: `Add ${rewardItem} to apply reward`
+      });
     }
+
+    // ✅ MARK USED
+    await DB.prepare(`
+      UPDATE loyalty_customers
+      SET reward_status = 'used',
+          reward_code = NULL
+      WHERE id = ?
+    `)
+      .bind(customerId)
+      .run();
+
+    await DB.prepare(`
+      UPDATE loyalty_rewards
+      SET status = 'redeemed',
+          redeemed_at = datetime('now','+5 hours','+30 minutes')
+      WHERE reward_code = ?
+    `)
+      .bind(loyalty_code)
+      .run();
   }
 
   // =====================
   // 🏷️ PROMO
   // =====================
   if (promo_code) {
-
-    console.log("🏷️ PROMO CHECK:", promo_code);
 
     const promo = await DB.prepare(`
       SELECT *
@@ -1028,22 +1035,17 @@ app.post("/orders/collect-money", async (c) => {
 
     if (promo) {
 
-      // 🔥 FLAT
       if (promo.discount_type === "flat") {
         promoDiscount = Number(promo.discount_value || 0);
       }
 
-      // 🔥 PERCENT
       if (promo.discount_type === "percent") {
         promoDiscount = Math.round(
           base * Number(promo.discount_value || 0) / 100
         );
       }
 
-      // 🔥 B2G1
       if (promo.discount_type === "b2g1") {
-
-        console.log("🎯 B2G1 START");
 
         const items = await DB.prepare(`
           SELECT item_name, price, quantity
@@ -1055,35 +1057,22 @@ app.post("/orders/collect-money", async (c) => {
 
         const orderItems = items.results || [];
 
-        let totalFree = 0;
+        let expanded = [];
 
         for (const item of orderItems) {
-
-          const qty = Number(item.quantity || 0);
-          const price = Number(item.price || 0);
-
-          if (qty >= 3) {
-
-            const freeQty = Math.floor(qty / 3);
-            const discount = freeQty * price;
-
-            totalFree += discount;
-
-            console.log("🎁 B2G1:", {
-              item: item.item_name,
-              freeQty,
-              discount
-            });
+          for (let i = 0; i < Number(item.quantity || 0); i++) {
+            expanded.push(Number(item.price || 0));
           }
         }
 
-        promoDiscount = totalFree;
+        expanded.sort((a, b) => a - b);
+
+        const freeItems = Math.floor(expanded.length / 3);
+
+        for (let i = 0; i < freeItems; i++) {
+          promoDiscount += expanded[i];
+        }
       }
-
-      console.log("🏷️ PROMO APPLIED:", promoDiscount);
-
-    } else {
-      console.log("❌ INVALID PROMO");
     }
   }
 
@@ -1095,21 +1084,15 @@ app.post("/orders/collect-money", async (c) => {
     0
   );
 
-  console.log("💰 FINAL:", {
-    base,
-    loyaltyDiscount,
-    promoDiscount,
-    final
-  });
-
   // =====================
-  // 💾 UPDATE ORDER
+  // 💾 UPDATE ORDER (FIXED)
   // =====================
   await DB.prepare(`
     UPDATE orders
     SET money_collected = 1,
         payment_type = ?,
         final_amount = ?,
+        loyalty_discount = ?,   -- ✅ FIXED
         promo_discount = ?,
         promo_code = ?
     WHERE id = ?
@@ -1117,13 +1100,12 @@ app.post("/orders/collect-money", async (c) => {
     .bind(
       payment_type,
       final,
+      loyaltyDiscount,   // ✅ CORRECT ORDER
       promoDiscount,
-      promo_code || null,   // 🔥 THIS FIX
+      promo_code || null,
       order_id
     )
     .run();
-
-  console.log("✅ ORDER UPDATED");
 
   return c.json({
     success: true,
@@ -1146,7 +1128,7 @@ app.get("/orders/for-payment", async (c) => {
     return c.json({ error: "Unauthorized" }, 401);
 
   const orders = await c.env.DB.prepare(`
-    SELECT 
+    SELECT
            id,
            kot_number,
            total_amount,
@@ -1160,7 +1142,7 @@ app.get("/orders/for-payment", async (c) => {
            payment_type
     FROM orders
     WHERE location_id = ?
-    AND status != 'paid'
+    AND status NOT IN ('paid', 'wasted', 'cancelled')
     ORDER BY id DESC
   `)
   .bind(payload.location_id)
