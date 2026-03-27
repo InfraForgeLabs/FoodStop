@@ -659,50 +659,6 @@ async function previewDiscount(orderId) {
   }
 }
 
-  // =====================
-  // ✅ SUCCESS CASE
-  // =====================
-
-  // 🔥 remove error from card
-  if (card) {
-    card.removeAttribute("data-loyalty-error");
-
-    const oldError = card.querySelector(".loyalty-error-box");
-    if (oldError) oldError.remove();
-  }
-
-  const html = `
-    <div style="color:#ccc;">
-      Original: ₹${res.original_amount}
-    </div>
-
-    ${res.points_discount > 0 ? `
-      <div style="color:#00ffaa;">
-        Points: -₹${res.points_discount}
-      </div>` : ""}
-
-    ${res.loyalty_discount > 0 ? `
-      <div style="color:#ffaa00;">
-        Loyalty: -₹${res.loyalty_discount}
-      </div>` : ""}
-
-    ${res.promo_discount > 0 ? `
-      <div style="color:#ffaa00;">
-        Promo: -₹${res.promo_discount}
-      </div>` : ""}
-
-    <div style="font-weight:bold;margin-top:6px;color:#00ff88;">
-      Final: ₹${res.final_amount}
-    </div>
-  `;
-
-  if (previewBox) previewBox.innerHTML = html;
-
-  if (totalSpan) {
-    totalSpan.innerText = res.final_amount;
-  }
-}
-
 // =====================
 // GENERATE KOT
 // =====================
