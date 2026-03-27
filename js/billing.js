@@ -511,42 +511,120 @@ async function previewDiscount(orderId) {
   const totalSpan = document.getElementById(`total-${orderId}`);
   const original = Number(totalSpan?.dataset?.original || 0);
 
+  const card = totalSpan?.closest(".kot-card");
+
+  // =====================
+  // RESET STATE
+  // =====================
   if (!loyaltyCode && !promoCode) {
 
     if (previewBox) previewBox.innerHTML = "";
 
-    if (totalSpan) {
-      totalSpan.innerText = original;
+    if (totalSpan) totalSpan.innerText = original;
+
+    // 🔥 CLEAR GLOBAL STATE
+    let orderObj = paymentOrders.find(o => o.id === orderId);
+    if (orderObj) orderObj.loyalty_error = null;
+
+    // 🔥 REMOVE UI ERROR
+    if (card) {
+      card.removeAttribute("data-loyalty-error");
+      const oldError = card.querySelector(".loyalty-error-box");
+      if (oldError) oldError.remove();
     }
 
     return;
   }
 
+  // =====================
+  // API CALL
+  // =====================
   const res = await api("/api/orders/preview-discount", "POST", {
     order_id: orderId,
     loyalty_code: loyaltyCode,
     promo_code: promoCode
   });
 
+  // =====================
+  // ❌ ERROR CASE
+  // =====================
   if (!res || !res.success) {
 
+    const errorMsg = res?.error || "Invalid loyalty code";
+
+    // 🔥 SAVE ERROR IN STATE (CRITICAL FIX)
+    let orderObj = paymentOrders.find(o => o.id === orderId);
+    if (orderObj) {
+      orderObj.loyalty_error = errorMsg;
+    }
+
+    // 🔥 preview box
     if (previewBox)
       previewBox.innerHTML = `
         <div style="
-           background:#2b0000;
-           border:1px solid #ff4444;
-           color:#ff4444;
-           padding:8px;
-           border-radius:8px;
-           text-align:center;
-           font-weight:bold;
-           font-size:13px;
-          ">
-          ❌ ${res?.error || "Invalid loyalty code"}
-       </div>
-     `;
+          background:#2b0000;
+          border:1px solid #ff4444;
+          color:#ff4444;
+          padding:8px;
+          border-radius:8px;
+          text-align:center;
+          font-weight:bold;
+          font-size:13px;
+        ">
+          ❌ ${errorMsg}
+        </div>
+      `;
+
+    // 🔥 RESET TOTAL
+    if (totalSpan) {
+      totalSpan.innerText = original;
+    }
+
+    // 🔥 ADD ERROR IN CARD (instant feedback)
+    if (card) {
+
+      card.setAttribute("data-loyalty-error", errorMsg);
+
+      let errorBox = card.querySelector(".loyalty-error-box");
+
+      if (!errorBox) {
+        errorBox = document.createElement("div");
+        errorBox.className = "loyalty-error-box";
+        errorBox.style.marginTop = "6px";
+        errorBox.style.padding = "6px";
+        errorBox.style.background = "#2b0000";
+        errorBox.style.border = "1px solid #ff4444";
+        errorBox.style.borderRadius = "6px";
+        errorBox.style.color = "#ff4444";
+        errorBox.style.fontSize = "12px";
+        errorBox.style.textAlign = "center";
+        errorBox.style.fontWeight = "bold";
+
+        totalSpan.parentElement.appendChild(errorBox);
+      }
+
+      errorBox.innerText = `❌ ${errorMsg}`;
+    }
 
     return;
+  }
+
+  // =====================
+  // ✅ SUCCESS CASE
+  // =====================
+
+  // 🔥 CLEAR ERROR STATE
+  let orderObj = paymentOrders.find(o => o.id === orderId);
+  if (orderObj) {
+    orderObj.loyalty_error = null;
+  }
+
+  // 🔥 REMOVE ERROR UI
+  if (card) {
+    card.removeAttribute("data-loyalty-error");
+
+    const oldError = card.querySelector(".loyalty-error-box");
+    if (oldError) oldError.remove();
   }
 
   const html = `
@@ -581,6 +659,49 @@ async function previewDiscount(orderId) {
   }
 }
 
+  // =====================
+  // ✅ SUCCESS CASE
+  // =====================
+
+  // 🔥 remove error from card
+  if (card) {
+    card.removeAttribute("data-loyalty-error");
+
+    const oldError = card.querySelector(".loyalty-error-box");
+    if (oldError) oldError.remove();
+  }
+
+  const html = `
+    <div style="color:#ccc;">
+      Original: ₹${res.original_amount}
+    </div>
+
+    ${res.points_discount > 0 ? `
+      <div style="color:#00ffaa;">
+        Points: -₹${res.points_discount}
+      </div>` : ""}
+
+    ${res.loyalty_discount > 0 ? `
+      <div style="color:#ffaa00;">
+        Loyalty: -₹${res.loyalty_discount}
+      </div>` : ""}
+
+    ${res.promo_discount > 0 ? `
+      <div style="color:#ffaa00;">
+        Promo: -₹${res.promo_discount}
+      </div>` : ""}
+
+    <div style="font-weight:bold;margin-top:6px;color:#00ff88;">
+      Final: ₹${res.final_amount}
+    </div>
+  `;
+
+  if (previewBox) previewBox.innerHTML = html;
+
+  if (totalSpan) {
+    totalSpan.innerText = res.final_amount;
+  }
+}
 
 // =====================
 // GENERATE KOT
@@ -646,7 +767,16 @@ async function loadPaymentQueue() {
   const res = await api("/api/orders/for-payment");
   if (!res || !res.orders) return;
 
-  paymentOrders = res.orders.sort((a,b) => b.id - a.id);
+  const newOrders = res.orders.sort((a,b) => b.id - a.id);
+
+  newOrders.forEach(o => {
+    const existing = paymentOrders.find(p => p.id === o.id);
+    if (existing && existing.loyalty_error) {
+      o.loyalty_error = existing.loyalty_error;
+    }
+  });
+
+  paymentOrders = newOrders;
   
   const container = document.getElementById("paymentQueue");
   if (!container) return;
@@ -697,6 +827,7 @@ async function loadPaymentQueue() {
     }
 
     const saved = savedState[order.id] || {};
+    const error = paymentOrders.find(o => o.id === order.id)?.loyalty_error;
 
 card.innerHTML = `
   <h3>
@@ -711,6 +842,25 @@ card.innerHTML = `
   </h3>
 
 <div style="margin:10px 0;">
+${
+  error
+    ? `
+      <div style="
+        margin-top:6px;
+        padding:6px;
+        background:#2b0000;
+        border:1px solid #ff4444;
+        border-radius:6px;
+        color:#ff4444;
+        font-size:12px;
+        text-align:center;
+        font-weight:bold;
+      ">
+        ❌ ${error}
+      </div>
+    `
+    : ""
+}
   <strong>
     Total: ₹
     <span id="total-${order.id}"
