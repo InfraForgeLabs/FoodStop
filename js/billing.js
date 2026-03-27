@@ -722,7 +722,7 @@ card.innerHTML = `
        placeholder="Loyalty Code"
        value="${saved.loyalty || ""}"
        style="text-transform: uppercase;"
-       oninput="this.value = this.value.toUpperCase(); previewDiscount(${order.id})">
+       oninput="formatRewardCode(this); previewDiscount(${order.id})">
        
 <div id="preview-${order.id}" 
      style="margin-top:6px;font-size:13px;"></div>
@@ -1013,6 +1013,22 @@ async function liveSalesUpdater() {
     lastSalesValue = newTotal;
     document.getElementById("todaySales").innerText = newTotal;
   }
+}
+
+function formatRewardCode(input) {
+
+  // remove everything except letters & numbers
+  let value = input.value.replace(/[^a-zA-Z0-9]/g, "");
+
+  // uppercase
+  value = value.toUpperCase();
+
+  // add hyphen after 3 chars
+  if (value.length > 3) {
+    value = value.substring(0, 3) + "-" + value.substring(3, 9);
+  }
+
+  input.value = value;
 }
 
 // =====================
