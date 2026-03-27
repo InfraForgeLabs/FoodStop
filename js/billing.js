@@ -531,8 +531,20 @@ async function previewDiscount(orderId) {
   if (!res || !res.success) {
 
     if (previewBox)
-      previewBox.innerHTML =
-        `<span style="color:#ff6666">${res?.error || "Invalid code"}</span>`;
+      previewBox.innerHTML = `
+        <div style="
+           background:#2b0000;
+           border:1px solid #ff4444;
+           color:#ff4444;
+           padding:8px;
+           border-radius:8px;
+           text-align:center;
+           font-weight:bold;
+           font-size:13px;
+          ">
+          ❌ ${res?.error || "Invalid loyalty code"}
+       </div>
+     `;
 
     return;
   }
@@ -830,6 +842,14 @@ async function collectMoney(orderId) {
   const customerMobile =
     document.getElementById(`mobile-${orderId}`)?.value.trim() || null;
 
+  // 🔥 CHECK PREVIEW ERROR BEFORE PAYMENT
+  const previewBox = document.getElementById(`preview-${orderId}`);
+
+  if (previewBox && previewBox.innerText.includes("Add")) {
+    alert("⚠️ Add reward item to apply loyalty");
+    return;
+  }
+
   if (!confirm("Confirm money collected?")) return;
 
   const res = await api("/api/orders/collect-money", "POST", {
@@ -840,7 +860,7 @@ async function collectMoney(orderId) {
   });
 
   if (!res?.success) {
-    alert(res?.error || "Money collection failed");
+    alert(`❌ ${res?.error || "Money collection failed"}`);
     return;
   }
 
