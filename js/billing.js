@@ -723,6 +723,7 @@ card.innerHTML = `
   placeholder="Loyalty Code"
   maxlength="10"
   style="text-transform: uppercase;"
+  onfocus="prefillPrefix(this)"
   oninput="formatRewardCode(this); previewDiscount(${order.id})">
        
 <div id="preview-${order.id}" 
@@ -1018,24 +1019,46 @@ async function liveSalesUpdater() {
 
 function formatRewardCode(input) {
 
+  let prefix = getBrandPrefix();
+
   // remove invalid chars
-  let value = input.value.replace(/[^a-zA-Z0-9]/g, "");
+  let value = input.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 
-  // uppercase
-  value = value.toUpperCase();
-
-  // enforce max 9 chars (3 + 6)
-  value = value.substring(0, 9);
-
-  // add hyphen after 3 chars
-  if (value.length > 3) {
-    value = value.substring(0, 3) + "-" + value.substring(3);
+  // remove prefix if user typed again
+  if (value.startsWith(prefix.replace("-", ""))) {
+    value = value.substring(3);
   }
 
-  input.value = value;
+  // limit to 6 chars after prefix
+  value = value.substring(0, 6);
+
+  input.value = prefix + value;
 }
 
-// =====================
+function getBrandPrefix() {
+  const brand = localStorage.getItem("brand_name") || "";
+
+  let code = brand
+    .replace(/[^a-zA-Z]/g, "")
+    .substring(0, 3)
+    .toUpperCase();
+
+  if (code.length < 3) {
+    code = (code + "XXX").substring(0, 3);
+  }
+
+  return code + "-";
+}
+
+function prefillPrefix(input) {
+
+  if (!input.value) {
+    input.value = getBrandPrefix();
+  }
+}
+
+
+//=====================
 // RECENT BILLS TOGGLE
 // =====================
 async function toggleRecentBills() {
