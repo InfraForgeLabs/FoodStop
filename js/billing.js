@@ -647,7 +647,10 @@ async function loadPaymentQueue() {
     card.classList.add("kot-card");
     card.dataset.kot = String(order.kot_number);
 
-    if(order.status === "ready"){
+    if(order.status === "wasted"){
+      card.classList.add("kot-wasted");
+    }
+    else if(order.status === "ready"){
       card.classList.add("kot-ready");
     }
     else if(order.money_collected == 0){
@@ -908,7 +911,12 @@ async function toggleShift() {
   if (shiftOpen) {
 
     if (!confirm(
-      "Close shift?\n\nAll unpaid KOTs will be deleted permanently."
+`Close shift?
+
+Unpaid orders will be handled as:
+
+• Not prepared → Cancelled  
+• Prepared → Wasted`
     )) return;
 
     const res = await api("/api/shift/close", "POST");
