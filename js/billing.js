@@ -368,7 +368,7 @@ function addToCart(item) {
         item_name: item.item_name,
         price: Number(item.price || 0),
         quantity: 1,
-        section: item.section 
+        section: item.section, 
 
         // 🔥 IMPORTANT: send sub items
         items: item.combo_items.map(c => ({
