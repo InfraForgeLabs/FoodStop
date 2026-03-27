@@ -134,7 +134,8 @@ function renderReports(data, from, to) {
   const foodCostPercent = Number(summary.food_cost_percent || 0);
   const grossMarginPercent = Number(summary.gross_margin_percent || 0);
   const overheads = Number(summary.total_overheads || 0);
-  const netProfit = grossProfit - overheads;
+  const wastage = Number(summary.total_wastage || 0);
+  const netProfit = Number(summary.net_profit || 0);
   
   const div = document.getElementById("reportData");
 
@@ -161,6 +162,10 @@ function renderReports(data, from, to) {
       <p><strong>Total Food Cost:</strong> ₹${totalFoodCost.toFixed(2)}</p>
       <p><strong>Gross Profit:</strong> ₹${grossProfit.toFixed(2)}</p>
       <p><strong>Overheads:</strong> ₹${overheads.toFixed(2)}</p>
+
+      <p style="color:#ff4444;">
+        <strong>Wastage:</strong> ₹${wastage.toFixed(2)}
+      </p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
@@ -349,7 +354,8 @@ async function downloadPDF() {
       ["Total Food Cost", "₹" + Number(summary.total_food_cost || 0).toFixed(2)],
       ["Gross Profit", "₹" + Number(summary.gross_profit || 0).toFixed(2)],
       ["Overheads", "₹" + Number(summary.total_overheads || 0).toFixed(2)],
-      ["Net Profit", "₹" + (Number(summary.gross_profit || 0) - Number(summary.total_overheads || 0)).toFixed(2)],
+      ["Wastage", "₹" + Number(summary.total_wastage || 0).toFixed(2)],
+      ["Net Profit", "₹" + Number(summary.net_profit || 0).toFixed(2)],
       ["Food Cost %", (summary.food_cost_percent || 0) + "%"],
       ["Gross Margin %", (summary.gross_margin_percent || 0) + "%"]
     ];
