@@ -368,11 +368,13 @@ function addToCart(item) {
         item_name: item.item_name,
         price: Number(item.price || 0),
         quantity: 1,
+        section: item.section 
 
         // 🔥 IMPORTANT: send sub items
         items: item.combo_items.map(c => ({
           id: c.id,
-          name: c.item_name
+          name: c.item_name,
+          section: c.section || item.section
         }))
       });
     }
