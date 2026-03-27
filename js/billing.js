@@ -798,25 +798,7 @@ card.innerHTML = `
   </h3>
 
 <div style="margin:10px 0;">
-${
-  error
-    ? `
-      <div style="
-        margin-top:6px;
-        padding:6px;
-        background:#2b0000;
-        border:1px solid #ff4444;
-        border-radius:6px;
-        color:#ff4444;
-        font-size:12px;
-        text-align:center;
-        font-weight:bold;
-      ">
-        ❌ ${error}
-      </div>
-    `
-    : ""
-}
+
   <strong>
     Total: ₹
     <span id="total-${order.id}"
@@ -824,6 +806,26 @@ ${
       ${order.final_amount ?? order.total_amount}
     </span>
   </strong>
+
+  ${
+    error
+      ? `
+        <div style="
+          margin-top:6px;
+          padding:6px;
+          background:#2b0000;
+          border:1px solid #ff4444;
+          border-radius:6px;
+          color:#ff4444;
+          font-size:12px;
+          text-align:center;
+          font-weight:bold;
+        ">
+          ❌ ${error}
+        </div>
+      `
+      : ""
+  }
 
   ${
     order.points_discount > 0
@@ -844,6 +846,7 @@ ${
       `
       : ""
   }
+
 </div>
 
 <div style="display:flex;flex-direction:column;gap:6px;">
