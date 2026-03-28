@@ -514,6 +514,8 @@ let cart=[]
 let activeOrders=[]
 let polling=null
 let lastMenu = []
+let orderHistory = [];
+  
 let placingOrder = false
 let sessionToken = localStorage.getItem("foodstop_session") || null
   
@@ -3029,74 +3031,84 @@ async function loadCustomerOrders(){
   
 async function loadOrderHistory(){
 
-if(!customer) return
+  if(!customer){
+    orderHistory = [];   // ✅ IMPORTANT
+    return;
+  }
 
-let res
+  let res;
 
-try{
-  res = await fetch(
-    API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
-  )
-}catch(e){
-  console.warn("History API failed")
-  return
-}
+  try{
+    res = await fetch(
+      API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
+    );
+  }catch(e){
+    console.warn("History API failed");
+    orderHistory = [];   // ✅ IMPORTANT
+    return;
+  }
 
-if(!res.ok) return
+  if(!res.ok){
+    orderHistory = [];   // ✅ IMPORTANT
+    return;
+  }
 
-let data
+  let data;
 
-try{
-  data = await res.json()
-}catch(e){
-  console.warn("Invalid history JSON")
-  return
-}
+  try{
+    data = await res.json();
+  }catch(e){
+    console.warn("Invalid history JSON");
+    orderHistory = [];   // ✅ IMPORTANT
+    return;
+  }
 
-const container = document.getElementById("historyOrders")
-if(!container) return
+  // ✅🔥 THIS IS THE MAIN FIX
+  orderHistory = data.orders || [];
 
-container.innerHTML=""
+  const container = document.getElementById("historyOrders");
+  if(!container) return;
 
-if(!data.orders || data.orders.length === 0){
+  container.innerHTML = "";
 
-container.innerHTML = `
-<div class="panel" style="text-align:center;color:#aaa">
-<div style="font-size:40px;margin-bottom:10px">🍽️</div>
-<div style="font-size:15px">
-${lang==="mr" 
-? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
-: "No orders yet.<br>Place your first order today!"}
-</div>
-</div>
-`
-return
-}
+  if(orderHistory.length === 0){
 
-data.orders.forEach(order=>{
+    container.innerHTML = `
+    <div class="panel" style="text-align:center;color:#aaa">
+    <div style="font-size:40px;margin-bottom:10px">🍽️</div>
+    <div style="font-size:15px">
+    ${lang==="mr" 
+    ? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
+    : "No orders yet.<br>Place your first order today!"}
+    </div>
+    </div>
+    `;
+    return;
+  }
 
-let itemsHTML=""
+  orderHistory.forEach(order=>{
 
-order.items.forEach(i=>{
-itemsHTML += `
-<div style="margin-bottom:6px">
-  ${i.item_name} x ${i.quantity}
-</div>
-`
-})
+    let itemsHTML="";
 
-container.innerHTML += `
-<div class="panel">
-<h3>${order.order_no || formatOrderNo(order.kot_number)}</h3>
-<b>${t(order.status)}</b><br><br>
-${itemsHTML}
-<button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
-${t("reorder")}
-</button>
-</div>
-`
+    order.items.forEach(i=>{
+      itemsHTML += `
+      <div style="margin-bottom:6px">
+        ${i.item_name} x ${i.quantity}
+      </div>
+      `;
+    });
 
-})
+    container.innerHTML += `
+    <div class="panel">
+    <h3>${order.order_no || formatOrderNo(order.kot_number)}</h3>
+    <b>${t(order.status)}</b><br><br>
+    ${itemsHTML}
+    <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
+    ${t("reorder")}
+    </button>
+    </div>
+    `;
+  });
 
 }
   
