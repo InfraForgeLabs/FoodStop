@@ -1259,7 +1259,7 @@ c.innerHTML=`
 
 <div class="panel">
 <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
-${t("previousOrders")} ▼
+toggle.innerHTML = `${t("previousOrders")}  ▶`;
 </h2>
 
 <div id="historyOrders" style="display:none"></div>
@@ -3096,10 +3096,10 @@ function toggleHistory(){
 
   if(isOpen){
     history.style.display = "none";
-    toggle.innerHTML = `${t("previousOrders")} ▼`;
+    toggle.innerHTML = `${t("previousOrders")} ▶`;
   } else {
     history.style.display = "block";
-    toggle.innerHTML = `${t("previousOrders")} ▶`;
+    toggle.innerHTML = `${t("previousOrders")} ▼`;
   }
 
 }
