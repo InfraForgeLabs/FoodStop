@@ -961,6 +961,10 @@ if(savedCart){
   await loadCustomerOrders()
   await loadOrderHistory()
 
+  if(activeOrders.length > 0 && !polling){
+    startPolling()
+  }
+  
   retryPendingOrder()
 
   /* ⏱️ SESSION WATCHDOG (AUTO EXPIRE) */
@@ -3333,144 +3337,152 @@ function startPolling(){
       return
     }
 
-    for (const order of [...activeOrders]) {
+    await Promise.all(
+      activeOrders.map(async (order) => {
 
-      const kot = Number(order.kot)
-      if(isNaN(kot) || kot <= 0) continue
+        const kot = Number(order.kot)
+        if(isNaN(kot) || kot <= 0) return
 
-      let res
-      try{
-        res = await fetch(
-          `${API_BASE}/public/order-status/${locationCode}/${kot}`
-        )
-      }catch(e){
-        console.warn("🌐 Network error")
-        continue
-      }
+        let res
+        try{
+          res = await fetch(
+            `${API_BASE}/public/order-status/${locationCode}/${kot}`
+          )
+        }catch(e){
+          console.warn("🌐 Network error")
+          return
+        }
 
-      if(!res.ok) continue
+        if(!res.ok) return
 
-      let data
-      try{
-        data = await res.json()
-      }catch(e){
-        continue
-      }
+        let data
+        try{
+          data = await res.json()
+        }catch(e){
+          return
+        }
 
-      if(!data.status) continue
+        if(!data.status) return
 
-      const el = document.getElementById("order-" + kot)
-      if(!el) continue
+        // 🔥 SKIP IF NO CHANGE (IMPORTANT)
+        if(order.status === data.status){
+          return
+        }
 
-      let message = ""
+        const el = document.getElementById("order-" + kot)
+        if(!el) return
 
-      if(data.status === "pending") message = t("pendingMsg")
-      if(data.status === "confirmed") message = t("preparingMsg")
+        let message = ""
 
-      // =====================
-      // 🟢 READY (FINAL STABLE LOGIC)
-      // =====================
-      if(data.status === "ready"){
+        if(data.status === "pending") message = t("pendingMsg")
+        if(data.status === "confirmed") message = t("preparingMsg")
 
-        message = t("readyMsg")
+        // =====================
+        // 🟢 READY (FINAL STABLE LOGIC)
+        // =====================
+        if(data.status === "ready"){
 
-        const readyKey  = "ready_handled_" + kot
-        const scrollKey = "ready_scrolled_" + kot
-        const reviewKey = "review_shown_" + customer.mobile + "_" + kot
+          message = t("readyMsg")
 
-        // 🔥 MAIN READY TRIGGER (ONLY ONCE EVER)
-        if(!localStorage.getItem(readyKey)){
+          const readyKey  = "ready_handled_" + kot
+          const scrollKey = "ready_scrolled_" + kot
+          const reviewKey = "review_shown_" + customer.mobile + "_" + kot
 
-          console.log("🔥 READY TRIGGER:", kot)
+          // 🔥 MAIN READY TRIGGER (ONLY ONCE EVER)
+          if(!localStorage.getItem(readyKey)){
 
-          localStorage.setItem(readyKey, "1")
+            console.log("🔥 READY TRIGGER:", kot)
 
-          // 🔊 SOUND
-          const snd = document.getElementById("readySound")
-          if(snd){
-            snd.currentTime = 0
-            snd.play().catch(()=>{})
+            localStorage.setItem(readyKey, "1")
+
+            // 🔊 SOUND
+            const snd = document.getElementById("readySound")
+            if(snd){
+              snd.currentTime = 0
+              snd.play().catch(()=>{})
+            }
+
+            // 📳 VIBRATION
+            if(navigator.vibrate){
+              try{ navigator.vibrate(200) }catch(e){}
+            }
+
+            // 🎯 AUTO CHECK-IN
+            autoCheckIn(kot)
+
+            // ⭐ REVIEW POPUP (RELIABLE)
+            if(
+              !localStorage.getItem("review_done_global") &&
+              !localStorage.getItem(reviewKey)
+            ){
+              setTimeout(() => {
+                console.log("⭐ Showing review popup:", kot)
+                showReviewPrompt()
+                localStorage.setItem(reviewKey, "1")
+              }, 2000)
+            }
           }
 
-          // 📳 VIBRATION
-          if(navigator.vibrate){
-            try{ navigator.vibrate(200) }catch(e){}
-          }
+          // 📍 SCROLL ONLY ONCE (PERSISTENT)
+          if(!localStorage.getItem(scrollKey)){
 
-          // 🎯 AUTO CHECK-IN
-          autoCheckIn(kot)
+            localStorage.setItem(scrollKey, "1")
 
-          // ⭐ REVIEW POPUP (RELIABLE)
-          if(
-            !localStorage.getItem("review_done_global") &&
-            !localStorage.getItem(reviewKey)
-          ){
-            setTimeout(() => {
-              console.log("⭐ Showing review popup:", kot)
-              showReviewPrompt()
-              localStorage.setItem(reviewKey, "1")
-            }, 2000)
+            el.scrollIntoView({
+              behavior:"smooth",
+              block:"center"
+            })
           }
         }
 
-        // 📍 SCROLL ONLY ONCE (PERSISTENT)
-        if(!localStorage.getItem(scrollKey)){
-
-          localStorage.setItem(scrollKey, "1")
-
-          el.scrollIntoView({
-            behavior:"smooth",
-            block:"center"
-          })
+        if(data.status === "paid"){
+          message = t("paymentMsg")
         }
-      }
 
-      if(data.status === "paid"){
-        message = t("paymentMsg")
-      }
+        // =====================
+        // 🎨 UI UPDATE
+        // =====================
+        el.className = "status-card " + data.status
 
-      // =====================
-      // 🎨 UI UPDATE
-      // =====================
-      el.className = "status-card " + data.status
+        el.innerHTML = `
+          <h2>${order.orderNo || formatOrderNo(kot)}</h2>
+          <h3>${t(data.status)}</h3>
 
-      el.innerHTML = `
-        <h2>${order.orderNo || formatOrderNo(kot)}</h2>
-        <h3>${t(data.status)}</h3>
+          <div style="margin-top:12px;font-size:14px;color:#ffaa00;">
+            ${message}
+          </div>
 
-        <div style="margin-top:12px;font-size:14px;color:#ffaa00;">
-          ${message}
-        </div>
+          <div style="margin-top:10px;font-size:12px;color:#bbb;">
+            ${t("keepOpen")}
+          </div>
+        `
 
-        <div style="margin-top:10px;font-size:12px;color:#bbb;">
-          ${t("keepOpen")}
-        </div>
-      `
+        order.status = data.status
 
-      order.status = data.status
+        // =====================
+        // 🧹 CLEANUP AFTER PAID
+        // =====================
+        if(data.status === "paid"){
+          setTimeout(()=>{
 
-      // =====================
-      // 🧹 CLEANUP AFTER PAID
-      // =====================
-      if(data.status === "paid"){
-        setTimeout(()=>{
+            const card = document.getElementById("order-" + kot)
+            if(card) card.remove()
 
-          const card = document.getElementById("order-" + kot)
-          if(card) card.remove()
+            activeOrders = activeOrders.filter(o => o.kot !== kot)
 
-          activeOrders = activeOrders.filter(o => o.kot !== kot)
+            // 🔥 CLEAN ALL LOCKS (FIXED KEYS)
+            localStorage.removeItem("checkin_done_" + kot)
+            localStorage.removeItem("ready_handled_" + kot)
+            localStorage.removeItem("ready_scrolled_" + kot)
+            localStorage.removeItem("review_shown_" + customer.mobile + "_" + kot)
 
-          // 🔥 CLEAN ALL LOCKS (FIXED KEYS)
-          localStorage.removeItem("checkin_done_" + kot)
-          localStorage.removeItem("ready_handled_" + kot)
-          localStorage.removeItem("ready_scrolled_" + kot)
-          localStorage.removeItem("review_shown_" + customer.mobile + "_" + kot)
+          },10000)
+        }
 
-        },10000)
-      }
-    }
+      })
+    )
 
-  }, 3000)
+  }, 2000)
 }
   
   
