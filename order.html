@@ -514,7 +514,6 @@ let cart=[]
 let activeOrders=[]
 let polling=null
 let lastMenu = []
-let orderHistory = [];
   
 let placingOrder = false
 let sessionToken = localStorage.getItem("foodstop_session") || null
@@ -1260,25 +1259,12 @@ c.innerHTML=`
 <div id="ordersContainer"></div>
 
 <div class="panel">
+<h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
+${t("previousOrders")} ▶
+</h2>
 
-  <h2 id="historyToggle"
-      style="cursor:${orderHistory.length ? 'pointer' : 'default'}"
-      ${orderHistory.length ? 'onclick="toggleHistory()"' : ''}>
-
-    ${t("previousOrders")}
-    ${orderHistory.length ? ' ▶' : ''}
-
-  </h2>
-
-  <div id="historyOrders" style="display:none">
-    ${
-      orderHistory.length
-      ? ''
-      : `<div style="color:#aaa;font-size:14px;margin-top:10px">
-           ${lang==="mr" ? "अजून कोणतेही ऑर्डर नाहीत" : "No previous orders yet"}
-         </div>`
-    }
-  </div>
+<div id="historyOrders" style="display:none"></div>
+</div>
 
 </div>
 
@@ -3031,84 +3017,74 @@ async function loadCustomerOrders(){
   
 async function loadOrderHistory(){
 
-  if(!customer){
-    orderHistory = [];   // ✅ IMPORTANT
-    return;
-  }
+if(!customer) return
 
-  let res;
+let res
 
-  try{
-    res = await fetch(
-      API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
-    );
-  }catch(e){
-    console.warn("History API failed");
-    orderHistory = [];   // ✅ IMPORTANT
-    return;
-  }
+try{
+  res = await fetch(
+    API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
+  )
+}catch(e){
+  console.warn("History API failed")
+  return
+}
 
-  if(!res.ok){
-    orderHistory = [];   // ✅ IMPORTANT
-    return;
-  }
+if(!res.ok) return
 
-  let data;
+let data
 
-  try{
-    data = await res.json();
-  }catch(e){
-    console.warn("Invalid history JSON");
-    orderHistory = [];   // ✅ IMPORTANT
-    return;
-  }
+try{
+  data = await res.json()
+}catch(e){
+  console.warn("Invalid history JSON")
+  return
+}
 
-  // ✅🔥 THIS IS THE MAIN FIX
-  orderHistory = data.orders || [];
+const container = document.getElementById("historyOrders")
+if(!container) return
 
-  const container = document.getElementById("historyOrders");
-  if(!container) return;
+container.innerHTML=""
 
-  container.innerHTML = "";
+if(!data.orders || data.orders.length === 0){
 
-  if(orderHistory.length === 0){
+container.innerHTML = `
+<div class="panel" style="text-align:center;color:#aaa">
+<div style="font-size:40px;margin-bottom:10px">🍽️</div>
+<div style="font-size:15px">
+${lang==="mr" 
+? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
+: "No orders yet.<br>Place your first order today!"}
+</div>
+</div>
+`
+return
+}
 
-    container.innerHTML = `
-    <div class="panel" style="text-align:center;color:#aaa">
-    <div style="font-size:40px;margin-bottom:10px">🍽️</div>
-    <div style="font-size:15px">
-    ${lang==="mr" 
-    ? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
-    : "No orders yet.<br>Place your first order today!"}
-    </div>
-    </div>
-    `;
-    return;
-  }
+data.orders.forEach(order=>{
 
-  orderHistory.forEach(order=>{
+let itemsHTML=""
 
-    let itemsHTML="";
+order.items.forEach(i=>{
+itemsHTML += `
+<div style="margin-bottom:6px">
+  ${i.item_name} x ${i.quantity}
+</div>
+`
+})
 
-    order.items.forEach(i=>{
-      itemsHTML += `
-      <div style="margin-bottom:6px">
-        ${i.item_name} x ${i.quantity}
-      </div>
-      `;
-    });
+container.innerHTML += `
+<div class="panel">
+<h3>${order.order_no || formatOrderNo(order.kot_number)}</h3>
+<b>${t(order.status)}</b><br><br>
+${itemsHTML}
+<button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
+${t("reorder")}
+</button>
+</div>
+`
 
-    container.innerHTML += `
-    <div class="panel">
-    <h3>${order.order_no || formatOrderNo(order.kot_number)}</h3>
-    <b>${t(order.status)}</b><br><br>
-    ${itemsHTML}
-    <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
-    ${t("reorder")}
-    </button>
-    </div>
-    `;
-  });
+})
 
 }
   
