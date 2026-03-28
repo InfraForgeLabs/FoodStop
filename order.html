@@ -1258,11 +1258,26 @@ c.innerHTML=`
 <div id="ordersContainer"></div>
 
 <div class="panel">
-<h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
-${t("previousOrders")} ▶
-</h2>
 
-<div id="historyOrders" style="display:none"></div>
+  <h2 id="historyToggle"
+      style="cursor:${orderHistory.length ? 'pointer' : 'default'}"
+      ${orderHistory.length ? 'onclick="toggleHistory()"' : ''}>
+
+    ${t("previousOrders")}
+    ${orderHistory.length ? ' ▶' : ''}
+
+  </h2>
+
+  <div id="historyOrders" style="display:none">
+    ${
+      orderHistory.length
+      ? ''
+      : `<div style="color:#aaa;font-size:14px;margin-top:10px">
+           ${lang==="mr" ? "मागील ऑर्डर नाहीत" : "No previous orders"}
+         </div>`
+    }
+  </div>
+
 </div>
 
 <div class="panel">
