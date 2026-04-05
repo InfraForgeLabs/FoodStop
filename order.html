@@ -2827,6 +2827,7 @@ async function placeOrder(){
 
     const card = createOrderCard(orderNo, kot)
 
+    orderState.set(kot, "pending");
 
     // =====================
     // 🔥 CLEAR CART
