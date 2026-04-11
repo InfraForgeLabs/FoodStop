@@ -919,7 +919,7 @@ async function loadPaymentQueue() {
     // 🔥 AUTO PREVIEW RESTORE
     // =====================
     setTimeout(() => {
-      if (loyaltyValue || promoValue) {
+      if (!locked && (loyaltyValue || promoValue)) {
         previewDiscount(order.id);
       }
     }, 50);
@@ -1036,7 +1036,7 @@ Final: ₹${res.final_amount}`
 }
 
 // =====================
-// FINALIZE ORDER (UPDATED)
+// FINALIZE ORDER (FINAL FIXED)
 // =====================
 async function finalizeOrder(orderId, kotNumber) {
 
@@ -1045,10 +1045,13 @@ async function finalizeOrder(orderId, kotNumber) {
     return;
   }
 
-  // =====================
-  // ✅ GET STORED VALUES (NOT DOM)
-  // =====================
   const orderObj = paymentOrders.find(o => o.id === orderId);
+
+  // 🔥 SAFETY: prevent finalize without payment
+  if (!orderObj?.discount_locked && !orderObj?.payment_type) {
+    alert("⚠️ Collect payment first");
+    return;
+  }
 
   const loyaltyCode = orderObj?.loyalty_code || null;
   const promoCode = orderObj?.promo_code || null;
@@ -1067,8 +1070,6 @@ async function finalizeOrder(orderId, kotNumber) {
   }
 
   const finalAmount = res.final_amount;
-
-  // 🔥 Bill number same as KOT
   const billNumber = res.bill_number || kotNumber;
 
   if (localStorage.getItem("autoPrint") === "true") {
@@ -1080,7 +1081,6 @@ async function finalizeOrder(orderId, kotNumber) {
   await loadTodaySales();
   await loadPaymentQueue();
 }
-
 
 // =====================
 // SHIFT CONTROL
