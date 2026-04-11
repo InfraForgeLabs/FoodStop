@@ -721,7 +721,7 @@ async function generateKOT() {
 }
 
 // =====================
-// LOAD PAYMENT QUEUE (FINAL FIXED)
+// LOAD PAYMENT QUEUE (FINAL POLISHED)
 // =====================
 async function loadPaymentQueue() {
 
@@ -786,6 +786,12 @@ async function loadPaymentQueue() {
     const loyaltyValue = orderObj.loyalty_code || "";
     const promoValue = orderObj.promo_code || "";
     const locked = orderObj.discount_locked || false;
+
+    // 🔥 CHECK IF DISCOUNT APPLIED
+    const hasDiscount =
+      (order.points_discount > 0) ||
+      (loyaltyValue && loyaltyValue.length > 0) ||
+      (promoValue && promoValue.length > 0);
 
     card.innerHTML = `
       <h3>
@@ -900,19 +906,25 @@ async function loadPaymentQueue() {
               </div>
             `
             : `
-              <div style="
-                margin-bottom:6px;
-                padding:6px;
-                background:#002b1a;
-                border:1px solid #00ff88;
-                border-radius:6px;
-                color:#00ff88;
-                font-size:12px;
-                text-align:center;
-                font-weight:bold;
-              ">
-                🔒 Discount Applied
-              </div>
+              ${
+                hasDiscount
+                  ? `
+                    <div style="
+                      margin-bottom:6px;
+                      padding:6px;
+                      background:#002b1a;
+                      border:1px solid #00ff88;
+                      border-radius:6px;
+                      color:#00ff88;
+                      font-size:12px;
+                      text-align:center;
+                      font-weight:bold;
+                    ">
+                      🔒 Discount Applied
+                    </div>
+                  `
+                  : ""
+              }
 
               <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
                 ✅ Finalize Order
