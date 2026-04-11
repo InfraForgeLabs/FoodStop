@@ -497,7 +497,7 @@ function renderCart() {
 }
 
 // =====================
-// PREVIEW DISCOUNT
+// PREVIEW DISCOUNT (UPDATED)
 // =====================
 async function previewDiscount(orderId) {
 
@@ -513,6 +513,8 @@ async function previewDiscount(orderId) {
 
   const card = totalSpan?.closest(".kot-card");
 
+  let orderObj = paymentOrders.find(o => o.id === orderId);
+
   // =====================
   // RESET STATE
   // =====================
@@ -522,11 +524,14 @@ async function previewDiscount(orderId) {
 
     if (totalSpan) totalSpan.innerText = original;
 
-    // 🔥 CLEAR GLOBAL STATE
-    let orderObj = paymentOrders.find(o => o.id === orderId);
-    if (orderObj) orderObj.loyalty_error = null;
+    if (orderObj) {
+      orderObj.loyalty_error = null;
 
-    // 🔥 REMOVE UI ERROR
+      // 🔥 CLEAR STORED VALUES
+      orderObj.loyalty_code = null;
+      orderObj.promo_code = null;
+    }
+
     if (card) {
       card.removeAttribute("data-loyalty-error");
       const oldError = card.querySelector(".loyalty-error-box");
@@ -552,13 +557,14 @@ async function previewDiscount(orderId) {
 
     const errorMsg = res?.error || "Invalid loyalty code";
 
-    // 🔥 SAVE ERROR IN STATE (CRITICAL FIX)
-    let orderObj = paymentOrders.find(o => o.id === orderId);
     if (orderObj) {
       orderObj.loyalty_error = errorMsg;
+
+      // ❌ DO NOT SAVE INVALID CODES
+      orderObj.loyalty_code = null;
+      orderObj.promo_code = null;
     }
 
-    // 🔥 preview box
     if (previewBox)
       previewBox.innerHTML = `
         <div style="
@@ -575,12 +581,10 @@ async function previewDiscount(orderId) {
         </div>
       `;
 
-    // 🔥 RESET TOTAL
     if (totalSpan) {
       totalSpan.innerText = original;
     }
 
-    // 🔥 ADD ERROR IN CARD (instant feedback)
     if (card) {
 
       card.setAttribute("data-loyalty-error", errorMsg);
@@ -613,13 +617,14 @@ async function previewDiscount(orderId) {
   // ✅ SUCCESS CASE
   // =====================
 
-  // 🔥 CLEAR ERROR STATE
-  let orderObj = paymentOrders.find(o => o.id === orderId);
   if (orderObj) {
     orderObj.loyalty_error = null;
+
+    // ✅ SAVE VALID VALUES (CRITICAL FIX)
+    orderObj.loyalty_code = loyaltyCode;
+    orderObj.promo_code = promoCode;
   }
 
-  // 🔥 REMOVE ERROR UI
   if (card) {
     card.removeAttribute("data-loyalty-error");
 
@@ -716,7 +721,7 @@ async function generateKOT() {
 }
 
 // =====================
-// LOAD PAYMENT QUEUE
+// LOAD PAYMENT QUEUE (UPDATED)
 // =====================
 async function loadPaymentQueue() {
 
@@ -725,32 +730,24 @@ async function loadPaymentQueue() {
 
   const newOrders = res.orders.sort((a,b) => b.id - a.id);
 
+  // =====================
+  // 🔥 MERGE OLD STATE (CRITICAL FIX)
+  // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
-    if (existing && existing.loyalty_error) {
-      o.loyalty_error = existing.loyalty_error;
+
+    if (existing) {
+      o.loyalty_error = existing.loyalty_error || null;
+      o.loyalty_code = existing.loyalty_code || null;
+      o.promo_code = existing.promo_code || null;
+      o.discount_locked = existing.discount_locked || false;
     }
   });
 
   paymentOrders = newOrders;
-  
+
   const container = document.getElementById("paymentQueue");
   if (!container) return;
-
-  // 🔥 SAVE CURRENT INPUT VALUES
-  const savedState = {};
-
-  res.orders.forEach(order => {
-    const loyaltyInput = document.getElementById(`loyalty-${order.id}`);
-    const promoInput = document.getElementById(`promo-${order.id}`);
-    const payTypeSelect = document.getElementById(`paytype-${order.id}`);
-
-    savedState[order.id] = {
-      loyalty: loyaltyInput ? loyaltyInput.value : "",
-      promo: promoInput ? promoInput.value : "",
-      paytype: payTypeSelect ? payTypeSelect.value : "Cash"
-    };
-  });
 
   container.innerHTML = "";
 
@@ -782,133 +779,147 @@ async function loadPaymentQueue() {
       }, 6000);
     }
 
-    const saved = savedState[order.id] || {};
-    const error = paymentOrders.find(o => o.id === order.id)?.loyalty_error;
+    // =====================
+    // 🔥 GET STORED STATE
+    // =====================
+    const orderObj = paymentOrders.find(o => o.id === order.id) || {};
+    const error = orderObj.loyalty_error;
 
-card.innerHTML = `
-  <h3>
-    ${order.order_no || "KOT #" + order.kot_number}
-    <small style="color:${
-      order.status === "ready" ? "#00ff88" :
-      order.status === "wasted" ? "#ff4444" :
-      "#ffaa00"
-     };">
-     ${order.status.toUpperCase()}
-   </small>
-  </h3>
+    const loyaltyValue = orderObj.loyalty_code || "";
+    const promoValue = orderObj.promo_code || "";
+    const locked = orderObj.discount_locked || false;
 
-<div style="margin:10px 0;">
+    card.innerHTML = `
+      <h3>
+        ${order.order_no || "KOT #" + order.kot_number}
+        <small style="color:${
+          order.status === "ready" ? "#00ff88" :
+          order.status === "wasted" ? "#ff4444" :
+          "#ffaa00"
+        };">
+          ${order.status.toUpperCase()}
+        </small>
+      </h3>
 
-  <strong>
-    Total: ₹
-    <span id="total-${order.id}"
-          data-original="${order.total_amount}">
-      ${order.final_amount ?? order.total_amount}
-    </span>
-  </strong>
+      <div style="margin:10px 0;">
 
-  ${
-    error
-      ? `
-        <div style="
-          margin-top:6px;
-          padding:6px;
-          background:#2b0000;
-          border:1px solid #ff4444;
-          border-radius:6px;
-          color:#ff4444;
-          font-size:12px;
-          text-align:center;
-          font-weight:bold;
-        ">
-          ❌ ${error}
-        </div>
-      `
-      : ""
-  }
+        <strong>
+          Total: ₹
+          <span id="total-${order.id}"
+                data-original="${order.total_amount}">
+            ${order.final_amount ?? order.total_amount}
+          </span>
+        </strong>
 
-  ${
-    order.points_discount > 0
-      ? `
-        <div style="
-          margin-top:6px;
-          padding:6px;
-          background:#002b1a;
-          border:1px solid #00ff88;
-          border-radius:6px;
-          color:#00ff88;
-          font-size:12px;
-          text-align:center;
-          font-weight:bold;
-        ">
-          💰 Points Applied: -₹${order.points_discount}
-        </div>
-      `
-      : ""
-  }
+        ${
+          error
+            ? `
+              <div style="
+                margin-top:6px;
+                padding:6px;
+                background:#2b0000;
+                border:1px solid #ff4444;
+                border-radius:6px;
+                color:#ff4444;
+                font-size:12px;
+                text-align:center;
+                font-weight:bold;
+              ">
+                ❌ ${error}
+              </div>
+            `
+            : ""
+        }
 
-</div>
+        ${
+          order.points_discount > 0
+            ? `
+              <div style="
+                margin-top:6px;
+                padding:6px;
+                background:#002b1a;
+                border:1px solid #00ff88;
+                border-radius:6px;
+                color:#00ff88;
+                font-size:12px;
+                text-align:center;
+                font-weight:bold;
+              ">
+                💰 Points Applied: -₹${order.points_discount}
+              </div>
+            `
+            : ""
+        }
 
-<div style="display:flex;flex-direction:column;gap:6px;">
-
-<input 
-  id="loyalty-${order.id}" 
-  placeholder="Loyalty Code"
-  maxlength="10"
-  style="text-transform: uppercase;"
-  onfocus="prefillPrefix(this)"
-  oninput="formatRewardCode(this); previewDiscount(${order.id})">
-       
-<div id="preview-${order.id}" 
-     style="margin-top:6px;font-size:13px;"></div>
-
-<select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
-
-  <option value="">Promo</option>
-
-  ${
-    availablePromos.map(p => `
-      <option value="${p.code}" ${saved.promo === p.code ? "selected" : ""}>
-        ${p.title || p.code}
-      </option>
-    `).join("")
-  }
-
-</select>
-
-${
-  order.money_collected == 0
-    ? `
-      <select id="paytype-${order.id}">
-        <option value="Cash">Cash</option>
-        <option value="UPI">UPI</option>
-      </select>
-
-      <button onclick="collectMoney(${order.id})">
-        💰 Collect Payment
-      </button>
-    `
-    : order.status !== "ready"
-    ? `
-      <div style="color:#ffaa00;font-weight:bold;text-align:center;">
-        💰 Payment Collected (Waiting Kitchen)
       </div>
-    `
-    : `
-      <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
-        ✅ Finalize Order
-      </button>
-    `
-}
-</div>
-`;
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+
+        <input 
+          id="loyalty-${order.id}" 
+          value="${loyaltyValue}"
+          placeholder="Loyalty Code"
+          maxlength="10"
+          style="text-transform: uppercase;"
+          onfocus="prefillPrefix(this)"
+          oninput="formatRewardCode(this); previewDiscount(${order.id})"
+          ${locked ? "disabled" : ""}
+        >
+
+        <div id="preview-${order.id}" 
+             style="margin-top:6px;font-size:13px;"></div>
+
+        <select id="promo-${order.id}" 
+                onchange="previewDiscount(${order.id})"
+                ${locked ? "disabled" : ""}>
+
+          <option value="">Promo</option>
+
+          ${
+            availablePromos.map(p => `
+              <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
+                ${p.title || p.code}
+              </option>
+            `).join("")
+          }
+
+        </select>
+
+        ${
+          order.money_collected == 0
+            ? `
+              <select id="paytype-${order.id}">
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+              </select>
+
+              <button onclick="collectMoney(${order.id})">
+                💰 Collect Payment
+              </button>
+            `
+            : order.status !== "ready"
+            ? `
+              <div style="color:#ffaa00;font-weight:bold;text-align:center;">
+                💰 Payment Collected (Waiting Kitchen)
+              </div>
+            `
+            : `
+              <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
+                ✅ Finalize Order
+              </button>
+            `
+        }
+
+      </div>
+    `;
+
     container.appendChild(card);
 
-    // 🔥 AUTO RE-APPLY PREVIEW AFTER RENDER
+    // =====================
+    // 🔥 AUTO PREVIEW RESTORE
+    // =====================
     setTimeout(() => {
-      const saved = savedState[order.id];
-
-      if (saved?.loyalty || saved?.promo) {
+      if (loyaltyValue || promoValue) {
         previewDiscount(order.id);
       }
     }, 50);
@@ -939,7 +950,7 @@ function filterPaymentQueue(){
 }
   
 // =====================
-// COLLECT MONEY
+// COLLECT MONEY (UPDATED)
 // =====================
 async function collectMoney(orderId) {
 
@@ -960,8 +971,13 @@ async function collectMoney(orderId) {
   const customerMobile =
     document.getElementById(`mobile-${orderId}`)?.value.trim() || null;
 
-  // 🔥 CHECK PREVIEW ERROR BEFORE PAYMENT
   const previewBox = document.getElementById(`preview-${orderId}`);
+
+  // 🔥 BLOCK if preview has error / invalid state
+  if (previewBox && previewBox.innerText.includes("❌")) {
+    alert("⚠️ Fix loyalty/promo error before collecting payment");
+    return;
+  }
 
   if (previewBox && previewBox.innerText.includes("Add")) {
     alert("⚠️ Add reward item to apply loyalty");
@@ -982,19 +998,45 @@ async function collectMoney(orderId) {
     return;
   }
 
+  // =====================
+  // ✅ SAVE STATE (CRITICAL FIX)
+  // =====================
+  let orderObj = paymentOrders.find(o => o.id === orderId);
+
+  if (orderObj) {
+    orderObj.loyalty_code = loyaltyCode;
+    orderObj.promo_code = promoCode;
+    orderObj.payment_type = paymentType;
+
+    // 🔒 OPTIONAL: lock discount after payment
+    orderObj.discount_locked = true;
+  }
+
+  // =====================
+  // UI LOCK (PREVENT EDIT)
+  // =====================
+  const loyaltyInput = document.getElementById(`loyalty-${orderId}`);
+  const promoSelect = document.getElementById(`promo-${orderId}`);
+  const payTypeSelect = document.getElementById(`paytype-${orderId}`);
+
+  if (loyaltyInput) loyaltyInput.disabled = true;
+  if (promoSelect) promoSelect.disabled = true;
+  if (payTypeSelect) payTypeSelect.disabled = true;
+
   alert(
-  `Payment Done
+`Payment Done
 
-  Points: ₹${res.points_discount || 0}
-  Promo: ₹${res.promo_discount || 0}
+Points: ₹${res.points_discount || 0}
+Promo: ₹${res.promo_discount || 0}
 
-  Final: ₹${res.final_amount}`
+Final: ₹${res.final_amount}`
   );
+
   await loadPaymentQueue();
 }
 
 // =====================
-// FINALIZE ORDER
+// FINALIZE ORDER (UPDATED)
 // =====================
 async function finalizeOrder(orderId, kotNumber) {
 
@@ -1003,18 +1045,20 @@ async function finalizeOrder(orderId, kotNumber) {
     return;
   }
 
-  const loyaltyCode =
-    document.getElementById(`loyalty-${orderId}`).value.trim();
+  // =====================
+  // ✅ GET STORED VALUES (NOT DOM)
+  // =====================
+  const orderObj = paymentOrders.find(o => o.id === orderId);
 
-  const promoCode =
-    document.getElementById(`promo-${orderId}`).value.trim();
+  const loyaltyCode = orderObj?.loyalty_code || null;
+  const promoCode = orderObj?.promo_code || null;
 
   if (!confirm("Finalize order?")) return;
 
   const res = await api("/api/orders/pay", "POST", {
     order_id: orderId,
-    loyalty_code: loyaltyCode || null,
-    promo_code: promoCode || null
+    loyalty_code: loyaltyCode,
+    promo_code: promoCode
   });
 
   if (!res || !res.success) {
@@ -1032,9 +1076,11 @@ async function finalizeOrder(orderId, kotNumber) {
   }
 
   alert(`Bill ${billNumber} | ₹${finalAmount} Finalized`);
-    await loadTodaySales();
-    await loadPaymentQueue();
-  }
+
+  await loadTodaySales();
+  await loadPaymentQueue();
+}
+
 
 // =====================
 // SHIFT CONTROL
