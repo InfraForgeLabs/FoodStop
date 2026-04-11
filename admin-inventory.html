@@ -300,9 +300,9 @@ async function loadInventory() {
     </tr>
   `;
 }
+  
 // CREATE ITEM
 async function createItem() {
-
   const name = document.getElementById("itemName").value.trim();
   const unit = document.getElementById("itemUnit").value;
 
@@ -312,10 +312,18 @@ async function createItem() {
 
   if (!res || res.error) return alert(res?.error || "Failed");
 
-  document.getElementById("itemName").value = "";
-  loadInventory();
-}
+  // 🔥 If already exists → auto-select it
+  if (res.already_exists) {
+    alert("Item already exists, selecting it");
 
+    document.getElementById("purchaseItem").value = res.item_id;
+  }
+
+  document.getElementById("itemName").value = "";
+
+  await loadInventory(); // refresh dropdown
+}
+  
 // ADD PURCHASE
 async function addPurchase() {
 
