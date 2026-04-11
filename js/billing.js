@@ -721,7 +721,7 @@ async function generateKOT() {
 }
 
 // =====================
-// LOAD PAYMENT QUEUE (UPDATED)
+// LOAD PAYMENT QUEUE (FINAL FIXED)
 // =====================
 async function loadPaymentQueue() {
 
@@ -731,7 +731,7 @@ async function loadPaymentQueue() {
   const newOrders = res.orders.sort((a,b) => b.id - a.id);
 
   // =====================
-  // 🔥 MERGE OLD STATE (CRITICAL FIX)
+  // 🔥 MERGE OLD STATE
   // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
@@ -741,6 +741,7 @@ async function loadPaymentQueue() {
       o.loyalty_code = existing.loyalty_code || null;
       o.promo_code = existing.promo_code || null;
       o.discount_locked = existing.discount_locked || false;
+      o.payment_type = existing.payment_type || null;
     }
   });
 
@@ -779,9 +780,6 @@ async function loadPaymentQueue() {
       }, 6000);
     }
 
-    // =====================
-    // 🔥 GET STORED STATE
-    // =====================
     const orderObj = paymentOrders.find(o => o.id === order.id) || {};
     const error = orderObj.loyalty_error;
 
@@ -855,39 +853,37 @@ async function loadPaymentQueue() {
 
       <div style="display:flex;flex-direction:column;gap:6px;">
 
-        <input 
-          id="loyalty-${order.id}" 
-          value="${loyaltyValue}"
-          placeholder="Loyalty Code"
-          maxlength="10"
-          style="text-transform: uppercase;"
-          onfocus="prefillPrefix(this)"
-          oninput="formatRewardCode(this); previewDiscount(${order.id})"
-          ${locked ? "disabled" : ""}
-        >
-
-        <div id="preview-${order.id}" 
-             style="margin-top:6px;font-size:13px;"></div>
-
-        <select id="promo-${order.id}" 
-                onchange="previewDiscount(${order.id})"
-                ${locked ? "disabled" : ""}>
-
-          <option value="">Promo</option>
-
-          ${
-            availablePromos.map(p => `
-              <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
-                ${p.title || p.code}
-              </option>
-            `).join("")
-          }
-
-        </select>
-
         ${
           order.money_collected == 0
             ? `
+              <input 
+                id="loyalty-${order.id}" 
+                value="${loyaltyValue}"
+                placeholder="Loyalty Code"
+                maxlength="10"
+                style="text-transform: uppercase;"
+                onfocus="prefillPrefix(this)"
+                oninput="formatRewardCode(this); previewDiscount(${order.id})"
+              >
+
+              <div id="preview-${order.id}" 
+                   style="margin-top:6px;font-size:13px;"></div>
+
+              <select id="promo-${order.id}" 
+                      onchange="previewDiscount(${order.id})">
+
+                <option value="">Promo</option>
+
+                ${
+                  availablePromos.map(p => `
+                    <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
+                      ${p.title || p.code}
+                    </option>
+                  `).join("")
+                }
+
+              </select>
+
               <select id="paytype-${order.id}">
                 <option value="Cash">Cash</option>
                 <option value="UPI">UPI</option>
@@ -904,6 +900,20 @@ async function loadPaymentQueue() {
               </div>
             `
             : `
+              <div style="
+                margin-bottom:6px;
+                padding:6px;
+                background:#002b1a;
+                border:1px solid #00ff88;
+                border-radius:6px;
+                color:#00ff88;
+                font-size:12px;
+                text-align:center;
+                font-weight:bold;
+              ">
+                🔒 Discount Applied
+              </div>
+
               <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
                 ✅ Finalize Order
               </button>
