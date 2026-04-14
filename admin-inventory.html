@@ -1070,37 +1070,38 @@ function toggleSection(id, header) {
     "expenseSection"
   ];
 
-  // 🔒 Close all OTHER sections
   allSections.forEach(secId => {
-    if (secId !== id) {
-      const sec = document.getElementById(secId);
-      if (sec) sec.style.display = "none";
 
-      const h = document.querySelector(
-        `[onclick="toggleSection('${secId}', this)"]`
-      );
-      if (h) h.innerText = h.innerText.replace("▼", "▶");
+    const sec = document.getElementById(secId);
+
+    const h = document.querySelector(
+      `[onclick="toggleSection('${secId}', this)"]`
+    );
+
+    if (!sec || !h) return;
+
+    if (secId !== id) {
+      sec.style.display = "none";
+      h.innerText = h.innerText.replace("▼", "▶");
     }
   });
 
   const section = document.getElementById(id);
-  const isHidden =
-    section.style.display === "none" || section.style.display === "";
+  const isOpen = section.style.display === "block";
 
-  if (isHidden) {
-
-    section.style.display = "block";
-    header.innerText = header.innerText.replace("▶", "▼");
-
-    // ✅ Keep your existing logic
-    if (id === "movementSection") loadMovements();
-    if (id === "expenseSection") loadExpenses();
-
-  } else {
+  if (isOpen) {
 
     section.style.display = "none";
     header.innerText = header.innerText.replace("▼", "▶");
 
+  } else {
+
+    section.style.display = "block";
+    header.innerText = header.innerText.replace("▶", "▼");
+
+    // 🔥 keep your logic
+    if (id === "movementSection") loadMovements();
+    if (id === "expenseSection") loadExpenses();
   }
 }
   
