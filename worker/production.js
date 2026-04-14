@@ -37,7 +37,7 @@ app.get("/production/recipes", async (c) => {
 });
 
 /* ============================================================
-   CREATE PRODUCTION RECIPE
+   CREATE PRODUCTION RECIPE (FIXED WITH recipe_id LINK)
 ============================================================ */
 
 app.post("/production/create", async (c) => {
@@ -51,40 +51,57 @@ app.post("/production/create", async (c) => {
     return c.json({ error: "Missing fields" }, 400);
   }
 
-  let inventoryItemId = null;
-
-  // Only sub recipes create inventory item
-  if (recipe_type === "sub") {
-    const invResult = await c.env.DB.prepare(`
-      INSERT INTO inventory_items
-      (location_id, name, unit, stock_quantity, avg_cost_per_unit, created_at)
-      VALUES (?, ?, ?, 0, 0,
-        datetime('now', '+5 hours', '+30 minutes'))
-    `)
-      .bind(payload.location_id, name.trim(), unit)
-      .run();
-
-    inventoryItemId = invResult.meta.last_row_id;
-  }
-
+  // 🔥 STEP 1: Create recipe FIRST
   const recipeResult = await c.env.DB.prepare(`
     INSERT INTO production_recipes
-    (location_id, name, output_quantity, output_unit, recipe_type, inventory_item_id, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, datetime('now', '+5 hours', '+30 minutes'))
+    (location_id, name, output_quantity, output_unit, recipe_type, created_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now', '+5 hours', '+30 minutes'))
   `)
     .bind(
       payload.location_id,
       name.trim(),
       output_quantity,
       unit,
-      recipe_type,
-      inventoryItemId
+      recipe_type
     )
     .run();
 
+  const recipeId = recipeResult.meta.last_row_id;
+
+  let inventoryItemId = null;
+
+  // 🔥 STEP 2: Create inventory item (ONLY for sub)
+  if (recipe_type === "sub") {
+
+    const invResult = await c.env.DB.prepare(`
+      INSERT INTO inventory_items
+      (location_id, name, unit, stock_quantity, avg_cost_per_unit, recipe_id, created_at)
+      VALUES (?, ?, ?, 0, 0, ?, datetime('now', '+5 hours', '+30 minutes'))
+    `)
+      .bind(
+        payload.location_id,
+        name.trim(),
+        unit,
+        recipeId   // ✅ IMPORTANT FIX
+      )
+      .run();
+
+    inventoryItemId = invResult.meta.last_row_id;
+
+    // 🔥 STEP 3: Update recipe with inventory link
+    await c.env.DB.prepare(`
+      UPDATE production_recipes
+      SET inventory_item_id = ?
+      WHERE id = ? AND location_id = ?
+    `)
+      .bind(inventoryItemId, recipeId, payload.location_id)
+      .run();
+  }
+
   return c.json({
     success: true,
-    recipe_id: recipeResult.meta.last_row_id
+    recipe_id: recipeId,
+    inventory_item_id: inventoryItemId
   });
 });
 
@@ -193,7 +210,7 @@ app.post("/production/ingredient/delete", async (c) => {
 });
 
 /* ============================================================
-   DELETE RECIPE
+   DELETE RECIPE (FINAL + SAFE)
 ============================================================ */
 
 app.post("/production/delete", async (c) => {
@@ -202,6 +219,22 @@ app.post("/production/delete", async (c) => {
 
   const { recipe_id } = await c.req.json();
 
+  // 🔍 Get linked inventory item FIRST
+  const recipe = await c.env.DB.prepare(`
+    SELECT inventory_item_id, name
+    FROM production_recipes
+    WHERE id = ? AND location_id = ?
+  `)
+    .bind(recipe_id, payload.location_id)
+    .first();
+
+  if (!recipe) {
+    return c.json({ error: "Recipe not found" }, 404);
+  }
+
+  const inventoryItemId = recipe.inventory_item_id;
+
+  // 🧹 Delete ingredients
   await c.env.DB.prepare(`
     DELETE FROM production_ingredients
     WHERE recipe_id = ?
@@ -210,12 +243,40 @@ app.post("/production/delete", async (c) => {
     .bind(recipe_id, payload.location_id)
     .run();
 
+  // 🧹 Delete recipe
   await c.env.DB.prepare(`
     DELETE FROM production_recipes
     WHERE id = ?
     AND location_id = ?
   `)
     .bind(recipe_id, payload.location_id)
+    .run();
+
+  // 🔥 Archive linked inventory item (SAFE)
+  if (inventoryItemId) {
+    await c.env.DB.prepare(`
+      UPDATE inventory_items
+      SET is_deleted = 1
+      WHERE id = ? AND location_id = ?
+    `)
+      .bind(inventoryItemId, payload.location_id)
+      .run();
+  }
+
+  // 🧾 Audit log (optional but recommended)
+  await c.env.DB.prepare(`
+    INSERT INTO audit_logs
+    (action, entity, entity_id, user_id, location_id, metadata)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `)
+    .bind(
+      "DELETE_RECIPE",
+      "production_recipe",
+      recipe_id,
+      payload.user_id || 0,
+      payload.location_id,
+      JSON.stringify({ name: recipe.name })
+    )
     .run();
 
   return c.json({ success: true });

@@ -77,6 +77,15 @@ app.post("/account/delete", async (c) => {
 
 
     // ======================
+    // PROMOTIONS (MISSING)
+    // ======================
+
+    await c.env.DB.prepare(`
+      DELETE FROM promotions
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+    // ======================
     // SESSIONS (ADDED)
     // ======================
 

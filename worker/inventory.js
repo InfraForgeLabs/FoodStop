@@ -12,9 +12,16 @@ app.get("/inventory/items", async (c) => {
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
   const items = await c.env.DB.prepare(`
-    SELECT id, name, unit, stock_quantity, avg_cost_per_unit
+    SELECT 
+      id, 
+      name, 
+      unit, 
+      stock_quantity, 
+      avg_cost_per_unit,
+      recipe_id
     FROM inventory_items
     WHERE location_id = ?
+    AND is_deleted = 0
     ORDER BY name ASC
   `)
     .bind(payload.location_id)
@@ -163,12 +170,172 @@ app.post("/inventory/create-item", async (c) => {
       return c.json({ error: "Missing fields" }, 400);
     }
 
-    await c.env.DB.prepare(`
+    const cleanName = name.trim().toLowerCase();
+
+    // 🔍 CHECK IF ITEM EXISTS
+    const existing = await c.env.DB.prepare(`
+      SELECT id FROM inventory_items
+      WHERE location_id = ?
+      AND LOWER(name) = ?
+    `)
+      .bind(payload.location_id, cleanName)
+      .first();
+
+    if (existing) {
+      return c.json({
+        success: true,
+        already_exists: true,
+        item_id: existing.id
+      });
+    }
+
+    // ✅ INSERT NEW ITEM
+    const result = await c.env.DB.prepare(`
       INSERT INTO inventory_items
       (location_id, name, unit, stock_quantity, avg_cost_per_unit)
       VALUES (?, ?, ?, 0, 0)
     `)
       .bind(payload.location_id, name.trim(), unit)
+      .run();
+
+    return c.json({
+      success: true,
+      item_id: result.meta.last_row_id
+    });
+
+  } catch (err) {
+    return c.json({ error: err.message }, 400);
+  }
+});
+
+/* ============================================================
+   DELETE/REPLACE RAW INVENTORY ITEM
+============================================================ */
+
+app.post("/inventory/delete-item", async (c) => {
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  try {
+    const { item_id } = await c.req.json();
+
+    if (!item_id) {
+      return c.json({ error: "Missing item_id" }, 400);
+    }
+
+    // 🔍 Get item (ADD recipe_id)
+    const item = await c.env.DB.prepare(`
+      SELECT id, name, stock_quantity, recipe_id
+      FROM inventory_items
+      WHERE id = ? AND location_id = ? AND is_deleted = 0
+    `)
+      .bind(item_id, payload.location_id)
+      .first();
+
+    if (!item) {
+      return c.json({ error: "Item not found" }, 404);
+    }
+
+    // ❌ BLOCK SUB-RECIPE ITEMS
+    if (item.recipe_id !== null) {
+      return c.json({
+        error: "SUB_RECIPE_ITEM",
+        message: "This item is a sub-recipe and cannot be deleted here"
+      }, 400);
+    }
+
+    // ❌ Block if stock exists
+    if (Number(item.stock_quantity) > 0) {
+      return c.json({
+        error: "Stock exists. Cannot delete."
+      }, 400);
+    }
+
+    // 🔍 Check usage (normal recipes)
+    const usage = await c.env.DB.prepare(`
+      SELECT r.id, r.name
+      FROM production_ingredients ri
+      JOIN production_recipes r ON ri.recipe_id = r.id
+      WHERE ri.ingredient_id = ?
+      AND ri.ingredient_type = 'raw'
+    `)
+      .bind(item_id)
+      .all();
+
+    if (usage.results.length > 0) {
+      return c.json({
+        error: "USED_IN_RECIPES",
+        used_in: usage.results
+      }, 400);
+    }
+
+    // ✅ ARCHIVE
+    await c.env.DB.prepare(`
+      UPDATE inventory_items
+      SET is_deleted = 1
+      WHERE id = ? AND location_id = ?
+    `)
+      .bind(item_id, payload.location_id)
+      .run();
+
+    // 🧾 Audit log
+    await c.env.DB.prepare(`
+      INSERT INTO audit_logs
+      (action, entity, entity_id, user_id, location_id, metadata)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `)
+      .bind(
+        "ARCHIVE",
+        "inventory_item",
+        item_id,
+        payload.user_id || 0,
+        payload.location_id,
+        JSON.stringify({ name: item.name })
+      )
+      .run();
+
+    return c.json({ success: true });
+
+  } catch (err) {
+    return c.json({ error: err.message }, 400);
+  }
+});
+
+app.post("/inventory/replace-item", async (c) => {
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  try {
+    const { old_item_id, new_item_id } = await c.req.json();
+
+    if (!old_item_id || !new_item_id) {
+      return c.json({ error: "Missing fields" }, 400);
+    }
+
+    // 🔁 Replace in recipes
+    await c.env.DB.prepare(`
+      UPDATE production_ingredients
+      SET ingredient_id = ?
+      WHERE ingredient_id = ?
+      AND ingredient_type = 'raw'
+    `)
+      .bind(new_item_id, old_item_id)
+      .run();
+
+    // 🧾 Log
+    await c.env.DB.prepare(`
+      INSERT INTO audit_logs
+      (action, entity, entity_id, user_id, location_id, metadata)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `)
+      .bind(
+        "REPLACE",
+        "inventory_item",
+        old_item_id,
+        payload.user_id,
+        payload.location_id,
+        JSON.stringify({ replaced_with: new_item_id })
+      )
       .run();
 
     return c.json({ success: true });
