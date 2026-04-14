@@ -307,11 +307,15 @@ async function loadInventory() {
       </tr>
     `;
 
-    select.innerHTML += `
-      <option value="${item.id}">
-        ${item.name} (${item.unit})
-      </option>
-    `;
+    // ✅ ONLY ADD RAW ITEMS TO PURCHASE DROPDOWN
+    if (item.recipe_id == null) {
+      select.innerHTML += `
+        <option value="${item.id}">
+          ${item.name} (${item.unit})
+        </option>
+      `;
+    }
+
   });
 
   table.innerHTML += `
