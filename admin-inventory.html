@@ -132,13 +132,15 @@
   </div>
 </div>
 
-  <!-- CURRENT STOCK -->
-  <div class="card">
-    <h3 style="cursor:pointer;" onclick="toggleSection('inventorySection', this)">
-       ▶ Current Raw Inventory
-    </h3>
+<div class="card">
+  <h3 style="cursor:pointer;" onclick="toggleSection('inventorySection', this)">
+    ▶ Current Inventory
+  </h3>
 
-    <div id="inventorySection" style="display:none;">
+  <div id="inventorySection" style="display:none;">
+
+    <!-- 🔹 RAW ITEMS -->
+    <h4>Raw Items</h4>
     <table class="table">
       <thead>
         <tr>
@@ -150,16 +152,26 @@
           <th>Action</th>
         </tr>
       </thead>
-      <!-- RAW INVENTORY -->
-      <h4>Raw Items</h4>
       <tbody id="rawInventoryTable"></tbody>
+    </table>
 
-      <!-- SUB RECIPE INVENTORY -->
-      <h4 style="margin-top:20px;">Sub-Recipe Items</h4>
+    <!-- 🔹 SUB-RECIPE ITEMS -->
+    <h4 style="margin-top:20px;">Sub-Recipe Items</h4>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Unit</th>
+          <th>Current Stock</th>
+          <th>Cost Per Unit</th>
+          <th>Total Value</th>
+        </tr>
+      </thead>
       <tbody id="subRecipeTable"></tbody>
     </table>
+
   </div>
- </div>    
+</div>
   
 <!-- EXPENSE & PURCHASE LOG -->
 <div class="card">
@@ -285,43 +297,40 @@ async function loadInventory() {
     const costPerUnit = Number(item.avg_cost_per_unit || 0);
     const stockValue = stock * costPerUnit;
 
-    totalInventoryValue += stockValue;
+    // Only count raw items in total
+    if (item.recipe_id == null || item.recipe_id === 0) {
+      totalInventoryValue += stockValue;
+    }
 
-    const row = `
-      <tr>
-        <td>${item.name}</td>
-        <td>${item.unit}</td>
-        
-        <td class="${stock <= 50 ? 'low-stock' : ''}">
-          ${stock}
-        </td>
+    let row = "";
 
-        <td>₹${costPerUnit.toFixed(3)}</td>
-        <td>₹${stockValue.toFixed(2)}</td>
+    // ✅ RAW ITEMS
+    if (item.recipe_id == null || item.recipe_id === 0) {
 
-        <td>
-          ${
-            stock > 0
-              ? `<button class="danger" disabled title="Cannot delete (stock exists)">
-                  Delete
-                 </button>`
+      row = `
+        <tr>
+          <td>${item.name}</td>
+          <td>${item.unit}</td>
+          <td class="${stock <= 50 ? 'low-stock' : ''}">
+            ${stock}
+          </td>
+          <td>₹${costPerUnit.toFixed(3)}</td>
+          <td>₹${stockValue.toFixed(2)}</td>
+          <td>
+            ${
+              stock > 0
+                ? `<button class="danger" disabled title="Stock exists">
+                    Delete
+                   </button>`
+                : `<button class="danger"
+                      onclick="deleteItem(${item.id}, '${item.name}')">
+                      Delete
+                   </button>`
+            }
+          </td>
+        </tr>
+      `;
 
-            : item.recipe_id != null
-               ? `<span class="sub-recipe">🔒 Sub Recipe</span>`
-            
-            : `<button class="danger"
-                  onclick="deleteItem(${item.id}, '${item.name}')">
-                  Delete
-               </button>`
-          }
-        </td>
-      </tr>
-    `;
-
-    // 🔥 SPLIT LOGIC
-    if (item.recipe_id == null) {
-
-      // ✅ RAW ITEMS
       rawTable.innerHTML += row;
 
       // ✅ Add to purchase dropdown
@@ -333,13 +342,25 @@ async function loadInventory() {
 
     } else {
 
-      // 🔒 SUB-RECIPE ITEMS (READ ONLY)
+      // 🔒 SUB-RECIPE ITEMS (NO ACTION COLUMN)
+      row = `
+        <tr>
+          <td>${item.name}</td>
+          <td>${item.unit}</td>
+          <td class="${stock <= 50 ? 'low-stock' : ''}">
+            ${stock}
+          </td>
+          <td>₹${costPerUnit.toFixed(3)}</td>
+          <td>₹${stockValue.toFixed(2)}</td>
+        </tr>
+      `;
+
       subTable.innerHTML += row;
     }
 
   });
 
-  // ✅ TOTAL ROW (ONLY FOR RAW)
+  // ✅ TOTAL ROW (RAW ONLY)
   rawTable.innerHTML += `
     <tr style="font-weight:bold;background:#111;">
       <td colspan="5">Total Inventory Value</td>
