@@ -346,23 +346,22 @@ async function deleteItem(id, name) {
     item_id: id
   });
 
-  // 🔥 CASE 1: USED IN RECIPES
+  // 🔥 USED IN RECIPES
   if (res?.error === "USED_IN_RECIPES") {
 
     const recipes = res.used_in;
     const list = recipes.map(r => `• ${r.name}`).join("\n");
 
-    const shouldReplace = confirm(
-      `⚠️ Cannot delete\n\nUsed in ${recipes.length} recipes:\n\n${list}\n\nReplace item?`
+    const replace = confirm(
+      `⚠️ Used in ${recipes.length} recipes:\n\n${list}\n\nReplace item?`
     );
 
-    if (!shouldReplace) return;
+    if (!replace) return;
 
     showReplaceDropdown(id);
     return;
   }
 
-  // 🔥 CASE 2: OTHER ERROR
   if (res?.error) {
     alert(res.error);
     return;
@@ -371,6 +370,8 @@ async function deleteItem(id, name) {
   alert("Item archived");
   loadInventory();
 }
+
+  
 
 function showReplaceDropdown(oldItemId) {
 
