@@ -291,6 +291,12 @@ async function loadInventory() {
               ? `<button class="danger" disabled title="Cannot delete (stock exists)">
                   Delete
                  </button>`
+
+              : item.recipe_id !== null
+              ? `<button class="danger" disabled title="SUb Recipe (cannot delete)">
+                  Delete
+                 </button>`
+
               : `<button class="danger"
                     onclick="deleteItem(${item.id}, '${item.name}')">
                     Delete
