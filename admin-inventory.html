@@ -58,6 +58,11 @@
   color:#e74c3c;
   font-weight:bold;
 }
+
+.sub-recipe {
+  color: #f39c12;
+  font-weight: bold;
+}    
   </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
@@ -302,10 +307,8 @@ async function loadInventory() {
                  </button>`
 
             : item.recipe_id != null
-              ? `<button class="danger" disabled title="Sub-recipe item">
-                  🔒 Sub Recipe
-                 </button>`
-
+               ? `<span class="sub-recipe">🔒 Sub Recipe</span>`
+            
             : `<button class="danger"
                   onclick="deleteItem(${item.id}, '${item.name}')">
                   Delete
