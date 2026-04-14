@@ -133,14 +133,13 @@
 </div>
 
 <div class="card">
-  <h3 style="cursor:pointer;" onclick="toggleSection('inventorySection', this)">
-    ▶ Current Inventory
-  </h3>
+  <h3>▶ Inventory</h3>
 
-  <div id="inventorySection" style="display:none;">
-
-    <!-- 🔹 RAW ITEMS -->
-    <h4>Raw Items</h4>
+  <!-- 🔹 RAW ITEMS -->
+  <h4 style="cursor:pointer;" onclick="toggleSection('rawSection', this)">
+    ▶ Raw Items
+  </h4>
+  <div id="rawSection" style="display:none;">
     <table class="table">
       <thead>
         <tr>
@@ -154,9 +153,14 @@
       </thead>
       <tbody id="rawInventoryTable"></tbody>
     </table>
+  </div>
 
-    <!-- 🔹 SUB-RECIPE ITEMS -->
-    <h4 style="margin-top:20px;">Sub-Recipe Items</h4>
+  <!-- 🔹 SUB-RECIPE ITEMS -->
+  <h4 style="cursor:pointer;margin-top:15px;"
+      onclick="toggleSection('subSection', this)">
+    ▶ Sub-Recipe Items
+  </h4>
+  <div id="subSection" style="display:none;">
     <table class="table">
       <thead>
         <tr>
@@ -169,8 +173,8 @@
       </thead>
       <tbody id="subRecipeTable"></tbody>
     </table>
-
   </div>
+
 </div>
   
 <!-- EXPENSE & PURCHASE LOG -->
@@ -1059,6 +1063,26 @@ async function loadMovements() {
 
 function toggleSection(id, header) {
 
+  const allSections = [
+    "rawSection",
+    "subSection",
+    "movementSection",
+    "expenseSection"
+  ];
+
+  // 🔒 Close all OTHER sections
+  allSections.forEach(secId => {
+    if (secId !== id) {
+      const sec = document.getElementById(secId);
+      if (sec) sec.style.display = "none";
+
+      const h = document.querySelector(
+        `[onclick="toggleSection('${secId}', this)"]`
+      );
+      if (h) h.innerText = h.innerText.replace("▼", "▶");
+    }
+  });
+
   const section = document.getElementById(id);
   const isHidden =
     section.style.display === "none" || section.style.display === "";
@@ -1066,18 +1090,18 @@ function toggleSection(id, header) {
   if (isHidden) {
 
     section.style.display = "block";
-    header.innerText = header.innerText.replace("▶","▼");
+    header.innerText = header.innerText.replace("▶", "▼");
 
+    // ✅ Keep your existing logic
     if (id === "movementSection") loadMovements();
     if (id === "expenseSection") loadExpenses();
 
   } else {
 
     section.style.display = "none";
-    header.innerText = header.innerText.replace("▼","▶");
+    header.innerText = header.innerText.replace("▼", "▶");
 
   }
-
 }
   
 // INIT
