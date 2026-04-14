@@ -437,9 +437,18 @@ async function createRecipe() {
   }
 
   alert("Recipe created");
+
+  // 🔥 CLEAR INPUTS HERE
+  document.getElementById("recipeName").value = "";
+  document.getElementById("outputQty").value = "";
+  document.getElementById("outputUnit").value = "g"; // default
+  document.getElementById("recipeType").value = "sub";
+
+  toggleRecipeType(); // reset UI properly
+
   loadRecipes();
 }
-
+  
 /* =========================
    PRODUCE (SUB ONLY)
 ========================= */
