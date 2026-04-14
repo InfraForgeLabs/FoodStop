@@ -293,7 +293,7 @@ async function loadInventory() {
                   Delete
                  </button>`
 
-            : item.recipe_id != null
+            : item.recipe_id && item.recipe_id !== 0
               ? `<button class="danger" disabled title="Sub-recipe item (cannot delete)">
                   🔒 Delete
                  </button>`
