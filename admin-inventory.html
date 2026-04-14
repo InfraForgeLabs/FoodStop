@@ -252,6 +252,7 @@ function logout() {
   window.location.replace("/admin-login.html");
 }
 
+// LOAD INVENTORY  
 async function loadInventory() {
 
   const res = await api("/api/inventory/items");
@@ -292,15 +293,15 @@ async function loadInventory() {
                   Delete
                  </button>`
 
-              : item.recipe_id !== null
-              ? `<button class="danger" disabled title="SUb Recipe (cannot delete)">
-                  Delete
+            : item.recipe_id != null
+              ? `<button class="danger" disabled title="Sub-recipe item (cannot delete)">
+                  🔒 Delete
                  </button>`
 
-              : `<button class="danger"
-                    onclick="deleteItem(${item.id}, '${item.name}')">
-                    Delete
-                 </button>`
+            : `<button class="danger"
+                  onclick="deleteItem(${item.id}, '${item.name}')">
+                  Delete
+               </button>`
           }
         </td>
       </tr>
