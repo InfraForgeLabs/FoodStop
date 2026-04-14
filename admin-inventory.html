@@ -145,7 +145,13 @@
           <th>Action</th>
         </tr>
       </thead>
-      <tbody id="inventoryTable"></tbody>
+      <!-- RAW INVENTORY -->
+      <h4>Raw Items</h4>
+      <tbody id="rawInventoryTable"></tbody>
+
+      <!-- SUB RECIPE INVENTORY -->
+      <h4 style="margin-top:20px;">Sub-Recipe Items</h4>
+      <tbody id="subRecipeTable"></tbody>
     </table>
   </div>
  </div>    
@@ -258,10 +264,12 @@ async function loadInventory() {
   const res = await api("/api/inventory/items");
   if (!res?.items) return;
 
-  const table = document.getElementById("inventoryTable");
+  const rawTable = document.getElementById("rawInventoryTable");
+  const subTable = document.getElementById("subRecipeTable");
   const select = document.getElementById("purchaseItem");
 
-  table.innerHTML = "";
+  rawTable.innerHTML = "";
+  subTable.innerHTML = "";
   select.innerHTML = "";
 
   let totalInventoryValue = 0;
@@ -274,7 +282,7 @@ async function loadInventory() {
 
     totalInventoryValue += stockValue;
 
-    table.innerHTML += `
+    const row = `
       <tr>
         <td>${item.name}</td>
         <td>${item.unit}</td>
@@ -293,9 +301,9 @@ async function loadInventory() {
                   Delete
                  </button>`
 
-            : item.recipe_id && item.recipe_id !== 0
-              ? `<button class="danger" disabled title="Sub-recipe item (cannot delete)">
-                  Sub Recipe
+            : item.recipe_id != null
+              ? `<button class="danger" disabled title="Sub-recipe item">
+                  🔒 Sub Recipe
                  </button>`
 
             : `<button class="danger"
@@ -307,18 +315,29 @@ async function loadInventory() {
       </tr>
     `;
 
-    // ✅ ONLY ADD RAW ITEMS TO PURCHASE DROPDOWN
+    // 🔥 SPLIT LOGIC
     if (item.recipe_id == null) {
+
+      // ✅ RAW ITEMS
+      rawTable.innerHTML += row;
+
+      // ✅ Add to purchase dropdown
       select.innerHTML += `
         <option value="${item.id}">
           ${item.name} (${item.unit})
         </option>
       `;
+
+    } else {
+
+      // 🔒 SUB-RECIPE ITEMS (READ ONLY)
+      subTable.innerHTML += row;
     }
 
   });
 
-  table.innerHTML += `
+  // ✅ TOTAL ROW (ONLY FOR RAW)
+  rawTable.innerHTML += `
     <tr style="font-weight:bold;background:#111;">
       <td colspan="5">Total Inventory Value</td>
       <td>₹${totalInventoryValue.toFixed(2)}</td>
