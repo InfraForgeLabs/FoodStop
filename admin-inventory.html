@@ -142,6 +142,7 @@
           <th>Current Stock</th>
           <th>Cost Per Unit</th>
           <th>Total Value</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody id="inventoryTable"></tbody>
@@ -251,7 +252,6 @@ function logout() {
   window.location.replace("/admin-login.html");
 }
 
-// LOAD CURRENT STOCK
 async function loadInventory() {
 
   const res = await api("/api/inventory/items");
@@ -283,6 +283,12 @@ async function loadInventory() {
         </td>
         <td>₹${costPerUnit.toFixed(3)}</td>
         <td>₹${stockValue.toFixed(2)}</td>
+        <td>
+          <button class="danger"
+            onclick="deleteItem(${item.id}, '${item.name}')">
+            Delete
+          </button>
+        </td>
       </tr>
     `;
 
@@ -295,7 +301,7 @@ async function loadInventory() {
 
   table.innerHTML += `
     <tr style="font-weight:bold;background:#111;">
-      <td colspan="4">Total Inventory Value</td>
+      <td colspan="5">Total Inventory Value</td>
       <td>₹${totalInventoryValue.toFixed(2)}</td>
     </tr>
   `;
@@ -322,6 +328,24 @@ async function createItem() {
   document.getElementById("itemName").value = "";
 
   await loadInventory(); // refresh dropdown
+}
+
+async function deleteItem(id, name) {
+
+  if (!confirm(`Delete "${name}" permanently?`)) return;
+
+  const res = await api("/api/inventory/delete-item", "POST", {
+    item_id: id
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Delete failed");
+    return;
+  }
+
+  alert("Item deleted");
+
+  loadInventory();
 }
   
 // ADD PURCHASE
