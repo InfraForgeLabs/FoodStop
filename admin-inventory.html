@@ -269,7 +269,6 @@ async function loadInventory() {
 
     const stock = Number(item.stock_quantity || 0);
     const costPerUnit = Number(item.avg_cost_per_unit || 0);
-
     const stockValue = stock * costPerUnit;
 
     totalInventoryValue += stockValue;
@@ -278,16 +277,25 @@ async function loadInventory() {
       <tr>
         <td>${item.name}</td>
         <td>${item.unit}</td>
+        
         <td class="${stock <= 50 ? 'low-stock' : ''}">
           ${stock}
         </td>
+
         <td>₹${costPerUnit.toFixed(3)}</td>
         <td>₹${stockValue.toFixed(2)}</td>
+
         <td>
-          <button class="danger"
-            onclick="deleteItem(${item.id}, '${item.name}')">
-            Delete
-          </button>
+          ${
+            stock > 0
+              ? `<button class="danger" disabled title="Cannot delete (stock exists)">
+                  Delete
+                 </button>`
+              : `<button class="danger"
+                    onclick="deleteItem(${item.id}, '${item.name}')">
+                    Delete
+                 </button>`
+          }
         </td>
       </tr>
     `;
@@ -332,21 +340,77 @@ async function createItem() {
 
 async function deleteItem(id, name) {
 
-  if (!confirm(`Delete "${name}" permanently?`)) return;
+  if (!confirm(`Delete "${name}"?`)) return;
 
   const res = await api("/api/inventory/delete-item", "POST", {
     item_id: id
   });
 
-  if (!res || res.error) {
-    alert(res?.error || "Delete failed");
+  // 🔥 CASE 1: USED IN RECIPES
+  if (res?.error === "USED_IN_RECIPES") {
+
+    const recipes = res.used_in;
+    const list = recipes.map(r => `• ${r.name}`).join("\n");
+
+    const shouldReplace = confirm(
+      `⚠️ Cannot delete\n\nUsed in ${recipes.length} recipes:\n\n${list}\n\nReplace item?`
+    );
+
+    if (!shouldReplace) return;
+
+    showReplaceDropdown(id);
     return;
   }
 
-  alert("Item deleted");
+  // 🔥 CASE 2: OTHER ERROR
+  if (res?.error) {
+    alert(res.error);
+    return;
+  }
 
+  alert("Item archived");
   loadInventory();
 }
+
+function showReplaceDropdown(oldItemId) {
+
+  const select = document.getElementById("purchaseItem");
+
+  let options = "";
+  Array.from(select.options).forEach(opt => {
+    options += `${opt.value}: ${opt.text}\n`;
+  });
+
+  const newId = prompt(
+    `Enter replacement item ID:\n\n${options}`
+  );
+
+  if (!newId) return;
+
+  replaceItem(oldItemId, newId);
+}
+
+async function replaceItem(oldId, newId) {
+
+  if (oldId == newId) {
+    alert("Cannot replace with same item");
+    return;
+  }
+
+  const res = await api("/api/inventory/replace-item", "POST", {
+    old_item_id: oldId,
+    new_item_id: newId
+  });
+
+  if (!res || res.error) {
+    alert(res?.error || "Replace failed");
+    return;
+  }
+
+  alert("✅ Replaced successfully\nNow delete again");
+
+  loadInventory();
+}  
   
 // ADD PURCHASE
 async function addPurchase() {
