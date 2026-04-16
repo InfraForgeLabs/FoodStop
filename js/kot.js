@@ -172,8 +172,12 @@ async function loadKOT() {
 
           const items = kotGroups[kotNum];
 
-          const allReady = items.every(i => i.status === "ready");
-          const allConfirmed = items.every(i => i.status === "confirmed");
+          /* =====================
+             🔥 FIXED STATUS LOGIC
+          ===================== */
+          const hasPending = items.some(i => i.status === "pending");
+          const hasConfirmed = items.some(i => i.status === "confirmed");
+          const allReady = items.length > 0 && items.every(i => i.status === "ready");
 
           /* =====================
              FILTER
@@ -211,13 +215,17 @@ async function loadKOT() {
             : "";
 
           /* =====================
-             ACTION BUTTON LOGIC
+             🔥 FIXED ACTION BUTTON
           ===================== */
           let actionButton = "";
 
           if (isPublic) {
 
-            if (!allConfirmed) {
+            if (allReady) {
+
+              actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
+
+            } else if (hasPending) {
 
               actionButton = `
                 <button class="btn-confirm"
@@ -226,7 +234,7 @@ async function loadKOT() {
                 </button>
               `;
 
-            } else if (!allReady) {
+            } else if (hasConfirmed) {
 
               actionButton = `
                 <button class="btn-ready"
@@ -235,8 +243,6 @@ async function loadKOT() {
                 </button>
               `;
 
-            } else {
-              actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
             }
 
           } else {
