@@ -94,126 +94,116 @@ async function loadKOT() {
 
   const div = document.getElementById("kotList");
 
-  // remember scroll position
   const scrollPos = window.scrollY;
-
   div.innerHTML = "";
-
-  // restore scroll
   window.scrollTo(0, scrollPos);
 
   displayOrders
     .sort((a,b) => a.kot_number - b.kot_number)
     .forEach(order => {
 
-   const card = document.createElement("div");
-   card.classList.add("kot-card");
-   card.dataset.orderId = order.id;
+      const card = document.createElement("div");
+      card.classList.add("kot-card");
+      card.dataset.orderId = order.id;
 
-    /* ===== NEW ORDER ALERT ===== */
+      /* ===== NEW ORDER ALERT ===== */
+      if (!seenOrders.has(order.id)) {
 
-if (!seenOrders.has(order.id)) {
+        seenOrders.add(order.id);
 
-  seenOrders.add(order.id);
+        if(order.status === "pending"){
+          card.classList.add("kot-new");
 
-  if(order.status === "pending"){
-    card.classList.add("kot-new");
+          playKitchenBeep();
+          setTimeout(playKitchenBeep, 300);
+          setTimeout(playKitchenBeep, 600);
 
-    playKitchenBeep();
-    setTimeout(playKitchenBeep, 300);
-    setTimeout(playKitchenBeep, 600);
+          setTimeout(() => {
+            card.classList.remove("kot-new");
+          }, 8000);
+        }
+      }
 
-    setTimeout(() => {
-      card.classList.remove("kot-new");
-    }, 8000);
-  }
+      /* ===== TIME FORMAT ===== */
+      const orderTime = new Date(
+        order.created_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
 
-}
-    /* ===== TIME FORMAT ===== */
+      /* ===== 🔥 FIX: SHOW ONLY ITEMS OF THIS KOT ===== */
+      const kotItems = (order.items || []).filter(
+        item => item.kot_number == order.kot_number
+      );
 
-    const orderTime = new Date(
-      order.created_at.replace(" ", "T")
-    ).toLocaleString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true
+      const itemsHtml = kotItems.map(item => `
+        <div class="kot-item">
+          <span class="kot-name">${item.item_name}</span>
+          <span class="kot-qty">x${item.quantity}</span>
+        </div>
+      `).join("");
+
+      /* ===== ACTION BUTTON LOGIC ===== */
+
+      let actionButton = "";
+
+      if (order.status === "pending" && !order.customer_mobile) {
+
+        actionButton = `
+          <button class="btn-ready"
+            onclick="markReady(${order.id})">
+            ✓ Mark Ready
+          </button>
+        `;
+
+      }
+      else if (order.status === "pending" && order.customer_mobile) {
+
+        actionButton = `
+          <button class="btn-confirm"
+            onclick="confirmOrder(${order.id})">
+            Confirm Customer
+          </button>
+        `;
+
+      }
+      else if (order.status === "confirmed") {
+
+        actionButton = `
+          <button class="btn-ready"
+            onclick="markReady(${order.id})">
+            ✓ Mark Ready
+          </button>
+        `;
+
+      }
+      else if (order.status === "ready") {
+
+        actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
+
+      }
+
+      /* ===== CARD HTML ===== */
+
+      card.innerHTML = `
+        <h3>
+          ${order.customer_mobile ? "Public" : "POS"}  
+          KOT #${order.kot_number}
+          <small>${orderTime}</small>
+        </h3>
+
+        ${itemsHtml}
+
+        <div style="margin-top:10px;">
+          ${actionButton}
+        </div>
+      `;
+
+      div.appendChild(card);
+
     });
-
-    /* ===== ITEMS HTML ===== */
-
-    const itemsHtml = (order.items || []).map(item => `
-      <div class="kot-item">
-        <span class="kot-name">${item.item_name}</span>
-        <span class="kot-qty">x${item.quantity}</span>
-      </div>
-    `).join("");
-
-    /* ===== ACTION BUTTON LOGIC ===== */
-
-    let actionButton = "";
-
-    // POS order → cook immediately
-    if (order.status === "pending" && !order.customer_mobile) {
-
-      actionButton = `
-        <button class="btn-ready"
-          onclick="markReady(${order.id})">
-          ✓ Mark Ready
-        </button>
-      `;
-
-    }
-
-    // QR order → require confirmation
-    else if (order.status === "pending" && order.customer_mobile) {
-
-      actionButton = `
-        <button class="btn-confirm"
-          onclick="confirmOrder(${order.id})">
-          Confirm Customer
-        </button>
-      `;
-
-    }
-
-    // confirmed QR order → cook
-    else if (order.status === "confirmed") {
-
-      actionButton = `
-        <button class="btn-ready"
-          onclick="markReady(${order.id})">
-          ✓ Mark Ready
-        </button>
-      `;
-
-    }
-
-    // ready
-    else if (order.status === "ready") {
-
-      actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
-
-    }
-
-    /* ===== CARD HTML ===== */
-
-    card.innerHTML = `
-      <h3>
-        ${order.customer_mobile ? "Public" : "POS"}  
-        KOT #${order.kot_number}
-        <small>${orderTime}</small>
-      </h3>
-
-      ${itemsHtml}
-
-      <div style="margin-top:10px;">
-        ${actionButton}
-      </div>
-    `;
-
-    div.appendChild(card);
-
-  });
 }
 
 async function confirmOrder(orderId) {
