@@ -3131,12 +3131,6 @@ function toggleHistory(){
 }
   
 function createOrderCard(orderNo, kot, items = []) {
-
-  items = Array.isArray(items) ? items : [];
-
-  const hasPending = items.some(i => i.status === "pending");
-  const hasConfirmed = items.some(i => i.status === "confirmed");
-  const allReady = items.length > 0 && items.every(i => i.status === "ready");
   
   const safeKot = Number(kot);
 
