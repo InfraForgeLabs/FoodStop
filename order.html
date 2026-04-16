@@ -3130,12 +3130,8 @@ function toggleHistory(){
 
 }
   
-function createOrderCard(
-  o.orderNo || formatOrderNo(o.kot),
-  o.kot,
-  Array.isArray(o.items) ? o.items : []
-) {
-  
+function createOrderCard(orderNo, kot, items) {
+
   const safeKot = Number(kot);
 
   if (isNaN(safeKot) || safeKot <= 0) {
@@ -3147,10 +3143,13 @@ function createOrderCard(
   if (existing) return existing;
 
   /* =====================
-     🔥 DERIVE STATUS
+     🔥 SAFE ITEMS
   ===================== */
   const safeItems = Array.isArray(items) ? items : [];
 
+  /* =====================
+     🔥 DERIVE STATUS
+  ===================== */
   const hasPending = safeItems.some(i => i.status === "pending");
   const hasConfirmed = safeItems.some(i => i.status === "confirmed");
   const allReady = safeItems.length > 0 && safeItems.every(i => i.status === "ready");
@@ -3170,6 +3169,9 @@ function createOrderCard(
   if (status === "confirmed") message = t("preparingMsg");
   if (status === "ready") message = t("readyMsg");
 
+  /* =====================
+     UI
+  ===================== */
   const card = document.createElement("div");
   card.className = "status-card " + status;
   card.id = "order-" + safeKot;
