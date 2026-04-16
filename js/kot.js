@@ -112,6 +112,10 @@ async function loadKOT() {
         kotGroups[item.kot_number].push(item);
       });
 
+      /* ===== FIND LATEST KOT ===== */
+      const allKotNumbers = Object.keys(kotGroups).map(Number);
+      const latestKot = Math.max(...allKotNumbers);
+
       /* ===== CREATE CARD PER KOT ===== */
       Object.keys(kotGroups)
         .sort((a,b) => a - b)
@@ -122,7 +126,7 @@ async function loadKOT() {
           const card = document.createElement("div");
           card.classList.add("kot-card");
 
-          /* ===== NEW ORDER ALERT ===== */
+          /* ===== UNIQUE ALERT PER KOT ===== */
           const uniqueKey = `${order.id}_${kotNum}`;
 
           if (!seenOrders.has(uniqueKey)) {
@@ -159,8 +163,10 @@ async function loadKOT() {
             </div>
           `).join("");
 
-          /* ===== ADD-ON LABEL ===== */
-          const isAddon = Number(kotNum) !== order.kot_number;
+          /* ===== 🔥 FINAL ADD-ON LOGIC ===== */
+          const isAddon =
+            Number(kotNum) === latestKot &&
+            allKotNumbers.length > 1;
 
           const label = isAddon
             ? `<span style="
@@ -171,7 +177,7 @@ async function loadKOT() {
                 border-radius:4px;
                 margin-left:6px;
               ">
-                ADD-ON
+                ADD-ON KOT
               </span>`
             : "";
 
