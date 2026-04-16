@@ -102,106 +102,137 @@ async function loadKOT() {
     .sort((a,b) => a.kot_number - b.kot_number)
     .forEach(order => {
 
-      const card = document.createElement("div");
-      card.classList.add("kot-card");
-      card.dataset.orderId = order.id;
+      /* ===== GROUP ITEMS BY KOT ===== */
+      const kotGroups = {};
 
-      /* ===== NEW ORDER ALERT ===== */
-      if (!seenOrders.has(order.id)) {
-
-        seenOrders.add(order.id);
-
-        if(order.status === "pending"){
-          card.classList.add("kot-new");
-
-          playKitchenBeep();
-          setTimeout(playKitchenBeep, 300);
-          setTimeout(playKitchenBeep, 600);
-
-          setTimeout(() => {
-            card.classList.remove("kot-new");
-          }, 8000);
+      (order.items || []).forEach(item => {
+        if (!kotGroups[item.kot_number]) {
+          kotGroups[item.kot_number] = [];
         }
-      }
-
-      /* ===== TIME FORMAT ===== */
-      const orderTime = new Date(
-        order.created_at.replace(" ", "T")
-      ).toLocaleString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
+        kotGroups[item.kot_number].push(item);
       });
 
-      /* ===== 🔥 FIX: SHOW ONLY ITEMS OF THIS KOT ===== */
-      const kotItems = (order.items || []).filter(
-        item => item.kot_number == order.kot_number
-      );
+      /* ===== CREATE CARD PER KOT ===== */
+      Object.keys(kotGroups)
+        .sort((a,b) => a - b)
+        .forEach(kotNum => {
 
-      const itemsHtml = kotItems.map(item => `
-        <div class="kot-item">
-          <span class="kot-name">${item.item_name}</span>
-          <span class="kot-qty">x${item.quantity}</span>
-        </div>
-      `).join("");
+          const items = kotGroups[kotNum];
 
-      /* ===== ACTION BUTTON LOGIC ===== */
+          const card = document.createElement("div");
+          card.classList.add("kot-card");
 
-      let actionButton = "";
+          /* ===== NEW ORDER ALERT ===== */
+          const uniqueKey = `${order.id}_${kotNum}`;
 
-      if (order.status === "pending" && !order.customer_mobile) {
+          if (!seenOrders.has(uniqueKey)) {
 
-        actionButton = `
-          <button class="btn-ready"
-            onclick="markReady(${order.id})">
-            ✓ Mark Ready
-          </button>
-        `;
+            seenOrders.add(uniqueKey);
 
-      }
-      else if (order.status === "pending" && order.customer_mobile) {
+            if(order.status === "pending"){
+              card.classList.add("kot-new");
 
-        actionButton = `
-          <button class="btn-confirm"
-            onclick="confirmOrder(${order.id})">
-            Confirm Customer
-          </button>
-        `;
+              playKitchenBeep();
+              setTimeout(playKitchenBeep, 300);
+              setTimeout(playKitchenBeep, 600);
 
-      }
-      else if (order.status === "confirmed") {
+              setTimeout(() => {
+                card.classList.remove("kot-new");
+              }, 8000);
+            }
+          }
 
-        actionButton = `
-          <button class="btn-ready"
-            onclick="markReady(${order.id})">
-            ✓ Mark Ready
-          </button>
-        `;
+          /* ===== TIME ===== */
+          const orderTime = new Date(
+            order.created_at.replace(" ", "T")
+          ).toLocaleString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+          });
 
-      }
-      else if (order.status === "ready") {
+          /* ===== ITEMS ===== */
+          const itemsHtml = items.map(item => `
+            <div class="kot-item">
+              <span class="kot-name">${item.item_name}</span>
+              <span class="kot-qty">x${item.quantity}</span>
+            </div>
+          `).join("");
 
-        actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
+          /* ===== ADD-ON LABEL ===== */
+          const isAddon = Number(kotNum) !== order.kot_number;
 
-      }
+          const label = isAddon
+            ? `<span style="
+                background:#ff9800;
+                color:#000;
+                font-size:10px;
+                padding:2px 6px;
+                border-radius:4px;
+                margin-left:6px;
+              ">
+                ADD-ON
+              </span>`
+            : "";
 
-      /* ===== CARD HTML ===== */
+          /* ===== ACTION BUTTON ===== */
+          let actionButton = "";
 
-      card.innerHTML = `
-        <h3>
-          ${order.customer_mobile ? "Public" : "POS"}  
-          KOT #${order.kot_number}
-          <small>${orderTime}</small>
-        </h3>
+          if (order.status === "pending" && !order.customer_mobile) {
 
-        ${itemsHtml}
+            actionButton = `
+              <button class="btn-ready"
+                onclick="markReady(${order.id})">
+                ✓ Mark Ready
+              </button>
+            `;
 
-        <div style="margin-top:10px;">
-          ${actionButton}
-        </div>
-      `;
+          }
+          else if (order.status === "pending" && order.customer_mobile) {
 
-      div.appendChild(card);
+            actionButton = `
+              <button class="btn-confirm"
+                onclick="confirmOrder(${order.id})">
+                Confirm Customer
+              </button>
+            `;
+
+          }
+          else if (order.status === "confirmed") {
+
+            actionButton = `
+              <button class="btn-ready"
+                onclick="markReady(${order.id})">
+                ✓ Mark Ready
+              </button>
+            `;
+
+          }
+          else if (order.status === "ready") {
+
+            actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
+
+          }
+
+          /* ===== CARD ===== */
+          card.innerHTML = `
+            <h3>
+              ${order.customer_mobile ? "Public" : "POS"}  
+              KOT #${kotNum}
+              ${label}
+              <small>${orderTime}</small>
+            </h3>
+
+            ${itemsHtml}
+
+            <div style="margin-top:10px;">
+              ${actionButton}
+            </div>
+          `;
+
+          div.appendChild(card);
+
+        });
 
     });
 }
