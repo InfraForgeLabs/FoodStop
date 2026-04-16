@@ -2840,7 +2840,7 @@ async function placeOrder(){
     // =====================
     // 🔥 CREATE UI CARD
     // =====================
-    createOrderCard(orderNo, kot)
+    createOrderCard(orderNo, kot, [])
 
     orderState.set(kot, "pending")
 
@@ -2850,7 +2850,7 @@ async function placeOrder(){
     activeOrders.push({
       kot,
       orderNo,
-      status: "pending",
+      items: [],
       order_id: data.order_id   // 🔥 IMPORTANT
     })
 
@@ -3132,6 +3132,12 @@ function toggleHistory(){
   
 function createOrderCard(orderNo, kot, items = []) {
 
+  items = Array.isArray(items) ? items : [];
+
+  const hasPending = items.some(i => i.status === "pending");
+  const hasConfirmed = items.some(i => i.status === "confirmed");
+  const allReady = items.length > 0 && items.every(i => i.status === "ready");
+  
   const safeKot = Number(kot);
 
   if (isNaN(safeKot) || safeKot <= 0) {
