@@ -10,6 +10,7 @@ let availablePromos = [];
 let paymentOrders = [];
 let searching = false;
 
+let editingOrderId = null;
 async function loadLocationData() {
   const res = await api("/api/location/get");
 
@@ -665,7 +666,7 @@ async function previewDiscount(orderId) {
 }
 
 // =====================
-// GENERATE KOT
+// GENERATE KOT (UPDATED WITH ADD-ITEMS SUPPORT)
 // =====================
 async function generateKOT() {
 
@@ -688,21 +689,55 @@ async function generateKOT() {
 
   try {
 
-    const res = await api("/api/orders/create", "POST", {
-      items: cart
-    });
+    let res;
 
-    if (!res || !res.success) {
-      alert(res?.error || "Failed to generate KOT");
-      console.log("KOT ERROR RESPONSE:", res);
-      creatingOrder = false;
-      return;
+    // =====================
+    // 🔥 ADD ITEMS FLOW
+    // =====================
+    if (editingOrderId) {
+
+      res = await api("/api/orders/add-items", "POST", {
+        order_id: editingOrderId,
+        items: cart
+      });
+
+      if (!res || !res.success) {
+        alert(res?.error || "Failed to add items");
+        console.log("ADD ITEMS ERROR:", res);
+        return;
+      }
+
+      // 🔥 PRINT ADD-ON KOT
+      if (localStorage.getItem("autoPrint") === "true") {
+        await printKOT(res.kot_number, cart, true); // addon flag
+      }
+
+      // reset edit mode
+      editingOrderId = null;
+
+    } else {
+
+      // =====================
+      // 🆕 NEW ORDER FLOW
+      // =====================
+      res = await api("/api/orders/create", "POST", {
+        items: cart
+      });
+
+      if (!res || !res.success) {
+        alert(res?.error || "Failed to generate KOT");
+        console.log("KOT ERROR RESPONSE:", res);
+        return;
+      }
+
+      if (localStorage.getItem("autoPrint") === "true") {
+        await printKOT(res.kot_number, cart);
+      }
     }
 
-    if (localStorage.getItem("autoPrint") === "true") {
-      await printKOT(res.kot_number, cart);
-    }
-
+    // =====================
+    // ✅ COMMON SUCCESS FLOW
+    // =====================
     cart = [];
     renderCart();
     closeCart();
@@ -721,7 +756,7 @@ async function generateKOT() {
 }
 
 // =====================
-// LOAD PAYMENT QUEUE (FINAL POLISHED)
+// LOAD PAYMENT QUEUE (UPDATED WITH ADD ITEMS)
 // =====================
 async function loadPaymentQueue() {
 
@@ -752,7 +787,8 @@ async function loadPaymentQueue() {
 
   container.innerHTML = "";
 
-  res.orders.forEach(order => {
+  // ✅ USE SORTED DATA
+  newOrders.forEach(order => {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
@@ -787,7 +823,6 @@ async function loadPaymentQueue() {
     const promoValue = orderObj.promo_code || "";
     const locked = orderObj.discount_locked || false;
 
-    // 🔥 CHECK IF DISCOUNT APPLIED
     const hasDiscount =
       (order.points_discount > 0) ||
       (loyaltyValue && loyaltyValue.length > 0) ||
@@ -796,6 +831,13 @@ async function loadPaymentQueue() {
     card.innerHTML = `
       <h3>
         ${order.order_no || "KOT #" + order.kot_number}
+
+        ${
+          order.money_collected == 0
+            ? `<div style="font-size:11px;color:#00ffaa;">🟢 RUNNING BILL</div>`
+            : ""
+        }
+
         <small style="color:${
           order.status === "ready" ? "#00ff88" :
           order.status === "wasted" ? "#ff4444" :
@@ -806,7 +848,6 @@ async function loadPaymentQueue() {
       </h3>
 
       <div style="margin:10px 0;">
-
         <strong>
           Total: ₹
           <span id="total-${order.id}"
@@ -817,44 +858,19 @@ async function loadPaymentQueue() {
 
         ${
           error
-            ? `
-              <div style="
-                margin-top:6px;
-                padding:6px;
-                background:#2b0000;
-                border:1px solid #ff4444;
-                border-radius:6px;
-                color:#ff4444;
-                font-size:12px;
-                text-align:center;
-                font-weight:bold;
-              ">
+            ? `<div style="margin-top:6px;padding:6px;background:#2b0000;border:1px solid #ff4444;border-radius:6px;color:#ff4444;font-size:12px;text-align:center;font-weight:bold;">
                 ❌ ${error}
-              </div>
-            `
+              </div>`
             : ""
         }
 
         ${
           order.points_discount > 0
-            ? `
-              <div style="
-                margin-top:6px;
-                padding:6px;
-                background:#002b1a;
-                border:1px solid #00ff88;
-                border-radius:6px;
-                color:#00ff88;
-                font-size:12px;
-                text-align:center;
-                font-weight:bold;
-              ">
+            ? `<div style="margin-top:6px;padding:6px;background:#002b1a;border:1px solid #00ff88;border-radius:6px;color:#00ff88;font-size:12px;text-align:center;font-weight:bold;">
                 💰 Points Applied: -₹${order.points_discount}
-              </div>
-            `
+              </div>`
             : ""
         }
-
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
@@ -862,6 +878,13 @@ async function loadPaymentQueue() {
         ${
           order.money_collected == 0
             ? `
+
+              <!-- 🔥 ADD ITEMS BUTTON -->
+              <button onclick="addMoreItems(${order.id})"
+                style="background:#1e90ff;border:none;padding:8px;border-radius:6px;color:white;font-weight:bold;">
+                ➕ Add Items
+              </button>
+
               <input 
                 id="loyalty-${order.id}" 
                 value="${loyaltyValue}"
@@ -877,9 +900,7 @@ async function loadPaymentQueue() {
 
               <select id="promo-${order.id}" 
                       onchange="previewDiscount(${order.id})">
-
                 <option value="">Promo</option>
-
                 ${
                   availablePromos.map(p => `
                     <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
@@ -887,7 +908,6 @@ async function loadPaymentQueue() {
                     </option>
                   `).join("")
                 }
-
               </select>
 
               <select id="paytype-${order.id}">
@@ -900,29 +920,15 @@ async function loadPaymentQueue() {
               </button>
             `
             : order.status !== "ready"
-            ? `
-              <div style="color:#ffaa00;font-weight:bold;text-align:center;">
+            ? `<div style="color:#ffaa00;font-weight:bold;text-align:center;">
                 💰 Payment Collected (Waiting Kitchen)
-              </div>
-            `
+              </div>`
             : `
               ${
                 hasDiscount
-                  ? `
-                    <div style="
-                      margin-bottom:6px;
-                      padding:6px;
-                      background:#002b1a;
-                      border:1px solid #00ff88;
-                      border-radius:6px;
-                      color:#00ff88;
-                      font-size:12px;
-                      text-align:center;
-                      font-weight:bold;
-                    ">
+                  ? `<div style="margin-bottom:6px;padding:6px;background:#002b1a;border:1px solid #00ff88;border-radius:6px;color:#00ff88;font-size:12px;text-align:center;font-weight:bold;">
                       🔒 Discount Applied
-                    </div>
-                  `
+                    </div>`
                   : ""
               }
 
@@ -931,21 +937,44 @@ async function loadPaymentQueue() {
               </button>
             `
         }
-
       </div>
     `;
 
     container.appendChild(card);
 
-    // =====================
-    // 🔥 AUTO PREVIEW RESTORE
-    // =====================
     setTimeout(() => {
       if (!locked && (loyaltyValue || promoValue)) {
         previewDiscount(order.id);
       }
     }, 50);
   });
+}
+
+function addMoreItems(orderId) {
+
+  const order = paymentOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  if (order.money_collected == 1) {
+    alert("❌ Cannot add items after payment");
+    return;
+  }
+
+  editingOrderId = orderId;
+
+  // 🔥 reset cart
+  cart = [];
+  renderCart();
+
+  // 🔥 reset discount
+  const orderObj = paymentOrders.find(o => o.id === orderId);
+  if (orderObj) {
+    orderObj.discount_locked = false;
+    orderObj.loyalty_code = null;
+    orderObj.promo_code = null;
+  }
+
+  openCart();
 }
 
 function filterPaymentQueue(){
