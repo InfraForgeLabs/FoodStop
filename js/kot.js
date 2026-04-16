@@ -14,7 +14,7 @@ function initAudio() {
 
 }
 
-let currentFilter = "pending";
+let currentFilter = "today";
 let seenOrders = new Set();
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -114,12 +114,57 @@ async function loadKOT() {
   document.getElementById("readyCount").innerText = readyKOTs;
 
   /* =====================
+     AUTO FILTER SWITCH (🔥 FIX)
+  ===================== */
+  if (pendingKOTs === 0 && readyKOTs > 0) {
+    currentFilter = "ready";
+  } else if (pendingKOTs > 0) {
+    currentFilter = "pending";
+  } else {
+    currentFilter = "today";
+  }
+
+  /* =====================
+     UPDATE ACTIVE FILTER UI
+  ===================== */
+  document.querySelectorAll(".queue-box")
+    .forEach(el => el.classList.remove("active-filter"));
+
+  const activeId =
+    currentFilter === "today"
+      ? "filter-total"
+      : `filter-${currentFilter}`;
+
+  const activeEl = document.getElementById(activeId);
+  if (activeEl) activeEl.classList.add("active-filter");
+
+  /* =====================
+     FILTER ORDERS (🔥 NEW)
+  ===================== */
+  const filteredOrders = orders.filter(order => {
+
+    if (currentFilter === "today") return true;
+
+    const items = order.items || [];
+
+    if (currentFilter === "ready") {
+      return items.length > 0 && items.every(i => i.status === "ready");
+    }
+
+    if (currentFilter === "pending") {
+      return items.some(i => i.status !== "ready");
+    }
+
+    return true;
+  });
+
+  /* =====================
      RENDER KOT CARDS
   ===================== */
   const div = document.getElementById("kotList");
   div.innerHTML = "";
 
-  orders
+  filteredOrders
     .sort((a, b) => a.id - b.id)
     .forEach(order => {
 
