@@ -236,10 +236,22 @@ function playKitchenBeep() {
 
 async function markReady(orderId, kotNumber) {
 
-  await api("/api/orders/mark-kot-ready", "POST", {
-    order_id: orderId,
-    kot_number: kotNumber
-  });
+  try {
 
-  loadKOT();
+    const res = await api("/api/orders/mark-kot-ready", "POST", {
+      order_id: orderId,
+      kot_number: Number(kotNumber)
+    });
+
+    if (!res || !res.success) {
+      alert("Failed to mark ready");
+      return;
+    }
+
+    loadKOT();
+
+  } catch (err) {
+    console.error(err);
+    alert("Error marking ready");
+  }
 }
