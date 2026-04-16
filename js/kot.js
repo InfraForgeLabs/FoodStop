@@ -68,6 +68,9 @@ async function loadKOT() {
 
   const orders = todayRes.orders;
 
+  /* =====================
+     HELPER: GROUP KOTs
+  ===================== */
   function groupKOT(items = []) {
     const groups = {};
     items.forEach(item => {
@@ -99,23 +102,18 @@ async function loadKOT() {
     });
   });
 
+  // Update counters
   document.getElementById("totalCount").innerText = totalKOTs;
   document.getElementById("pendingCount").innerText = pendingKOTs;
   document.getElementById("readyCount").innerText = readyKOTs;
 
   /* =====================
-     AUTO FILTER SWITCH
+     KEEP USER SELECTED FILTER (🔥 FIX)
   ===================== */
-  if (pendingKOTs === 0 && readyKOTs > 0) {
-    currentFilter = "ready";
-  } else if (pendingKOTs > 0) {
-    currentFilter = "pending";
-  } else {
-    currentFilter = "today";
-  }
+  // ❌ NO AUTO SWITCH HERE
 
   /* =====================
-     UPDATE FILTER UI
+     UPDATE ACTIVE FILTER UI
   ===================== */
   document.querySelectorAll(".queue-box")
     .forEach(el => el.classList.remove("active-filter"));
@@ -129,7 +127,7 @@ async function loadKOT() {
   if (activeEl) activeEl.classList.add("active-filter");
 
   /* =====================
-     RENDER KOT CARDS (🔥 FIXED)
+     RENDER KOT CARDS (KOT LEVEL FILTER)
   ===================== */
   const div = document.getElementById("kotList");
   div.innerHTML = "";
@@ -153,10 +151,11 @@ async function loadKOT() {
           const allReady = items.every(i => i.status === "ready");
 
           /* =====================
-             🔥 KOT LEVEL FILTER
+             🔥 KOT FILTERING
           ===================== */
           if (currentFilter === "ready" && !allReady) return;
           if (currentFilter === "pending" && allReady) return;
+          // "today" → show all
 
           const card = document.createElement("div");
           card.classList.add("kot-card");
