@@ -1649,8 +1649,65 @@ function decreaseQty(id){
 }
 
 function handleAddClick(id, name, price){
+
+  // 🔥 IF ACTIVE ORDER EXISTS → ADD DIRECTLY
+  if(activeOrders.length > 0){
+
+    const orderId = activeOrders[0].order_id; // IMPORTANT
+
+    addItemsToOrder(orderId, [{
+      item_name: name,
+      quantity: 1
+    }]);
+
+    return;
+  }
+
+  // 🟡 ELSE NORMAL CART
   increaseQty(id, name, price);
 }
+
+async function addItemsToOrder(orderId, items){
+
+  if(!sessionToken){
+    showMessage(getBrandTitle(), "Session expired");
+    return;
+  }
+
+  try{
+
+    showMessage(getBrandTitle(), "⏳ Adding items...");
+
+    const res = await fetch(API_BASE + "/public/add-items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        order_id: orderId,
+        session_token: sessionToken,
+        items: items
+      })
+    });
+
+    const data = await res.json();
+
+    if(!data.success){
+      showMessage(getBrandTitle(), "Failed to add items");
+      return;
+    }
+
+    showMessage(
+      getBrandTitle(),
+      `✅ Added to KOT #${data.kot_number}`
+    );
+
+    // 🔥 REFRESH ORDERS
+    await loadCustomerOrders();
+
+  }catch(e){
+    console.error(e);
+    showMessage(getBrandTitle(), "Network error");
+  }
+}  
   
 function getItemQty(id){
   const item = cart.find(i => i.id === id);
@@ -2904,7 +2961,6 @@ async function loadCustomerOrders(){
 
   console.log("API ORDERS:", data.orders);
 
-  // 🔥 RESET ACTIVE LIST
   activeOrders = [];
 
   data.orders.forEach(order => {
@@ -2927,7 +2983,7 @@ async function loadCustomerOrders(){
     let el = document.getElementById("order-" + kot);
 
     // =====================
-    // 🆕 FIRST TIME (CREATE CARD)
+    // FIRST TIME
     // =====================
     if(prevStatus === undefined){
 
@@ -2937,7 +2993,6 @@ async function loadCustomerOrders(){
 
       el = document.getElementById("order-" + kot);
 
-      // 🔥 FORCE UI UPDATE (IMPORTANT)
       if(el){
         el.className = "status-card " + newStatus;
 
@@ -2945,34 +3000,25 @@ async function loadCustomerOrders(){
         if(h3) h3.innerText = t(newStatus);
       }
 
-      // ✅ READY HANDLING
       if(newStatus === "ready"){
-
-        console.log("🔥 READY (FIRST LOAD):", kot);
-
         autoCheckIn(kot);
-
-        if(
-          !localStorage.getItem("review_done_global") &&
-          !localStorage.getItem("reviewLater")
-        ){
-          setTimeout(()=>{
-            closeMessageModal();
-            showReviewPrompt();
-          }, 1200);
-        }
       }
 
-      activeOrders.push({ kot, status: newStatus, orderNo });
+      // 🔥 FIX: ADD order_id
+      activeOrders.push({
+        kot,
+        status: newStatus,
+        orderNo,
+        order_id: order.order_id || order.id
+      });
+
       return;
     }
 
     // =====================
-    // 🔁 STATUS UPDATE (🔥 FIXED)
+    // STATUS UPDATE
     // =====================
     if(prevStatus !== newStatus){
-
-      console.log(`🔄 ${kot}: ${prevStatus} → ${newStatus}`);
 
       orderState.set(kot, newStatus);
 
@@ -2982,7 +3028,6 @@ async function loadCustomerOrders(){
         const h3 = el.querySelector("h3");
         if(h3) h3.innerText = t(newStatus);
 
-        // 🔥 FORCE MESSAGE UPDATE (CRITICAL FIX)
         const msgBox = el.querySelector("div:last-child");
         if(msgBox){
           msgBox.innerText =
@@ -2993,37 +3038,21 @@ async function loadCustomerOrders(){
         }
       }
 
-      // =====================
-      // 🎯 READY STATE
-      // =====================
       if(newStatus === "ready"){
-
-        console.log("🔥 READY TRIGGER:", kot);
-
         autoCheckIn(kot);
-
-        if(
-          !localStorage.getItem("review_done_global") &&
-          !localStorage.getItem("reviewLater")
-        ){
-          setTimeout(()=>{
-            closeMessageModal();
-            showReviewPrompt();
-          }, 1200);
-        }
       }
     }
 
-    // =====================
-    // TRACK ACTIVE
-    // =====================
-    activeOrders.push({ kot, status: newStatus, orderNo });
+    // 🔥 FIX: ADD order_id
+    activeOrders.push({
+      kot,
+      status: newStatus,
+      orderNo,
+      order_id: order.order_id || order.id
+    });
 
   });
 
-  // =====================
-  // START POLLING
-  // =====================
   if(!polling && activeOrders.length > 0){
     startPolling();
   }
