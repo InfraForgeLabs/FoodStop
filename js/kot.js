@@ -68,19 +68,14 @@ async function loadKOT() {
 
   const orders = todayRes.orders;
 
-  /* =====================
-     HELPER: GROUP KOTs
-  ===================== */
   function groupKOT(items = []) {
     const groups = {};
-
     items.forEach(item => {
       if (!groups[item.kot_number]) {
         groups[item.kot_number] = [];
       }
       groups[item.kot_number].push(item);
     });
-
     return groups;
   }
 
@@ -92,29 +87,24 @@ async function loadKOT() {
   let readyKOTs = 0;
 
   orders.forEach(order => {
-
     const kotGroups = groupKOT(order.items);
 
     Object.values(kotGroups).forEach(items => {
-
       totalKOTs++;
 
       const allReady = items.every(i => i.status === "ready");
 
       if (allReady) readyKOTs++;
       else pendingKOTs++;
-
     });
-
   });
 
-  // Update UI counters
   document.getElementById("totalCount").innerText = totalKOTs;
   document.getElementById("pendingCount").innerText = pendingKOTs;
   document.getElementById("readyCount").innerText = readyKOTs;
 
   /* =====================
-     AUTO FILTER SWITCH (🔥 FIX)
+     AUTO FILTER SWITCH
   ===================== */
   if (pendingKOTs === 0 && readyKOTs > 0) {
     currentFilter = "ready";
@@ -125,7 +115,7 @@ async function loadKOT() {
   }
 
   /* =====================
-     UPDATE ACTIVE FILTER UI
+     UPDATE FILTER UI
   ===================== */
   document.querySelectorAll(".queue-box")
     .forEach(el => el.classList.remove("active-filter"));
@@ -139,37 +129,16 @@ async function loadKOT() {
   if (activeEl) activeEl.classList.add("active-filter");
 
   /* =====================
-     FILTER ORDERS (🔥 NEW)
-  ===================== */
-  const filteredOrders = orders.filter(order => {
-
-    if (currentFilter === "today") return true;
-
-    const items = order.items || [];
-
-    if (currentFilter === "ready") {
-      return items.length > 0 && items.every(i => i.status === "ready");
-    }
-
-    if (currentFilter === "pending") {
-      return items.some(i => i.status !== "ready");
-    }
-
-    return true;
-  });
-
-  /* =====================
-     RENDER KOT CARDS
+     RENDER KOT CARDS (🔥 FIXED)
   ===================== */
   const div = document.getElementById("kotList");
   div.innerHTML = "";
 
-  filteredOrders
+  orders
     .sort((a, b) => a.id - b.id)
     .forEach(order => {
 
       const kotGroups = groupKOT(order.items);
-
       const allKotNumbers = Object.keys(kotGroups).map(Number);
       if (allKotNumbers.length === 0) return;
 
@@ -180,6 +149,14 @@ async function loadKOT() {
         .forEach(kotNum => {
 
           const items = kotGroups[kotNum];
+
+          const allReady = items.every(i => i.status === "ready");
+
+          /* =====================
+             🔥 KOT LEVEL FILTER
+          ===================== */
+          if (currentFilter === "ready" && !allReady) return;
+          if (currentFilter === "pending" && allReady) return;
 
           const card = document.createElement("div");
           card.classList.add("kot-card");
@@ -199,7 +176,6 @@ async function loadKOT() {
             </div>
           `).join("");
 
-          /* ===== ADD-ON LABEL ===== */
           const isAddon = Number(kotNum) !== baseKot;
 
           const label = isAddon
@@ -214,9 +190,6 @@ async function loadKOT() {
                 ADD-ON KOT #${baseKot}
               </span>`
             : "";
-
-          /* ===== STATUS ===== */
-          const allReady = items.every(i => i.status === "ready");
 
           const actionButton = allReady
             ? `<span style="color:#00ff88;">✓ Ready</span>`
