@@ -324,13 +324,6 @@ function playKitchenBeep() {
 
 async function markReady(orderId, kotNumber) {
 
-  // 🔥 CONFIRMATION (NEW)
-  const confirmReady = confirm(
-    `Mark KOT #${kotNumber} as READY?`
-  );
-
-  if (!confirmReady) return;
-
   try {
 
     const res = await api("/api/orders/mark-kot-ready", "POST", {
@@ -343,9 +336,10 @@ async function markReady(orderId, kotNumber) {
       return;
     }
 
-    // 🔊 optional sound
+    // 🔊 sound feedback
     playKitchenBeep();
 
+    // 🔄 refresh UI
     loadKOT();
 
   } catch (err) {
