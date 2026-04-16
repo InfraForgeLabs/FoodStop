@@ -722,13 +722,25 @@ activeOrders.forEach(o=>{
 createOrderCard(
   o.orderNo || formatOrderNo(o.kot),
   o.kot,
-  o.status
+  o.items || []
 )
 
 const el=document.getElementById("order-"+o.kot)
 
 if(el){
-el.className="status-card "+o.status
+const items = o.items || [];
+
+const hasPending = items.some(i => i.status === "pending");
+const hasConfirmed = items.some(i => i.status === "confirmed");
+const allReady = items.length > 0 && items.every(i => i.status === "ready");
+
+let status = "pending";
+
+if (hasPending) status = "pending";
+else if (hasConfirmed && !allReady) status = "confirmed";
+else if (allReady) status = "ready";
+
+el.className = "status-card " + status;
 el.innerHTML=`
 <h2>${o.orderNo || ('#' + o.kot)}</h2>
 <h3>${t(o.status)}</h3>
@@ -3118,32 +3130,43 @@ function toggleHistory(){
 
 }
   
-function createOrderCard(orderNo, kot, status = "pending"){
+function createOrderCard(orderNo, kot, items = []) {
 
-  const safeKot = Number(kot)
+  const safeKot = Number(kot);
 
-  // 🚫 HARD BLOCK INVALID KOT
-  if(isNaN(safeKot) || safeKot <= 0){
-    console.warn("🚫 BLOCKED invalid KOT:", kot)
-    return null
+  if (isNaN(safeKot) || safeKot <= 0) {
+    console.warn("🚫 BLOCKED invalid KOT:", kot);
+    return null;
   }
 
-  // 🧹 PREVENT DUPLICATE DOM CARDS
-  const existing = document.getElementById("order-" + safeKot)
-  if(existing){
-    return existing
-  }
+  const existing = document.getElementById("order-" + safeKot);
+  if (existing) return existing;
 
-  let message = ""
+  /* =====================
+     🔥 DERIVE STATUS
+  ===================== */
+  const hasPending = items.some(i => i.status === "pending");
+  const hasConfirmed = items.some(i => i.status === "confirmed");
+  const allReady = items.length > 0 && items.every(i => i.status === "ready");
 
-  if(status === "pending") message = t("pendingMsg")
-  if(status === "confirmed") message = t("preparingMsg")
-  if(status === "ready") message = t("readyMsg")
-  if(status === "paid") message = t("paymentMsg")
+  let status = "pending";
 
-  const card = document.createElement("div")
-  card.className = "status-card " + status
-  card.id = "order-" + safeKot
+  if (hasPending) status = "pending";
+  else if (hasConfirmed && !allReady) status = "confirmed";
+  else if (allReady) status = "ready";
+
+  /* =====================
+     MESSAGE
+  ===================== */
+  let message = "";
+
+  if (status === "pending") message = t("pendingMsg");
+  if (status === "confirmed") message = t("preparingMsg");
+  if (status === "ready") message = t("readyMsg");
+
+  const card = document.createElement("div");
+  card.className = "status-card " + status;
+  card.id = "order-" + safeKot;
 
   card.innerHTML = `
     <h2>${orderNo || formatOrderNo(safeKot)}</h2>
@@ -3156,14 +3179,12 @@ function createOrderCard(orderNo, kot, status = "pending"){
     <div style="margin-top:10px;font-size:12px;color:#bbb;">
       ${t("keepOpen")}
     </div>
-  `
+  `;
 
-  const container = document.getElementById("ordersContainer")
-  if(container){
-    container.appendChild(card)
-  }
+  const container = document.getElementById("ordersContainer");
+  if (container) container.appendChild(card);
 
-  return card
+  return card;
 }
   
 function reorder(items){
