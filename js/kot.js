@@ -279,9 +279,6 @@ async function loadKOT() {
 
 async function confirmKOT(orderId, kotNumber) {
 
-  const ok = confirm(`Confirm KOT #${kotNumber}?`);
-  if (!ok) return;
-
   try {
 
     const res = await api("/api/orders/confirm-kot", "POST", {
@@ -295,7 +292,7 @@ async function confirmKOT(orderId, kotNumber) {
     }
 
     playKitchenBeep(); // 🔊 feedback
-    loadKOT();         // 🔄 refresh
+    loadKOT();
 
   } catch (err) {
     console.error(err);
