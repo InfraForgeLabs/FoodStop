@@ -728,7 +728,7 @@ createOrderCard(
 const el=document.getElementById("order-"+o.kot)
 
 if(el){
-const items = o.items || [];
+const items = Array.isArray(o.items) ? o.items : [];
 
 const hasPending = items.some(i => i.status === "pending");
 const hasConfirmed = items.some(i => i.status === "confirmed");
@@ -3130,7 +3130,11 @@ function toggleHistory(){
 
 }
   
-function createOrderCard(orderNo, kot, items = []) {
+function createOrderCard(
+  o.orderNo || formatOrderNo(o.kot),
+  o.kot,
+  Array.isArray(o.items) ? o.items : []
+) {
   
   const safeKot = Number(kot);
 
@@ -3145,9 +3149,11 @@ function createOrderCard(orderNo, kot, items = []) {
   /* =====================
      🔥 DERIVE STATUS
   ===================== */
-  const hasPending = items.some(i => i.status === "pending");
-  const hasConfirmed = items.some(i => i.status === "confirmed");
-  const allReady = items.length > 0 && items.every(i => i.status === "ready");
+  const safeItems = Array.isArray(items) ? items : [];
+
+  const hasPending = safeItems.some(i => i.status === "pending");
+  const hasConfirmed = safeItems.some(i => i.status === "confirmed");
+  const allReady = safeItems.length > 0 && safeItems.every(i => i.status === "ready");
 
   let status = "pending";
 
