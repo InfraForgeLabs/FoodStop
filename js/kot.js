@@ -99,7 +99,7 @@ async function loadKOT() {
   window.scrollTo(0, scrollPos);
 
   displayOrders
-    .sort((a,b) => a.kot_number - b.kot_number)
+    .sort((a,b) => a.id - b.id)
     .forEach(order => {
 
       /* ===== GROUP ITEMS BY KOT ===== */
@@ -112,9 +112,13 @@ async function loadKOT() {
         kotGroups[item.kot_number].push(item);
       });
 
-      /* ===== FIND LATEST KOT ===== */
+      /* ===== GET ALL KOT NUMBERS ===== */
       const allKotNumbers = Object.keys(kotGroups).map(Number);
-      const latestKot = Math.max(...allKotNumbers);
+
+      if (allKotNumbers.length === 0) return;
+
+      /* ===== ORIGINAL BILL KOT ===== */
+      const baseKot = Math.min(...allKotNumbers);
 
       /* ===== CREATE CARD PER KOT ===== */
       Object.keys(kotGroups)
@@ -163,10 +167,8 @@ async function loadKOT() {
             </div>
           `).join("");
 
-          /* ===== 🔥 FINAL ADD-ON LOGIC ===== */
-          const isAddon =
-            Number(kotNum) === latestKot &&
-            allKotNumbers.length > 1;
+          /* ===== ✅ ADD-ON LOGIC (FINAL FIX) ===== */
+          const isAddon = Number(kotNum) !== baseKot;
 
           const label = isAddon
             ? `<span style="
@@ -177,7 +179,7 @@ async function loadKOT() {
                 border-radius:4px;
                 margin-left:6px;
               ">
-                ADD-ON KOT
+                ADD-ON KOT #${baseKot}
               </span>`
             : "";
 
