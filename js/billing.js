@@ -381,7 +381,8 @@ function addToCart(item) {
         item_name: item.item_name,
         price: Number(item.price || 0),
         quantity: 1,
-        section: item.section, 
+        section: item.section,
+        isExisting: false,
 
         // 🔥 IMPORTANT: send sub items
         items: item.combo_items.map(c => ({
@@ -409,7 +410,8 @@ function addToCart(item) {
       item_name: item.item_name,
       price: Number(item.price || 0),
       quantity: 1,
-      section: item.section
+      section: item.section,
+      isExisting: false
     });
   }
 
@@ -484,9 +486,19 @@ function renderCart() {
         <br>₹${itemTotal}
       </div>
       <div class="cart-actions">
-        <button onclick="decreaseItem(${index})">-</button>
-        <button onclick="increaseItem(${index})">+</button>
-        <button onclick="removeItem(${index})">🗑</button>
+        ${
+          item.isExisting
+            ? `<span style="
+                  color:#888;
+                  font-size:12px;
+                  padding:6px;
+                  ">Locked</span>`
+            : `
+             <button onclick="decreaseItem(${index})">-</button>
+             <button onclick="increaseItem(${index})">+</button>
+             <button onclick="removeItem(${index})">🗑</button>
+      `
+         }
       </div>
     `;
 
@@ -666,7 +678,7 @@ async function previewDiscount(orderId) {
 }
 
 // =====================
-// GENERATE KOT (UPDATED WITH ADD-ITEMS SUPPORT)
+// GENERATE KOT (FINAL - NEW ITEMS ONLY + COMBO SAFE)
 // =====================
 async function generateKOT() {
 
@@ -696,9 +708,45 @@ async function generateKOT() {
     // =====================
     if (editingOrderId) {
 
+      // ✅ FILTER + NORMALIZE NEW ITEMS ONLY
+      const newItems = cart
+        .filter(i => !i.isExisting)
+        .map(item => {
+
+          // 🔥 COMBO ITEM
+          if (item.combo_id) {
+            return {
+              combo_id: item.combo_id,
+              item_name: item.item_name,
+              price: item.price,
+              quantity: item.quantity,
+              section: item.section,
+              items: item.items || []
+            };
+          }
+
+          // 🔥 NORMAL ITEM
+          return {
+            id: item.id,
+            item_name: item.item_name,
+            price: item.price,
+            quantity: item.quantity,
+            section: item.section
+          };
+        });
+
+      // ❌ NO NEW ITEMS
+      if (newItems.length === 0) {
+        alert("No new items added");
+        return;
+      }
+
+      // =====================
+      // 🔥 API CALL
+      // =====================
       res = await api("/api/orders/add-items", "POST", {
         order_id: editingOrderId,
-        items: cart
+        items: newItems
       });
 
       if (!res || !res.success) {
@@ -707,12 +755,14 @@ async function generateKOT() {
         return;
       }
 
-      // 🔥 PRINT ADD-ON KOT
+      // =====================
+      // 🖨️ PRINT ADD-ON KOT
+      // =====================
       if (localStorage.getItem("autoPrint") === "true") {
-        await printKOT(res.kot_number, cart, true); // addon flag
+        await printKOT(res.kot_number, newItems, true);
       }
 
-      // reset edit mode
+      // ✅ RESET EDIT MODE
       editingOrderId = null;
 
     } else {
@@ -979,7 +1029,8 @@ function addMoreItems(orderId) {
           item_name: item.item_name,
           price: Number(item.price || 0),
           quantity: item.quantity,
-          section: item.section
+          section: item.section,
+          isExisting: true
         });
 
       } 
@@ -993,6 +1044,7 @@ function addMoreItems(orderId) {
           price: Number(item.price || 0),
           quantity: item.quantity,
           section: item.section,
+          isExisting: true,
           items: item.combo_items.map(c => ({
             id: c.id,
             name: c.item_name,
