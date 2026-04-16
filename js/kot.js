@@ -61,7 +61,6 @@ function setFilter(type) {
 
 }
 
-/* ===== LOAD ORDERS ===== */
 async function loadKOT() {
 
   const todayRes = await api("/api/orders/today");
@@ -69,40 +68,48 @@ async function loadKOT() {
 
   const orders = todayRes.orders;
 
-  document.getElementById("totalCount").innerText =
-    orders.length;
+  /* ===== KOT BASED COUNT ===== */
+  let totalKOTs = 0;
+  let pendingKOTs = 0;
+  let readyKOTs = 0;
 
-  document.getElementById("pendingCount").innerText =
-    orders.filter(o =>
-      o.status === "pending" || o.status === "confirmed"
-    ).length;
+  orders.forEach(order => {
 
-  document.getElementById("readyCount").innerText =
-    orders.filter(o => o.status === "ready").length;
+    const kotGroups = {};
+
+    (order.items || []).forEach(item => {
+      if (!kotGroups[item.kot_number]) {
+        kotGroups[item.kot_number] = [];
+      }
+      kotGroups[item.kot_number].push(item);
+    });
+
+    Object.values(kotGroups).forEach(items => {
+
+      totalKOTs++;
+
+      const allReady = items.every(i => i.status === "ready");
+
+      if (allReady) readyKOTs++;
+      else pendingKOTs++;
+
+    });
+
+  });
+
+  document.getElementById("totalCount").innerText = totalKOTs;
+  document.getElementById("pendingCount").innerText = pendingKOTs;
+  document.getElementById("readyCount").innerText = readyKOTs;
 
   let displayOrders = orders;
 
-  if (currentFilter === "pending") {
-    displayOrders = orders.filter(o =>
-      o.status === "pending" || o.status === "confirmed"
-    );
-  }
-
-  if (currentFilter === "ready") {
-    displayOrders = orders.filter(o => o.status === "ready");
-  }
-
   const div = document.getElementById("kotList");
-
-  const scrollPos = window.scrollY;
   div.innerHTML = "";
-  window.scrollTo(0, scrollPos);
 
   displayOrders
     .sort((a,b) => a.id - b.id)
     .forEach(order => {
 
-      /* ===== GROUP ITEMS BY KOT ===== */
       const kotGroups = {};
 
       (order.items || []).forEach(item => {
@@ -112,15 +119,11 @@ async function loadKOT() {
         kotGroups[item.kot_number].push(item);
       });
 
-      /* ===== GET ALL KOT NUMBERS ===== */
       const allKotNumbers = Object.keys(kotGroups).map(Number);
-
       if (allKotNumbers.length === 0) return;
 
-      /* ===== ORIGINAL BILL KOT ===== */
       const baseKot = Math.min(...allKotNumbers);
 
-      /* ===== CREATE CARD PER KOT ===== */
       Object.keys(kotGroups)
         .sort((a,b) => a - b)
         .forEach(kotNum => {
@@ -130,27 +133,6 @@ async function loadKOT() {
           const card = document.createElement("div");
           card.classList.add("kot-card");
 
-          /* ===== UNIQUE ALERT PER KOT ===== */
-          const uniqueKey = `${order.id}_${kotNum}`;
-
-          if (!seenOrders.has(uniqueKey)) {
-
-            seenOrders.add(uniqueKey);
-
-            if(order.status === "pending"){
-              card.classList.add("kot-new");
-
-              playKitchenBeep();
-              setTimeout(playKitchenBeep, 300);
-              setTimeout(playKitchenBeep, 600);
-
-              setTimeout(() => {
-                card.classList.remove("kot-new");
-              }, 8000);
-            }
-          }
-
-          /* ===== TIME ===== */
           const orderTime = new Date(
             order.created_at.replace(" ", "T")
           ).toLocaleString("en-IN", {
@@ -159,7 +141,6 @@ async function loadKOT() {
             hour12: true
           });
 
-          /* ===== ITEMS ===== */
           const itemsHtml = items.map(item => `
             <div class="kot-item">
               <span class="kot-name">${item.item_name}</span>
@@ -167,7 +148,7 @@ async function loadKOT() {
             </div>
           `).join("");
 
-          /* ===== ✅ ADD-ON LOGIC (FINAL FIX) ===== */
+          /* ===== ADD-ON LABEL ===== */
           const isAddon = Number(kotNum) !== baseKot;
 
           const label = isAddon
@@ -183,50 +164,28 @@ async function loadKOT() {
               </span>`
             : "";
 
-          /* ===== ACTION BUTTON ===== */
+          /* ===== STATUS ===== */
+          const allReady = items.every(i => i.status === "ready");
+
           let actionButton = "";
 
-          if (order.status === "pending" && !order.customer_mobile) {
+          if (!allReady) {
 
             actionButton = `
               <button class="btn-ready"
-                onclick="markReady(${order.id})">
+                onclick="markReady(${order.id}, ${kotNum})">
                 ✓ Mark Ready
               </button>
             `;
 
-          }
-          else if (order.status === "pending" && order.customer_mobile) {
-
-            actionButton = `
-              <button class="btn-confirm"
-                onclick="confirmOrder(${order.id})">
-                Confirm Customer
-              </button>
-            `;
-
-          }
-          else if (order.status === "confirmed") {
-
-            actionButton = `
-              <button class="btn-ready"
-                onclick="markReady(${order.id})">
-                ✓ Mark Ready
-              </button>
-            `;
-
-          }
-          else if (order.status === "ready") {
+          } else {
 
             actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
-
           }
 
-          /* ===== CARD ===== */
           card.innerHTML = `
             <h3>
-              ${order.customer_mobile ? "Public" : "POS"}  
-              KOT #${kotNum}
+              POS KOT #${kotNum}
               ${label}
               <small>${orderTime}</small>
             </h3>
@@ -275,7 +234,12 @@ function playKitchenBeep() {
 
 /* ===== MARK READY ===== */
 
-async function markReady(orderId) {
-  await api("/api/orders/mark-ready", "POST",
-    { order_id: orderId });
+async function markReady(orderId, kotNumber) {
+
+  await api("/api/orders/mark-kot-ready", "POST", {
+    order_id: orderId,
+    kot_number: kotNumber
+  });
+
+  loadKOT();
 }
