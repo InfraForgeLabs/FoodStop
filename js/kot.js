@@ -68,21 +68,32 @@ async function loadKOT() {
 
   const orders = todayRes.orders;
 
-  /* ===== KOT BASED COUNT ===== */
+  /* =====================
+     HELPER: GROUP KOTs
+  ===================== */
+  function groupKOT(items = []) {
+    const groups = {};
+
+    items.forEach(item => {
+      if (!groups[item.kot_number]) {
+        groups[item.kot_number] = [];
+      }
+      groups[item.kot_number].push(item);
+    });
+
+    return groups;
+  }
+
+  /* =====================
+     COUNT KOTs
+  ===================== */
   let totalKOTs = 0;
   let pendingKOTs = 0;
   let readyKOTs = 0;
 
   orders.forEach(order => {
 
-    const kotGroups = {};
-
-    (order.items || []).forEach(item => {
-      if (!kotGroups[item.kot_number]) {
-        kotGroups[item.kot_number] = [];
-      }
-      kotGroups[item.kot_number].push(item);
-    });
+    const kotGroups = groupKOT(order.items);
 
     Object.values(kotGroups).forEach(items => {
 
@@ -97,27 +108,22 @@ async function loadKOT() {
 
   });
 
+  // Update UI counters
   document.getElementById("totalCount").innerText = totalKOTs;
   document.getElementById("pendingCount").innerText = pendingKOTs;
   document.getElementById("readyCount").innerText = readyKOTs;
 
-  let displayOrders = orders;
-
+  /* =====================
+     RENDER KOT CARDS
+  ===================== */
   const div = document.getElementById("kotList");
   div.innerHTML = "";
 
-  displayOrders
-    .sort((a,b) => a.id - b.id)
+  orders
+    .sort((a, b) => a.id - b.id)
     .forEach(order => {
 
-      const kotGroups = {};
-
-      (order.items || []).forEach(item => {
-        if (!kotGroups[item.kot_number]) {
-          kotGroups[item.kot_number] = [];
-        }
-        kotGroups[item.kot_number].push(item);
-      });
+      const kotGroups = groupKOT(order.items);
 
       const allKotNumbers = Object.keys(kotGroups).map(Number);
       if (allKotNumbers.length === 0) return;
@@ -125,7 +131,7 @@ async function loadKOT() {
       const baseKot = Math.min(...allKotNumbers);
 
       Object.keys(kotGroups)
-        .sort((a,b) => a - b)
+        .sort((a, b) => a - b)
         .forEach(kotNum => {
 
           const items = kotGroups[kotNum];
@@ -167,21 +173,14 @@ async function loadKOT() {
           /* ===== STATUS ===== */
           const allReady = items.every(i => i.status === "ready");
 
-          let actionButton = "";
-
-          if (!allReady) {
-
-            actionButton = `
+          const actionButton = allReady
+            ? `<span style="color:#00ff88;">✓ Ready</span>`
+            : `
               <button class="btn-ready"
                 onclick="markReady(${order.id}, ${kotNum})">
                 ✓ Mark Ready
               </button>
             `;
-
-          } else {
-
-            actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
-          }
 
           card.innerHTML = `
             <h3>
@@ -202,6 +201,7 @@ async function loadKOT() {
         });
 
     });
+
 }
 
 async function confirmOrder(orderId) {
