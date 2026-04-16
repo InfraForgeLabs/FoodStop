@@ -1649,65 +1649,8 @@ function decreaseQty(id){
 }
 
 function handleAddClick(id, name, price){
-
-  // 🔥 IF ACTIVE ORDER EXISTS → ADD DIRECTLY
-  if(activeOrders.length > 0){
-
-    const orderId = activeOrders[0].order_id; // IMPORTANT
-
-    addItemsToOrder(orderId, [{
-      item_name: name,
-      quantity: 1
-    }]);
-
-    return;
-  }
-
-  // 🟡 ELSE NORMAL CART
   increaseQty(id, name, price);
 }
-
-async function addItemsToOrder(orderId, items){
-
-  if(!sessionToken){
-    showMessage(getBrandTitle(), "Session expired");
-    return;
-  }
-
-  try{
-
-    showMessage(getBrandTitle(), "⏳ Adding items...");
-
-    const res = await fetch(API_BASE + "/public/add-items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        order_id: orderId,
-        session_token: sessionToken,
-        items: items
-      })
-    });
-
-    const data = await res.json();
-
-    if(!data.success){
-      showMessage(getBrandTitle(), "Failed to add items");
-      return;
-    }
-
-    showMessage(
-      getBrandTitle(),
-      `✅ Added to KOT #${data.kot_number}`
-    );
-
-    // 🔥 REFRESH ORDERS
-    await loadCustomerOrders();
-
-  }catch(e){
-    console.error(e);
-    showMessage(getBrandTitle(), "Network error");
-  }
-}  
   
 function getItemQty(id){
   const item = cart.find(i => i.id === id);
@@ -2831,10 +2774,10 @@ async function placeOrder(){
 
     const data = await res.json()
 
-    console.log("🧾 ORDER API RESPONSE:", data) // 🔥 DEBUG
+    console.log("🧾 ORDER API RESPONSE:", data)
 
     // =====================
-    // ❌ ERROR
+    // ❌ ERROR HANDLING
     // =====================
     if(!data.success){
 
@@ -2864,7 +2807,7 @@ async function placeOrder(){
     }
 
     // =====================
-    // ✅ SAFE KOT HANDLING (🔥 FIX)
+    // ✅ SAFE KOT HANDLING
     // =====================
     const kot = Number(data.kot_number)
 
@@ -2882,9 +2825,22 @@ async function placeOrder(){
 
     const orderNo = data.order_no || formatOrderNo(kot)
 
-    const card = createOrderCard(orderNo, kot)
+    // =====================
+    // 🔥 CREATE UI CARD
+    // =====================
+    createOrderCard(orderNo, kot)
 
-    orderState.set(kot, "pending");
+    orderState.set(kot, "pending")
+
+    // =====================
+    // 🔥 STORE ACTIVE ORDER (CRITICAL FIX)
+    // =====================
+    activeOrders.push({
+      kot,
+      orderNo,
+      status: "pending",
+      order_id: data.order_id   // 🔥 IMPORTANT
+    })
 
     // =====================
     // 🔥 CLEAR CART
@@ -2896,11 +2852,22 @@ async function placeOrder(){
     renderCart()
     initLoyalty()
 
+    // =====================
+    // 🔥 SUCCESS MESSAGE (FIXED)
+    // =====================
     showMessage(
       getBrandTitle(),
-      t("orderReceived") + "\n\n" + t("keepOpen")
+      `✅ Order Placed!\n\n🧾 Order No: ${orderNo}\n\n${t("keepOpen")}`
     )
 
+    // =====================
+    // 🔄 SYNC WITH BACKEND
+    // =====================
+    await loadCustomerOrders()
+
+    // =====================
+    // 🔁 START POLLING
+    // =====================
     if(!polling) startPolling()
 
     setTimeout(()=>{
@@ -3528,13 +3495,15 @@ function startPolling(){
   
 function resetOrderButton(){
 
-  const stickyBtn = document.getElementById("stickyOrderBtn")
-  if(!stickyBtn) return
-
   placingOrder = false
 
-  // re-render properly
-  renderCart()
+  const stickyBtn = document.getElementById("stickyOrderBtn")
+
+  if(stickyBtn){
+    stickyBtn.disabled = false
+    stickyBtn.innerText = t("place") + " ₹" + 
+      (document.getElementById("cartTotal")?.innerText.replace("₹","") || "0")
+  }
 }
   
 async function retryPendingOrder(){
