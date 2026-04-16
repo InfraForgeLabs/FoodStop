@@ -962,11 +962,55 @@ function addMoreItems(orderId) {
 
   editingOrderId = orderId;
 
-  // 🔥 reset cart
+  // =====================
+  // 🔥 LOAD EXISTING ITEMS INTO CART
+  // =====================
   cart = [];
+
+  if (order.items && order.items.length > 0) {
+
+    order.items.forEach(item => {
+
+      // ✅ NORMAL ITEM
+      if (!item.combo_items) {
+
+        cart.push({
+          id: item.id,
+          item_name: item.item_name,
+          price: Number(item.price || 0),
+          quantity: item.quantity,
+          section: item.section
+        });
+
+      } 
+      
+      // ✅ COMBO ITEM
+      else {
+
+        cart.push({
+          combo_id: item.id,
+          item_name: item.item_name,
+          price: Number(item.price || 0),
+          quantity: item.quantity,
+          section: item.section,
+          items: item.combo_items.map(c => ({
+            id: c.id,
+            name: c.item_name,
+            section: c.section
+          }))
+        });
+
+      }
+
+    });
+
+  }
+
   renderCart();
 
-  // 🔥 reset discount
+  // =====================
+  // 🔥 RESET DISCOUNT (IMPORTANT)
+  // =====================
   const orderObj = paymentOrders.find(o => o.id === orderId);
   if (orderObj) {
     orderObj.discount_locked = false;
