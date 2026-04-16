@@ -221,7 +221,7 @@ async function loadKOT() {
 
               actionButton = `
                 <button class="btn-confirm"
-                  onclick="confirmOrder(${order.id})">
+                  onclick="confirmKOT(${order.id}, ${kotNum})">
                   ✔ Confirm
                 </button>
               `;
@@ -277,15 +277,16 @@ async function loadKOT() {
 
 }
 
-async function confirmOrder(orderId) {
+async function confirmKOT(orderId, kotNumber) {
 
-  const ok = confirm("Confirm this ONLINE order?");
+  const ok = confirm(`Confirm KOT #${kotNumber}?`);
   if (!ok) return;
 
   try {
 
-    const res = await api("/api/orders/confirm", "POST", {
-      order_id: orderId
+    const res = await api("/api/orders/confirm-kot", "POST", {
+      order_id: orderId,
+      kot_number: Number(kotNumber)
     });
 
     if (!res || !res.success) {
@@ -293,12 +294,12 @@ async function confirmOrder(orderId) {
       return;
     }
 
-    playKitchenBeep();   // 🔊 feedback
-    loadKOT();           // 🔄 refresh UI
+    playKitchenBeep(); // 🔊 feedback
+    loadKOT();         // 🔄 refresh
 
   } catch (err) {
     console.error(err);
-    alert("Error confirming order");
+    alert("Error confirming KOT");
   }
 }
 
