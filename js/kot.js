@@ -90,30 +90,28 @@ async function loadKOT() {
   let readyKOTs = 0;
 
   orders.forEach(order => {
+
     const kotGroups = groupKOT(order.items);
 
     Object.values(kotGroups).forEach(items => {
+
       totalKOTs++;
 
       const allReady = items.every(i => i.status === "ready");
 
       if (allReady) readyKOTs++;
       else pendingKOTs++;
+
     });
+
   });
 
-  // Update counters
   document.getElementById("totalCount").innerText = totalKOTs;
   document.getElementById("pendingCount").innerText = pendingKOTs;
   document.getElementById("readyCount").innerText = readyKOTs;
 
   /* =====================
-     KEEP USER SELECTED FILTER (🔥 FIX)
-  ===================== */
-  // ❌ NO AUTO SWITCH HERE
-
-  /* =====================
-     UPDATE ACTIVE FILTER UI
+     KEEP USER FILTER
   ===================== */
   document.querySelectorAll(".queue-box")
     .forEach(el => el.classList.remove("active-filter"));
@@ -127,7 +125,7 @@ async function loadKOT() {
   if (activeEl) activeEl.classList.add("active-filter");
 
   /* =====================
-     RENDER KOT CARDS (KOT LEVEL FILTER)
+     RENDER
   ===================== */
   const div = document.getElementById("kotList");
   div.innerHTML = "";
@@ -142,20 +140,41 @@ async function loadKOT() {
 
       const baseKot = Math.min(...allKotNumbers);
 
+      /* =====================
+         🔥 ORDER TYPE (FIX)
+      ===================== */
+      const isPublic = !!order.customer_mobile;
+
+      const orderLabel = isPublic
+        ? `<span style="
+            background:#00bcd4;
+            color:#000;
+            font-size:10px;
+            padding:2px 6px;
+            border-radius:4px;
+            margin-right:6px;
+          ">ONLINE</span>`
+        : `<span style="
+            background:#ff5252;
+            color:#fff;
+            font-size:10px;
+            padding:2px 6px;
+            border-radius:4px;
+            margin-right:6px;
+          ">POS</span>`;
+
       Object.keys(kotGroups)
         .sort((a, b) => a - b)
         .forEach(kotNum => {
 
           const items = kotGroups[kotNum];
-
           const allReady = items.every(i => i.status === "ready");
 
           /* =====================
-             🔥 KOT FILTERING
+             FILTER
           ===================== */
           if (currentFilter === "ready" && !allReady) return;
           if (currentFilter === "pending" && allReady) return;
-          // "today" → show all
 
           const card = document.createElement("div");
           card.classList.add("kot-card");
@@ -175,9 +194,12 @@ async function loadKOT() {
             </div>
           `).join("");
 
+          /* =====================
+             ADD-ON LABEL
+          ===================== */
           const isAddon = Number(kotNum) !== baseKot;
 
-          const label = isAddon
+          const addonLabel = isAddon
             ? `<span style="
                 background:#ff9800;
                 color:#000;
@@ -186,10 +208,13 @@ async function loadKOT() {
                 border-radius:4px;
                 margin-left:6px;
               ">
-                ADD-ON KOT #${baseKot}
+                ADD-ON #${baseKot}
               </span>`
             : "";
 
+          /* =====================
+             ACTION BUTTON
+          ===================== */
           const actionButton = allReady
             ? `<span style="color:#00ff88;">✓ Ready</span>`
             : `
@@ -199,10 +224,14 @@ async function loadKOT() {
               </button>
             `;
 
+          /* =====================
+             FINAL UI
+          ===================== */
           card.innerHTML = `
             <h3>
-              POS KOT #${kotNum}
-              ${label}
+              ${orderLabel}
+              KOT #${kotNum}
+              ${addonLabel}
               <small>${orderTime}</small>
             </h3>
 
@@ -253,6 +282,13 @@ function playKitchenBeep() {
 
 async function markReady(orderId, kotNumber) {
 
+  // 🔥 CONFIRMATION (NEW)
+  const confirmReady = confirm(
+    `Mark KOT #${kotNumber} as READY?`
+  );
+
+  if (!confirmReady) return;
+
   try {
 
     const res = await api("/api/orders/mark-kot-ready", "POST", {
@@ -264,6 +300,9 @@ async function markReady(orderId, kotNumber) {
       alert("Failed to mark ready");
       return;
     }
+
+    // 🔊 optional sound
+    playKitchenBeep();
 
     loadKOT();
 
