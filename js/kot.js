@@ -16,6 +16,7 @@ function initAudio() {
 
 let currentFilter = "today";
 let seenOrders = new Set();
+let isFirstLoad = true;
 
 document.addEventListener("DOMContentLoaded", () => {
   console.log("✅ DOM READY");
@@ -67,6 +68,22 @@ async function loadKOT() {
   if (!todayRes || !todayRes.orders) return;
 
   const orders = todayRes.orders;
+
+  /* =====================
+     🔊 NEW ORDER SOUND
+  ===================== */
+  const currentOrderIds = new Set();
+
+  orders.forEach(order => {
+    currentOrderIds.add(order.id);
+
+    if (!seenOrders.has(order.id) && !isFirstLoad) {
+      playKitchenBeep();
+    }
+  });
+
+  seenOrders = currentOrderIds;
+  isFirstLoad = false;
 
   /* =====================
      HELPER: GROUP KOTs
@@ -141,34 +158,22 @@ async function loadKOT() {
       const baseKot = Math.min(...allKotNumbers);
 
       /* =====================
-         🔥 ORDER TYPE (FIX)
+         ORDER TYPE
       ===================== */
       const isPublic = !!order.customer_mobile;
 
       const orderLabel = isPublic
-        ? `<span style="
-            background:#00bcd4;
-            color:#000;
-            font-size:10px;
-            padding:2px 6px;
-            border-radius:4px;
-            margin-right:6px;
-          ">ONLINE</span>`
-        : `<span style="
-            background:#ff5252;
-            color:#fff;
-            font-size:10px;
-            padding:2px 6px;
-            border-radius:4px;
-            margin-right:6px;
-          ">POS</span>`;
+        ? `<span style="background:#00bcd4;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">ONLINE</span>`
+        : `<span style="background:#ff5252;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">POS</span>`;
 
       Object.keys(kotGroups)
         .sort((a, b) => a - b)
         .forEach(kotNum => {
 
           const items = kotGroups[kotNum];
+
           const allReady = items.every(i => i.status === "ready");
+          const allConfirmed = items.every(i => i.status === "confirmed");
 
           /* =====================
              FILTER
@@ -200,29 +205,51 @@ async function loadKOT() {
           const isAddon = Number(kotNum) !== baseKot;
 
           const addonLabel = isAddon
-            ? `<span style="
-                background:#ff9800;
-                color:#000;
-                font-size:10px;
-                padding:2px 6px;
-                border-radius:4px;
-                margin-left:6px;
-              ">
+            ? `<span style="background:#ff9800;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:6px;">
                 ADD-ON #${baseKot}
               </span>`
             : "";
 
           /* =====================
-             ACTION BUTTON
+             ACTION BUTTON LOGIC
           ===================== */
-          const actionButton = allReady
-            ? `<span style="color:#00ff88;">✓ Ready</span>`
-            : `
-              <button class="btn-ready"
-                onclick="markReady(${order.id}, ${kotNum})">
-                ✓ Mark Ready
-              </button>
-            `;
+          let actionButton = "";
+
+          if (isPublic) {
+
+            if (!allConfirmed) {
+
+              actionButton = `
+                <button class="btn-confirm"
+                  onclick="confirmOrder(${order.id})">
+                  ✔ Confirm
+                </button>
+              `;
+
+            } else if (!allReady) {
+
+              actionButton = `
+                <button class="btn-ready"
+                  onclick="markReady(${order.id}, ${kotNum})">
+                  ✓ Mark Ready
+                </button>
+              `;
+
+            } else {
+              actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
+            }
+
+          } else {
+
+            actionButton = allReady
+              ? `<span style="color:#00ff88;">✓ Ready</span>`
+              : `
+                <button class="btn-ready"
+                  onclick="markReady(${order.id}, ${kotNum})">
+                  ✓ Mark Ready
+                </button>
+              `;
+          }
 
           /* =====================
              FINAL UI
@@ -252,10 +279,27 @@ async function loadKOT() {
 
 async function confirmOrder(orderId) {
 
-  await api("/api/orders/confirm", "POST", {
-    order_id: orderId
-  });
+  const ok = confirm("Confirm this ONLINE order?");
+  if (!ok) return;
 
+  try {
+
+    const res = await api("/api/orders/confirm", "POST", {
+      order_id: orderId
+    });
+
+    if (!res || !res.success) {
+      alert("Failed to confirm");
+      return;
+    }
+
+    playKitchenBeep();   // 🔊 feedback
+    loadKOT();           // 🔄 refresh UI
+
+  } catch (err) {
+    console.error(err);
+    alert("Error confirming order");
+  }
 }
 
 function playKitchenBeep() {
