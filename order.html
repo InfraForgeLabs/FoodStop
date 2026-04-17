@@ -951,6 +951,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     localStorage.removeItem("foodstop_session");
     localStorage.removeItem("visitSession");
+    localStorage.removeItem(STORAGE_KEY); // 🔥 CLEAR OLD ORDERS
+
     sessionToken = null;
 
     const started = await startSession(locationCode);
@@ -973,6 +975,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     localStorage.removeItem("foodstop_session");
     localStorage.removeItem("visitSession");
+    localStorage.removeItem(STORAGE_KEY); // 🔥 CLEAR STALE
+
     sessionToken = null;
 
     document.getElementById("mainContainer").innerHTML = `
@@ -1015,64 +1019,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   /* =====================
-     🔥 RESTORE ORDERS (SAFE MODE)
-  ===================== */
-  const savedOrders = localStorage.getItem(STORAGE_KEY);
-
-  if(savedOrders){
-    try{
-      activeOrders = JSON.parse(savedOrders) || [];
-
-      // 🔥 clean invalid
-      activeOrders = activeOrders.filter(o => o && o.kot);
-
-      if(activeOrders.length > 0){
-
-        console.log("♻️ Restoring cached orders (safe):", activeOrders);
-
-        const container = document.getElementById("ordersContainer");
-
-        if(container && container.children.length === 0){
-
-          activeOrders.forEach(o => {
-
-            let safeStatus = (o.status || "").toLowerCase();
-
-            // ❌ NEVER SHOW PAID FROM CACHE
-            if(safeStatus === "paid"){
-              return;
-            }
-
-            // ❌ ONLY ALLOW PENDING (avoid stale ready/confirmed)
-            if(safeStatus !== "pending"){
-              safeStatus = "pending";
-            }
-
-            createOrderCard(
-              o.orderNo || formatOrderNo(o.kot),
-              o.kot,
-              o.items || [],
-              o.is_addon || false,
-              o.parent_kot || null,
-              safeStatus
-            );
-
-          });
-
-        } else {
-          console.warn("⚠️ Orders already rendered → skip");
-        }
-
-      }
-
-    }catch(e){
-      console.warn("❌ Failed to restore orders");
-      activeOrders = [];
-    }
-  }
-
-  /* =====================
-     🔥 LOAD FROM API (SOURCE OF TRUTH)
+     🔥 LOAD ORDERS FROM API ONLY (NO CACHE)
   ===================== */
   try{
     await loadCustomerOrders();
@@ -1111,6 +1058,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       localStorage.removeItem("foodstop_session");
       localStorage.removeItem("visitSession");
+      localStorage.removeItem(STORAGE_KEY); // 🔥 CLEAR AGAIN
 
       setTimeout(()=>{
         location.reload();
@@ -3086,60 +3034,26 @@ async function loadCustomerOrders(){
 
   const STORAGE_KEY = "foodstop_active_orders";
 
-  // =====================
-  // 🔥 STEP 1: RESTORE CACHE
-  // =====================
-  if(activeOrders.length === 0){
+  const container = document.getElementById("ordersContainer");
+  if(!container) return;
 
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if(saved){
-      try{
-        const parsed = JSON.parse(saved);
-
-        if(Array.isArray(parsed) && parsed.length > 0){
-
-          console.log("♻️ Restoring cached orders:", parsed);
-
-          parsed.forEach(o => {
-
-            if(!document.getElementById("order-" + o.kot)){
-              createOrderCard(
-                o.orderNo || formatOrderNo(o.kot),
-                o.kot,
-                o.items || [],
-                o.is_addon || false,
-                o.parent_kot || null,
-                o.status || "pending"
-              );
-            }
-
-          });
-
-          activeOrders = parsed;
-        }
-      }catch(e){
-        console.warn("❌ Cache parse fail");
-      }
-    }
-  }
-
-  // =====================
-  // 🔥 STEP 2: API CALL
-  // =====================
   let res;
 
+  // =====================
+  // 🔥 STEP 1: API CALL (SOURCE OF TRUTH)
+  // =====================
   try{
     res = await fetch(
-      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
+      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode,
+      { cache: "no-store" }
     );
   }catch(e){
-    console.warn("❌ API fail → keep old UI", e);
+    console.warn("❌ API fail → skip UI update", e);
     return;
   }
 
   if(!res.ok){
-    console.warn("❌ HTTP → keep old UI", res.status);
+    console.warn("❌ HTTP error:", res.status);
     return;
   }
 
@@ -3148,28 +3062,34 @@ async function loadCustomerOrders(){
   try{
     data = await res.json();
   }catch(e){
-    console.warn("❌ JSON fail → keep old UI");
+    console.warn("❌ JSON parse fail");
     return;
   }
 
-  console.log("📦 RESPONSE:", data);
+  console.log("📦 API RESPONSE:", data);
 
-  if(!data.orders || !Array.isArray(data.orders)){
-    console.warn("❌ No orders → keep UI");
+  // =====================
+  // 🔥 STEP 2: NO ORDERS → HARD RESET
+  // =====================
+  if(!data.orders || data.orders.length === 0){
+
+    console.log("🧹 No active orders → clearing UI + cache");
+
+    container.innerHTML = "";
+    activeOrders = [];
+
+    localStorage.removeItem(STORAGE_KEY);
+
     return;
   }
 
   // =====================
-  // 🔥 STEP 3: MERGE (SAFE + NO DOWNGRADE)
+  // 🔥 STEP 3: CLEAN UI FIRST (IMPORTANT)
   // =====================
+  container.innerHTML = "";
+
   const map = new Map();
 
-  // keep existing orders
-  activeOrders.forEach(o => {
-    map.set(o.kot, o);
-  });
-
-  // 🔥 STATUS PRIORITY (ANTI-DOWNGRADE)
   const priority = {
     pending: 1,
     confirmed: 2,
@@ -3177,10 +3097,15 @@ async function loadCustomerOrders(){
     paid: 4
   };
 
+  // =====================
+  // 🔥 STEP 4: BUILD UI FROM API ONLY
+  // =====================
   data.orders.forEach(order => {
 
     const kot = Number(order.kot_number);
     if(!kot) return;
+
+    const status = (order.status || "pending").toLowerCase();
 
     const items = (order.items || []).map(i => ({
       ...i,
@@ -3188,160 +3113,84 @@ async function loadCustomerOrders(){
     }));
 
     // =====================
-    // 🔥 SAFE STATUS RESOLUTION
+    // 💰 PAID → MOVE TO HISTORY (DO NOT SHOW)
     // =====================
-    let status = (order.status || "").toLowerCase();
+    if(status === "paid"){
 
-    let existing = map.get(kot);
+      console.log("💰 Paid order → history:", kot);
 
-    // fallback to existing if backend empty
-    if(!status && existing){
-      status = existing.status;
-    }
+      const historyContainer = document.getElementById("historyOrders");
 
-    if(!status){
-      status = "pending";
-    }
+      if(historyContainer){
 
-    console.log(`📊 KOT ${kot} → ${status}`);
+        let itemsHTML = "";
 
-    // =====================
-    // 🆕 NEW ORDER
-    // =====================
-    if(!existing){
-
-      console.log("🆕 New order:", kot);
-
-      const newOrder = {
-        kot,
-        status,
-        orderNo: order.order_no || formatOrderNo(kot),
-        items,
-        order_id: order.order_id,
-        is_addon: order.is_addon || false,
-        parent_kot: order.parent_kot || null
-      };
-
-      map.set(kot, newOrder);
-
-      createOrderCard(
-        newOrder.orderNo,
-        kot,
-        items,
-        newOrder.is_addon,
-        newOrder.parent_kot,
-        status
-      );
-    }
-
-    // =====================
-    // 🔄 UPDATE EXISTING
-    // =====================
-    else {
-
-      // 🔒 PREVENT DOWNGRADE
-      if(priority[status] < priority[existing.status]){
-        status = existing.status;
-      }
-
-      existing.status = status;
-
-      if(items.length){
-        existing.items = items;
-      }
-
-      createOrderCard(
-        existing.orderNo,
-        kot,
-        existing.items,
-        existing.is_addon,
-        existing.parent_kot,
-        status
-      );
-    }
-
-    // =====================
-    // 💰 HANDLE PAID
-    // =====================
-    const el = document.getElementById("order-" + kot);
-
-    if(status === "paid" && el){
-
-      if(!el.dataset.paidHandled){
-
-        el.dataset.paidHandled = "1";
-
-        console.log("💰 Moving to history:", kot);
-
-        const container = document.getElementById("historyOrders");
-
-        if(container){
-
-          let itemsHTML = "";
-
-          items.forEach(i => {
-            itemsHTML += `
-              <div style="margin-bottom:6px">
-                ${i.item_name} x ${i.quantity}
-              </div>
-            `;
-          });
-
-          const html = `
-            <div class="panel">
-              <h3>${order.order_no || formatOrderNo(kot)}</h3>
-              <b>${t("paid")}</b><br><br>
-              ${itemsHTML}
-              <button class="small-btn"
-                onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
-                ${t("reorder")}
-              </button>
+        items.forEach(i => {
+          itemsHTML += `
+            <div style="margin-bottom:6px">
+              ${i.item_name} x ${i.quantity}
             </div>
           `;
+        });
 
-          container.insertAdjacentHTML("afterbegin", html);
-        }
+        const html = `
+          <div class="panel">
+            <h3>${order.order_no || formatOrderNo(kot)}</h3>
+            <b>${t("paid")}</b><br><br>
+            ${itemsHTML}
+            <button class="small-btn"
+              onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
+              ${t("reorder")}
+            </button>
+          </div>
+        `;
 
-        // remove from active
-        map.delete(kot);
-
-        setTimeout(() => {
-
-          el.style.transition = "opacity 0.5s ease";
-          el.style.opacity = "0";
-
-          setTimeout(() => {
-            el.remove();
-          }, 500);
-
-        }, 8000);
+        historyContainer.insertAdjacentHTML("afterbegin", html);
       }
+
+      return; // ❌ skip active UI
     }
+
+    // =====================
+    // 🆕 CREATE ACTIVE ORDER
+    // =====================
+    const newOrder = {
+      kot,
+      status,
+      orderNo: order.order_no || formatOrderNo(kot),
+      items,
+      order_id: order.order_id,
+      is_addon: order.is_addon || false,
+      parent_kot: order.parent_kot || null
+    };
+
+    map.set(kot, newOrder);
+
+    createOrderCard(
+      newOrder.orderNo,
+      kot,
+      items,
+      newOrder.is_addon,
+      newOrder.parent_kot,
+      status
+    );
 
   });
 
   // =====================
-  // 🔥 FINAL STATE
+  // 🔥 STEP 5: FINAL STATE
   // =====================
   activeOrders = Array.from(map.values());
 
   // =====================
-  // 💾 SAVE CACHE
+  // 💾 SAVE CLEAN CACHE
   // =====================
   localStorage.setItem(
     STORAGE_KEY,
     JSON.stringify(activeOrders)
   );
 
-  console.log("💾 Final orders:", activeOrders);
-
-  // =====================
-  // 🚀 START POLLING
-  // =====================
-  if(!polling){
-    console.log("🚀 Starting polling...");
-    startPolling();
-  }
+  console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
 }
   
 function injectItemsUI(el, items){
