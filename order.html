@@ -2771,8 +2771,9 @@ initLoyalty()
 
 }
 
-/* order */
 async function placeOrder(){
+
+  console.log("🟢 placeOrder() called");
 
   if(!customer){
     showMessage(getBrandTitle(), t("startOrderingExplain"))
@@ -2795,7 +2796,10 @@ async function placeOrder(){
     return
   }
 
-  if(cart.length === 0) return
+  if(cart.length === 0){
+    console.warn("⚠️ Cart empty")
+    return
+  }
 
   placingOrder = true
 
@@ -2831,6 +2835,8 @@ async function placeOrder(){
 
   try{
 
+    console.log("📦 PAYLOAD:", payload)
+
     // =====================
     // 🔥 FIND ACTIVE ORDER
     // =====================
@@ -2850,6 +2856,8 @@ async function placeOrder(){
     // =====================
     if(activeOrder && activeOrder.order_id){
 
+      console.log("➕ Adding items to existing order:", activeOrder.order_id)
+
       endpoint = "/public/add-items"
 
       body = {
@@ -2864,6 +2872,11 @@ async function placeOrder(){
       headers:{ "Content-Type":"application/json" },
       body: JSON.stringify(body)
     })
+
+    if(!res.ok){
+      console.error("❌ HTTP ERROR:", res.status)
+      throw new Error("HTTP error")
+    }
 
     const data = await res.json()
 
@@ -2881,14 +2894,12 @@ async function placeOrder(){
     // =====================
     if(endpoint === "/public/add-items"){
 
-      // ❗ DO NOT CREATE NEW UI CARD
-      // ❗ KDS will create new KOT automatically
+      console.log("✅ Items added to existing order")
 
       showMessage(
         getBrandTitle(),
         "✅ Items added to your order"
       )
-
     }
 
     // =====================
@@ -2898,6 +2909,11 @@ async function placeOrder(){
 
       const kot = Number(data.kot_number)
 
+      if(!kot){
+        console.error("❌ Invalid KOT from backend:", data)
+        throw new Error("Invalid KOT")
+      }
+
       const orderItemsSnapshot = cart.map(i => ({
         item_name: i.name,
         quantity: i.quantity
@@ -2905,10 +2921,13 @@ async function placeOrder(){
 
       const orderNo = data.order_no || formatOrderNo(kot)
 
+      console.log("🆕 Creating order card:", { kot, orderNo })
+
       createOrderCard(orderNo, kot, orderItemsSnapshot)
 
       orderState.set(kot, "pending")
 
+      // 🔥 ADD TO ACTIVE ORDERS
       activeOrders.push({
         kot,
         orderNo,
@@ -2917,6 +2936,14 @@ async function placeOrder(){
         order_id: data.order_id
       })
 
+      console.log("📦 ACTIVE ORDERS AFTER PUSH:", activeOrders)
+
+      // 🔥 START POLLING
+      if(!polling){
+        console.log("🚀 Starting polling...")
+        startPolling()
+      }
+
       showMessage(
         getBrandTitle(),
         `✅ Order Placed!\nOrder No: ${orderNo}`
@@ -2924,24 +2951,18 @@ async function placeOrder(){
     }
 
     // =====================
-    // 🔥 CLEAR CART
+    // 🧹 CLEAR CART
     // =====================
     cart = []
     localStorage.removeItem("foodstop_cart")
-
     renderCart()
-
-    // =====================
-    // 🔥 REFRESH FROM SERVER
-    // =====================
-    await loadCustomerOrders()
 
     placingOrder = false
     resetOrderButton()
 
   } catch(err){
 
-    console.error("ERROR:", err)
+    console.error("❌ ORDER ERROR:", err)
 
     placingOrder = false
     resetOrderButton()
