@@ -187,7 +187,7 @@ async function loadKOT() {
 
         const addonLabel = isAddon
           ? `<span style="background:#ff9800;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:6px;">
-              ADD-ON → #${baseKot}
+              ADD-ON #${baseKot}
              </span>`
           : "";
 
