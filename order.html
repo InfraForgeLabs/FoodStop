@@ -3386,8 +3386,7 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
   const safeKot = Number(kot);
   if (isNaN(safeKot) || safeKot <= 0) return null;
 
-  const existing = document.getElementById("order-" + safeKot);
-  if (existing) return existing;
+  let existing = document.getElementById("order-" + safeKot);
 
   const safeItems = Array.isArray(items) ? items : [];
 
@@ -3424,11 +3423,7 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
       </span>`
     : "";
 
-  const card = document.createElement("div");
-  card.className = "status-card " + status;
-  card.id = "order-" + safeKot;
-
-  card.innerHTML = `
+  const html = `
     <div style="display:flex;justify-content:center;align-items:center;gap:6px;">
       <h2 style="margin:0">${orderNo}</h2>
       ${addonBadge}
@@ -3448,6 +3443,23 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
       ${itemsHTML}
     </div>
   `;
+
+  // =====================
+  // 🔥 FIX: UPDATE IF EXISTS
+  // =====================
+  if(existing){
+    existing.className = "status-card " + status;
+    existing.innerHTML = html;
+    return existing;
+  }
+
+  // =====================
+  // CREATE NEW
+  // =====================
+  const card = document.createElement("div");
+  card.className = "status-card " + status;
+  card.id = "order-" + safeKot;
+  card.innerHTML = html;
 
   document.getElementById("ordersContainer")?.appendChild(card);
 
