@@ -734,24 +734,18 @@ const hasPending = items.some(i => i.status === "pending");
 const hasConfirmed = items.some(i => i.status === "confirmed");
 const allReady = items.length > 0 && items.every(i => i.status === "ready");
 
-let status = "pending";
-
-if (hasPending) status = "pending";
-else if (hasConfirmed && !allReady) status = "confirmed";
-else if (allReady) status = "ready";
+let status = o.status || "pending";
 
 el.className = "status-card " + status;
 
 if (status === "paid") {
 
-  // prevent multiple timers
   if (!el.dataset.paidHandled) {
 
     el.dataset.paidHandled = "1";
 
     setTimeout(() => {
 
-      // smooth fade (optional)
       el.style.transition = "opacity 0.5s ease";
       el.style.opacity = "0";
 
@@ -761,7 +755,7 @@ if (status === "paid") {
 
     }, 10000); // 10 seconds
   }
-}
+}  
   
 el.innerHTML=`
 <h2>${o.orderNo || ('#' + o.kot)}</h2>
