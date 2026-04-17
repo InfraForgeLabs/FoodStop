@@ -744,9 +744,52 @@ if (status === "paid") {
 
     el.dataset.paidHandled = "1";
 
+    // 🔥 GET FULL ORDER BEFORE REMOVING
+    const existingOrder = activeOrders.find(x => x.kot === o.kot);
+
+    // =====================
+    // 🔥 ADD TO HISTORY UI (INSTANT)
+    // =====================
+    if (existingOrder) {
+
+      const container = document.getElementById("historyOrders");
+
+      if (container) {
+
+        let itemsHTML = "";
+
+        (existingOrder.items || []).forEach(i => {
+          itemsHTML += `
+            <div style="margin-bottom:6px">
+              ${i.item_name} x ${i.quantity}
+            </div>
+          `;
+        });
+
+        const html = `
+          <div class="panel">
+            <h3>${existingOrder.orderNo || formatOrderNo(existingOrder.kot)}</h3>
+            <b>${t("paid")}</b><br><br>
+            ${itemsHTML}
+            <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(existingOrder.items || []))}'))">
+              ${t("reorder")}
+            </button>
+          </div>
+        `;
+
+        // 🔥 insert at top
+        container.insertAdjacentHTML("afterbegin", html);
+      }
+    }
+
+    // =====================
     // 🔥 REMOVE FROM MEMORY
+    // =====================
     activeOrders = activeOrders.filter(x => x.kot !== o.kot);
 
+    // =====================
+    // 🔥 FADE OUT (10 sec)
+    // =====================
     setTimeout(() => {
 
       el.style.transition = "opacity 0.5s ease";
@@ -2838,16 +2881,16 @@ async function placeOrder(){
     }
 
     // =====================
-    // ✅ SAFE KOT HANDLING
+    // ✅ SAFE KOT
     // =====================
     const kot = Number(data.kot_number)
 
     if(isNaN(kot) || kot <= 0){
-      console.error("❌ INVALID KOT FROM API:", data)
+      console.error("❌ INVALID KOT:", data)
 
       showMessage(
         getBrandTitle(),
-        "Order placed but tracking failed. Please contact counter."
+        "Order placed but tracking failed. Contact counter."
       )
 
       resetOrderButton()
@@ -2857,20 +2900,29 @@ async function placeOrder(){
     const orderNo = data.order_no || formatOrderNo(kot)
 
     // =====================
+    // 🔥 SNAPSHOT ITEMS (CRITICAL FIX)
+    // =====================
+    const orderItemsSnapshot = cart.map(i => ({
+      item_name: i.name,
+      quantity: i.quantity
+    }))
+
+    // =====================
     // 🔥 CREATE UI CARD
     // =====================
-    createOrderCard(orderNo, kot, [])
+    createOrderCard(orderNo, kot, orderItemsSnapshot)
 
     orderState.set(kot, "pending")
 
     // =====================
-    // 🔥 STORE ACTIVE ORDER (CRITICAL FIX)
+    // 🔥 STORE ACTIVE ORDER
     // =====================
     activeOrders.push({
       kot,
       orderNo,
-      items: [],
-      order_id: data.order_id   // 🔥 IMPORTANT
+      status: "pending",
+      items: orderItemsSnapshot,
+      order_id: data.order_id
     })
 
     // =====================
@@ -2884,7 +2936,7 @@ async function placeOrder(){
     initLoyalty()
 
     // =====================
-    // 🔥 SUCCESS MESSAGE (FIXED)
+    // 🔥 SUCCESS MESSAGE
     // =====================
     showMessage(
       getBrandTitle(),
@@ -2921,8 +2973,8 @@ async function placeOrder(){
     showMessage(
       getBrandTitle(),
       lang==="mr"
-      ? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे. इंटरनेट आल्यावर ती आपोआप पाठवली जाईल."
-      : "Network issue. Your order was saved and will send automatically when connection returns."
+      ? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे."
+      : "Network issue. Order saved and will retry."
     )
 
   }
@@ -2964,8 +3016,7 @@ async function loadCustomerOrders(){
 
   data.orders.forEach(order => {
 
-    let kot = order.kot_number ?? order.kot ?? order.id;
-    kot = Number(kot);
+    let kot = Number(order.kot_number ?? order.kot ?? order.id);
 
     if(isNaN(kot) || kot <= 0){
       console.warn("❌ Invalid KOT:", order);
@@ -2973,30 +3024,36 @@ async function loadCustomerOrders(){
     }
 
     const newStatus = order.status;
-
-    // =====================
-    // 🚨 CRITICAL FILTER (MAIN FIX)
-    // =====================
-    if(["paid","cancelled","wasted"].includes(newStatus)){
-
-      // 🧹 CLEAN UI IF STILL PRESENT
-      const el = document.getElementById("order-" + kot);
-      if(el){
-        el.remove();
-      }
-
-      orderState.delete(kot);
-
-      return; // ❌ DO NOT ADD
-    }
-
     const orderNo = order.order_no?.trim()
       ? order.order_no
       : formatOrderNo(kot);
 
     const prevStatus = orderState.get(kot);
-
     let el = document.getElementById("order-" + kot);
+
+    // =====================
+    // 🚨 HANDLE PAID / CANCELLED / WASTED
+    // =====================
+    if(["paid","cancelled","wasted"].includes(newStatus)){
+
+      // 🔥 MOVE TO HISTORY (ONLY FOR PAID)
+      if(newStatus === "paid"){
+
+        const existingOrder = activeOrders.find(x => x.kot === kot);
+
+        if(existingOrder){
+          addToHistoryUI(existingOrder);
+        }
+      }
+
+      // 🔥 REMOVE UI
+      if(el){
+        el.remove();
+      }
+
+      orderState.delete(kot);
+      return;
+    }
 
     // =====================
     // FIRST TIME
@@ -3005,7 +3062,7 @@ async function loadCustomerOrders(){
 
       orderState.set(kot, newStatus);
 
-      createOrderCard(orderNo, kot, newStatus);
+      createOrderCard(orderNo, kot, order.items || []);
 
       el = document.getElementById("order-" + kot);
 
@@ -3024,6 +3081,7 @@ async function loadCustomerOrders(){
         kot,
         status: newStatus,
         orderNo,
+        items: order.items || [],   // 🔥 IMPORTANT
         order_id: order.order_id || order.id
       });
 
@@ -3056,6 +3114,33 @@ async function loadCustomerOrders(){
       if(newStatus === "ready"){
         autoCheckIn(kot);
       }
+
+      // 🔥 HANDLE PAID TRANSITION
+      if(newStatus === "paid"){
+
+        if(el && !el.dataset.paidHandled){
+
+          el.dataset.paidHandled = "1";
+
+          const existingOrder = activeOrders.find(x => x.kot === kot);
+
+          if(existingOrder){
+            addToHistoryUI(existingOrder);
+          }
+
+          // remove from memory
+          activeOrders = activeOrders.filter(x => x.kot !== kot);
+
+          // fade out
+          setTimeout(() => {
+            el.style.transition = "opacity 0.5s ease";
+            el.style.opacity = "0";
+            setTimeout(() => el.remove(), 500);
+          }, 10000);
+        }
+
+        return;
+      }
     }
 
     // =====================
@@ -3065,6 +3150,7 @@ async function loadCustomerOrders(){
       kot,
       status: newStatus,
       orderNo,
+      items: order.items || [],   // 🔥 IMPORTANT
       order_id: order.order_id || order.id
     });
 
@@ -3074,8 +3160,7 @@ async function loadCustomerOrders(){
     startPolling();
   }
 }
-  
-  
+   
 async function loadOrderHistory(){
 
 if(!customer) return
@@ -3149,6 +3234,36 @@ ${t("reorder")}
 
 })
 
+}
+
+function addToHistoryUI(order){
+
+  const container = document.getElementById("historyOrders");
+  if(!container) return;
+
+  let itemsHTML = "";
+
+  (order.items || []).forEach(i=>{
+    itemsHTML += `
+      <div style="margin-bottom:6px">
+        ${i.item_name} x ${i.quantity}
+      </div>
+    `;
+  });
+
+  const html = `
+    <div class="panel">
+      <h3>${order.orderNo || formatOrderNo(order.kot)}</h3>
+      <b>${t("paid")}</b><br><br>
+      ${itemsHTML}
+      <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items || []))}'))">
+        ${t("reorder")}
+      </button>
+    </div>
+  `;
+
+  // 🔥 ADD ON TOP (latest first)
+  container.insertAdjacentHTML("afterbegin", html);
 }
   
 function toggleHistory(){
