@@ -1372,7 +1372,7 @@ function loadMenu(items){
   const sections = {}
 
   items
-    .filter(i => !i.is_addon && i.type !== "addon")
+    .filter(i => true)
     .forEach(i => {
 
       const section =
@@ -2978,135 +2978,176 @@ async function loadCustomerOrders(){
 
   console.log("API ORDERS:", data.orders);
 
-  // =====================
-  // 🔥 RESET
-  // =====================
   activeOrders = [];
+
+  // =====================
+  // 🔥 TRACK EXISTING KOTs
+  // =====================
+  const existingKOTs = new Set();
 
   data.orders.forEach(order => {
 
-    let kot = Number(order.kot_number ?? order.kot ?? order.id);
+    const kot = Number(order.kot_number);
 
-    if(isNaN(kot) || kot <= 0){
-      console.warn("❌ Invalid KOT:", order);
-      return;
-    }
+    if(!kot || isNaN(kot)) return;
 
-    const newStatus = order.status;
-    const orderNo = order.order_no?.trim()
-      ? order.order_no
-      : formatOrderNo(kot);
+    existingKOTs.add(kot);
 
-    const prevStatus = orderState.get(kot);
+    const items = order.items || [];
+    const orderNo = order.order_no || formatOrderNo(kot);
+    const isAddon = order.is_addon || false;
+
     let el = document.getElementById("order-" + kot);
 
     // =====================
-    // 🚨 HANDLE CLOSED
+    // 🔥 DERIVE STATUS
     // =====================
-    if(["paid","cancelled","wasted"].includes(newStatus)){
+    const hasPending   = items.some(i => i.status === "pending");
+    const hasConfirmed = items.some(i => i.status === "confirmed");
+    const allReady     = items.length > 0 && items.every(i => i.status === "ready");
 
-      if(newStatus === "paid"){
+    let status = "pending";
+
+    if(allReady) status = "ready";
+    else if(hasConfirmed) status = "confirmed";
+    else status = "pending";
+
+    if(order.status === "paid") status = "paid";
+
+    // =====================
+    // 🚨 REMOVE CLOSED
+    // =====================
+    if(["paid","cancelled","wasted"].includes(status)){
+
+      if(status === "paid"){
         addToHistoryUI(order);
       }
 
-      if(el){
-        el.remove();
-      }
-
-      orderState.delete(kot);
+      if(el) el.remove();
       return;
     }
 
     // =====================
-    // FIRST TIME
+    // 🔥 CREATE CARD
     // =====================
-    if(prevStatus === undefined){
-
-      orderState.set(kot, newStatus);
-
-      createOrderCard(orderNo, kot, order.items || []);
-
-      el = document.getElementById("order-" + kot);
-
-      if(el){
-        el.className = "status-card " + newStatus;
-
-        const h3 = el.querySelector("h3");
-        if(h3) h3.innerText = t(newStatus);
-      }
-
-      if(newStatus === "ready"){
-        autoCheckIn(kot);
-      }
-
-      activeOrders.push({
-        kot,
-        status: newStatus,
-        orderNo,
-        items: order.items || [],
-        order_id: order.order_id || order.id
-      });
-
-      return;
+    if(!el){
+      el = createOrderCard(orderNo, kot, items, isAddon);
     }
 
     // =====================
-    // STATUS UPDATE
+    // 🔥 UPDATE STATUS UI
     // =====================
-    if(prevStatus !== newStatus){
+    el.className = "status-card " + status;
 
-      orderState.set(kot, newStatus);
+    const h3 = el.querySelector("h3");
+    if(h3) h3.innerText = `KOT ${kot} • ${t(status)}`;
 
-      if(el){
-        el.className = "status-card " + newStatus;
-
-        const h3 = el.querySelector("h3");
-        if(h3) h3.innerText = t(newStatus);
-
-        const msgBox = el.querySelector("div:nth-child(3)");
-        if(msgBox){
-          msgBox.innerText =
-            newStatus === "pending"   ? t("pendingMsg") :
-            newStatus === "confirmed" ? t("preparingMsg") :
-            newStatus === "ready"     ? t("readyMsg") :
-            "";
-        }
-      }
-
-      if(newStatus === "ready"){
-        autoCheckIn(kot);
-      }
+    // =====================
+    // 🔥 UPDATE MESSAGE
+    // =====================
+    const msg = el.querySelector(".order-msg");
+    if(msg){
+      msg.innerText =
+        status === "pending"   ? t("pendingMsg") :
+        status === "confirmed" ? t("preparingMsg") :
+        status === "ready"     ? t("readyMsg") :
+        "";
     }
 
     // =====================
-    // 🔥 UPDATE ITEMS LIVE
+    // 🔥 UPDATE ITEMS (ALWAYS VISIBLE)
     // =====================
-    if(el){
+    const itemsDiv = el.querySelector(".order-items");
 
-      const itemsDiv = el.querySelector(".order-items");
+    if(itemsDiv){
+      itemsDiv.innerHTML = items.map(i => `
+        <div style="margin-bottom:6px">
+          ${i.item_name} x ${i.quantity}
+        </div>
+      `).join("");
 
-      if(itemsDiv){
-        itemsDiv.innerHTML = (order.items || []).map(i =>
-          `<div>${i.item_name} x ${i.quantity}</div>`
-        ).join("");
-      }
+      itemsDiv.style.display = "block"; // ✅ ALWAYS SHOW
     }
 
     activeOrders.push({
       kot,
-      status: newStatus,
+      status,
       orderNo,
-      items: order.items || [],
-      order_id: order.order_id || order.id
+      items
     });
 
+  });
+
+  // =====================
+  // 🔥 CLEAN OLD CARDS
+  // =====================
+  document.querySelectorAll("[id^='order-']").forEach(el => {
+    const kot = Number(el.id.replace("order-",""));
+    if(!existingKOTs.has(kot)){
+      el.remove();
+    }
   });
 
   if(!polling && activeOrders.length > 0){
     startPolling();
   }
 }
-   
+  
+function injectKOTStatusUI(el, kots){
+
+  let box = el.querySelector(".kot-status-box");
+
+  if(!box){
+    box = document.createElement("div");
+    box.className = "kot-status-box";
+    box.style.marginTop = "10px";
+    el.appendChild(box);
+  }
+
+  box.innerHTML = kots.map(k => {
+
+    let color =
+      k.status === "pending"   ? "#ffaa00" :
+      k.status === "confirmed" ? "#4aa3ff" :
+      k.status === "ready"     ? "#00ff88" :
+      "#ccc";
+
+    return `
+      <div style="
+        display:inline-block;
+        margin:4px;
+        padding:6px 10px;
+        border-radius:8px;
+        background:#111;
+        border:1px solid ${color};
+        font-size:12px;
+      ">
+        KOT ${k.kot} • ${t(k.status)}
+      </div>
+    `;
+  }).join("");
+}
+  
+function injectItemsUI(el, items){
+
+  let container = el.querySelector(".order-items");
+
+  if(!container){
+    container = document.createElement("div");
+    container.className = "order-items";
+    container.style.marginTop = "10px";
+    container.style.fontSize = "14px";
+    container.style.color = "#ccc";
+    el.appendChild(container);
+  }
+
+  container.innerHTML = items.map(i => `
+    <div style="margin-bottom:6px">
+      ${i.item_name} x ${i.quantity}
+    </div>
+  `).join("");
+}
+  
 async function loadOrderHistory(){
 
 if(!customer) return
@@ -3231,14 +3272,11 @@ function toggleHistory(){
 
 }
   
-function createOrderCard(orderNo, kot, items) {
+function createOrderCard(orderNo, kot, items, isAddon = false) {
 
   const safeKot = Number(kot);
 
-  if (isNaN(safeKot) || safeKot <= 0) {
-    console.warn("🚫 BLOCKED invalid KOT:", kot);
-    return null;
-  }
+  if (isNaN(safeKot) || safeKot <= 0) return null;
 
   const existing = document.getElementById("order-" + safeKot);
   if (existing) return existing;
@@ -3246,18 +3284,21 @@ function createOrderCard(orderNo, kot, items) {
   const safeItems = Array.isArray(items) ? items : [];
 
   // =====================
-  // 🔥 STATUS DERIVE
+  // 🔥 STATUS FROM ITEMS
   // =====================
-  const hasPending = safeItems.some(i => i.status === "pending");
+  const hasPending   = safeItems.some(i => i.status === "pending");
   const hasConfirmed = safeItems.some(i => i.status === "confirmed");
-  const allReady = safeItems.length > 0 && safeItems.every(i => i.status === "ready");
+  const allReady     = safeItems.length > 0 && safeItems.every(i => i.status === "ready");
 
   let status = "pending";
 
-  if (hasPending) status = "pending";
-  else if (hasConfirmed && !allReady) status = "confirmed";
-  else if (allReady) status = "ready";
+  if(allReady) status = "ready";
+  else if(hasConfirmed) status = "confirmed";
+  else status = "pending";
 
+  // =====================
+  // 🔥 MESSAGE
+  // =====================
   let message =
     status === "pending"   ? t("pendingMsg") :
     status === "confirmed" ? t("preparingMsg") :
@@ -3265,56 +3306,61 @@ function createOrderCard(orderNo, kot, items) {
     "";
 
   // =====================
-  // 🔥 BUILD ITEMS HTML
+  // 🔥 ITEMS (ALWAYS VISIBLE ✅)
   // =====================
-  const itemsHTML = safeItems.map(i =>
-    `<div>${i.item_name} x ${i.quantity}</div>`
-  ).join("");
+  const itemsHTML = safeItems.map(i => `
+    <div style="margin-bottom:6px">
+      ${i.item_name} x ${i.quantity}
+    </div>
+  `).join("");
 
+  // =====================
+  // 🔥 ADD-ON LABEL
+  // =====================
+  const addonBadge = isAddon
+    ? `<div style="
+        display:inline-block;
+        background:#ffaa00;
+        color:black;
+        font-size:11px;
+        padding:3px 6px;
+        border-radius:6px;
+        margin-left:8px;
+      ">ADD-ON</div>`
+    : "";
+
+  // =====================
+  // 🔥 CARD
+  // =====================
   const card = document.createElement("div");
   card.className = "status-card " + status;
   card.id = "order-" + safeKot;
 
   card.innerHTML = `
-    <h2>${orderNo || formatOrderNo(safeKot)}</h2>
-    <h3>${t(status)}</h3>
+    <h2>
+      ${orderNo || formatOrderNo(safeKot)}
+      ${addonBadge}
+    </h2>
 
-    <div style="margin-top:12px;color:#ffaa00;">
+    <h3>
+      KOT ${safeKot} • ${t(status)}
+    </h3>
+
+    <div style="margin-top:10px;color:#ffaa00;">
       ${message}
     </div>
 
-    <div class="order-items" style="
-      margin-top:10px;
-      font-size:13px;
-      color:#bbb;
-      display:none;
+    <div style="
+      margin-top:12px;
+      font-size:14px;
+      color:#ddd;
       text-align:left;
     ">
       ${itemsHTML}
     </div>
-
-    <div style="margin-top:10px;font-size:12px;color:#888;">
-      👆 Tap to view items
-    </div>
   `;
 
-  // =====================
-  // 🔥 CLICK TO TOGGLE ITEMS
-  // =====================
-  card.addEventListener("click", () => {
-    const itemsDiv = card.querySelector(".order-items");
-
-    if (!itemsDiv) return;
-
-    if (itemsDiv.style.display === "none") {
-      itemsDiv.style.display = "block";
-    } else {
-      itemsDiv.style.display = "none";
-    }
-  });
-
-  const container = document.getElementById("ordersContainer");
-  if (container) container.appendChild(card);
+  document.getElementById("ordersContainer")?.appendChild(card);
 
   return card;
 }
