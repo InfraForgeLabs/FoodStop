@@ -172,9 +172,6 @@ async function loadKOT() {
 
           const items = kotGroups[kotNum];
 
-          /* =====================
-             🔥 FIXED STATUS LOGIC
-          ===================== */
           const hasPending = items.some(i => i.status === "pending");
           const hasConfirmed = items.some(i => i.status === "confirmed");
           const allReady = items.length > 0 && items.every(i => i.status === "ready");
@@ -204,7 +201,7 @@ async function loadKOT() {
           `).join("");
 
           /* =====================
-             ADD-ON LABEL
+             ADD-ON DETECTION
           ===================== */
           const isAddon = Number(kotNum) !== baseKot;
 
@@ -215,7 +212,7 @@ async function loadKOT() {
             : "";
 
           /* =====================
-             🔥 FIXED ACTION BUTTON
+             ✅ UPDATED ACTION LOGIC
           ===================== */
           let actionButton = "";
 
@@ -225,16 +222,9 @@ async function loadKOT() {
 
               actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
 
-            } else if (hasPending) {
-
-              actionButton = `
-                <button class="btn-confirm"
-                  onclick="confirmKOT(${order.id}, ${kotNum})">
-                  ✔ Confirm
-                </button>
-              `;
-
-            } else if (hasConfirmed) {
+            } 
+            // 🔥 MAIN FIX: ADD-ON → DIRECT READY
+            else if (isAddon) {
 
               actionButton = `
                 <button class="btn-ready"
@@ -243,6 +233,25 @@ async function loadKOT() {
                 </button>
               `;
 
+            } 
+            else if (hasPending) {
+
+              actionButton = `
+                <button class="btn-confirm"
+                  onclick="confirmKOT(${order.id}, ${kotNum})">
+                  ✔ Confirm
+                </button>
+              `;
+
+            } 
+            else if (hasConfirmed) {
+
+              actionButton = `
+                <button class="btn-ready"
+                  onclick="markReady(${order.id}, ${kotNum})">
+                  ✓ Mark Ready
+                </button>
+              `;
             }
 
           } else {
@@ -274,6 +283,11 @@ async function loadKOT() {
               ${actionButton}
             </div>
           `;
+
+          // 🔥 optional highlight
+          if (isAddon) {
+            card.style.border = "1px solid #ff9800";
+          }
 
           div.appendChild(card);
 
