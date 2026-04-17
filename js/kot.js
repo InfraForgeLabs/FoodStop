@@ -185,7 +185,28 @@ async function loadKOT() {
           /* =====================
              🚫 HIDE PAID KOT
           ===================== */
-          if (isPaid) return;
+          if (isPaid) {
+
+            const card = document.createElement("div");
+            card.classList.add("kot-card");
+            card.style.opacity = "0.6";
+
+            card.innerHTML = `
+              <h3>
+                💰 PAID - KOT #${kotNum}
+                <small>${orderTime}</small>
+              </h3>
+
+              ${itemsHtml}
+
+              <div style="margin-top:10px;color:#aaa;">
+                Completed
+              </div>
+            `;
+
+            div.appendChild(card);
+            return;
+           }
 
           /* =====================
              FILTER
