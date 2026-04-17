@@ -1035,9 +1035,12 @@ if(savedCart){
   await loadCustomerOrders()
   await loadOrderHistory()
 
-  if(activeOrders.length > 0 && !polling){
-    startPolling()
-  }
+  setTimeout(() => {
+    if(activeOrders.length > 0 && !polling){
+      console.log("🚀 Delayed polling start")
+      startPolling()
+    }
+  }, 1500)
   
   retryPendingOrder()
 
@@ -3607,7 +3610,7 @@ function startPolling(){
         console.log("📡 API RESPONSE:", data)
 
         // =====================
-        // RESPONSE VALIDATION
+        // ✅ FIXED RESPONSE HANDLING
         // =====================
         if(!data){
           console.warn("❌ No data received")
@@ -3619,17 +3622,17 @@ function startPolling(){
           return
         }
 
-        if(!data.success){
-          console.warn("❌ SUCCESS FALSE OR MISSING:", data)
+        const status = data.status
+
+        if(!status){
+          console.warn("❌ Missing status:", data)
           return
         }
-
-        const status = data.status || "pending"
 
         console.log("✅ STATUS:", status)
 
         // =====================
-        // SKIP IF NO CHANGE
+        // 🔥 SKIP IF NO CHANGE
         // =====================
         if(order.status === status){
           console.log("⏩ No change, skipping:", kot)
@@ -3638,11 +3641,19 @@ function startPolling(){
 
         console.log("🔄 STATUS CHANGED:", order.status, "→", status)
 
-        const el = document.getElementById("order-" + kot)
+        // =====================
+        // 🔥 FIX: ALWAYS ENSURE CARD EXISTS
+        // =====================
+        let el = document.getElementById("order-" + kot)
 
         if(!el){
-          console.warn("❌ DOM element not found:", "order-" + kot)
-          return
+          console.warn("⚠️ Card missing → recreating:", kot)
+
+          el = createOrderCard(
+            order.orderNo || formatOrderNo(kot),
+            kot,
+            order.items || []
+          )
         }
 
         let message = ""
@@ -3651,7 +3662,7 @@ function startPolling(){
         if(status === "confirmed") message = t("preparingMsg")
 
         // =====================
-        // READY
+        // 🟢 READY
         // =====================
         if(status === "ready"){
 
@@ -3706,7 +3717,7 @@ function startPolling(){
         }
 
         // =====================
-        // UI UPDATE
+        // 🎨 UI UPDATE
         // =====================
         console.log("🎨 Updating UI for:", kot)
 
@@ -3728,7 +3739,7 @@ function startPolling(){
         order.status = status
 
         // =====================
-        // CLEANUP
+        // 🧹 CLEANUP AFTER PAID
         // =====================
         if(status === "paid"){
           setTimeout(()=>{
