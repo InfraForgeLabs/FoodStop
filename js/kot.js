@@ -69,14 +69,11 @@ async function loadKOT() {
 
   const orders = todayRes.orders;
 
-  /* =====================
-     🔊 NEW ORDER SOUND
-  ===================== */
+  /* 🔊 SOUND */
   const currentOrderIds = new Set();
 
   orders.forEach(order => {
     currentOrderIds.add(order.id);
-
     if (!seenOrders.has(order.id) && !isFirstLoad) {
       playKitchenBeep();
     }
@@ -85,9 +82,7 @@ async function loadKOT() {
   seenOrders = currentOrderIds;
   isFirstLoad = false;
 
-  /* =====================
-     HELPER: GROUP KOTs
-  ===================== */
+  /* GROUP */
   function groupKOT(items = []) {
     const groups = {};
     items.forEach(item => {
@@ -99,9 +94,7 @@ async function loadKOT() {
     return groups;
   }
 
-  /* =====================
-     COUNT KOTs
-  ===================== */
+  /* COUNT */
   let totalKOTs = 0;
   let pendingKOTs = 0;
   let readyKOTs = 0;
@@ -117,13 +110,9 @@ async function loadKOT() {
 
       totalKOTs++;
 
-      if (isPaid) {
-        // only total
-      } else if (allReady) {
-        readyKOTs++;
-      } else {
-        pendingKOTs++;
-      }
+      if (isPaid) return;
+      else if (allReady) readyKOTs++;
+      else pendingKOTs++;
 
     });
 
@@ -133,9 +122,7 @@ async function loadKOT() {
   document.getElementById("pendingCount").innerText = pendingKOTs;
   document.getElementById("readyCount").innerText = readyKOTs;
 
-  /* =====================
-     KEEP FILTER ACTIVE
-  ===================== */
+  /* FILTER UI */
   document.querySelectorAll(".queue-box")
     .forEach(el => el.classList.remove("active-filter"));
 
@@ -144,12 +131,9 @@ async function loadKOT() {
       ? "filter-total"
       : `filter-${currentFilter}`;
 
-  const activeEl = document.getElementById(activeId);
-  if (activeEl) activeEl.classList.add("active-filter");
+  document.getElementById(activeId)?.classList.add("active-filter");
 
-  /* =====================
-     RENDER
-  ===================== */
+  /* RENDER */
   const div = document.getElementById("kotList");
   div.innerHTML = "";
 
@@ -158,161 +142,119 @@ async function loadKOT() {
     .forEach(order => {
 
       const kotGroups = groupKOT(order.items);
-      const allKotNumbers = Object.keys(kotGroups).map(Number);
-      if (allKotNumbers.length === 0) return;
+      const kotNumbers = Object.keys(kotGroups).map(Number);
+      if (!kotNumbers.length) return;
 
-      const baseKot = Math.min(...allKotNumbers);
-
+      const baseKot = Math.min(...kotNumbers);
       const isPublic = !!order.customer_mobile;
 
       const orderLabel = isPublic
         ? `<span style="background:#00bcd4;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">ONLINE</span>`
         : `<span style="background:#ff5252;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">POS</span>`;
 
-      Object.keys(kotGroups)
-        .sort((a, b) => a - b)
-        .forEach(kotNum => {
+      kotNumbers.sort((a, b) => a - b).forEach(kotNum => {
 
-          const items = kotGroups[kotNum];
+        const items = kotGroups[kotNum];
 
-          const hasPending = items.some(i => i.status === "pending");
-          const hasConfirmed = items.some(i => i.status === "confirmed");
-          const allReady = items.length > 0 && items.every(i => i.status === "ready");
-          const isPaid = items.every(i => i.status === "paid");
+        const hasPending = items.some(i => i.status === "pending");
+        const hasConfirmed = items.some(i => i.status === "confirmed");
+        const allReady = items.every(i => i.status === "ready");
+        const isPaid = items.every(i => i.status === "paid");
 
-          /* =====================
-             COMMON VARIABLES (FIXED)
-          ===================== */
-          const orderTime = new Date(
-            order.created_at.replace(" ", "T")
-          ).toLocaleString("en-IN", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: true
-          });
+        const isAddon = kotNum !== baseKot;
 
-          const itemsHtml = items.map(item => `
-            <div class="kot-item">
-              <span class="kot-name">${item.item_name}</span>
-              <span class="kot-qty">x${item.quantity}</span>
-            </div>
-          `).join("");
-
-          const isAddon = Number(kotNum) !== baseKot;
-
-          const addonLabel = isAddon
-            ? `<span style="background:#ff9800;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:6px;">
-                ADD-ON #${baseKot}
-              </span>`
-            : "";
-
-          /* =====================
-             💰 PAID CARD (FIXED)
-          ===================== */
-          if (isPaid) {
-
-            const card = document.createElement("div");
-            card.classList.add("kot-card");
-            card.style.opacity = "0.6";
-
-            card.innerHTML = `
-              <h3>
-                💰 PAID - KOT #${kotNum}
-                <small>${orderTime}</small>
-              </h3>
-
-              ${itemsHtml}
-
-              <div style="margin-top:10px;color:#aaa;">
-                Completed
-              </div>
-            `;
-
-            div.appendChild(card);
-            return;
-          }
-
-          /* =====================
-             FILTER
-          ===================== */
+        /* 🔥 FILTER FIX */
+        if (isPaid && currentFilter !== "today") return;
+        if (!isPaid) {
           if (currentFilter === "ready" && !allReady) return;
           if (currentFilter === "pending" && allReady) return;
+        }
 
-          /* =====================
-             ACTION BUTTON
-          ===================== */
-          let actionButton = "";
-
-          if (isPublic) {
-
-            if (allReady) {
-              actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
-            } 
-            else if (isAddon) {
-              actionButton = `
-                <button class="btn-ready"
-                  onclick="markReady(${order.id}, ${kotNum})">
-                  ✓ Mark Ready
-                </button>
-              `;
-            } 
-            else if (hasPending) {
-              actionButton = `
-                <button class="btn-confirm"
-                  onclick="confirmKOT(${order.id}, ${kotNum})">
-                  ✔ Confirm
-                </button>
-              `;
-            } 
-            else if (hasConfirmed) {
-              actionButton = `
-                <button class="btn-ready"
-                  onclick="markReady(${order.id}, ${kotNum})">
-                  ✓ Mark Ready
-                </button>
-              `;
-            }
-
-          } else {
-
-            actionButton = allReady
-              ? `<span style="color:#00ff88;">✓ Ready</span>`
-              : `
-                <button class="btn-ready"
-                  onclick="markReady(${order.id}, ${kotNum})">
-                  ✓ Mark Ready
-                </button>
-              `;
-          }
-
-          /* =====================
-             NORMAL CARD
-          ===================== */
-          const card = document.createElement("div");
-          card.classList.add("kot-card");
-
-          card.innerHTML = `
-            <h3>
-              ${orderLabel}
-              KOT #${kotNum}
-              ${addonLabel}
-              <small>${orderTime}</small>
-            </h3>
-
-            ${itemsHtml}
-
-            <div style="margin-top:10px;">
-              ${actionButton}
-            </div>
-          `;
-
-          if (isAddon) {
-            card.style.border = "1px solid #ff9800";
-          }
-
-          div.appendChild(card);
-
+        const orderTime = new Date(
+          order.created_at.replace(" ", "T")
+        ).toLocaleString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
         });
+
+        const itemsHtml = items.map(item => `
+          <div class="kot-item">
+            <span class="kot-name">${item.item_name}</span>
+            <span class="kot-qty">x${item.quantity}</span>
+          </div>
+        `).join("");
+
+        const addonLabel = isAddon
+          ? `<span style="background:#ff9800;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-left:6px;">ADD-ON</span>`
+          : "";
+
+        /* ACTION BUTTON */
+        let actionButton = "";
+
+        if (isPaid) {
+          actionButton = `<span style="color:#aaa;">Completed</span>`;
+        }
+
+        else if (isPublic) {
+
+          if (allReady) {
+            actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
+          }
+          else if (hasPending) {
+            actionButton = `
+              <button class="btn-confirm"
+                onclick="confirmKOT(${order.id}, ${kotNum})">
+                ✔ Confirm
+              </button>
+            `;
+          }
+          else if (hasConfirmed) {
+            actionButton = `
+              <button class="btn-ready"
+                onclick="markReady(${order.id}, ${kotNum})">
+                ✓ Mark Ready
+              </button>
+            `;
+          }
+
+        } else {
+
+          actionButton = allReady
+            ? `<span style="color:#00ff88;">✓ Ready</span>`
+            : `
+              <button class="btn-ready"
+                onclick="markReady(${order.id}, ${kotNum})">
+                ✓ Mark Ready
+              </button>
+            `;
+        }
+
+        /* CARD */
+        const card = document.createElement("div");
+        card.classList.add("kot-card");
+
+        if (isPaid) card.style.opacity = "0.5";
+        if (isAddon) card.style.border = "1px solid #ff9800";
+
+        card.innerHTML = `
+          <h3>
+            ${orderLabel}
+            KOT #${kotNum}
+            ${addonLabel}
+            <small>${orderTime}</small>
+          </h3>
+
+          ${itemsHtml}
+
+          <div style="margin-top:10px;">
+            ${actionButton}
+          </div>
+        `;
+
+        div.appendChild(card);
+
+      });
 
     });
 
