@@ -916,7 +916,6 @@ function updateLangButton(){
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  /* 🔒 Prevent duplicate execution */
   if(document.body.dataset.fsLoaded) return;
   document.body.dataset.fsLoaded = "1";
 
@@ -925,38 +924,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateLangButton();
   showLanguagePrompt();
 
-  /* =====================
-     🔐 BASIC LOCATION VALIDATION
-  ===================== */
   if(!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)){
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
       <h2>⚠️ Invalid QR</h2>
       <p>Please scan a valid shop QR code.</p>
-    </div>
-    `;
+    </div>`;
     return;
   }
 
-  /* =====================
-     🔐 SESSION HANDLING
-  ===================== */
   sessionToken = localStorage.getItem("foodstop_session");
 
   if(scan === "1"){
-
-    console.log("📷 QR scan detected");
-
-    sessionStorage.setItem("qr_used", "1");
+    sessionStorage.setItem("qr_used","1");
 
     localStorage.removeItem("foodstop_session");
     localStorage.removeItem("visitSession");
-    localStorage.removeItem(STORAGE_KEY); // 🔥 CLEAR OLD ORDERS
+    localStorage.removeItem(STORAGE_KEY);
 
     sessionToken = null;
 
     const started = await startSession(locationCode);
-
     if(!started){
       showMessage(getBrandTitle(), t("sessionExpired"));
       return;
@@ -964,108 +952,80 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     history.replaceState({}, "", "?loc=" + locationCode);
   }
-
-  else if(sessionToken && isSessionValid()){
-    console.log("✅ Reusing existing session");
-  }
-
-  else{
-
-    console.log("⚠️ No valid session");
-
+  else if(!sessionToken || !isSessionValid()){
     localStorage.removeItem("foodstop_session");
     localStorage.removeItem("visitSession");
-    localStorage.removeItem(STORAGE_KEY); // 🔥 CLEAR STALE
-
-    sessionToken = null;
+    localStorage.removeItem(STORAGE_KEY);
 
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
-      <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
-      <p style="margin-top:10px">
-      ${lang==="mr"
-        ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
-        : "Session expired. Please scan QR again."}
-      </p>
-    </div>
-    `;
+      <h2>📷 Scan QR</h2>
+      <p>Session expired. Please scan again.</p>
+    </div>`;
     return;
   }
 
-  /* =====================
-     🧠 RESTORE CART
-  ===================== */
-  const savedCart = localStorage.getItem("foodstop_cart");
-
-  if(savedCart){
-    try{
-      cart = JSON.parse(savedCart);
-    }catch(e){
-      cart = [];
-    }
-  }
-
-  /* =====================
-     🔥 LOAD APP FIRST
-  ===================== */
+  // 🔥 LOAD APP
   await loadLocation(locationCode);
-
-  if(!sessionToken){
-    showMessage(getBrandTitle(), t("sessionExpired"));
-    return;
-  }
 
   updateLoginModal();
   renderCart();
 
-  /* =====================
-     🔥 LOAD ORDERS FROM API ONLY (NO CACHE)
-  ===================== */
-  try{
-    await loadCustomerOrders();
-  }catch(e){
-    console.warn("❌ loadCustomerOrders failed:", e);
+  // =====================
+  // ⚡ FAST CACHE (SAFE)
+  // =====================
+  const saved = localStorage.getItem(STORAGE_KEY);
+
+  if(saved){
+    try{
+      const cached = JSON.parse(saved) || [];
+
+      activeOrders = [];
+
+      cached.forEach(o => {
+
+        if(o.status === "paid") return;
+        if(!o.kot) return;
+
+        createOrderCard(
+          o.orderNo || formatOrderNo(o.kot),
+          o.kot,
+          o.items || [],
+          o.is_addon || false,
+          o.parent_kot || null,
+          o.status || "pending"
+        );
+
+        activeOrders.push(o);
+      });
+
+      console.log("⚡ Cache restored");
+
+    }catch(e){
+      console.warn("Cache fail");
+    }
   }
 
-  /* =====================
-     📜 ORDER HISTORY
-  ===================== */
+  // =====================
+  // 🔥 API SYNC (SAFE)
+  // =====================
+  let apiSuccess = false;
+
+  try{
+    apiSuccess = await loadCustomerOrders();
+  }catch(e){
+    console.warn("API failed");
+  }
+
+  if(!apiSuccess){
+    console.warn("⚠️ Keeping cache UI");
+  }
+
   await loadOrderHistory();
 
-  /* =====================
-     🚀 START POLLING
-  ===================== */
   setTimeout(() => {
-    if(!polling){
-      console.log("🚀 Starting polling...");
-      startPolling();
-    }
-  }, 1500);
-
-  /* =====================
-     🔁 RETRY PENDING ORDER
-  ===================== */
-  retryPendingOrder();
-
-  /* =====================
-     ⏱️ SESSION WATCHDOG
-  ===================== */
-  setInterval(() => {
-
-    if(!isSessionValid()){
-
-      showMessage(getBrandTitle(), t("sessionExpired"));
-
-      localStorage.removeItem("foodstop_session");
-      localStorage.removeItem("visitSession");
-      localStorage.removeItem(STORAGE_KEY); // 🔥 CLEAR AGAIN
-
-      setTimeout(()=>{
-        location.reload();
-      },1500);
-    }
-
-  }, 60000);
+    if(!polling) startPolling();
+  }, 1000);
 
 });
   
@@ -3027,20 +2987,19 @@ async function loadCustomerOrders(){
 
   if(!customer){
     console.warn("⚠️ No customer");
-    return;
+    return false; // 🔥 IMPORTANT
   }
 
   console.log("📥 Loading orders...");
 
   const STORAGE_KEY = "foodstop_active_orders";
-
   const container = document.getElementById("ordersContainer");
-  if(!container) return;
+  if(!container) return false;
 
   let res;
 
   // =====================
-  // 🔥 STEP 1: API CALL (SOURCE OF TRUTH)
+  // 🔥 API CALL
   // =====================
   try{
     res = await fetch(
@@ -3048,13 +3007,13 @@ async function loadCustomerOrders(){
       { cache: "no-store" }
     );
   }catch(e){
-    console.warn("❌ API fail → skip UI update", e);
-    return;
+    console.warn("❌ API fail → keep existing UI", e);
+    return false; // 🔥 KEEP CACHE UI
   }
 
   if(!res.ok){
     console.warn("❌ HTTP error:", res.status);
-    return;
+    return false;
   }
 
   let data;
@@ -3063,13 +3022,13 @@ async function loadCustomerOrders(){
     data = await res.json();
   }catch(e){
     console.warn("❌ JSON parse fail");
-    return;
+    return false;
   }
 
   console.log("📦 API RESPONSE:", data);
 
   // =====================
-  // 🔥 STEP 2: NO ORDERS → HARD RESET
+  // 🔥 NO ORDERS → CLEAR UI
   // =====================
   if(!data.orders || data.orders.length === 0){
 
@@ -3080,26 +3039,15 @@ async function loadCustomerOrders(){
 
     localStorage.removeItem(STORAGE_KEY);
 
-    return;
+    return true; // ✅ API CONFIRMED EMPTY
   }
 
   // =====================
-  // 🔥 STEP 3: CLEAN UI FIRST (IMPORTANT)
+  // 🔥 BUILD NEW UI (SAFE REBUILD)
   // =====================
-  container.innerHTML = "";
-
+  const fragment = document.createDocumentFragment();
   const map = new Map();
 
-  const priority = {
-    pending: 1,
-    confirmed: 2,
-    ready: 3,
-    paid: 4
-  };
-
-  // =====================
-  // 🔥 STEP 4: BUILD UI FROM API ONLY
-  // =====================
   data.orders.forEach(order => {
 
     const kot = Number(order.kot_number);
@@ -3113,11 +3061,9 @@ async function loadCustomerOrders(){
     }));
 
     // =====================
-    // 💰 PAID → MOVE TO HISTORY (DO NOT SHOW)
+    // 💰 PAID → MOVE TO HISTORY
     // =====================
     if(status === "paid"){
-
-      console.log("💰 Paid order → history:", kot);
 
       const historyContainer = document.getElementById("historyOrders");
 
@@ -3148,11 +3094,11 @@ async function loadCustomerOrders(){
         historyContainer.insertAdjacentHTML("afterbegin", html);
       }
 
-      return; // ❌ skip active UI
+      return;
     }
 
     // =====================
-    // 🆕 CREATE ACTIVE ORDER
+    // 🆕 ACTIVE ORDER
     // =====================
     const newOrder = {
       kot,
@@ -3166,7 +3112,7 @@ async function loadCustomerOrders(){
 
     map.set(kot, newOrder);
 
-    createOrderCard(
+    const card = createOrderCard(
       newOrder.orderNo,
       kot,
       items,
@@ -3175,22 +3121,28 @@ async function loadCustomerOrders(){
       status
     );
 
+    if(card) fragment.appendChild(card);
   });
 
   // =====================
-  // 🔥 STEP 5: FINAL STATE
+  // 🔥 REPLACE UI AT ONCE (NO FLICKER)
+  // =====================
+  container.innerHTML = "";
+  container.appendChild(fragment);
+
+  // =====================
+  // 💾 SAVE STATE
   // =====================
   activeOrders = Array.from(map.values());
 
-  // =====================
-  // 💾 SAVE CLEAN CACHE
-  // =====================
   localStorage.setItem(
     STORAGE_KEY,
     JSON.stringify(activeOrders)
   );
 
   console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
+
+  return true; // ✅ SUCCESS
 }
   
 function injectItemsUI(el, items){
@@ -3349,33 +3301,44 @@ function createOrderCard(
   const safeKot = Number(kot);
   if (isNaN(safeKot) || safeKot <= 0) return null;
 
-  // =====================
-  // 🔥 NORMALIZE STATUS
-  // =====================
   status = (status || "pending").toLowerCase();
 
   const existing = document.getElementById("order-" + safeKot);
 
   // =====================
-  // 🚫 PREVENT STATUS DOWNGRADE
+  // 🧠 STATUS TRACKING (IMPORTANT)
+  // =====================
+  const prevStatus = orderState.get(safeKot);
+
+  // 🔊 PLAY SOUND ONLY ON CHANGE → READY
+  if(prevStatus !== status){
+    if(status === "ready"){
+      playReadySound();
+      console.log("🔊 READY SOUND:", safeKot);
+    }
+    orderState.set(safeKot, status);
+  }
+
+  // =====================
+  // 🚫 PREVENT DOWNGRADE
   // =====================
   if(existing){
 
     const currentClass = existing.className || "";
 
     if(currentClass.includes("paid")){
-      return existing; // 🔒 lock paid
+      return existing;
     }
 
     if(currentClass.includes("ready") && status === "pending"){
-      return existing; // 🔒 don't downgrade
+      return existing;
     }
   }
 
   const safeItems = Array.isArray(items) ? items : [];
 
   // =====================
-  // 🔥 STATUS CLASS MAP
+  // 🎨 STATUS CLASS
   // =====================
   let statusClass = "pending";
 
@@ -3384,7 +3347,7 @@ function createOrderCard(
   else if(status === "confirmed" || status === "preparing") statusClass = "confirmed";
 
   // =====================
-  // 🔥 MESSAGE BASED ON STATUS
+  // 💬 MESSAGE
   // =====================
   let message =
     status === "pending"   ? t("pendingMsg") :
@@ -3394,7 +3357,7 @@ function createOrderCard(
     "";
 
   // =====================
-  // 🔥 ITEMS HTML (COMBO SAFE)
+  // 🍱 ITEMS
   // =====================
   const itemsHTML = safeItems.map(i => {
 
@@ -3410,11 +3373,10 @@ function createOrderCard(
         ${comboHTML}
       </div>
     `;
-
   }).join("");
 
   // =====================
-  // 🔥 ADD-ON BADGE
+  // ➕ ADDON BADGE
   // =====================
   const addonBadge = isAddon
     ? `<span style="
@@ -3451,7 +3413,7 @@ function createOrderCard(
   `;
 
   // =====================
-  // 🔄 UPDATE EXISTING
+  // 🔄 UPDATE
   // =====================
   if(existing){
     existing.className = "status-card " + statusClass;
@@ -3460,7 +3422,7 @@ function createOrderCard(
   }
 
   // =====================
-  // 🆕 CREATE NEW
+  // 🆕 CREATE
   // =====================
   const card = document.createElement("div");
   card.className = "status-card " + statusClass;
@@ -3470,6 +3432,29 @@ function createOrderCard(
   document.getElementById("ordersContainer")?.appendChild(card);
 
   return card;
+}
+
+function playReadySound(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "square";
+    osc.frequency.setValueAtTime(900, ctx.currentTime);
+
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    osc.stop(ctx.currentTime + 0.2);
+
+  }catch(e){
+    console.warn("Sound blocked");
+  }
 }
   
 function reorder(items){
