@@ -2973,7 +2973,12 @@ async function placeOrder(){
   
 async function loadCustomerOrders(){
 
-  if(!customer) return;
+  if(!customer){
+    console.warn("⚠️ No customer → skipping loadCustomerOrders");
+    return;
+  }
+
+  console.log("📥 Loading customer orders...");
 
   let res;
 
@@ -2982,46 +2987,55 @@ async function loadCustomerOrders(){
       API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
     );
   }catch(e){
-    console.warn("Orders API failed");
+    console.warn("❌ Orders API failed:", e);
     return;
   }
 
-  if(!res.ok) return;
+  if(!res.ok){
+    console.warn("❌ HTTP ERROR:", res.status);
+    return;
+  }
 
   let data;
 
   try{
     data = await res.json();
   }catch(e){
-    console.warn("Invalid JSON");
+    console.warn("❌ Invalid JSON");
     return;
   }
 
-  if(!data.orders) return;
+  console.log("📦 SERVER RESPONSE:", data);
 
-  activeOrders = [];
+  if(!data.orders || !Array.isArray(data.orders)){
+    console.warn("❌ No valid orders array");
+    return;
+  }
 
   const existingKOTs = new Set();
+  const newOrders = [];
 
   data.orders.forEach(order => {
 
     const kot = Number(order.kot_number);
-    if(!kot || isNaN(kot)) return;
+
+    if(!kot || isNaN(kot)){
+      console.warn("❌ Invalid KOT:", order.kot_number);
+      return;
+    }
 
     existingKOTs.add(kot);
 
     const items = order.items || [];
 
-    // 🔥 USE BACKEND STR ONLY
     const orderNo = order.order_no;
-
     const isAddon = order.is_addon || false;
     const parentKot = order.parent_kot || null;
 
     let el = document.getElementById("order-" + kot);
 
     // =====================
-    // 🔥 STATUS
+    // 🔥 STATUS CALCULATION
     // =====================
     const hasPending   = items.some(i => i.status === "pending");
     const hasConfirmed = items.some(i => i.status === "confirmed");
@@ -3034,10 +3048,14 @@ async function loadCustomerOrders(){
 
     if(order.status === "paid") status = "paid";
 
+    console.log(`📊 KOT ${kot} → STATUS:`, status);
+
     // =====================
     // 🚨 REMOVE CLOSED
     // =====================
     if(["paid","cancelled","wasted"].includes(status)){
+
+      console.log("🧹 Removing closed order:", kot);
 
       if(status === "paid"){
         addToHistoryUI(order);
@@ -3048,14 +3066,16 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // 🔥 CREATE CARD
+    // 🔥 CREATE CARD IF NOT EXISTS
     // =====================
     if(!el){
+      console.log("➕ Creating card:", kot);
+
       el = createOrderCard(orderNo, kot, items, isAddon, parentKot);
     }
 
     // =====================
-    // 🔥 UPDATE STATUS TEXT
+    // 🔥 UPDATE STATUS UI
     // =====================
     el.className = "status-card " + status;
 
@@ -3067,9 +3087,6 @@ async function loadCustomerOrders(){
         ` • ${t(status)}`;
     }
 
-    // =====================
-    // 🔥 MESSAGE
-    // =====================
     const msg = el.querySelector(".order-msg");
     if(msg){
       msg.innerText =
@@ -3079,28 +3096,20 @@ async function loadCustomerOrders(){
         "";
     }
 
-    // =====================
-    // 🔥 ITEMS
-    // =====================
     const itemsDiv = el.querySelector(".order-items");
 
     if(itemsDiv){
       itemsDiv.innerHTML = items.map(i => `
-        <div style="
-          margin-bottom:6px;
-          text-align:center;
-          font-size:14px;
-          color:#eee;
-        ">
+        <div style="margin-bottom:6px;text-align:center;font-size:14px;color:#eee;">
           ${i.item_name} x ${i.quantity}
         </div>
       `).join("");
     }
 
     // =====================
-    // 🔥 STORE
+    // 🔥 STORE (TEMP NEW LIST)
     // =====================
-    activeOrders.push({
+    newOrders.push({
       kot,
       status,
       orderNo,
@@ -3113,18 +3122,47 @@ async function loadCustomerOrders(){
   });
 
   // =====================
-  // 🔥 CLEAN OLD
+  // 🔥 SAFE MERGE (CRITICAL FIX)
   // =====================
-  document.querySelectorAll("[id^='order-']").forEach(el => {
-    const kot = Number(el.id.replace("order-",""));
-    if(!existingKOTs.has(kot)){
-      el.remove();
+  newOrders.forEach(n => {
+
+    const exists = activeOrders.find(o => o.kot === n.kot);
+
+    if(!exists){
+      console.log("➕ Adding to activeOrders:", n.kot);
+      activeOrders.push(n);
+    }else{
+      console.log("🔄 Updating existing:", n.kot);
+      exists.status = n.status;
+      exists.items = n.items;
     }
+
   });
 
+  console.log("📦 FINAL activeOrders:", activeOrders);
+
+  // =====================
+  // 🔥 CLEAN UI (ONLY IF NOT IN SERVER)
+  // =====================
+  document.querySelectorAll("[id^='order-']").forEach(el => {
+
+    const kot = Number(el.id.replace("order-",""));
+
+    if(!existingKOTs.has(kot)){
+      console.log("🧹 Removing stale UI:", kot);
+      el.remove();
+    }
+
+  });
+
+  // =====================
+  // 🔥 START POLLING
+  // =====================
   if(!polling && activeOrders.length > 0){
+    console.log("🚀 Starting polling...");
     startPolling();
   }
+
 }
   
 function injectItemsUI(el, items){
