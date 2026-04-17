@@ -806,7 +806,7 @@ async function generateKOT() {
 }
 
 // =====================
-// LOAD PAYMENT QUEUE (UPDATED WITH ADD ITEMS)
+// LOAD PAYMENT QUEUE (MULTI-KOT SAFE)
 // =====================
 async function loadPaymentQueue() {
 
@@ -837,26 +837,34 @@ async function loadPaymentQueue() {
 
   container.innerHTML = "";
 
-  // ✅ USE SORTED DATA
+  // =====================
+  // ✅ RENDER
+  // =====================
   newOrders.forEach(order => {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
     card.dataset.kot = String(order.kot_number);
 
-    if(order.status === "wasted"){
+    // =====================
+    // 🔥 STATUS FIX (USE all_items_ready)
+    // =====================
+    if (order.status === "wasted") {
       card.classList.add("kot-wasted");
     }
-    else if(order.status === "ready"){
-      card.classList.add("kot-ready");
+    else if (order.all_items_ready) {
+      card.classList.add("kot-ready"); // ✅ FIXED
     }
-    else if(order.money_collected == 0){
+    else if (order.money_collected == 0) {
       card.classList.add("kot-payment");
     }
-    else{
+    else {
       card.classList.add("kot-waiting");
     }
 
+    // =====================
+    // NEW ORDER ANIMATION
+    // =====================
     if (!seenPaymentOrders.has(order.id)) {
       card.classList.add("payment-new");
       seenPaymentOrders.add(order.id);
@@ -878,6 +886,21 @@ async function loadPaymentQueue() {
       (loyaltyValue && loyaltyValue.length > 0) ||
       (promoValue && promoValue.length > 0);
 
+    // =====================
+    // 🔥 KOT STATUS UI (OPTIONAL PRO FEATURE)
+    // =====================
+    let kotStatusHTML = "";
+    if (order.kot_status) {
+      kotStatusHTML = Object.entries(order.kot_status).map(([kot, s]) => {
+        const done = s.ready === s.total;
+        return `
+          <div style="font-size:11px;color:${done ? '#00ff88' : '#ffaa00'};">
+            KOT ${kot} → ${done ? "✅ Ready" : `⏳ ${s.ready}/${s.total}`}
+          </div>
+        `;
+      }).join("");
+    }
+
     card.innerHTML = `
       <h3>
         ${order.order_no || "KOT #" + order.kot_number}
@@ -889,13 +912,15 @@ async function loadPaymentQueue() {
         }
 
         <small style="color:${
-          order.status === "ready" ? "#00ff88" :
+          order.all_items_ready ? "#00ff88" :
           order.status === "wasted" ? "#ff4444" :
           "#ffaa00"
         };">
-          ${order.status.toUpperCase()}
+          ${order.all_items_ready ? "READY" : order.status.toUpperCase()}
         </small>
       </h3>
+
+      ${kotStatusHTML}
 
       <div style="margin:10px 0;">
         <strong>
@@ -929,7 +954,6 @@ async function loadPaymentQueue() {
           order.money_collected == 0
             ? `
 
-              <!-- 🔥 ADD ITEMS BUTTON -->
               <button onclick="addMoreItems(${order.id})"
                 style="background:#1e90ff;border:none;padding:8px;border-radius:6px;color:white;font-weight:bold;">
                 ➕ Add Items
@@ -969,9 +993,9 @@ async function loadPaymentQueue() {
                 💰 Collect Payment
               </button>
             `
-            : order.status !== "ready"
+            : !order.all_items_ready
             ? `<div style="color:#ffaa00;font-weight:bold;text-align:center;">
-                💰 Payment Collected (Waiting Kitchen)
+                👨‍🍳 Waiting for all KOTs
               </div>`
             : `
               ${
