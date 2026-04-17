@@ -724,7 +724,8 @@ createOrderCard(
   o.kot,
   o.items || [],
   o.is_addon || false,
-  o.parent_kot || null
+  o.parent_kot || null,
+  o.status
 )
 
 const el=document.getElementById("order-"+o.kot)
@@ -3092,7 +3093,7 @@ async function loadCustomerOrders(){
   const STORAGE_KEY = "foodstop_active_orders";
 
   // =====================
-  // 🔥 STEP 1: RESTORE CACHE (NO UI CLEAR)
+  // 🔥 STEP 1: RESTORE CACHE
   // =====================
   if(activeOrders.length === 0){
 
@@ -3110,11 +3111,12 @@ async function loadCustomerOrders(){
 
             if(!document.getElementById("order-" + o.kot)){
               createOrderCard(
-                o.orderNo || formatOrderNo(o.kot),
+                o.orderNo,
                 o.kot,
                 o.items || [],
                 o.is_addon || false,
-                o.parent_kot || null
+                o.parent_kot || null,
+                o.status || "pending" // ✅ IMPORTANT
               );
             }
 
@@ -3158,16 +3160,8 @@ async function loadCustomerOrders(){
 
   console.log("📦 RESPONSE:", data);
 
-  // =====================
-  // 🔴 DO NOT WIPE UI
-  // =====================
   if(!data.orders || !Array.isArray(data.orders)){
     console.warn("❌ No orders → keep UI");
-    return;
-  }
-
-  if(data.orders.length === 0){
-    console.warn("⚠️ API empty → keep UI");
     return;
   }
 
@@ -3181,58 +3175,101 @@ async function loadCustomerOrders(){
     const kot = Number(order.kot_number);
     if(!kot) return;
 
-    // 🔥 NORMALIZE ITEMS (CRITICAL FIX)
     const items = (order.items || []).map(i => ({
       ...i,
       combo_items: i.combo_items || []
     }));
 
-    let el = document.getElementById("order-" + kot);
-
-    // =====================
-    // STATUS LOGIC
-    // =====================
-    let status = "pending";
-
-    if(items.length > 0){
-      const allReady = items.every(i => i.status === "ready");
-      const hasConfirmed = items.some(i => i.status === "confirmed");
-
-      if(allReady) status = "ready";
-      else if(hasConfirmed) status = "confirmed";
-    }
+    const status = order.status || "pending"; // ✅ TRUST BACKEND
 
     console.log(`📊 KOT ${kot} → ${status}`);
 
+    let el = document.getElementById("order-" + kot);
+
     // =====================
-    // CREATE IF NOT EXISTS
+    // ➕ CREATE IF NOT EXISTS
     // =====================
     if(!el){
-      console.log("➕ Create:", kot);
-
       el = createOrderCard(
         order.order_no || formatOrderNo(kot),
         kot,
         items,
         order.is_addon || false,
-        order.parent_kot || null
+        order.parent_kot || null,
+        status
       );
     }
 
     // =====================
-    // 🔥 ALWAYS UPDATE VIA createOrderCard
-    // (prevents UI mismatch bugs)
+    // 🔥 UPDATE CARD (ALWAYS)
     // =====================
     createOrderCard(
       order.order_no || formatOrderNo(kot),
       kot,
       items,
       order.is_addon || false,
-      order.parent_kot || null
+      order.parent_kot || null,
+      status
     );
 
     // =====================
-    // STORE UPDATED
+    // 💰 HANDLE PAID (CRITICAL)
+    // =====================
+    if(status === "paid" && el){
+
+      if(!el.dataset.paidHandled){
+
+        el.dataset.paidHandled = "1";
+
+        console.log("💰 Moving to history:", kot);
+
+        // 🔥 ADD TO HISTORY UI
+        const container = document.getElementById("historyOrders");
+
+        if(container){
+
+          let itemsHTML = "";
+
+          items.forEach(i => {
+            itemsHTML += `
+              <div style="margin-bottom:6px">
+                ${i.item_name} x ${i.quantity}
+              </div>
+            `;
+          });
+
+          const html = `
+            <div class="panel">
+              <h3>${order.order_no || formatOrderNo(kot)}</h3>
+              <b>${t("paid")}</b><br><br>
+              ${itemsHTML}
+              <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
+                ${t("reorder")}
+              </button>
+            </div>
+          `;
+
+          container.insertAdjacentHTML("afterbegin", html);
+        }
+
+        // 🔥 REMOVE FROM UI AFTER DELAY
+        setTimeout(() => {
+
+          el.style.transition = "opacity 0.5s ease";
+          el.style.opacity = "0";
+
+          setTimeout(() => {
+            el.remove();
+          }, 500);
+
+        }, 8000);
+      }
+
+      return; // ❌ DO NOT KEEP IN ACTIVE
+    }
+
+    // =====================
+    // 💾 STORE ACTIVE
     // =====================
     updatedOrders.push({
       kot,
@@ -3414,7 +3451,14 @@ function toggleHistory(){
 
 }
   
-function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null) {
+function createOrderCard(
+  orderNo,
+  kot,
+  items,
+  isAddon = false,
+  parentKot = null,
+  status = "pending" // ✅ NEW PARAM
+) {
 
   const safeKot = Number(kot);
   if (isNaN(safeKot) || safeKot <= 0) return null;
@@ -3423,21 +3467,18 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
 
   const safeItems = Array.isArray(items) ? items : [];
 
-  const hasConfirmed = safeItems.some(i => i.status === "confirmed");
-  const allReady     = safeItems.length > 0 && safeItems.every(i => i.status === "ready");
-
-  let status = "pending";
-  if(allReady) status = "ready";
-  else if(hasConfirmed) status = "confirmed";
-
+  // =====================
+  // 🔥 MESSAGE BASED ON STATUS
+  // =====================
   let message =
     status === "pending"   ? t("pendingMsg") :
     status === "confirmed" ? t("preparingMsg") :
     status === "ready"     ? t("readyMsg") :
+    status === "paid"      ? t("paymentMsg") :
     "";
 
   // =====================
-  // 🔥 COMBO SUPPORT FIX
+  // 🔥 COMBO SUPPORT
   // =====================
   const itemsHTML = safeItems.map(i => {
 
