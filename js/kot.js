@@ -100,7 +100,7 @@ async function loadKOT() {
   }
 
   /* =====================
-     COUNT KOTs
+     COUNT KOTs (UPDATED)
   ===================== */
   let totalKOTs = 0;
   let pendingKOTs = 0;
@@ -112,12 +112,20 @@ async function loadKOT() {
 
     Object.values(kotGroups).forEach(items => {
 
-      totalKOTs++;
-
       const allReady = items.every(i => i.status === "ready");
+      const isPaid = items.every(i => i.status === "paid");
 
-      if (allReady) readyKOTs++;
-      else pendingKOTs++;
+      totalKOTs++; // ✅ ALWAYS count
+
+      if (isPaid) {
+        // only total
+      }
+      else if (allReady) {
+        readyKOTs++;
+      }
+      else {
+        pendingKOTs++;
+      }
 
     });
 
@@ -157,9 +165,6 @@ async function loadKOT() {
 
       const baseKot = Math.min(...allKotNumbers);
 
-      /* =====================
-         ORDER TYPE
-      ===================== */
       const isPublic = !!order.customer_mobile;
 
       const orderLabel = isPublic
@@ -175,6 +180,12 @@ async function loadKOT() {
           const hasPending = items.some(i => i.status === "pending");
           const hasConfirmed = items.some(i => i.status === "confirmed");
           const allReady = items.length > 0 && items.every(i => i.status === "ready");
+          const isPaid = items.every(i => i.status === "paid");
+
+          /* =====================
+             🚫 HIDE PAID KOT
+          ===================== */
+          if (isPaid) return;
 
           /* =====================
              FILTER
@@ -212,7 +223,7 @@ async function loadKOT() {
             : "";
 
           /* =====================
-             ✅ UPDATED ACTION LOGIC
+             ACTION BUTTON
           ===================== */
           let actionButton = "";
 
@@ -223,7 +234,6 @@ async function loadKOT() {
               actionButton = `<span style="color:#00ff88;">✓ Ready</span>`;
 
             } 
-            // 🔥 MAIN FIX: ADD-ON → DIRECT READY
             else if (isAddon) {
 
               actionButton = `
@@ -284,7 +294,6 @@ async function loadKOT() {
             </div>
           `;
 
-          // 🔥 optional highlight
           if (isAddon) {
             card.style.border = "1px solid #ff9800";
           }
