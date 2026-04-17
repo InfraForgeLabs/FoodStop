@@ -2858,39 +2858,38 @@ async function placeOrder(){
   }
 
   // =====================
-  // 🔥 FIXED PAYLOAD (COMBO SAFE)
+  // 🔥 BUILD PAYLOAD (COMBO SAFE)
   // =====================
-  const payload = {
-    location_code: locationCode,
-    mobile: customer?.mobile || null,
-    session_token: sessionToken,
+  const itemsPayload = cart.map(i => {
 
-    items: cart.map(i => {
-
-      // 🔥 COMBO FIX
-      if(i.isCombo){
-        return {
-          combo_id: i.id,
-          item_name: i.name,
-          price: i.price,
-          quantity: i.quantity,
-
-          // ✅ normalize combo items
-          items: (i.items || []).map(ci => ({
-            item_name: ci.name,
-            quantity: 1
-          }))
-        }
-      }
-
-      // ✅ NORMAL ITEM
+    // 🔥 COMBO ITEM
+    if(i.isCombo){
       return {
-        id: i.id,
+        combo_id: i.id,
         item_name: i.name,
         price: i.price,
-        quantity: i.quantity
+        quantity: i.quantity,
+        items: (i.items || []).map(ci => ({
+          item_name: ci.name,
+          quantity: 1
+        }))
       }
-    })
+    }
+
+    // 🔥 NORMAL ITEM
+    return {
+      id: i.id,
+      item_name: i.name,
+      price: i.price,
+      quantity: i.quantity
+    }
+  })
+
+  const payload = {
+    location_code: locationCode,
+    mobile: customer.mobile,
+    session_token: sessionToken,
+    items: itemsPayload
   }
 
   try{
@@ -2898,35 +2897,40 @@ async function placeOrder(){
     console.log("📦 PAYLOAD:", payload)
 
     // =====================
-    // 🔥 FIND ACTIVE ORDER
+    // 🔥 FIND ACTIVE ORDER (ONLY NON-PAID)
     // =====================
     const activeOrder = activeOrders
       .filter(o =>
         o.status === "pending" ||
-        o.status === "confirmed" ||
-        o.status === "ready"
+        o.status === "confirmed"
       )
-      .sort((a,b) => b.kot - a.kot)[0];
+      .sort((a,b) => b.kot - a.kot)[0]
 
     let endpoint = "/public/order"
     let body = payload
+    let isAddon = false
 
     // =====================
-    // 🔥 ADD-ITEMS FLOW
+    // 🔥 ADD-ON FLOW
     // =====================
     if(activeOrder && activeOrder.order_id){
 
-      console.log("➕ Adding items to existing order:", activeOrder.order_id)
+      console.log("➕ ADD-ON → order_id:", activeOrder.order_id)
 
       endpoint = "/public/add-items"
 
       body = {
         order_id: activeOrder.order_id,
         session_token: sessionToken,
-        items: payload.items
+        items: itemsPayload
       }
+
+      isAddon = true
     }
 
+    // =====================
+    // 🔥 API CALL
+    // =====================
     const res = await fetch(API_BASE + endpoint,{
       method:"POST",
       headers:{ "Content-Type":"application/json" },
@@ -2943,100 +2947,91 @@ async function placeOrder(){
     console.log("🧾 RESPONSE:", data)
 
     if(!data.success){
-      placingOrder = false
-      showMessage(getBrandTitle(), "Order failed")
-      resetOrderButton()
-      return
+      throw new Error("Order failed")
     }
 
     // =====================
-    // 🔥 ADD-ITEMS CASE
+    // 🔥 BUILD SNAPSHOT (COMBO SAFE)
     // =====================
-    if(endpoint === "/public/add-items"){
+    const orderItemsSnapshot = cart.map(i => {
 
-      console.log("✅ Items added to existing order")
-
-      showMessage(
-        getBrandTitle(),
-        "✅ Items added to your order"
-      )
-    }
-
-    // =====================
-    // 🔥 NEW ORDER CASE
-    // =====================
-    else{
-
-      const kot = Number(data.kot_number)
-
-      if(!kot){
-        console.error("❌ Invalid KOT from backend:", data)
-        throw new Error("Invalid KOT")
-      }
-
-      // =====================
-      // 🔥 FIXED SNAPSHOT (COMBO SAFE)
-      // =====================
-      const orderItemsSnapshot = cart.map(i => {
-
-        if(i.isCombo){
-          return {
-            item_name: i.name,
-            quantity: i.quantity,
-            combo_items: (i.items || []).map(ci => ({
-              item_name: ci.name
-            }))
-          }
-        }
-
+      if(i.isCombo){
         return {
           item_name: i.name,
-          quantity: i.quantity
+          quantity: i.quantity,
+          combo_items: (i.items || []).map(ci => ({
+            item_name: ci.name
+          }))
         }
-      })
-
-      const orderNo = data.order_no || formatOrderNo(kot)
-
-      console.log("🆕 Creating order card:", { kot, orderNo })
-
-      createOrderCard(
-        orderNo,
-        kot,
-        orderItemsSnapshot
-      )
-
-      orderState.set(kot, "pending")
-
-      // =====================
-      // 🔥 STORE ACTIVE ORDER
-      // =====================
-      activeOrders.push({
-        kot,
-        orderNo,
-        status: "pending",
-        items: orderItemsSnapshot,
-        order_id: data.order_id
-      })
-
-      // 🔥 SAVE CACHE
-      localStorage.setItem(
-        "foodstop_active_orders",
-        JSON.stringify(activeOrders)
-      )
-
-      console.log("📦 ACTIVE ORDERS AFTER PUSH:", activeOrders)
-
-      // 🔥 START POLLING
-      if(!polling){
-        console.log("🚀 Starting polling...")
-        startPolling()
       }
 
-      showMessage(
-        getBrandTitle(),
-        `✅ Order Placed!\nOrder No: ${orderNo}`
-      )
+      return {
+        item_name: i.name,
+        quantity: i.quantity
+      }
+    })
+
+    const kot = Number(data.kot_number)
+    const orderNo = data.order_no || formatOrderNo(kot)
+
+    if(!kot){
+      throw new Error("Invalid KOT")
     }
+
+    console.log("🎯 KOT:", kot, "Addon:", isAddon)
+
+    // =====================
+    // 🔥 UPDATE UI
+    // =====================
+    createOrderCard(
+      orderNo,
+      kot,
+      orderItemsSnapshot,
+      isAddon,
+      isAddon ? activeOrder.kot : null
+    )
+
+    // =====================
+    // 🔥 UPDATE STATE
+    // =====================
+    activeOrders.push({
+      kot,
+      orderNo,
+      status: "pending",
+      items: orderItemsSnapshot,
+      order_id: isAddon ? activeOrder.order_id : data.order_id,
+      is_addon: isAddon,
+      parent_kot: isAddon ? activeOrder.kot : null
+    })
+
+    localStorage.setItem(
+      "foodstop_active_orders",
+      JSON.stringify(activeOrders)
+    )
+
+    console.log("📦 ACTIVE ORDERS:", activeOrders)
+
+    // =====================
+    // 🔊 OPTIONAL SOUND (ADDON ALERT)
+    // =====================
+    if(isAddon){
+      console.log("🔔 Add-on order placed")
+    }
+
+    // =====================
+    // 🚀 START POLLING
+    // =====================
+    if(!polling){
+      console.log("🚀 Starting polling...")
+      startPolling()
+    }
+
+    showMessage(
+      getBrandTitle(),
+      isAddon
+        ? "✅ Items added to your order"
+        : `✅ Order Placed!\nOrder No: ${orderNo}`
+    )
 
     // =====================
     // 🧹 CLEAR CART
@@ -3045,17 +3040,16 @@ async function placeOrder(){
     localStorage.removeItem("foodstop_cart")
     renderCart()
 
-    placingOrder = false
-    resetOrderButton()
-
   } catch(err){
 
     console.error("❌ ORDER ERROR:", err)
 
+    showMessage(getBrandTitle(), "Network error")
+
+  } finally {
+
     placingOrder = false
     resetOrderButton()
-
-    showMessage(getBrandTitle(), "Network error")
   }
 }
   
