@@ -3526,10 +3526,15 @@ function startPolling(){
           return
         }
 
-        if(!data.status) return
+        console.log("📡 STATUS:", data) // 🔥 DEBUG
 
-        // 🔥 SKIP IF NO CHANGE (IMPORTANT)
-        if(order.status === data.status){
+        // ✅ FIXED RESPONSE HANDLING
+        if(!data || !data.success) return
+
+        const status = data.status || "pending"
+
+        // 🔥 SKIP IF NO CHANGE
+        if(order.status === status){
           return
         }
 
@@ -3538,13 +3543,13 @@ function startPolling(){
 
         let message = ""
 
-        if(data.status === "pending") message = t("pendingMsg")
-        if(data.status === "confirmed") message = t("preparingMsg")
+        if(status === "pending") message = t("pendingMsg")
+        if(status === "confirmed") message = t("preparingMsg")
 
         // =====================
-        // 🟢 READY (FINAL STABLE LOGIC)
+        // 🟢 READY
         // =====================
-        if(data.status === "ready"){
+        if(status === "ready"){
 
           message = t("readyMsg")
 
@@ -3552,7 +3557,6 @@ function startPolling(){
           const scrollKey = "ready_scrolled_" + kot
           const reviewKey = "review_shown_" + customer.mobile + "_" + kot
 
-          // 🔥 MAIN READY TRIGGER (ONLY ONCE EVER)
           if(!localStorage.getItem(readyKey)){
 
             console.log("🔥 READY TRIGGER:", kot)
@@ -3574,7 +3578,7 @@ function startPolling(){
             // 🎯 AUTO CHECK-IN
             autoCheckIn(kot)
 
-            // ⭐ REVIEW POPUP (RELIABLE)
+            // ⭐ REVIEW POPUP
             if(
               !localStorage.getItem("review_done_global") &&
               !localStorage.getItem(reviewKey)
@@ -3587,7 +3591,6 @@ function startPolling(){
             }
           }
 
-          // 📍 SCROLL ONLY ONCE (PERSISTENT)
           if(!localStorage.getItem(scrollKey)){
 
             localStorage.setItem(scrollKey, "1")
@@ -3599,18 +3602,18 @@ function startPolling(){
           }
         }
 
-        if(data.status === "paid"){
+        if(status === "paid"){
           message = t("paymentMsg")
         }
 
         // =====================
         // 🎨 UI UPDATE
         // =====================
-        el.className = "status-card " + data.status
+        el.className = "status-card " + status
 
         el.innerHTML = `
           <h2>${order.orderNo || formatOrderNo(kot)}</h2>
-          <h3>${t(data.status)}</h3>
+          <h3>${t(status)}</h3>
 
           <div style="margin-top:12px;font-size:14px;color:#ffaa00;">
             ${message}
@@ -3621,12 +3624,12 @@ function startPolling(){
           </div>
         `
 
-        order.status = data.status
+        order.status = status
 
         // =====================
         // 🧹 CLEANUP AFTER PAID
         // =====================
-        if(data.status === "paid"){
+        if(status === "paid"){
           setTimeout(()=>{
 
             const card = document.getElementById("order-" + kot)
@@ -3634,7 +3637,6 @@ function startPolling(){
 
             activeOrders = activeOrders.filter(o => o.kot !== kot)
 
-            // 🔥 CLEAN ALL LOCKS (FIXED KEYS)
             localStorage.removeItem("checkin_done_" + kot)
             localStorage.removeItem("ready_handled_" + kot)
             localStorage.removeItem("ready_scrolled_" + kot)
@@ -3646,7 +3648,7 @@ function startPolling(){
       })
     )
 
-  }, 2000)
+  }, 2000) // you can change to 3000 later
 }
   
   
