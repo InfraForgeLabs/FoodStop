@@ -925,7 +925,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateLangButton();
   showLanguagePrompt();
 
-  /* 🔐 BASIC LOCATION VALIDATION */
+  /* =====================
+     🔐 BASIC LOCATION VALIDATION
+  ===================== */
   if(!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)){
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
@@ -936,10 +938,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  /* 🔐 SESSION HANDLING */
+  /* =====================
+     🔐 SESSION HANDLING
+  ===================== */
   sessionToken = localStorage.getItem("foodstop_session");
 
-  /* ✅ QR SCAN → CREATE NEW SESSION */
   if(scan === "1"){
 
     console.log("📷 QR scan detected");
@@ -960,12 +963,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     history.replaceState({}, "", "?loc=" + locationCode);
   }
 
-  /* ✅ NORMAL REFRESH */
   else if(sessionToken && isSessionValid()){
     console.log("✅ Reusing existing session");
   }
 
-  /* ❌ INVALID SESSION */
   else{
 
     console.log("⚠️ No valid session");
@@ -1014,7 +1015,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   /* =====================
-     🔥 RESTORE ORDERS (SAFE)
+     🔥 RESTORE ORDERS (SAFE MODE)
   ===================== */
   const savedOrders = localStorage.getItem(STORAGE_KEY);
 
@@ -1027,22 +1028,35 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if(activeOrders.length > 0){
 
-        console.log("♻️ Rendering restored orders:", activeOrders);
+        console.log("♻️ Restoring cached orders (safe):", activeOrders);
 
         const container = document.getElementById("ordersContainer");
 
-        // 🔥 prevent duplicate rendering
         if(container && container.children.length === 0){
 
           activeOrders.forEach(o => {
+
+            let safeStatus = (o.status || "").toLowerCase();
+
+            // ❌ NEVER SHOW PAID FROM CACHE
+            if(safeStatus === "paid"){
+              return;
+            }
+
+            // ❌ ONLY ALLOW PENDING (avoid stale ready/confirmed)
+            if(safeStatus !== "pending"){
+              safeStatus = "pending";
+            }
+
             createOrderCard(
               o.orderNo || formatOrderNo(o.kot),
               o.kot,
               o.items || [],
               o.is_addon || false,
               o.parent_kot || null,
-              o.status
+              safeStatus
             );
+
           });
 
         } else {
@@ -1058,7 +1072,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /* =====================
-     🔥 LOAD FROM API
+     🔥 LOAD FROM API (SOURCE OF TRUTH)
   ===================== */
   try{
     await loadCustomerOrders();
@@ -1072,7 +1086,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadOrderHistory();
 
   /* =====================
-     🚀 ALWAYS START POLLING
+     🚀 START POLLING
   ===================== */
   setTimeout(() => {
     if(!polling){
