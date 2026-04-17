@@ -693,135 +693,112 @@ return TEXT[lang][k] || k
 
 function toggleLang(){
 
-lang = lang==="en" ? "mr" : "en"
-localStorage.setItem("foodstop_lang", lang)
+  lang = lang==="en" ? "mr" : "en"
+  localStorage.setItem("foodstop_lang", lang)
 
-updateLangButton()
+  updateLangButton()
 
-document.getElementById("headerTitle").innerHTML = `
-${currentBrandName}
-<br>
-<span style="font-size:14px;font-weight:normal">
-${currentLocationName}
-</span>
-`
+  document.getElementById("headerTitle").innerHTML = `
+  ${currentBrandName}
+  <br>
+  <span style="font-size:14px;font-weight:normal">
+  ${currentLocationName}
+  </span>
+  `
 
-updateLoginModal()
-renderPage(lastMenu)
+  updateLoginModal()
+  renderPage(lastMenu)
 
-initLoyalty()
-loadOrderHistory()
+  initLoyalty()
+  loadOrderHistory()
 
-const container = document.getElementById("ordersContainer")
-if(!container) return
-container.innerHTML = ""
+  const container = document.getElementById("ordersContainer")
+  if(!container) return
 
-// recreate active orders
-activeOrders.forEach(o=>{
+  container.innerHTML = ""
 
-createOrderCard(
-  o.orderNo || formatOrderNo(o.kot),
-  o.kot,
-  o.items || [],
-  o.is_addon || false,
-  o.parent_kot || null,
-  o.status
-)
+  // =====================
+  // 🔥 RECREATE ACTIVE ORDERS
+  // =====================
+  activeOrders.forEach(o => {
 
-const el=document.getElementById("order-"+o.kot)
+    const el = createOrderCard(
+      o.orderNo || formatOrderNo(o.kot),
+      o.kot,
+      o.items || [],
+      o.is_addon || false,
+      o.parent_kot || null,
+      o.status || "pending"   // ✅ ALWAYS PASS STATUS
+    )
 
-if(el){
-const items = Array.isArray(o.items) ? o.items : [];
+    if(!el) return
 
-const hasPending = items.some(i => i.status === "pending");
-const hasConfirmed = items.some(i => i.status === "confirmed");
-const allReady = items.length > 0 && items.every(i => i.status === "ready");
-
-let status = o.status || "pending";
-
-el.className = "status-card " + status;
-
-if (status === "paid") {
-
-  if (!el.dataset.paidHandled) {
-
-    el.dataset.paidHandled = "1";
-
-    // 🔥 GET FULL ORDER BEFORE REMOVING
-    const existingOrder = activeOrders.find(x => x.kot === o.kot);
+    const status = o.status || "pending"
 
     // =====================
-    // 🔥 ADD TO HISTORY UI (INSTANT)
+    // 💰 HANDLE PAID (SAFE)
     // =====================
-    if (existingOrder) {
+    if (status === "paid") {
 
-      const container = document.getElementById("historyOrders");
+      if (!el.dataset.paidHandled) {
 
-      if (container) {
+        el.dataset.paidHandled = "1"
 
-        let itemsHTML = "";
+        const existingOrder = activeOrders.find(x => x.kot === o.kot)
 
-        (existingOrder.items || []).forEach(i => {
-          itemsHTML += `
-            <div style="margin-bottom:6px">
-              ${i.item_name} x ${i.quantity}
-            </div>
-          `;
-        });
+        // 🔥 ADD TO HISTORY
+        if (existingOrder) {
 
-        const html = `
-          <div class="panel">
-            <h3>${existingOrder.orderNo || formatOrderNo(existingOrder.kot)}</h3>
-            <b>${t("paid")}</b><br><br>
-            ${itemsHTML}
-            <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(existingOrder.items || []))}'))">
-              ${t("reorder")}
-            </button>
-          </div>
-        `;
+          const historyContainer = document.getElementById("historyOrders")
 
-        // 🔥 insert at top
-        container.insertAdjacentHTML("afterbegin", html);
+          if (historyContainer) {
+
+            let itemsHTML = ""
+
+            ;(existingOrder.items || []).forEach(i => {
+              itemsHTML += `
+                <div style="margin-bottom:6px">
+                  ${i.item_name} x ${i.quantity}
+                </div>
+              `
+            })
+
+            const html = `
+              <div class="panel">
+                <h3>${existingOrder.orderNo || formatOrderNo(existingOrder.kot)}</h3>
+                <b>${t("paid")}</b><br><br>
+                ${itemsHTML}
+                <button class="small-btn"
+                  onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(existingOrder.items || []))}'))">
+                  ${t("reorder")}
+                </button>
+              </div>
+            `
+
+            historyContainer.insertAdjacentHTML("afterbegin", html)
+          }
+        }
+
+        // 🔥 REMOVE FROM MEMORY
+        activeOrders = activeOrders.filter(x => x.kot !== o.kot)
+
+        // 🔥 FADE OUT
+        setTimeout(() => {
+
+          el.style.transition = "opacity 0.5s ease"
+          el.style.opacity = "0"
+
+          setTimeout(() => {
+            el.remove()
+          }, 500)
+
+        }, 8000) // slightly faster UX
       }
+
+      return // ❌ don't treat as active
     }
 
-    // =====================
-    // 🔥 REMOVE FROM MEMORY
-    // =====================
-    activeOrders = activeOrders.filter(x => x.kot !== o.kot);
-
-    // =====================
-    // 🔥 FADE OUT (10 sec)
-    // =====================
-    setTimeout(() => {
-
-      el.style.transition = "opacity 0.5s ease";
-      el.style.opacity = "0";
-
-      setTimeout(() => {
-        el.remove();
-      }, 500);
-
-    }, 10000);
-  }
-}
-  
-el.innerHTML=`
-<h2>${o.orderNo || ('#' + o.kot)}</h2>
-<h3>${t(o.status)}</h3>
-
-<div style="
-margin-top:12px;
-font-size:14px;
-color:#ffaa00;
-line-height:1.5;
-">
-${t("showChef")}
-</div>
-`
-}
-
-})
+  })
 
 }
 
@@ -1063,7 +1040,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               o.kot,
               o.items || [],
               o.is_addon || false,
-              o.parent_kot || null
+              o.parent_kot || null,
+              o.status
             );
           });
 
@@ -3806,7 +3784,8 @@ function startPolling(){
             kot,
             order.items || [],
             order.is_addon || false,
-            order.parent_kot || null
+            order.parent_kot || null,
+            status
           );
         }
 
