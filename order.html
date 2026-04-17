@@ -741,6 +741,28 @@ else if (hasConfirmed && !allReady) status = "confirmed";
 else if (allReady) status = "ready";
 
 el.className = "status-card " + status;
+
+if (status === "paid") {
+
+  // prevent multiple timers
+  if (!el.dataset.paidHandled) {
+
+    el.dataset.paidHandled = "1";
+
+    setTimeout(() => {
+
+      // smooth fade (optional)
+      el.style.transition = "opacity 0.5s ease";
+      el.style.opacity = "0";
+
+      setTimeout(() => {
+        el.remove();
+      }, 500);
+
+    }, 10000); // 10 seconds
+  }
+}
+  
 el.innerHTML=`
 <h2>${o.orderNo || ('#' + o.kot)}</h2>
 <h3>${t(o.status)}</h3>
