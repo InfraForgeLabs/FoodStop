@@ -3485,17 +3485,26 @@ function reorder(items){
 
 function startPolling(){
 
-  console.log("🚀 POLLING ACTIVE ORDERS:", activeOrders)
+  console.log("🚀 POLLING START CALLED");
+  console.log("📦 INITIAL ACTIVE ORDERS:", activeOrders);
 
-  if(polling) return
+  if(polling){
+    console.log("⛔ Polling already running");
+    return;
+  }
 
   polling = setInterval(async()=>{
+
+    console.log("🔄 POLLING TICK");
 
     activeOrders = activeOrders
       .map(o => ({ ...o, kot: Number(o.kot) }))
       .filter(o => !isNaN(o.kot) && o.kot > 0)
 
+    console.log("📦 CLEANED ACTIVE ORDERS:", activeOrders);
+
     if(activeOrders.length === 0){
+      console.warn("⚠️ No active orders → stopping polling");
       clearInterval(polling)
       polling = null
       return
@@ -3505,7 +3514,13 @@ function startPolling(){
       activeOrders.map(async (order) => {
 
         const kot = Number(order.kot)
-        if(isNaN(kot) || kot <= 0) return
+
+        if(isNaN(kot) || kot <= 0){
+          console.warn("❌ Invalid KOT:", order.kot)
+          return
+        }
+
+        console.log("📡 Fetching status for KOT:", kot)
 
         let res
         try{
@@ -3513,33 +3528,63 @@ function startPolling(){
             `${API_BASE}/public/order-status/${locationCode}/${kot}`
           )
         }catch(e){
-          console.warn("🌐 Network error")
+          console.error("🌐 Network error:", e)
           return
         }
 
-        if(!res.ok) return
+        if(!res.ok){
+          console.warn("❌ API HTTP ERROR:", res.status)
+          return
+        }
 
         let data
         try{
           data = await res.json()
         }catch(e){
+          console.error("❌ JSON PARSE ERROR")
           return
         }
 
-        console.log("📡 STATUS:", data) // 🔥 DEBUG
+        console.log("📡 API RESPONSE:", data)
 
-        // ✅ FIXED RESPONSE HANDLING
-        if(!data || !data.success) return
+        // =====================
+        // RESPONSE VALIDATION
+        // =====================
+        if(!data){
+          console.warn("❌ No data received")
+          return
+        }
+
+        if(data.error){
+          console.warn("❌ API ERROR:", data.error)
+          return
+        }
+
+        if(!data.success){
+          console.warn("❌ SUCCESS FALSE OR MISSING:", data)
+          return
+        }
 
         const status = data.status || "pending"
 
-        // 🔥 SKIP IF NO CHANGE
+        console.log("✅ STATUS:", status)
+
+        // =====================
+        // SKIP IF NO CHANGE
+        // =====================
         if(order.status === status){
+          console.log("⏩ No change, skipping:", kot)
           return
         }
 
+        console.log("🔄 STATUS CHANGED:", order.status, "→", status)
+
         const el = document.getElementById("order-" + kot)
-        if(!el) return
+
+        if(!el){
+          console.warn("❌ DOM element not found:", "order-" + kot)
+          return
+        }
 
         let message = ""
 
@@ -3547,7 +3592,7 @@ function startPolling(){
         if(status === "confirmed") message = t("preparingMsg")
 
         // =====================
-        // 🟢 READY
+        // READY
         // =====================
         if(status === "ready"){
 
@@ -3563,22 +3608,18 @@ function startPolling(){
 
             localStorage.setItem(readyKey, "1")
 
-            // 🔊 SOUND
             const snd = document.getElementById("readySound")
             if(snd){
               snd.currentTime = 0
               snd.play().catch(()=>{})
             }
 
-            // 📳 VIBRATION
             if(navigator.vibrate){
               try{ navigator.vibrate(200) }catch(e){}
             }
 
-            // 🎯 AUTO CHECK-IN
             autoCheckIn(kot)
 
-            // ⭐ REVIEW POPUP
             if(
               !localStorage.getItem("review_done_global") &&
               !localStorage.getItem(reviewKey)
@@ -3592,7 +3633,6 @@ function startPolling(){
           }
 
           if(!localStorage.getItem(scrollKey)){
-
             localStorage.setItem(scrollKey, "1")
 
             el.scrollIntoView({
@@ -3607,8 +3647,10 @@ function startPolling(){
         }
 
         // =====================
-        // 🎨 UI UPDATE
+        // UI UPDATE
         // =====================
+        console.log("🎨 Updating UI for:", kot)
+
         el.className = "status-card " + status
 
         el.innerHTML = `
@@ -3627,10 +3669,12 @@ function startPolling(){
         order.status = status
 
         // =====================
-        // 🧹 CLEANUP AFTER PAID
+        // CLEANUP
         // =====================
         if(status === "paid"){
           setTimeout(()=>{
+
+            console.log("🧹 Cleaning order:", kot)
 
             const card = document.getElementById("order-" + kot)
             if(card) card.remove()
@@ -3648,7 +3692,7 @@ function startPolling(){
       })
     )
 
-  }, 2000) // you can change to 3000 later
+  }, 2000)
 }
   
   
