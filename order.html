@@ -2980,27 +2980,23 @@ async function loadCustomerOrders(){
 
   activeOrders = [];
 
-  // =====================
-  // 🔥 TRACK EXISTING KOTs
-  // =====================
   const existingKOTs = new Set();
 
   data.orders.forEach(order => {
 
     const kot = Number(order.kot_number);
-
     if(!kot || isNaN(kot)) return;
 
     existingKOTs.add(kot);
 
     const items = order.items || [];
-    const orderNo = order.order_no || formatOrderNo(kot);
+    const orderNo = order.order_no || formatOrderNo(order.order_id || kot);
     const isAddon = order.is_addon || false;
 
     let el = document.getElementById("order-" + kot);
 
     // =====================
-    // 🔥 DERIVE STATUS
+    // 🔥 STATUS DERIVE
     // =====================
     const hasPending   = items.some(i => i.status === "pending");
     const hasConfirmed = items.some(i => i.status === "confirmed");
@@ -3035,7 +3031,7 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // 🔥 UPDATE STATUS UI
+    // 🔥 UPDATE STATUS
     // =====================
     el.className = "status-card " + status;
 
@@ -3055,18 +3051,24 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // 🔥 UPDATE ITEMS (ALWAYS VISIBLE)
+    // 🔥 UPDATE ITEMS (CENTERED + ALWAYS VISIBLE)
     // =====================
     const itemsDiv = el.querySelector(".order-items");
 
     if(itemsDiv){
+
       itemsDiv.innerHTML = items.map(i => `
-        <div style="margin-bottom:6px">
+        <div style="
+          margin-bottom:6px;
+          text-align:center;
+          font-size:14px;
+          color:#eee;
+        ">
           ${i.item_name} x ${i.quantity}
         </div>
       `).join("");
 
-      itemsDiv.style.display = "block"; // ✅ ALWAYS SHOW
+      itemsDiv.style.display = "block";
     }
 
     activeOrders.push({
@@ -3091,41 +3093,6 @@ async function loadCustomerOrders(){
   if(!polling && activeOrders.length > 0){
     startPolling();
   }
-}
-  
-function injectKOTStatusUI(el, kots){
-
-  let box = el.querySelector(".kot-status-box");
-
-  if(!box){
-    box = document.createElement("div");
-    box.className = "kot-status-box";
-    box.style.marginTop = "10px";
-    el.appendChild(box);
-  }
-
-  box.innerHTML = kots.map(k => {
-
-    let color =
-      k.status === "pending"   ? "#ffaa00" :
-      k.status === "confirmed" ? "#4aa3ff" :
-      k.status === "ready"     ? "#00ff88" :
-      "#ccc";
-
-    return `
-      <div style="
-        display:inline-block;
-        margin:4px;
-        padding:6px 10px;
-        border-radius:8px;
-        background:#111;
-        border:1px solid ${color};
-        font-size:12px;
-      ">
-        KOT ${k.kot} • ${t(k.status)}
-      </div>
-    `;
-  }).join("");
 }
   
 function injectItemsUI(el, items){
@@ -3306,19 +3273,24 @@ function createOrderCard(orderNo, kot, items, isAddon = false) {
     "";
 
   // =====================
-  // 🔥 ITEMS (ALWAYS VISIBLE ✅)
+  // 🔥 ITEMS (CENTERED ✅)
   // =====================
   const itemsHTML = safeItems.map(i => `
-    <div style="margin-bottom:6px">
+    <div style="
+      margin-bottom:6px;
+      text-align:center;
+      font-size:14px;
+      color:#eee;
+    ">
       ${i.item_name} x ${i.quantity}
     </div>
   `).join("");
 
   // =====================
-  // 🔥 ADD-ON LABEL
+  // 🔥 ADD-ON BADGE
   // =====================
   const addonBadge = isAddon
-    ? `<div style="
+    ? `<span style="
         display:inline-block;
         background:#ffaa00;
         color:black;
@@ -3326,7 +3298,8 @@ function createOrderCard(orderNo, kot, items, isAddon = false) {
         padding:3px 6px;
         border-radius:6px;
         margin-left:8px;
-      ">ADD-ON</div>`
+        vertical-align:middle;
+      ">ADD-ON</span>`
     : "";
 
   // =====================
@@ -3337,24 +3310,29 @@ function createOrderCard(orderNo, kot, items, isAddon = false) {
   card.id = "order-" + safeKot;
 
   card.innerHTML = `
-    <h2>
-      ${orderNo || formatOrderNo(safeKot)}
+    <div style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;">
+      <h2 style="margin:0">
+        ${orderNo || formatOrderNo(safeKot)}
+      </h2>
       ${addonBadge}
-    </h2>
+    </div>
 
-    <h3>
+    <h3 style="margin-top:6px">
       KOT ${safeKot} • ${t(status)}
     </h3>
 
-    <div style="margin-top:10px;color:#ffaa00;">
+    <div class="order-msg" style="
+      margin-top:10px;
+      color:#ffaa00;
+      font-size:14px;
+    ">
       ${message}
     </div>
 
-    <div style="
-      margin-top:12px;
-      font-size:14px;
-      color:#ddd;
-      text-align:left;
+    <div class="order-items" style="
+      margin-top:14px;
+      text-align:center;
+      line-height:1.5;
     ">
       ${itemsHTML}
     </div>
