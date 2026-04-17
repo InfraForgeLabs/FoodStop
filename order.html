@@ -3146,14 +3146,22 @@ async function loadCustomerOrders(){
   }
 
   // =====================
-  // 🔥 STEP 3: MERGE (CRITICAL FIX)
+  // 🔥 STEP 3: MERGE (SAFE + NO DOWNGRADE)
   // =====================
   const map = new Map();
 
-  // ✅ keep existing (DO NOT LOSE order_id / combo structure)
+  // keep existing orders
   activeOrders.forEach(o => {
     map.set(o.kot, o);
   });
+
+  // 🔥 STATUS PRIORITY (ANTI-DOWNGRADE)
+  const priority = {
+    pending: 1,
+    confirmed: 2,
+    ready: 3,
+    paid: 4
+  };
 
   data.orders.forEach(order => {
 
@@ -3165,11 +3173,23 @@ async function loadCustomerOrders(){
       combo_items: i.combo_items || []
     }));
 
-    const status = order.status || "pending";
-
-    console.log(`📊 KOT ${kot} → ${status}`);
+    // =====================
+    // 🔥 SAFE STATUS RESOLUTION
+    // =====================
+    let status = (order.status || "").toLowerCase();
 
     let existing = map.get(kot);
+
+    // fallback to existing if backend empty
+    if(!status && existing){
+      status = existing.status;
+    }
+
+    if(!status){
+      status = "pending";
+    }
+
+    console.log(`📊 KOT ${kot} → ${status}`);
 
     // =====================
     // 🆕 NEW ORDER
@@ -3198,17 +3218,20 @@ async function loadCustomerOrders(){
         newOrder.parent_kot,
         status
       );
+    }
 
-    } 
     // =====================
     // 🔄 UPDATE EXISTING
     // =====================
     else {
 
-      // 🔥 ONLY UPDATE STATUS (preserve structure)
+      // 🔒 PREVENT DOWNGRADE
+      if(priority[status] < priority[existing.status]){
+        status = existing.status;
+      }
+
       existing.status = status;
 
-      // optional: update items if backend changed
       if(items.length){
         existing.items = items;
       }
@@ -3265,7 +3288,7 @@ async function loadCustomerOrders(){
           container.insertAdjacentHTML("afterbegin", html);
         }
 
-        // remove from map (no longer active)
+        // remove from active
         map.delete(kot);
 
         setTimeout(() => {
@@ -3279,7 +3302,6 @@ async function loadCustomerOrders(){
 
         }, 8000);
       }
-
     }
 
   });
