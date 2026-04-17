@@ -937,13 +937,13 @@ function updateLangButton(){
 document.addEventListener("DOMContentLoaded", async () => {
 
   /* 🔒 Prevent duplicate execution */
-  if(document.body.dataset.fsLoaded) return
-  document.body.dataset.fsLoaded = "1"
+  if(document.body.dataset.fsLoaded) return;
+  document.body.dataset.fsLoaded = "1";
 
   const STORAGE_KEY = "foodstop_active_orders";
 
-  updateLangButton()
-  showLanguagePrompt()
+  updateLangButton();
+  showLanguagePrompt();
 
   /* 🔐 BASIC LOCATION VALIDATION */
   if(!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)){
@@ -952,47 +952,47 @@ document.addEventListener("DOMContentLoaded", async () => {
       <h2>⚠️ Invalid QR</h2>
       <p>Please scan a valid shop QR code.</p>
     </div>
-    `
-    return
+    `;
+    return;
   }
 
   /* 🔐 SESSION HANDLING */
-  sessionToken = localStorage.getItem("foodstop_session")
+  sessionToken = localStorage.getItem("foodstop_session");
 
   /* ✅ QR SCAN → CREATE NEW SESSION */
   if(scan === "1"){
 
-    console.log("📷 QR scan detected")
+    console.log("📷 QR scan detected");
 
-    sessionStorage.setItem("qr_used", "1")
+    sessionStorage.setItem("qr_used", "1");
 
-    localStorage.removeItem("foodstop_session")
-    localStorage.removeItem("visitSession")
-    sessionToken = null
+    localStorage.removeItem("foodstop_session");
+    localStorage.removeItem("visitSession");
+    sessionToken = null;
 
-    const started = await startSession(locationCode)
+    const started = await startSession(locationCode);
 
     if(!started){
-      showMessage(getBrandTitle(), t("sessionExpired"))
-      return
+      showMessage(getBrandTitle(), t("sessionExpired"));
+      return;
     }
 
-    history.replaceState({}, "", "?loc=" + locationCode)
+    history.replaceState({}, "", "?loc=" + locationCode);
   }
 
   /* ✅ NORMAL REFRESH */
   else if(sessionToken && isSessionValid()){
-    console.log("✅ Reusing existing session")
+    console.log("✅ Reusing existing session");
   }
 
   /* ❌ INVALID SESSION */
   else{
 
-    console.log("⚠️ No valid session")
+    console.log("⚠️ No valid session");
 
-    localStorage.removeItem("foodstop_session")
-    localStorage.removeItem("visitSession")
-    sessionToken = null
+    localStorage.removeItem("foodstop_session");
+    localStorage.removeItem("visitSession");
+    sessionToken = null;
 
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
@@ -1003,8 +1003,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         : "Session expired. Please scan QR again."}
       </p>
     </div>
-    `
-    return
+    `;
+    return;
   }
 
   /* =====================
@@ -1021,20 +1021,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /* =====================
-     🔥 LOAD APP FIRST (IMPORTANT ORDER)
+     🔥 LOAD APP FIRST
   ===================== */
-  await loadLocation(locationCode)
+  await loadLocation(locationCode);
 
   if(!sessionToken){
-    showMessage(getBrandTitle(), t("sessionExpired"))
-    return
+    showMessage(getBrandTitle(), t("sessionExpired"));
+    return;
   }
 
-  updateLoginModal()
-  renderCart()
+  updateLoginModal();
+  renderCart();
 
   /* =====================
-     🔥 RESTORE ORDERS AFTER UI READY
+     🔥 RESTORE ORDERS (SAFE)
   ===================== */
   const savedOrders = localStorage.getItem(STORAGE_KEY);
 
@@ -1042,17 +1042,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     try{
       activeOrders = JSON.parse(savedOrders) || [];
 
-      console.log("♻️ Restored orders:", activeOrders);
+      // 🔥 clean invalid
+      activeOrders = activeOrders.filter(o => o && o.kot);
 
-      activeOrders.forEach(o => {
-        createOrderCard(
-          o.orderNo || formatOrderNo(o.kot),
-          o.kot,
-          o.items || [],
-          o.is_addon || false,
-          o.parent_kot || null
-        );
-      });
+      if(activeOrders.length > 0){
+
+        console.log("♻️ Rendering restored orders:", activeOrders);
+
+        const container = document.getElementById("ordersContainer");
+
+        // 🔥 prevent duplicate rendering
+        if(container && container.children.length === 0){
+
+          activeOrders.forEach(o => {
+            createOrderCard(
+              o.orderNo || formatOrderNo(o.kot),
+              o.kot,
+              o.items || [],
+              o.is_addon || false,
+              o.parent_kot || null
+            );
+          });
+
+        } else {
+          console.warn("⚠️ Orders already rendered → skip");
+        }
+
+      }
 
     }catch(e){
       console.warn("❌ Failed to restore orders");
@@ -1061,15 +1077,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /* =====================
-     🔥 LOAD FROM API (AFTER RESTORE)
+     🔥 LOAD FROM API
   ===================== */
   try{
-    await loadCustomerOrders()
+    await loadCustomerOrders();
   }catch(e){
     console.warn("❌ loadCustomerOrders failed:", e);
   }
 
-  await loadOrderHistory()
+  /* =====================
+     📜 ORDER HISTORY
+  ===================== */
+  await loadOrderHistory();
 
   /* =====================
      🚀 ALWAYS START POLLING
@@ -1077,11 +1096,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   setTimeout(() => {
     if(!polling){
       console.log("🚀 Starting polling...");
-      startPolling()
+      startPolling();
     }
-  }, 1500)
+  }, 1500);
 
-  retryPendingOrder()
+  /* =====================
+     🔁 RETRY PENDING ORDER
+  ===================== */
+  retryPendingOrder();
 
   /* =====================
      ⏱️ SESSION WATCHDOG
@@ -1090,19 +1112,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if(!isSessionValid()){
 
-      showMessage(getBrandTitle(), t("sessionExpired"))
+      showMessage(getBrandTitle(), t("sessionExpired"));
 
-      localStorage.removeItem("foodstop_session")
-      localStorage.removeItem("visitSession")
+      localStorage.removeItem("foodstop_session");
+      localStorage.removeItem("visitSession");
 
       setTimeout(()=>{
-        location.reload()
-      },1500)
+        location.reload();
+      },1500);
     }
 
-  }, 60000)
+  }, 60000);
 
-})
+});
   
 
 /* session check */
@@ -3027,50 +3049,42 @@ async function loadCustomerOrders(){
   const STORAGE_KEY = "foodstop_active_orders";
 
   // =====================
-  // 🔥 CLEAR UI (PREVENT DUPLICATE CARDS)
+  // 🔥 STEP 1: RESTORE CACHE (DO NOT CLEAR UI)
   // =====================
-  const container = document.getElementById("ordersContainer");
-  if(container){
-    container.innerHTML = "";
-  }
+  if(activeOrders.length === 0){
 
-  // =====================
-  // 🔥 RESET MEMORY (IMPORTANT)
-  // =====================
-  activeOrders = [];
+    const saved = localStorage.getItem(STORAGE_KEY);
 
-  // =====================
-  // 🔥 RESTORE FROM CACHE FIRST (FAST UI)
-  // =====================
-  const saved = localStorage.getItem(STORAGE_KEY);
+    if(saved){
+      try{
+        const parsed = JSON.parse(saved);
 
-  if(saved){
-    try{
-      const parsed = JSON.parse(saved);
+        if(Array.isArray(parsed) && parsed.length > 0){
 
-      if(Array.isArray(parsed) && parsed.length > 0){
-        console.log("♻️ Restoring cached orders:", parsed);
+          console.log("♻️ Restoring cached orders:", parsed);
 
-        parsed.forEach(o => {
+          parsed.forEach(o => {
+            if(!document.getElementById("order-" + o.kot)){
+              createOrderCard(
+                o.orderNo || formatOrderNo(o.kot),
+                o.kot,
+                o.items || [],
+                o.is_addon || false,
+                o.parent_kot || null
+              );
+            }
+          });
 
-          createOrderCard(
-            o.orderNo || formatOrderNo(o.kot),
-            o.kot,
-            o.items || [],
-            o.is_addon || false,
-            o.parent_kot || null
-          );
-
-          activeOrders.push(o); // restore memory properly
-        });
+          activeOrders = parsed;
+        }
+      }catch(e){
+        console.warn("❌ Cache parse fail");
       }
-    }catch(e){
-      console.warn("❌ Cache parse fail");
     }
   }
 
   // =====================
-  // 🔥 API CALL
+  // 🔥 STEP 2: API CALL
   // =====================
   let res;
 
@@ -3079,12 +3093,12 @@ async function loadCustomerOrders(){
       API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
     );
   }catch(e){
-    console.warn("❌ API fail", e);
+    console.warn("❌ API fail → keep old UI", e);
     return;
   }
 
   if(!res.ok){
-    console.warn("❌ HTTP", res.status);
+    console.warn("❌ HTTP → keep old UI", res.status);
     return;
   }
 
@@ -3093,7 +3107,7 @@ async function loadCustomerOrders(){
   try{
     data = await res.json();
   }catch(e){
-    console.warn("❌ JSON fail");
+    console.warn("❌ JSON fail → keep old UI");
     return;
   }
 
@@ -3108,30 +3122,30 @@ async function loadCustomerOrders(){
   }
 
   if(data.orders.length === 0){
-    console.warn("⚠️ Empty API → keep UI");
+    console.warn("⚠️ API empty → keep UI");
     return;
   }
 
-  const existingKOTs = new Set();
+  // =====================
+  // 🔥 STEP 3: SYNC DATA (NO CLEAR)
+  // =====================
+  const updatedOrders = [];
 
   data.orders.forEach(order => {
 
     const kot = Number(order.kot_number);
     if(!kot) return;
 
-    existingKOTs.add(kot);
-
     const items = order.items || [];
 
     let el = document.getElementById("order-" + kot);
 
     // =====================
-    // 🔥 STATUS FROM ITEMS
+    // STATUS LOGIC
     // =====================
     let status = "pending";
 
     if(items.length > 0){
-
       const allReady = items.every(i => i.status === "ready");
       const hasConfirmed = items.some(i => i.status === "confirmed");
 
@@ -3139,13 +3153,12 @@ async function loadCustomerOrders(){
       else if(hasConfirmed) status = "confirmed";
     }
 
-    console.log(`📊 KOT ${kot} → ${status}`, items);
+    console.log(`📊 KOT ${kot} → ${status}`);
 
     // =====================
     // CREATE IF NOT EXISTS
     // =====================
     if(!el){
-
       console.log("➕ Create:", kot);
 
       el = createOrderCard(
@@ -3187,29 +3200,27 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // STORE IN MEMORY (NO DUPLICATE)
+    // STORE UPDATED
     // =====================
-    let existing = activeOrders.find(o => o.kot === kot);
-
-    if(!existing){
-      activeOrders.push({
-        kot,
-        status,
-        orderNo: order.order_no || formatOrderNo(kot),
-        items,
-        order_id: order.order_id,
-        is_addon: order.is_addon || false,
-        parent_kot: order.parent_kot || null
-      });
-    }else{
-      existing.status = status;
-      existing.items = items;
-    }
+    updatedOrders.push({
+      kot,
+      status,
+      orderNo: order.order_no || formatOrderNo(kot),
+      items,
+      order_id: order.order_id,
+      is_addon: order.is_addon || false,
+      parent_kot: order.parent_kot || null
+    });
 
   });
 
   // =====================
-  // 🔥 SAVE CACHE
+  // 🔥 REPLACE MEMORY (SAFE)
+  // =====================
+  activeOrders = updatedOrders;
+
+  // =====================
+  // 💾 SAVE CACHE
   // =====================
   localStorage.setItem(
     STORAGE_KEY,
@@ -3217,16 +3228,13 @@ async function loadCustomerOrders(){
   );
 
   console.log("💾 Saved orders:", activeOrders);
-  console.log("🧠 activeOrders count:", activeOrders.length);
 
   // =====================
-  // 🚀 ALWAYS START POLLING
+  // 🚀 START POLLING
   // =====================
   if(!polling){
-    console.log("🚀 Starting polling...");
     startPolling();
   }
-
 }
   
 function injectItemsUI(el, items){
@@ -3618,61 +3626,82 @@ function startPolling(){
 
   const STORAGE_KEY = "foodstop_active_orders";
 
+  let isPollingBusy = false; // 🔥 prevent overlap
+
   polling = setInterval(async()=>{
 
-    console.log("🔄 POLLING TICK");
-
-    activeOrders = activeOrders
-      .map(o => ({ ...o, kot: Number(o.kot) }))
-      .filter(o => !isNaN(o.kot) && o.kot > 0)
-
-    console.log("📦 CLEANED ACTIVE ORDERS:", activeOrders);
-
-    // ❌ DO NOT STOP POLLING
-    if(activeOrders.length === 0){
-      console.warn("⚠️ No active orders → waiting...");
+    if(isPollingBusy){
+      console.warn("⏳ Previous poll still running → skip tick");
       return;
     }
 
-    await Promise.all(
-      activeOrders.map(async (order) => {
+    isPollingBusy = true;
+
+    try{
+
+      console.log("🔄 POLLING TICK");
+
+      // =====================
+      // CLEAN DATA
+      // =====================
+      activeOrders = activeOrders
+        .map(o => ({ ...o, kot: Number(o.kot) }))
+        .filter(o => !isNaN(o.kot) && o.kot > 0);
+
+      console.log("📦 CLEANED ACTIVE ORDERS:", activeOrders);
+
+      // ❌ DO NOT STOP POLLING
+      if(activeOrders.length === 0){
+        console.warn("⚠️ No active orders → waiting...");
+        return;
+      }
+
+      // =====================
+      // PROCESS ORDERS (SAFE)
+      // =====================
+      for(const order of activeOrders){
 
         const kot = Number(order.kot);
-        if(isNaN(kot) || kot <= 0) return;
+        if(isNaN(kot) || kot <= 0) continue;
 
         let res;
+
         try{
           res = await fetch(
             `${API_BASE}/public/order-status/${locationCode}/${kot}`
           );
         }catch(e){
           console.error("🌐 Network error:", e);
-          return;
+          continue;
         }
 
-        if(!res.ok) return;
+        if(!res.ok) continue;
 
         let data;
+
         try{
           data = await res.json();
         }catch(e){
-          return;
+          console.warn("❌ JSON parse error");
+          continue;
         }
 
-        if(!data || data.error || !data.status) return;
+        if(!data || data.error || !data.status) continue;
 
         const status = data.status;
 
-        if(order.status === status){
-          return;
-        }
+        if(order.status === status) continue;
 
         console.log("🔄 STATUS CHANGED:", order.status, "→", status);
 
         let el = document.getElementById("order-" + kot);
 
-        // ✅ SAFE RECREATE
+        // =====================
+        // SAFE RECREATE
+        // =====================
         if(!el){
+          console.warn("⚠️ Card missing → recreate:", kot);
+
           el = createOrderCard(
             order.orderNo || formatOrderNo(kot),
             kot,
@@ -3683,7 +3712,7 @@ function startPolling(){
         }
 
         // =====================
-        // 🎨 UPDATE ONLY STATUS (DO NOT REPLACE HTML)
+        // UPDATE UI (SAFE)
         // =====================
         el.className = "status-card " + status;
 
@@ -3706,13 +3735,14 @@ function startPolling(){
         }
 
         // =====================
-        // 🔔 READY LOGIC
+        // 🔔 READY EVENT (ONCE)
         // =====================
         if(status === "ready"){
 
           const readyKey = "ready_handled_" + kot;
 
           if(!localStorage.getItem(readyKey)){
+
             localStorage.setItem(readyKey, "1");
 
             const snd = document.getElementById("readySound");
@@ -3732,18 +3762,25 @@ function startPolling(){
         // =====================
         order.status = status;
 
-        // =====================
-        // 💾 SAVE STATE (CRITICAL)
-        // =====================
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify(activeOrders)
-        );
+      }
 
-        // =====================
-        // 🧹 CLEAN AFTER PAID
-        // =====================
-        if(status === "paid"){
+      // =====================
+      // 💾 SAVE ONCE (OPTIMIZED)
+      // =====================
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(activeOrders)
+      );
+
+      // =====================
+      // 🧹 CLEAN PAID ORDERS
+      // =====================
+      activeOrders.forEach(order => {
+
+        if(order.status === "paid"){
+
+          const kot = order.kot;
+
           setTimeout(()=>{
 
             const card = document.getElementById("order-" + kot);
@@ -3761,10 +3798,16 @@ function startPolling(){
           },10000);
         }
 
-      })
-    )
+      });
 
-  }, 2000)
+    }catch(e){
+      console.error("💥 Polling crash:", e);
+    }
+    finally{
+      isPollingBusy = false; // 🔥 release lock
+    }
+
+  }, 2000);
 }
   
   
