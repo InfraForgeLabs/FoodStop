@@ -3091,12 +3091,12 @@ async function loadCustomerOrders(){
 
             if(!document.getElementById("order-" + o.kot)){
               createOrderCard(
-                o.orderNo,
+                o.orderNo || formatOrderNo(o.kot),
                 o.kot,
                 o.items || [],
                 o.is_addon || false,
                 o.parent_kot || null,
-                o.status || "pending" // ✅ IMPORTANT
+                o.status || "pending"
               );
             }
 
@@ -3146,9 +3146,14 @@ async function loadCustomerOrders(){
   }
 
   // =====================
-  // 🔥 STEP 3: SYNC DATA
+  // 🔥 STEP 3: MERGE (CRITICAL FIX)
   // =====================
-  const updatedOrders = [];
+  const map = new Map();
+
+  // ✅ keep existing (DO NOT LOSE order_id / combo structure)
+  activeOrders.forEach(o => {
+    map.set(o.kot, o);
+  });
 
   data.orders.forEach(order => {
 
@@ -3160,41 +3165,69 @@ async function loadCustomerOrders(){
       combo_items: i.combo_items || []
     }));
 
-    const status = order.status || "pending"; // ✅ TRUST BACKEND
+    const status = order.status || "pending";
 
     console.log(`📊 KOT ${kot} → ${status}`);
 
-    let el = document.getElementById("order-" + kot);
+    let existing = map.get(kot);
 
     // =====================
-    // ➕ CREATE IF NOT EXISTS
+    // 🆕 NEW ORDER
     // =====================
-    if(!el){
-      el = createOrderCard(
-        order.order_no || formatOrderNo(kot),
+    if(!existing){
+
+      console.log("🆕 New order:", kot);
+
+      const newOrder = {
+        kot,
+        status,
+        orderNo: order.order_no || formatOrderNo(kot),
+        items,
+        order_id: order.order_id,
+        is_addon: order.is_addon || false,
+        parent_kot: order.parent_kot || null
+      };
+
+      map.set(kot, newOrder);
+
+      createOrderCard(
+        newOrder.orderNo,
         kot,
         items,
-        order.is_addon || false,
-        order.parent_kot || null,
+        newOrder.is_addon,
+        newOrder.parent_kot,
+        status
+      );
+
+    } 
+    // =====================
+    // 🔄 UPDATE EXISTING
+    // =====================
+    else {
+
+      // 🔥 ONLY UPDATE STATUS (preserve structure)
+      existing.status = status;
+
+      // optional: update items if backend changed
+      if(items.length){
+        existing.items = items;
+      }
+
+      createOrderCard(
+        existing.orderNo,
+        kot,
+        existing.items,
+        existing.is_addon,
+        existing.parent_kot,
         status
       );
     }
 
     // =====================
-    // 🔥 UPDATE CARD (ALWAYS)
+    // 💰 HANDLE PAID
     // =====================
-    createOrderCard(
-      order.order_no || formatOrderNo(kot),
-      kot,
-      items,
-      order.is_addon || false,
-      order.parent_kot || null,
-      status
-    );
+    const el = document.getElementById("order-" + kot);
 
-    // =====================
-    // 💰 HANDLE PAID (CRITICAL)
-    // =====================
     if(status === "paid" && el){
 
       if(!el.dataset.paidHandled){
@@ -3203,7 +3236,6 @@ async function loadCustomerOrders(){
 
         console.log("💰 Moving to history:", kot);
 
-        // 🔥 ADD TO HISTORY UI
         const container = document.getElementById("historyOrders");
 
         if(container){
@@ -3223,7 +3255,8 @@ async function loadCustomerOrders(){
               <h3>${order.order_no || formatOrderNo(kot)}</h3>
               <b>${t("paid")}</b><br><br>
               ${itemsHTML}
-              <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
+              <button class="small-btn"
+                onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
                 ${t("reorder")}
               </button>
             </div>
@@ -3232,7 +3265,9 @@ async function loadCustomerOrders(){
           container.insertAdjacentHTML("afterbegin", html);
         }
 
-        // 🔥 REMOVE FROM UI AFTER DELAY
+        // remove from map (no longer active)
+        map.delete(kot);
+
         setTimeout(() => {
 
           el.style.transition = "opacity 0.5s ease";
@@ -3245,28 +3280,14 @@ async function loadCustomerOrders(){
         }, 8000);
       }
 
-      return; // ❌ DO NOT KEEP IN ACTIVE
     }
-
-    // =====================
-    // 💾 STORE ACTIVE
-    // =====================
-    updatedOrders.push({
-      kot,
-      status,
-      orderNo: order.order_no || formatOrderNo(kot),
-      items,
-      order_id: order.order_id,
-      is_addon: order.is_addon || false,
-      parent_kot: order.parent_kot || null
-    });
 
   });
 
   // =====================
-  // 🔥 REPLACE MEMORY
+  // 🔥 FINAL STATE
   // =====================
-  activeOrders = updatedOrders;
+  activeOrders = Array.from(map.values());
 
   // =====================
   // 💾 SAVE CACHE
@@ -3276,7 +3297,7 @@ async function loadCustomerOrders(){
     JSON.stringify(activeOrders)
   );
 
-  console.log("💾 Saved orders:", activeOrders);
+  console.log("💾 Final orders:", activeOrders);
 
   // =====================
   // 🚀 START POLLING
