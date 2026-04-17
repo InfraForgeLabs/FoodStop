@@ -722,7 +722,9 @@ activeOrders.forEach(o=>{
 createOrderCard(
   o.orderNo || formatOrderNo(o.kot),
   o.kot,
-  o.items || []
+  o.items || [],
+  o.is_addon || false,
+  o.parent_kot || null
 )
 
 const el=document.getElementById("order-"+o.kot)
@@ -2876,20 +2878,33 @@ async function placeOrder(){
     stickyBtn.innerText = "Sending Order..."
   }
 
+  // =====================
+  // 🔥 FIXED PAYLOAD (COMBO SAFE)
+  // =====================
   const payload = {
     location_code: locationCode,
     mobile: customer?.mobile || null,
     session_token: sessionToken,
+
     items: cart.map(i => {
+
+      // 🔥 COMBO FIX
       if(i.isCombo){
         return {
           combo_id: i.id,
           item_name: i.name,
           price: i.price,
           quantity: i.quantity,
-          items: i.items
+
+          // ✅ normalize combo items
+          items: (i.items || []).map(ci => ({
+            item_name: ci.name,
+            quantity: 1
+          }))
         }
       }
+
+      // ✅ NORMAL ITEM
       return {
         id: i.id,
         item_name: i.name,
@@ -2980,20 +2995,42 @@ async function placeOrder(){
         throw new Error("Invalid KOT")
       }
 
-      const orderItemsSnapshot = cart.map(i => ({
-        item_name: i.name,
-        quantity: i.quantity
-      }))
+      // =====================
+      // 🔥 FIXED SNAPSHOT (COMBO SAFE)
+      // =====================
+      const orderItemsSnapshot = cart.map(i => {
+
+        if(i.isCombo){
+          return {
+            item_name: i.name,
+            quantity: i.quantity,
+            combo_items: (i.items || []).map(ci => ({
+              item_name: ci.name
+            }))
+          }
+        }
+
+        return {
+          item_name: i.name,
+          quantity: i.quantity
+        }
+      })
 
       const orderNo = data.order_no || formatOrderNo(kot)
 
       console.log("🆕 Creating order card:", { kot, orderNo })
 
-      createOrderCard(orderNo, kot, orderItemsSnapshot)
+      createOrderCard(
+        orderNo,
+        kot,
+        orderItemsSnapshot
+      )
 
       orderState.set(kot, "pending")
 
-      // 🔥 ADD TO ACTIVE ORDERS
+      // =====================
+      // 🔥 STORE ACTIVE ORDER
+      // =====================
       activeOrders.push({
         kot,
         orderNo,
@@ -3001,6 +3038,12 @@ async function placeOrder(){
         items: orderItemsSnapshot,
         order_id: data.order_id
       })
+
+      // 🔥 SAVE CACHE
+      localStorage.setItem(
+        "foodstop_active_orders",
+        JSON.stringify(activeOrders)
+      )
 
       console.log("📦 ACTIVE ORDERS AFTER PUSH:", activeOrders)
 
@@ -3049,7 +3092,7 @@ async function loadCustomerOrders(){
   const STORAGE_KEY = "foodstop_active_orders";
 
   // =====================
-  // 🔥 STEP 1: RESTORE CACHE (DO NOT CLEAR UI)
+  // 🔥 STEP 1: RESTORE CACHE (NO UI CLEAR)
   // =====================
   if(activeOrders.length === 0){
 
@@ -3064,6 +3107,7 @@ async function loadCustomerOrders(){
           console.log("♻️ Restoring cached orders:", parsed);
 
           parsed.forEach(o => {
+
             if(!document.getElementById("order-" + o.kot)){
               createOrderCard(
                 o.orderNo || formatOrderNo(o.kot),
@@ -3073,6 +3117,7 @@ async function loadCustomerOrders(){
                 o.parent_kot || null
               );
             }
+
           });
 
           activeOrders = parsed;
@@ -3114,7 +3159,7 @@ async function loadCustomerOrders(){
   console.log("📦 RESPONSE:", data);
 
   // =====================
-  // 🔴 DO NOT WIPE UI IF EMPTY
+  // 🔴 DO NOT WIPE UI
   // =====================
   if(!data.orders || !Array.isArray(data.orders)){
     console.warn("❌ No orders → keep UI");
@@ -3127,7 +3172,7 @@ async function loadCustomerOrders(){
   }
 
   // =====================
-  // 🔥 STEP 3: SYNC DATA (NO CLEAR)
+  // 🔥 STEP 3: SYNC DATA
   // =====================
   const updatedOrders = [];
 
@@ -3136,7 +3181,11 @@ async function loadCustomerOrders(){
     const kot = Number(order.kot_number);
     if(!kot) return;
 
-    const items = order.items || [];
+    // 🔥 NORMALIZE ITEMS (CRITICAL FIX)
+    const items = (order.items || []).map(i => ({
+      ...i,
+      combo_items: i.combo_items || []
+    }));
 
     let el = document.getElementById("order-" + kot);
 
@@ -3171,33 +3220,16 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // UPDATE UI
+    // 🔥 ALWAYS UPDATE VIA createOrderCard
+    // (prevents UI mismatch bugs)
     // =====================
-    el.className = "status-card " + status;
-
-    const h3 = el.querySelector("h3");
-    if(h3){
-      h3.innerText =
-        `${order.order_no || formatOrderNo(kot)}` +
-        (order.is_addon ? ` • ADD-ON` : "") +
-        ` • ${t(status)}`;
-    }
-
-    const msg = el.querySelector(".order-msg");
-    if(msg){
-      msg.innerText =
-        status === "pending"   ? t("pendingMsg") :
-        status === "confirmed" ? t("preparingMsg") :
-        status === "ready"     ? t("readyMsg") :
-        "";
-    }
-
-    const itemsDiv = el.querySelector(".order-items");
-    if(itemsDiv){
-      itemsDiv.innerHTML = items.map(i => `
-        <div>${i.item_name} x ${i.quantity}</div>
-      `).join("");
-    }
+    createOrderCard(
+      order.order_no || formatOrderNo(kot),
+      kot,
+      items,
+      order.is_addon || false,
+      order.parent_kot || null
+    );
 
     // =====================
     // STORE UPDATED
@@ -3215,7 +3247,7 @@ async function loadCustomerOrders(){
   });
 
   // =====================
-  // 🔥 REPLACE MEMORY (SAFE)
+  // 🔥 REPLACE MEMORY
   // =====================
   activeOrders = updatedOrders;
 
@@ -3233,6 +3265,7 @@ async function loadCustomerOrders(){
   // 🚀 START POLLING
   // =====================
   if(!polling){
+    console.log("🚀 Starting polling...");
     startPolling();
   }
 }
@@ -3390,7 +3423,6 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
 
   const safeItems = Array.isArray(items) ? items : [];
 
-  const hasPending   = safeItems.some(i => i.status === "pending");
   const hasConfirmed = safeItems.some(i => i.status === "confirmed");
   const allReady     = safeItems.length > 0 && safeItems.every(i => i.status === "ready");
 
@@ -3404,11 +3436,25 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
     status === "ready"     ? t("readyMsg") :
     "";
 
-  const itemsHTML = safeItems.map(i => `
-    <div style="margin-bottom:6px;text-align:center;font-size:14px;color:#eee;">
-      ${i.item_name} x ${i.quantity}
-    </div>
-  `).join("");
+  // =====================
+  // 🔥 COMBO SUPPORT FIX
+  // =====================
+  const itemsHTML = safeItems.map(i => {
+
+    const comboHTML = i.combo_items
+      ? `<div style="font-size:12px;color:#aaa;margin-top:4px">
+          ${i.combo_items.map(ci => `• ${ci.item_name}`).join("<br>")}
+        </div>`
+      : "";
+
+    return `
+      <div style="margin-bottom:8px;text-align:center;font-size:14px;color:#eee;">
+        ${i.item_name} x ${i.quantity}
+        ${comboHTML}
+      </div>
+    `;
+
+  }).join("");
 
   const addonBadge = isAddon
     ? `<span style="
@@ -3445,7 +3491,7 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
   `;
 
   // =====================
-  // 🔥 FIX: UPDATE IF EXISTS
+  // 🔥 UPDATE EXISTING
   // =====================
   if(existing){
     existing.className = "status-card " + status;
