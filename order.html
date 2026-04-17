@@ -2834,11 +2834,13 @@ async function placeOrder(){
     // =====================
     // 🔥 FIND ACTIVE ORDER
     // =====================
-    const activeOrder = activeOrders.find(o =>
-      o.status === "pending" ||
-      o.status === "confirmed" ||
-      o.status === "ready"
-    )
+    const activeOrder = activeOrders
+      .filter(o =>
+        o.status === "pending" ||
+        o.status === "confirmed" ||
+        o.status === "ready"
+      )
+      .sort((a,b) => b.kot - a.kot)[0];
 
     let endpoint = "/public/order"
     let body = payload
@@ -3075,7 +3077,8 @@ async function loadCustomerOrders(){
       kot,
       status,
       orderNo,
-      items
+      items,
+      order_id: order.order_id 
     });
 
   });
