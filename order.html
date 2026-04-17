@@ -2979,55 +2979,29 @@ async function loadCustomerOrders(){
   console.log("API ORDERS:", data.orders);
 
   // =====================
-  // 🔥 GROUP BY ORDER_ID
-  // =====================
-  const grouped = {};
-
-  data.orders.forEach(order => {
-
-    const orderId = order.order_id || order.id;
-    const kot = Number(order.kot_number ?? order.kot ?? order.id);
-
-    if(!grouped[orderId]){
-      grouped[orderId] = {
-        order_id: orderId,
-        kot, // will update to latest
-        status: order.status,
-        orderNo: order.order_no?.trim()
-          ? order.order_no
-          : formatOrderNo(kot),
-        items: []
-      };
-    }
-
-    // 🔥 always take latest KOT
-    if(kot > grouped[orderId].kot){
-      grouped[orderId].kot = kot;
-    }
-
-    // 🔥 merge items
-    grouped[orderId].items.push(...(order.items || []));
-
-    // 🔥 latest status priority
-    grouped[orderId].status = order.status;
-  });
-
-  // =====================
   // 🔥 RESET
   // =====================
   activeOrders = [];
 
-  Object.values(grouped).forEach(order => {
+  data.orders.forEach(order => {
 
-    const kot = order.kot;
+    let kot = Number(order.kot_number ?? order.kot ?? order.id);
+
+    if(isNaN(kot) || kot <= 0){
+      console.warn("❌ Invalid KOT:", order);
+      return;
+    }
+
     const newStatus = order.status;
-    const orderNo = order.orderNo;
+    const orderNo = order.order_no?.trim()
+      ? order.order_no
+      : formatOrderNo(kot);
 
     const prevStatus = orderState.get(kot);
     let el = document.getElementById("order-" + kot);
 
     // =====================
-    // 🚨 HANDLE PAID
+    // 🚨 HANDLE CLOSED
     // =====================
     if(["paid","cancelled","wasted"].includes(newStatus)){
 
@@ -3050,7 +3024,7 @@ async function loadCustomerOrders(){
 
       orderState.set(kot, newStatus);
 
-      createOrderCard(orderNo, kot, order.items);
+      createOrderCard(orderNo, kot, order.items || []);
 
       el = document.getElementById("order-" + kot);
 
@@ -3065,7 +3039,14 @@ async function loadCustomerOrders(){
         autoCheckIn(kot);
       }
 
-      activeOrders.push(order);
+      activeOrders.push({
+        kot,
+        status: newStatus,
+        orderNo,
+        items: order.items || [],
+        order_id: order.order_id || order.id
+      });
+
       return;
     }
 
@@ -3082,7 +3063,7 @@ async function loadCustomerOrders(){
         const h3 = el.querySelector("h3");
         if(h3) h3.innerText = t(newStatus);
 
-        const msgBox = el.querySelector("div:last-child");
+        const msgBox = el.querySelector("div:nth-child(3)");
         if(msgBox){
           msgBox.innerText =
             newStatus === "pending"   ? t("pendingMsg") :
@@ -3098,20 +3079,26 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // 🔥 UPDATE ITEMS (CRITICAL)
+    // 🔥 UPDATE ITEMS LIVE
     // =====================
     if(el){
 
-      const itemsContainer = el.querySelector(".order-items");
+      const itemsDiv = el.querySelector(".order-items");
 
-      if(itemsContainer){
-        itemsContainer.innerHTML = order.items.map(i =>
+      if(itemsDiv){
+        itemsDiv.innerHTML = (order.items || []).map(i =>
           `<div>${i.item_name} x ${i.quantity}</div>`
         ).join("");
       }
     }
 
-    activeOrders.push(order);
+    activeOrders.push({
+      kot,
+      status: newStatus,
+      orderNo,
+      items: order.items || [],
+      order_id: order.order_id || order.id
+    });
 
   });
 
@@ -3256,14 +3243,11 @@ function createOrderCard(orderNo, kot, items) {
   const existing = document.getElementById("order-" + safeKot);
   if (existing) return existing;
 
-  /* =====================
-     🔥 SAFE ITEMS
-  ===================== */
   const safeItems = Array.isArray(items) ? items : [];
 
-  /* =====================
-     🔥 DERIVE STATUS
-  ===================== */
+  // =====================
+  // 🔥 STATUS DERIVE
+  // =====================
   const hasPending = safeItems.some(i => i.status === "pending");
   const hasConfirmed = safeItems.some(i => i.status === "confirmed");
   const allReady = safeItems.length > 0 && safeItems.every(i => i.status === "ready");
@@ -3274,18 +3258,19 @@ function createOrderCard(orderNo, kot, items) {
   else if (hasConfirmed && !allReady) status = "confirmed";
   else if (allReady) status = "ready";
 
-  /* =====================
-     MESSAGE
-  ===================== */
-  let message = "";
+  let message =
+    status === "pending"   ? t("pendingMsg") :
+    status === "confirmed" ? t("preparingMsg") :
+    status === "ready"     ? t("readyMsg") :
+    "";
 
-  if (status === "pending") message = t("pendingMsg");
-  if (status === "confirmed") message = t("preparingMsg");
-  if (status === "ready") message = t("readyMsg");
+  // =====================
+  // 🔥 BUILD ITEMS HTML
+  // =====================
+  const itemsHTML = safeItems.map(i =>
+    `<div>${i.item_name} x ${i.quantity}</div>`
+  ).join("");
 
-  /* =====================
-     UI
-  ===================== */
   const card = document.createElement("div");
   card.className = "status-card " + status;
   card.id = "order-" + safeKot;
@@ -3298,10 +3283,35 @@ function createOrderCard(orderNo, kot, items) {
       ${message}
     </div>
 
-    <div style="margin-top:10px;font-size:12px;color:#bbb;">
-      ${t("keepOpen")}
+    <div class="order-items" style="
+      margin-top:10px;
+      font-size:13px;
+      color:#bbb;
+      display:none;
+      text-align:left;
+    ">
+      ${itemsHTML}
+    </div>
+
+    <div style="margin-top:10px;font-size:12px;color:#888;">
+      👆 Tap to view items
     </div>
   `;
+
+  // =====================
+  // 🔥 CLICK TO TOGGLE ITEMS
+  // =====================
+  card.addEventListener("click", () => {
+    const itemsDiv = card.querySelector(".order-items");
+
+    if (!itemsDiv) return;
+
+    if (itemsDiv.style.display === "none") {
+      itemsDiv.style.display = "block";
+    } else {
+      itemsDiv.style.display = "none";
+    }
+  });
 
   const container = document.getElementById("ordersContainer");
   if (container) container.appendChild(card);
