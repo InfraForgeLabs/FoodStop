@@ -2823,38 +2823,38 @@ async function placeOrder(){
   console.log("🟢 placeOrder() called");
 
   if(!customer){
-    showMessage(getBrandTitle(), t("startOrderingExplain"))
-    openModal()
-    return
+    showMessage(getBrandTitle(), t("startOrderingExplain"));
+    openModal();
+    return;
   }
 
   if(!isSessionValid()){
-    showMessage(getBrandTitle(), t("sessionExpired"))
-    return
+    showMessage(getBrandTitle(), t("sessionExpired"));
+    return;
   }
 
   if(placingOrder){
-    showMessage(getBrandTitle(), t("orderProcessing"))
-    return
+    showMessage(getBrandTitle(), t("orderProcessing"));
+    return;
   }
 
   if(!shiftOpen){
-    showMessage(getBrandTitle(), t("ordersClosed"))
-    return
+    showMessage(getBrandTitle(), t("ordersClosed"));
+    return;
   }
 
   if(cart.length === 0){
-    console.warn("⚠️ Cart empty")
-    return
+    console.warn("⚠️ Cart empty");
+    return;
   }
 
-  placingOrder = true
+  placingOrder = true;
 
-  const stickyBtn = document.getElementById("stickyOrderBtn")
+  const stickyBtn = document.getElementById("stickyOrderBtn");
 
   if(stickyBtn){
-    stickyBtn.disabled = true
-    stickyBtn.innerText = "Sending Order..."
+    stickyBtn.disabled = true;
+    stickyBtn.innerText = "Sending Order...";
   }
 
   // =====================
@@ -2862,7 +2862,6 @@ async function placeOrder(){
   // =====================
   const itemsPayload = cart.map(i => {
 
-    // 🔥 COMBO ITEM
     if(i.isCombo){
       return {
         combo_id: i.id,
@@ -2873,85 +2872,89 @@ async function placeOrder(){
           item_name: ci.name,
           quantity: 1
         }))
-      }
+      };
     }
 
-    // 🔥 NORMAL ITEM
     return {
       id: i.id,
       item_name: i.name,
       price: i.price,
       quantity: i.quantity
-    }
-  })
-
-  const payload = {
-    location_code: locationCode,
-    mobile: customer.mobile,
-    session_token: sessionToken,
-    items: itemsPayload
-  }
+    };
+  });
 
   try{
 
-    console.log("📦 PAYLOAD:", payload)
-
     // =====================
-    // 🔥 FIND ACTIVE ORDER (ONLY NON-PAID)
+    // 🔥 FIND ACTIVE ORDER (STRICT)
     // =====================
     const activeOrder = activeOrders
       .filter(o =>
-        o.status === "pending" ||
-        o.status === "confirmed"
+        o &&
+        o.order_id &&
+        (o.status === "pending" || o.status === "confirmed")
       )
-      .sort((a,b) => b.kot - a.kot)[0]
+      .sort((a,b) => b.kot - a.kot)[0];
 
-    let endpoint = "/public/order"
-    let body = payload
-    let isAddon = false
+    let endpoint = "/public/order";
+    let body;
+    let isAddon = false;
 
     // =====================
-    // 🔥 ADD-ON FLOW
+    // ➕ ADD-ON FLOW
     // =====================
-    if(activeOrder && activeOrder.order_id){
+    if(activeOrder){
 
-      console.log("➕ ADD-ON → order_id:", activeOrder.order_id)
+      console.log("➕ ADD-ON FLOW → order_id:", activeOrder.order_id);
 
-      endpoint = "/public/add-items"
+      endpoint = "/public/add-items";
 
       body = {
-        order_id: activeOrder.order_id,
+        order_id: activeOrder.order_id,   // 🔥 CRITICAL
         session_token: sessionToken,
         items: itemsPayload
-      }
+      };
 
-      isAddon = true
+      isAddon = true;
+
+    } else {
+
+      console.log("🟢 NEW ORDER FLOW");
+
+      body = {
+        location_code: locationCode,
+        mobile: customer.mobile,
+        session_token: sessionToken,
+        items: itemsPayload
+      };
     }
 
+    console.log("📦 FINAL BODY:", body);
+
     // =====================
-    // 🔥 API CALL
+    // 🚀 API CALL
     // =====================
     const res = await fetch(API_BASE + endpoint,{
       method:"POST",
       headers:{ "Content-Type":"application/json" },
       body: JSON.stringify(body)
-    })
+    });
 
     if(!res.ok){
-      console.error("❌ HTTP ERROR:", res.status)
-      throw new Error("HTTP error")
+      console.error("❌ HTTP ERROR:", res.status);
+      throw new Error("HTTP error");
     }
 
-    const data = await res.json()
+    const data = await res.json();
 
-    console.log("🧾 RESPONSE:", data)
+    console.log("🧾 RESPONSE:", data);
 
     if(!data.success){
-      throw new Error("Order failed")
+      throw new Error(data.error || "Order failed");
     }
 
     // =====================
-    // 🔥 BUILD SNAPSHOT (COMBO SAFE)
+    // 🔥 SNAPSHOT (COMBO SAFE)
     // =====================
     const orderItemsSnapshot = cart.map(i => {
 
@@ -2962,26 +2965,27 @@ async function placeOrder(){
           combo_items: (i.items || []).map(ci => ({
             item_name: ci.name
           }))
-        }
+        };
       }
 
       return {
         item_name: i.name,
         quantity: i.quantity
-      }
-    })
+      };
+    });
 
-    const kot = Number(data.kot_number)
-    const orderNo = data.order_no || formatOrderNo(kot)
+    const kot = Number(data.kot_number);
 
     if(!kot){
-      throw new Error("Invalid KOT")
+      throw new Error("Invalid KOT");
     }
 
-    console.log("🎯 KOT:", kot, "Addon:", isAddon)
+    const orderNo = data.order_no || formatOrderNo(kot);
+
+    console.log("🎯 KOT:", kot, "| ADDON:", isAddon);
 
     // =====================
-    // 🔥 UPDATE UI
+    // 🔥 UI CREATE
     // =====================
     createOrderCard(
       orderNo,
@@ -2989,67 +2993,71 @@ async function placeOrder(){
       orderItemsSnapshot,
       isAddon,
       isAddon ? activeOrder.kot : null
-    )
+    );
 
     // =====================
-    // 🔥 UPDATE STATE
+    // 🔥 STATE UPDATE (SAFE)
     // =====================
     activeOrders.push({
       kot,
       orderNo,
       status: "pending",
       items: orderItemsSnapshot,
-      order_id: isAddon ? activeOrder.order_id : data.order_id,
+      order_id: isAddon ? activeOrder.order_id : data.order_id, // 🔥 KEY FIX
       is_addon: isAddon,
       parent_kot: isAddon ? activeOrder.kot : null
-    })
+    });
 
+    // 🔥 persist
     localStorage.setItem(
       "foodstop_active_orders",
       JSON.stringify(activeOrders)
-    )
+    );
 
-    console.log("📦 ACTIVE ORDERS:", activeOrders)
+    console.log("📦 ACTIVE ORDERS:", activeOrders);
 
     // =====================
-    // 🔊 OPTIONAL SOUND (ADDON ALERT)
+    // 🔊 ADD-ON ALERT
     // =====================
     if(isAddon){
-      console.log("🔔 Add-on order placed")
+      console.log("🔔 Add-on order placed");
     }
 
     // =====================
-    // 🚀 START POLLING
+    // 🚀 POLLING
     // =====================
     if(!polling){
-      console.log("🚀 Starting polling...")
-      startPolling()
+      console.log("🚀 Starting polling...");
+      startPolling();
     }
 
+    // =====================
+    // 💬 USER MESSAGE
+    // =====================
     showMessage(
       getBrandTitle(),
       isAddon
         ? "✅ Items added to your order"
         : `✅ Order Placed!\nOrder No: ${orderNo}`
-    )
+    );
 
     // =====================
     // 🧹 CLEAR CART
     // =====================
-    cart = []
-    localStorage.removeItem("foodstop_cart")
-    renderCart()
+    cart = [];
+    localStorage.removeItem("foodstop_cart");
+    renderCart();
 
   } catch(err){
 
-    console.error("❌ ORDER ERROR:", err)
+    console.error("❌ ORDER ERROR:", err);
 
-    showMessage(getBrandTitle(), "Network error")
+    showMessage(getBrandTitle(), "Network error");
 
   } finally {
 
-    placingOrder = false
-    resetOrderButton()
+    placingOrder = false;
+    resetOrderButton();
   }
 }
   
