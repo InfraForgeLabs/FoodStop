@@ -3458,15 +3458,45 @@ function createOrderCard(
   items,
   isAddon = false,
   parentKot = null,
-  status = "pending" // ✅ NEW PARAM
+  status = "pending"
 ) {
 
   const safeKot = Number(kot);
   if (isNaN(safeKot) || safeKot <= 0) return null;
 
-  let existing = document.getElementById("order-" + safeKot);
+  // =====================
+  // 🔥 NORMALIZE STATUS
+  // =====================
+  status = (status || "pending").toLowerCase();
+
+  const existing = document.getElementById("order-" + safeKot);
+
+  // =====================
+  // 🚫 PREVENT STATUS DOWNGRADE
+  // =====================
+  if(existing){
+
+    const currentClass = existing.className || "";
+
+    if(currentClass.includes("paid")){
+      return existing; // 🔒 lock paid
+    }
+
+    if(currentClass.includes("ready") && status === "pending"){
+      return existing; // 🔒 don't downgrade
+    }
+  }
 
   const safeItems = Array.isArray(items) ? items : [];
+
+  // =====================
+  // 🔥 STATUS CLASS MAP
+  // =====================
+  let statusClass = "pending";
+
+  if(status === "paid") statusClass = "paid";
+  else if(status === "ready") statusClass = "ready";
+  else if(status === "confirmed" || status === "preparing") statusClass = "confirmed";
 
   // =====================
   // 🔥 MESSAGE BASED ON STATUS
@@ -3479,7 +3509,7 @@ function createOrderCard(
     "";
 
   // =====================
-  // 🔥 COMBO SUPPORT
+  // 🔥 ITEMS HTML (COMBO SAFE)
   // =====================
   const itemsHTML = safeItems.map(i => {
 
@@ -3498,6 +3528,9 @@ function createOrderCard(
 
   }).join("");
 
+  // =====================
+  // 🔥 ADD-ON BADGE
+  // =====================
   const addonBadge = isAddon
     ? `<span style="
         background:#ffaa00;
@@ -3533,19 +3566,19 @@ function createOrderCard(
   `;
 
   // =====================
-  // 🔥 UPDATE EXISTING
+  // 🔄 UPDATE EXISTING
   // =====================
   if(existing){
-    existing.className = "status-card " + status;
+    existing.className = "status-card " + statusClass;
     existing.innerHTML = html;
     return existing;
   }
 
   // =====================
-  // CREATE NEW
+  // 🆕 CREATE NEW
   // =====================
   const card = document.createElement("div");
-  card.className = "status-card " + status;
+  card.className = "status-card " + statusClass;
   card.id = "order-" + safeKot;
   card.innerHTML = html;
 
