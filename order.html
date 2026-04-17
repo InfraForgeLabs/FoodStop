@@ -2978,8 +2978,6 @@ async function loadCustomerOrders(){
 
   if(!data.orders) return;
 
-  console.log("API ORDERS:", data.orders);
-
   activeOrders = [];
 
   const existingKOTs = new Set();
@@ -2992,17 +2990,17 @@ async function loadCustomerOrders(){
     existingKOTs.add(kot);
 
     const items = order.items || [];
-    const orderNo = order.order_no || formatOrderNo(order.order_id || kot);
+
+    // 🔥 USE BACKEND STR ONLY
+    const orderNo = order.order_no;
 
     const isAddon = order.is_addon || false;
-
-    // 🔥 NEW: parent kot (fallback if backend not sending)
-    const parentKot = order.parent_kot || (isAddon ? kot - 1 : null);
+    const parentKot = order.parent_kot || null;
 
     let el = document.getElementById("order-" + kot);
 
     // =====================
-    // 🔥 STATUS DERIVE
+    // 🔥 STATUS
     // =====================
     const hasPending   = items.some(i => i.status === "pending");
     const hasConfirmed = items.some(i => i.status === "confirmed");
@@ -3012,7 +3010,6 @@ async function loadCustomerOrders(){
 
     if(allReady) status = "ready";
     else if(hasConfirmed) status = "confirmed";
-    else status = "pending";
 
     if(order.status === "paid") status = "paid";
 
@@ -3037,19 +3034,20 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // 🔥 UPDATE STATUS UI
+    // 🔥 UPDATE STATUS TEXT
     // =====================
     el.className = "status-card " + status;
 
     const h3 = el.querySelector("h3");
     if(h3){
-      h3.innerText = `KOT ${kot}` +
+      h3.innerText =
+        `${kot}` +
         (isAddon && parentKot ? ` • ADD-ON #${parentKot}` : "") +
         ` • ${t(status)}`;
     }
 
     // =====================
-    // 🔥 UPDATE MESSAGE
+    // 🔥 MESSAGE
     // =====================
     const msg = el.querySelector(".order-msg");
     if(msg){
@@ -3061,12 +3059,11 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // 🔥 UPDATE ITEMS (CENTERED)
+    // 🔥 ITEMS
     // =====================
     const itemsDiv = el.querySelector(".order-items");
 
     if(itemsDiv){
-
       itemsDiv.innerHTML = items.map(i => `
         <div style="
           margin-bottom:6px;
@@ -3077,12 +3074,10 @@ async function loadCustomerOrders(){
           ${i.item_name} x ${i.quantity}
         </div>
       `).join("");
-
-      itemsDiv.style.display = "block";
     }
 
     // =====================
-    // 🔥 STORE ACTIVE ORDER
+    // 🔥 STORE
     // =====================
     activeOrders.push({
       kot,
@@ -3097,7 +3092,7 @@ async function loadCustomerOrders(){
   });
 
   // =====================
-  // 🔥 CLEAN OLD CARDS
+  // 🔥 CLEAN OLD
   // =====================
   document.querySelectorAll("[id^='order-']").forEach(el => {
     const kot = Number(el.id.replace("order-",""));
@@ -3280,12 +3275,7 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
     "";
 
   const itemsHTML = safeItems.map(i => `
-    <div style="
-      margin-bottom:6px;
-      text-align:center;
-      font-size:14px;
-      color:#eee;
-    ">
+    <div style="margin-bottom:6px;text-align:center;font-size:14px;color:#eee;">
       ${i.item_name} x ${i.quantity}
     </div>
   `).join("");
@@ -3314,7 +3304,7 @@ function createOrderCard(orderNo, kot, items, isAddon = false, parentKot = null)
     </div>
 
     <h3 style="margin-top:6px">
-      KOT ${safeKot}
+      ${safeKot}
       ${isAddon && parentKot ? ` • ADD-ON #${parentKot}` : ""}
       • ${t(status)}
     </h3>
