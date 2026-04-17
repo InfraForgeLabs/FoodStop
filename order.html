@@ -3100,7 +3100,9 @@ ${lang==="mr"
 return
 }
 
-data.orders.forEach(order=>{
+data.orders
+  .filter(order => order.status === "paid")
+  .forEach(order => {
 
 let itemsHTML=""
 
