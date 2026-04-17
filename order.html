@@ -744,6 +744,9 @@ if (status === "paid") {
 
     el.dataset.paidHandled = "1";
 
+    // 🔥 REMOVE FROM MEMORY
+    activeOrders = activeOrders.filter(x => x.kot !== o.kot);
+
     setTimeout(() => {
 
       el.style.transition = "opacity 0.5s ease";
@@ -753,9 +756,9 @@ if (status === "paid") {
         el.remove();
       }, 500);
 
-    }, 10000); // 10 seconds
+    }, 10000);
   }
-}  
+}
   
 el.innerHTML=`
 <h2>${o.orderNo || ('#' + o.kot)}</h2>
@@ -2956,6 +2959,7 @@ async function loadCustomerOrders(){
 
   console.log("API ORDERS:", data.orders);
 
+  // 🔥 RESET
   activeOrders = [];
 
   data.orders.forEach(order => {
@@ -2968,11 +2972,28 @@ async function loadCustomerOrders(){
       return;
     }
 
+    const newStatus = order.status;
+
+    // =====================
+    // 🚨 CRITICAL FILTER (MAIN FIX)
+    // =====================
+    if(["paid","cancelled","wasted"].includes(newStatus)){
+
+      // 🧹 CLEAN UI IF STILL PRESENT
+      const el = document.getElementById("order-" + kot);
+      if(el){
+        el.remove();
+      }
+
+      orderState.delete(kot);
+
+      return; // ❌ DO NOT ADD
+    }
+
     const orderNo = order.order_no?.trim()
       ? order.order_no
       : formatOrderNo(kot);
 
-    const newStatus = order.status;
     const prevStatus = orderState.get(kot);
 
     let el = document.getElementById("order-" + kot);
@@ -2999,7 +3020,6 @@ async function loadCustomerOrders(){
         autoCheckIn(kot);
       }
 
-      // 🔥 FIX: ADD order_id
       activeOrders.push({
         kot,
         status: newStatus,
@@ -3038,7 +3058,9 @@ async function loadCustomerOrders(){
       }
     }
 
-    // 🔥 FIX: ADD order_id
+    // =====================
+    // ADD ACTIVE ORDER
+    // =====================
     activeOrders.push({
       kot,
       status: newStatus,
