@@ -543,8 +543,8 @@ function startSSE() {
     try {
       const data = JSON.parse(event.data);
       console.log("📡 SSE:", data);
-      handleSSEOrders(data);
-      handleOrderStateChange(data);
+      const grouped = handleSSEOrders(data);
+      handleOrderStateChange(grouped);
     } catch (e) {
       console.error("SSE parse error", e);
     }
@@ -564,9 +564,15 @@ function startSSE() {
 
 function handleSSEOrders(rows) {
 
-  if (!rows || rows.length === 0) return;
+  if (!rows) return [];
+
+  if (rows.length === 0) {
+    updateOrdersUI([]);
+    return [];
+  }
 
   const grouped = {};
+  const paidOrders = [];
 
   rows.forEach(o => {
 
@@ -576,6 +582,7 @@ function handleSSEOrders(rows) {
       grouped[o.kot_number] = {
         kot: o.kot_number,
         status: o.status,
+        order_id: o.id, 
         items: []
       };
     }
@@ -587,9 +594,59 @@ function handleSSEOrders(rows) {
 
   });
 
-  updateOrdersUI(Object.values(grouped));
+  const finalOrders = Object.values(grouped);
+
+  // 🔥 SPLIT ACTIVE vs PAID
+  const active = [];
+
+  finalOrders.forEach(o => {
+    if (o.status === "paid") {
+      paidOrders.push(o);
+    } else {
+      active.push(o);
+    }
+  });
+
+  // 🔥 UPDATE UI
+  updateOrdersUI(active);
+
+  // 🔥 MOVE TO HISTORY
+  if (paidOrders.length > 0) {
+    moveToHistory(paidOrders);
+  }
+
+  return active;
 }
 
+function moveToHistory(paidOrders) {
+
+  const historyContainer = document.getElementById("historyOrders");
+  if (!historyContainer) return;
+
+  paidOrders.forEach(o => {
+
+    // avoid duplicates
+    if (document.querySelector(`[data-history-kot="${o.kot}"]`)) return;
+
+    const el = createOrderCard(
+      formatOrderNo(o.kot),
+      o.kot,
+      o.items || [],
+      false,
+      null,
+      "paid"
+    );
+
+    if (el) {
+      el.setAttribute("data-history-kot", o.kot);
+      historyContainer.prepend(el);
+    }
+
+  });
+
+  console.log("📦 Moved to history:", paidOrders);
+}
+  
 function handleOrderStateChange(newOrders) {
 
   newOrders.forEach(o => {
@@ -637,10 +694,7 @@ function updateOrdersUI(newOrders) {
   if (!container) return;
 
   // 🛑 PROTECT AGAINST EMPTY DATA
-  if (!newOrders || newOrders.length === 0) {
-    console.log("⚠️ Empty SSE update ignored");
-    return;
-  }
+  if (!newOrders) return;
 
   // =====================
   // 🔥 PREVENT UNNECESSARY RE-RENDER
@@ -2914,6 +2968,22 @@ initLoyalty()
 
 }
 
+function getActiveKOT() {
+
+  if (!activeOrders || activeOrders.length === 0) return null;
+
+  const validStates = ["pending", "confirmed", "preparing", "ready"];
+
+  return activeOrders
+    .filter(o =>
+      o &&
+      o.kot &&
+      o.order_id &&
+      validStates.includes(o.status)
+    )
+    .sort((a,b) => b.kot - a.kot)[0] || null;
+}
+  
 async function placeOrder(){
 
   console.log("🟢 placeOrder() called");
@@ -2982,24 +3052,18 @@ async function placeOrder(){
   try{
 
     // =====================
-    // 🔥 FIND ACTIVE ORDER
+    // 🔥 GET ACTIVE KOT (SSE BASED)
     // =====================
-    const activeOrder = activeOrders
-      .filter(o =>
-        o &&
-        o.order_id &&
-        (o.status === "pending" || o.status === "confirmed")
-      )
-      .sort((a,b) => b.kot - a.kot)[0];
+    const activeOrder = getActiveKOT();
 
-    let endpoint = "/public/order";
+    let endpoint;
     let body;
     let isAddon = false;
 
     // =====================
     // ➕ ADD-ON FLOW
     // =====================
-    if(activeOrder){
+    if(activeOrder && activeOrder.order_id){
 
       console.log("➕ ADD-ON FLOW → order_id:", activeOrder.order_id);
 
@@ -3016,6 +3080,8 @@ async function placeOrder(){
     } else {
 
       console.log("🟢 NEW ORDER FLOW");
+
+      endpoint = "/public/order";
 
       body = {
         location_code: locationCode,
@@ -3049,27 +3115,6 @@ async function placeOrder(){
       throw new Error(data.error || "Order failed");
     }
 
-    // =====================
-    // 🔥 SNAPSHOT
-    // =====================
-    const orderItemsSnapshot = cart.map(i => {
-
-      if(i.isCombo){
-        return {
-          item_name: i.name,
-          quantity: i.quantity,
-          combo_items: (i.items || []).map(ci => ({
-            item_name: ci.name
-          }))
-        };
-      }
-
-      return {
-        item_name: i.name,
-        quantity: i.quantity
-      };
-    });
-
     const kot = Number(data.kot_number);
 
     if(!kot){
@@ -3081,41 +3126,42 @@ async function placeOrder(){
     console.log("🎯 KOT:", kot, "| ADDON:", isAddon);
 
     // =====================
-    // 🔥 UI CREATE (INSTANT)
+    // 🔥 OPTIONAL INSTANT UI (SAFE)
     // =====================
-    createOrderCard(
-      orderNo,
-      kot,
-      orderItemsSnapshot,
-      isAddon,
-      isAddon ? activeOrder?.kot : null
-    );
+    // 👉 Only show temporary card if no SSE yet
+    if(!activeOrders.find(o => o.kot === kot)){
+
+      const snapshot = cart.map(i => ({
+        item_name: i.name,
+        quantity: i.quantity
+      }));
+
+      createOrderCard(
+        orderNo,
+        kot,
+        snapshot,
+        isAddon,
+        isAddon ? activeOrder?.kot : null
+      );
+    }
 
     // =====================
-    // 🔥 STATE UPDATE
+    // 🔥 TEMP STATE (SSE WILL OVERRIDE)
     // =====================
     activeOrders.push({
       kot,
       orderNo,
       status: "pending",
-      items: orderItemsSnapshot,
-      order_id: isAddon ? activeOrder.order_id : data.order_id,
+      items: cart,
+      order_id: isAddon ? activeOrder?.order_id : data.order_id,
       is_addon: isAddon,
-      parent_kot: isAddon ? activeOrder.kot : null
+      parent_kot: isAddon ? activeOrder?.kot : null
     });
 
     localStorage.setItem(
       "foodstop_active_orders",
       JSON.stringify(activeOrders)
     );
-
-    console.log("📦 ACTIVE ORDERS:", activeOrders);
-
-    // =====================
-    // 🔥 SSE RECONNECT (IMPORTANT)
-    // =====================
-    console.log("🚀 Restarting SSE after order...");
-    startSSE();
 
     // =====================
     // 💬 USER MESSAGE
@@ -3476,26 +3522,28 @@ function createOrderCard(
   // =====================
   const prevStatus = orderState.get(safeKot);
 
-  if(prevStatus !== status){
-    if(status === "ready"){
+  if (prevStatus !== status) {
+
+    if (status === "ready") {
       playReadySound();
       console.log("🔊 READY SOUND:", safeKot);
     }
+
     orderState.set(safeKot, status);
   }
 
   // =====================
   // 🚫 PREVENT DOWNGRADE
   // =====================
-  if(existing){
+  if (existing) {
 
     const currentClass = existing.className || "";
 
-    if(currentClass.includes("paid")){
+    if (currentClass.includes("paid")) {
       return existing;
     }
 
-    if(currentClass.includes("ready") && status === "pending"){
+    if (currentClass.includes("ready") && status === "pending") {
       return existing;
     }
   }
@@ -3507,9 +3555,9 @@ function createOrderCard(
   // =====================
   let statusClass = "pending";
 
-  if(status === "paid") statusClass = "paid";
-  else if(status === "ready") statusClass = "ready";
-  else if(status === "confirmed" || status === "preparing") statusClass = "confirmed";
+  if (status === "paid") statusClass = "paid";
+  else if (status === "ready") statusClass = "ready";
+  else if (status === "confirmed" || status === "preparing") statusClass = "confirmed";
 
   // =====================
   // 💬 MESSAGE
@@ -3522,7 +3570,7 @@ function createOrderCard(
     "";
 
   // =====================
-  // 🍱 ITEMS
+  // 🍱 ITEMS HTML
   // =====================
   const itemsHTML = safeItems.map(i => {
 
@@ -3580,23 +3628,39 @@ function createOrderCard(
   // =====================
   // 🔄 UPDATE EXISTING
   // =====================
-  if(existing){
+  if (existing) {
+
+    // 🔥 skip unnecessary re-render
+    if (prevStatus === status) {
+      return existing;
+    }
+
     existing.className = "status-card " + statusClass;
+
+    // 🔥 IMPORTANT FIX (SSE tracking)
+    existing.setAttribute("data-kot", safeKot);
+
     existing.innerHTML = html;
+
     return existing;
   }
 
   // =====================
-  // 🆕 CREATE ONLY (NO DOM APPEND HERE)
-// =====================
+  // 🆕 CREATE NEW CARD
+  // =====================
   const card = document.createElement("div");
+
   card.className = "status-card " + statusClass;
   card.id = "order-" + safeKot;
+
+  // 🔥 CRITICAL FIX (for SSE + scroll + tracking)
+  card.setAttribute("data-kot", safeKot);
+
   card.innerHTML = html;
 
   return card;
 }
-
+  
 function playReadySound(){
   try{
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -3793,63 +3857,114 @@ function resetOrderButton(){
   
 async function retryPendingOrder(){
 
-if(!pendingOrder) return
+  if(!pendingOrder) return;
 
-try{
+  try{
 
-const res = await fetch(API_BASE+"/public/order",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify(pendingOrder)
-})
+    const res = await fetch(API_BASE + "/public/order",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(pendingOrder)
+    });
 
-const data = await res.json()
-  
+    const data = await res.json();
 
-if(data.success){
+    if(data.success){
 
-localStorage.removeItem("foodstop_pending_order")
-pendingOrder=null
+      const kot = Number(data.kot_number);
+      const orderNo = data.order_no || formatOrderNo(kot);
 
-createOrderCard(data.order_no,data.kot_number)
+      // =====================
+      // 🧹 CLEAR PENDING
+      // =====================
+      localStorage.removeItem("foodstop_pending_order");
+      pendingOrder = null;
 
-showMessage(
-getBrandTitle(),
-lang==="mr"
-? "सेव्ह केलेली ऑर्डर आता पाठवली गेली आहे."
-: "Your saved order has now been sent."
-)
+      // =====================
+      // 🔥 SAFE UI (TEMP ONLY)
+      // =====================
+      if(!activeOrders.find(o => o.kot === kot)){
 
-if(!polling) startPolling()
+        createOrderCard(
+          orderNo,
+          kot,
+          pendingOrder?.items || [],
+          false,
+          null,
+          "pending"
+        );
+      }
 
-}
+      // =====================
+      // 🔥 TEMP STATE (SSE WILL FIX)
+      // =====================
+      activeOrders.push({
+        kot,
+        orderNo,
+        status: "pending",
+        items: pendingOrder?.items || [],
+        order_id: data.order_id
+      });
 
-}catch(e){
-/* still offline */
-}
+      localStorage.setItem(
+        "foodstop_active_orders",
+        JSON.stringify(activeOrders)
+      );
 
+      // =====================
+      // 💬 USER MESSAGE
+      // =====================
+      showMessage(
+        getBrandTitle(),
+        lang==="mr"
+          ? "सेव्ह केलेली ऑर्डर आता पाठवली गेली आहे."
+          : "Your saved order has now been sent."
+      );
+
+      // ❌ NO POLLING
+      // ❌ NO startPolling()
+
+      // ✅ SSE will automatically update
+
+    }
+
+  } catch(e){
+    console.warn("Retry failed (offline)", e);
+  }
 }
 
 
 let currentItem = null;
 
-
 /* retry when internet returns */
+window.addEventListener("online", () => {
+  console.log("🌐 Back online → retry pending order");
+  retryPendingOrder();
+});
 
-window.addEventListener("online", retryPendingOrder)  
+/* when tab becomes active again */
 document.addEventListener("visibilitychange", async () => {
 
-if(document.visibilityState === "visible" && customer){
+  if(document.visibilityState === "visible" && customer){
 
-await loadCustomerOrders()
+    console.log("👁️ Tab active → syncing");
 
-if(activeOrders.length>0 && !polling){
-startPolling()
-}
+    // 🔥 ONE-TIME SYNC (safe)
+    try{
+      await loadCustomerOrders();
+    }catch(e){
+      console.warn("Sync failed", e);
+    }
 
-}
+    // 🔥 ENSURE SSE RUNNING (IMPORTANT)
+    if(!sseStarted){
+      console.log("🔄 Restarting SSE...");
+      startSSE();
+    }
 
-})
+  }
+
+});
 
 </script>
 <div class="sticky-order">
