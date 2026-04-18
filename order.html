@@ -772,103 +772,108 @@ function updateOrdersUI(newOrders) {
   const container = document.getElementById("ordersContainer");
   if (!container) return;
 
-  if (!newOrders) return;
-
-  const existingKOTs = new Set();
-
-  // 🔥 clear container (KDS rebuild approach)
-  container.innerHTML = "";
-
   // =====================
-  // 🔥 SORT (PARENT → ADDON)
+  // 🔥 TRACK EXISTING
   // =====================
-  newOrders.sort((a, b) => {
+  const existingCards = new Map();
 
-    if (a.is_addon && !b.is_addon) return 1;
-    if (!a.is_addon && b.is_addon) return -1;
-
-    if (a.parent_kot && b.parent_kot) {
-      return a.parent_kot - b.parent_kot;
-    }
-
-    return a.kot - b.kot;
+  container.querySelectorAll(".status-card").forEach(el => {
+    const kot = Number(el.getAttribute("data-kot"));
+    if (kot) existingCards.set(kot, el);
   });
 
   // =====================
-  // 🔥 BUILD GROUPS
+  // 🔥 SPLIT
   // =====================
-  const groupMap = {};
+  const parents = newOrders.filter(o => !o.is_addon);
+  const addons  = newOrders.filter(o => o.is_addon);
 
-  newOrders.forEach(o => {
+  const addonMap = {};
 
-    const kot = Number(o.kot);
-    existingKOTs.add(kot);
+  addons.forEach(a => {
+    if (!addonMap[a.parent_kot]) {
+      addonMap[a.parent_kot] = [];
+    }
+    addonMap[a.parent_kot].push(a);
+  });
 
-    const card = createOrderCard(
-      formatOrderNo(o.kot),
-      o.kot,
-      o.items || [],
-      o.is_addon || false,
-      o.parent_kot || null,
-      o.status || "pending"
-    );
+  parents.sort((a,b)=>a.kot - b.kot);
 
-    if (!card) return;
+  parents.forEach(parent => {
+
+    let group = document.getElementById("group-" + parent.kot);
+
+    if (!group) {
+      group = document.createElement("div");
+      group.className = "order-group";
+      group.id = "group-" + parent.kot;
+      container.appendChild(group);
+    }
 
     // =====================
-    // 🟢 PARENT ORDER
+    // 🟢 PARENT
     // =====================
-    if (!o.is_addon) {
+    const existingParent = existingCards.get(parent.kot);
+    const prevStatus = orderState.get(parent.kot);
 
-      const wrapper = document.createElement("div");
-      wrapper.className = "order-group";
-      wrapper.id = "group-" + kot;
+    if (!existingParent || prevStatus !== parent.status) {
 
-      wrapper.appendChild(card);
-      container.appendChild(wrapper);
+      const newCard = createOrderCard(
+        formatOrderNo(parent.kot),
+        parent.kot,
+        parent.items || [],
+        false,
+        null,
+        parent.status
+      );
 
-      groupMap[kot] = wrapper;
+      if (existingParent) {
+        group.replaceChild(newCard, existingParent);
+      } else {
+        group.appendChild(newCard);
+      }
     }
+
+    // =====================
+    // 🟡 ADDONS (SEPARATE CARDS)
+    // =====================
+    const children = addonMap[parent.kot] || [];
+
+    children.sort((a,b)=>a.kot - b.kot);
+
+    children.forEach(addon => {
+
+      const existingAddon = existingCards.get(addon.kot);
+      const prevStatus = orderState.get(addon.kot);
+
+      if (existingAddon && prevStatus === addon.status) return;
+
+      const newAddon = createOrderCard(
+        formatOrderNo(addon.kot),
+        addon.kot,
+        addon.items || [],
+        true,
+        addon.parent_kot,
+        addon.status
+      );
+
+      if (existingAddon) {
+        existingAddon.parentNode.replaceChild(newAddon, existingAddon);
+      } else {
+        group.appendChild(newAddon);
+      }
+    });
 
   });
 
   // =====================
-  // 🟡 ADDONS (SECOND PASS)
+  // 💾 SAVE STATE
   // =====================
   newOrders.forEach(o => {
-
-    if (!o.is_addon) return;
-
-    const card = createOrderCard(
-      formatOrderNo(o.kot),
-      o.kot,
-      o.items || [],
-      true,
-      o.parent_kot,
-      o.status || "pending"
-    );
-
-    if (!card) return;
-
-    const parentWrapper = groupMap[o.parent_kot];
-
-    if (parentWrapper) {
-      parentWrapper.appendChild(card);
-    } else {
-      // fallback (rare case)
-      container.appendChild(card);
-    }
-
+    orderState.set(o.kot, o.status);
   });
 
-  // =====================
-  // 💾 CACHE
-  // =====================
-  localStorage.setItem(
-    "foodstop_active_orders",
-    JSON.stringify(newOrders)
-  );
-
+  localStorage.setItem("foodstop_active_orders", JSON.stringify(newOrders));
   activeOrders = newOrders;
 }
   
@@ -1364,33 +1369,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   // =====================
-  // 🔥 INSTANT CACHE RENDER (NO DELAY)
+  // ✅ FIXED CACHE RENDER (GROUPED)
   // =====================
   const container = document.getElementById("ordersContainer");
 
   if(container && activeOrders.length > 0){
-
-    container.innerHTML = "";
-
-    activeOrders.forEach(o => {
-
-      const el = createOrderCard(
-        o.orderNo || formatOrderNo(o.kot),
-        o.kot,
-        o.items || [],
-        o.is_addon || false,
-        o.parent_kot || null,
-        o.status || "pending"
-      );
-
-      if(el) container.appendChild(el);
-    });
-
-    console.log("⚡ Orders rendered instantly from cache");
+    console.log("⚡ Rendering cache (KDS grouped)");
+    updateOrdersUI(activeOrders); // ✅ IMPORTANT FIX
   }
 
   // =====================
-  // 🔥 API (INITIAL SYNC ONLY)
+  // 🔥 API SYNC
   // =====================
   try{
     await loadCustomerOrders();
@@ -1399,7 +1388,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔥 START SSE (MAIN FIX)
+  // 🔥 SSE
   // =====================
   if(customer){
     console.log("🚀 Starting SSE...");
