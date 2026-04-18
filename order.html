@@ -765,6 +765,8 @@ function toggleLang(){
   `
 
   updateLoginModal()
+
+  // 🔥 renderPage will PRESERVE orders automatically
   renderPage(lastMenu)
 
   initLoyalty()
@@ -773,11 +775,14 @@ function toggleLang(){
   const container = document.getElementById("ordersContainer")
   if(!container) return
 
-  container.innerHTML = ""
+  // ❌ DO NOT CLEAR CONTAINER
+  // container.innerHTML = ""
 
   // =====================
-  // 🔥 RECREATE ACTIVE ORDERS
+  // 🔥 RECREATE ACTIVE ORDERS (SAFE)
   // =====================
+  container.innerHTML = ""  // ✅ SAFE NOW (after renderPage)
+
   activeOrders.forEach(o => {
 
     const el = createOrderCard(
@@ -786,7 +791,7 @@ function toggleLang(){
       o.items || [],
       o.is_addon || false,
       o.parent_kot || null,
-      o.status || "pending"   // ✅ ALWAYS PASS STATUS
+      o.status || "pending"
     )
 
     if(!el) return
@@ -794,7 +799,7 @@ function toggleLang(){
     const status = o.status || "pending"
 
     // =====================
-    // 💰 HANDLE PAID (SAFE)
+    // 💰 HANDLE PAID
     // =====================
     if (status === "paid") {
 
@@ -804,7 +809,6 @@ function toggleLang(){
 
         const existingOrder = activeOrders.find(x => x.kot === o.kot)
 
-        // 🔥 ADD TO HISTORY
         if (existingOrder) {
 
           const historyContainer = document.getElementById("historyOrders")
@@ -837,10 +841,8 @@ function toggleLang(){
           }
         }
 
-        // 🔥 REMOVE FROM MEMORY
         activeOrders = activeOrders.filter(x => x.kot !== o.kot)
 
-        // 🔥 FADE OUT
         setTimeout(() => {
 
           el.style.transition = "opacity 0.5s ease"
@@ -850,10 +852,10 @@ function toggleLang(){
             el.remove()
           }, 500)
 
-        }, 8000) // slightly faster UX
+        }, 8000)
       }
 
-      return // ❌ don't treat as active
+      return
     }
 
   })
@@ -993,6 +995,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   sessionToken = localStorage.getItem("foodstop_session");
 
+  // =====================
+  // 🔐 SESSION HANDLING
+  // =====================
   if(scan === "1"){
     sessionStorage.setItem("qr_used","1");
 
@@ -1023,14 +1028,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
+  // =====================
   // 🔥 LOAD APP
+  // =====================
   await loadLocation(locationCode);
 
   updateLoginModal();
   renderCart();
 
   // =====================
-  // ⚡ FAST CACHE (SAFE)
+  // ⚡ CACHE RESTORE
   // =====================
   const saved = localStorage.getItem(STORAGE_KEY);
 
@@ -1042,45 +1049,58 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       cached.forEach(o => {
 
-        if(o.status === "paid") return;
-        if(!o.kot) return;
+        const kot = o.kot || o.kot_number;
+        if(!kot) return;
 
         createOrderCard(
-          o.orderNo || formatOrderNo(o.kot),
-          o.kot,
+          o.orderNo || formatOrderNo(kot),
+          kot,
           o.items || [],
-          o.is_addon || false,
-          o.parent_kot || null,
+          false,
+          null,
           o.status || "pending"
         );
 
-        activeOrders.push(o);
+        activeOrders.push({
+          kot,
+          status: o.status,
+          items: o.items || []
+        });
+
       });
 
       console.log("⚡ Cache restored");
 
     }catch(e){
-      console.warn("Cache fail");
+      console.warn("Cache fail", e);
     }
   }
 
   // =====================
-  // 🔥 API SYNC (SAFE)
+  // 🔥 API SYNC (FINAL FIX)
   // =====================
   let apiSuccess = false;
 
   try{
+    // ❌ DO NOT CLEAR CONTAINER HERE
     apiSuccess = await loadCustomerOrders();
-  }catch(e){
-    console.warn("API failed");
+  }
+  catch(e){
+    console.warn("API failed", e);
   }
 
   if(!apiSuccess){
     console.warn("⚠️ Keeping cache UI");
   }
 
+  // =====================
+  // HISTORY
+  // =====================
   await loadOrderHistory();
 
+  // =====================
+  // 🔄 POLLING
+  // =====================
   setTimeout(() => {
     if(!polling) startPolling();
   }, 1000);
@@ -1270,168 +1290,146 @@ async function loadLocation(code){
 
 function renderPage(items){
 
-const c = document.getElementById("mainContainer")
+  const c = document.getElementById("mainContainer")
 
-// ✅ variables
-const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
-const target = window.loyaltyConfig?.visit_target || 10;
-const type = window.loyaltyConfig?.type || "visit_based";
+  // 🔥 PRESERVE EXISTING ORDERS (CRITICAL FIX)
+  const existingOrdersHTML =
+    document.getElementById("ordersContainer")?.innerHTML || "";
 
-// ✅ Instagram URL builder
-let instagramURL = null;
+  // ✅ variables
+  const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
+  const target = window.loyaltyConfig?.visit_target || 10;
+  const type = window.loyaltyConfig?.type || "visit_based";
 
-if (instagramHandle && instagramHandle.trim()) {
-  const username = instagramHandle.replace("@", "").trim();
-  if (username.length > 0) {
-    instagramURL = "https://instagram.com/" + username;
+  // ✅ Instagram URL builder
+  let instagramURL = null;
+
+  if (instagramHandle && instagramHandle.trim()) {
+    const username = instagramHandle.replace("@", "").trim();
+    if (username.length > 0) {
+      instagramURL = "https://instagram.com/" + username;
+    }
   }
-}
 
-c.innerHTML=`
+  c.innerHTML = `
 
-<div class="panel">
+  <div class="panel">
 
-  <h2>
+    <h2>
+      ${
+        window.loyaltyConfig?.enabled
+          ? t("loyaltyTitle")
+          : (lang==="mr" ? "तुमचे खाते" : "Your Account")
+      }
+    </h2>
+
     ${
       window.loyaltyConfig?.enabled
-        ? t("loyaltyTitle")
-        : (lang==="mr" ? "तुमचे खाते" : "Your Account")
-    }
-  </h2>
-
-  ${
-    window.loyaltyConfig?.enabled
-    ? `
-      <p>
-        ${
-          type === "points_based"
-            ? (lang==="mr"
-                ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
-                : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
-              )
-            : (
-                rewardItem && rewardItem !== "Reward"
-                  ? (lang==="mr"
-                      ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
-                      : `🎁 Get FREE ${rewardItem} after ${target} visits`
-                    )
-                  : (lang==="mr"
-                      ? `🎁 ${target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा`
-                      : `🎁 Unlock a FREE reward after ${target} visits`
-                    )
-              )
-        }
-      </p>
-
-      <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
-        📍 ${lang==="mr"
-           ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा.<br><br>तुमचा ऑर्डर तयार झाल्यावर तुमची भेट आपोआप नोंदवली जाते."
-           : "Order using this QR to earn loyalty rewards.<br><br>Your visit is automatically recorded when your order is ready."
+      ? `
+        <p>
+          ${
+            type === "points_based"
+              ? (lang==="mr"
+                  ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
+                  : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
+                )
+              : (
+                  rewardItem && rewardItem !== "Reward"
+                    ? (lang==="mr"
+                        ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
+                        : `🎁 Get FREE ${rewardItem} after ${target} visits`
+                      )
+                    : (lang==="mr"
+                        ? `🎁 ${target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा`
+                        : `🎁 Unlock a FREE reward after ${target} visits`
+                      )
+                )
           }
-      </p>
-    `
-    : ""
-  }
+        </p>
 
-  ${
-    !customer
-    ? `
-      <p style="font-size:13px;color:#bbb">
-        ${lang==="mr"
-          ? "ऑर्डर करण्यासाठी लॉगिन करा"
-          : "Login to place your order"}
-      </p>
-    `
-    : ""
-  }
+        <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
+          📍 ${lang==="mr"
+            ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा.<br><br>तुमचा ऑर्डर तयार झाल्यावर तुमची भेट आपोआप नोंदवली जाते."
+            : "Order using this QR to earn loyalty rewards.<br><br>Your visit is automatically recorded when your order is ready."
+          }
+        </p>
+      `
+      : ""
+    }
 
-  <div id="loyaltyBox"></div>
+    ${
+      !customer
+      ? `
+        <p style="font-size:13px;color:#bbb">
+          ${lang==="mr"
+            ? "ऑर्डर करण्यासाठी लॉगिन करा"
+            : "Login to place your order"}
+        </p>
+      `
+      : ""
+    }
 
-</div>
-
-
-<div class="panel menu-panel">
-  <div class="menu-scroll">
-    <div id="categoryBar" class="category-bar"></div>
-    <div id="menuGrid" class="menu-grid"></div>
-  </div>
-</div>
-
-<div class="panel">
-  <h2>${t("cart")}</h2>
-  <div id="cartList"></div>
-  <h3 id="cartTotal">₹0</h3>
-</div>
-
-<div id="ordersContainer"></div>
-
-<div class="panel">
-  <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
-    ${t("previousOrders")} ▶
-  </h2>
-  <div id="historyOrders" style="display:none"></div>
-</div>
-
-</div>
-
-<!-- ===================== -->
-<!-- 🔥 SOCIAL BUTTONS -->
-<!-- ===================== -->
-
-<div class="panel">
-  <h3>${t("reviewTitle")}</h3>
-  <p>${t("reviewExplain")}</p>
-
-  <div class="social-row">
-
-    ${reviewURL ? `
-      <a class="review-btn" href="${reviewURL}" target="_blank">
-        ⭐ ${t("reviewBtn")}
-      </a>
-    ` : ""}
-
-    ${mapURL ? `
-      <a class="map-btn" href="${mapURL}" target="_blank">
-
-        <svg xmlns="http://www.w3.org/2000/svg"
-             width="16" height="16"
-             viewBox="0 0 24 24"
-             style="margin-right:6px">
-
-          <path fill="#34A853" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
-          <circle cx="12" cy="9" r="2.5" fill="#4285F4"/>
-
-        </svg>
-
-        ${t("mapBtn")}
-      </a>
-    ` : ""}
-
-    ${instagramURL ? `
-      <a class="instagram-btn"
-         href="${instagramURL}"
-         target="_blank">
-
-        <svg xmlns="http://www.w3.org/2000/svg"
-             width="16" height="16"
-             viewBox="0 0 24 24"
-             fill="white"
-             style="margin-right:6px">
-
-          <path d="M7.75 2C4.574 2 2 4.574 2 7.75v8.5C2 19.426 4.574 22 7.75 22h8.5C19.426 22 22 19.426 22 16.25v-8.5C22 4.574 19.426 2 16.25 2h-8.5zm0 2h8.5C18.216 4 20 5.784 20 7.75v8.5c0 1.966-1.784 3.75-3.75 3.75h-8.5C5.784 20 4 18.216 4 16.25v-8.5C4 5.784 5.784 4 7.75 4zm8.25 1.5a1.25 1.25 0 100 2.5 1.25 1.25 0 000-2.5zM12 7a5 5 0 100 10 5 5 0 000-10zm0 2a3 3 0 110 6 3 3 0 010-6z"/>
-        
-        </svg>
-
-        Instagram
-      </a>
-    ` : ""}
+    <div id="loyaltyBox"></div>
 
   </div>
-</div>
-`
 
-loadMenu(items)
 
+  <div class="panel menu-panel">
+    <div class="menu-scroll">
+      <div id="categoryBar" class="category-bar"></div>
+      <div id="menuGrid" class="menu-grid"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>${t("cart")}</h2>
+    <div id="cartList"></div>
+    <h3 id="cartTotal">₹0</h3>
+  </div>
+
+  <!-- 🔥 PRESERVED ORDERS -->
+  <div id="ordersContainer">${existingOrdersHTML}</div>
+
+  <div class="panel">
+    <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
+      ${t("previousOrders")} ▶
+    </h2>
+    <div id="historyOrders" style="display:none"></div>
+  </div>
+
+  <!-- ===================== -->
+  <!-- 🔥 SOCIAL BUTTONS -->
+  <!-- ===================== -->
+
+  <div class="panel">
+    <h3>${t("reviewTitle")}</h3>
+    <p>${t("reviewExplain")}</p>
+
+    <div class="social-row">
+
+      ${reviewURL ? `
+        <a class="review-btn" href="${reviewURL}" target="_blank">
+          ⭐ ${t("reviewBtn")}
+        </a>
+      ` : ""}
+
+      ${mapURL ? `
+        <a class="map-btn" href="${mapURL}" target="_blank">
+          ${t("mapBtn")}
+        </a>
+      ` : ""}
+
+      ${instagramURL ? `
+        <a class="instagram-btn" href="${instagramURL}" target="_blank">
+          Instagram
+        </a>
+      ` : ""}
+
+    </div>
+  </div>
+  `;
+
+  loadMenu(items);
 }
 
 function loadMenu(items){
@@ -3092,164 +3090,207 @@ async function placeOrder(){
   
 async function loadCustomerOrders(){
 
-  if(!customer){
-    console.warn("⚠️ No customer");
-    return false; // 🔥 IMPORTANT
-  }
-
-  console.log("📥 Loading orders...");
-
-  const STORAGE_KEY = "foodstop_active_orders";
-  const container = document.getElementById("ordersContainer");
-  if(!container) return false;
-
-  let res;
-
   // =====================
-  // 🔥 API CALL
+  // 🔒 RACE CONDITION LOCK
   // =====================
-  try{
-    res = await fetch(
-      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode,
-      { cache: "no-store" }
-    );
-  }catch(e){
-    console.warn("❌ API fail → keep existing UI", e);
-    return false; // 🔥 KEEP CACHE UI
-  }
-
-  if(!res.ok){
-    console.warn("❌ HTTP error:", res.status);
+  if(window.__loadingOrders){
+    console.log("⏳ Skipping duplicate load");
     return false;
   }
-
-  let data;
+  window.__loadingOrders = true;
 
   try{
-    data = await res.json();
-  }catch(e){
-    console.warn("❌ JSON parse fail");
-    return false;
-  }
 
-  console.log("📦 API RESPONSE:", data);
+    if(!customer){
+      console.warn("⚠️ No customer");
+      window.__loadingOrders = false;
+      return false;
+    }
 
-  // =====================
-  // 🔥 NO ORDERS → CLEAR UI
-  // =====================
-  if(!data.orders || data.orders.length === 0){
+    console.log("📥 Loading orders...");
 
-    console.log("🧹 No active orders → clearing UI + cache");
+    const STORAGE_KEY = "foodstop_active_orders";
+    const container = document.getElementById("ordersContainer");
+    if(!container){
+      window.__loadingOrders = false;
+      return false;
+    }
 
-    container.innerHTML = "";
-    activeOrders = [];
-
-    localStorage.removeItem(STORAGE_KEY);
-
-    return true; // ✅ API CONFIRMED EMPTY
-  }
-
-  // =====================
-  // 🔥 BUILD NEW UI (SAFE REBUILD)
-  // =====================
-  const fragment = document.createDocumentFragment();
-  const map = new Map();
-
-  data.orders.forEach(order => {
-
-    const kot = Number(order.kot_number);
-    if(!kot) return;
-
-    const status = (order.status || "pending").toLowerCase();
-
-    const items = (order.items || []).map(i => ({
-      ...i,
-      combo_items: i.combo_items || []
-    }));
+    let res;
 
     // =====================
-    // 💰 PAID → MOVE TO HISTORY
+    // 🔥 API CALL
     // =====================
-    if(status === "paid"){
+    try{
+      res = await fetch(
+        API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode,
+        { cache: "no-store" }
+      );
+    }catch(e){
+      console.warn("❌ API fail → keep existing UI", e);
+      window.__loadingOrders = false;
+      return false;
+    }
 
-      const historyContainer = document.getElementById("historyOrders");
+    if(!res.ok){
+      console.warn("❌ HTTP error:", res.status);
+      window.__loadingOrders = false;
+      return false;
+    }
 
-      if(historyContainer){
+    let data;
 
-        let itemsHTML = "";
+    try{
+      data = await res.json();
+    }catch(e){
+      console.warn("❌ JSON parse fail");
+      window.__loadingOrders = false;
+      return false;
+    }
 
-        items.forEach(i => {
-          itemsHTML += `
-            <div style="margin-bottom:6px">
-              ${i.item_name} x ${i.quantity}
-            </div>
-          `;
-        });
+    console.log("📦 API RESPONSE:", data);
 
-        const html = `
-          <div class="panel">
-            <h3>${order.order_no || formatOrderNo(kot)}</h3>
-            <b>${t("paid")}</b><br><br>
-            ${itemsHTML}
-            <button class="small-btn"
-              onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
-              ${t("reorder")}
-            </button>
-          </div>
-        `;
+    // =====================
+    // ⚠️ SAFE EMPTY RESPONSE
+    // =====================
+    if(!data.orders || data.orders.length === 0){
 
-        historyContainer.insertAdjacentHTML("afterbegin", html);
+      console.warn("⚠️ API returned empty");
+
+      const saved = localStorage.getItem(STORAGE_KEY);
+
+      if(!saved && activeOrders.length === 0){
+        console.log("🧹 Truly empty → clearing UI");
+        container.innerHTML = "";
+        activeOrders = [];
+      }else{
+        console.log("⚡ Keeping existing UI (cache/memory)");
       }
 
-      return;
+      window.__loadingOrders = false;
+      return true;
     }
 
     // =====================
-    // 🆕 ACTIVE ORDER
+    // 🔥 BUILD NEW UI
     // =====================
-    const newOrder = {
-      kot,
-      status,
-      orderNo: order.order_no || formatOrderNo(kot),
-      items,
-      order_id: order.order_id,
-      is_addon: order.is_addon || false,
-      parent_kot: order.parent_kot || null
-    };
+    const fragment = document.createDocumentFragment();
+    const map = new Map();
+    const seen = new Set(); // ✅ prevent duplicates
 
-    map.set(kot, newOrder);
+    data.orders.forEach(order => {
 
-    const card = createOrderCard(
-      newOrder.orderNo,
-      kot,
-      items,
-      newOrder.is_addon,
-      newOrder.parent_kot,
-      status
+      const kot = Number(order.kot_number || order.kot);
+
+      if(!kot){
+        console.warn("❌ Missing KOT:", order);
+        return;
+      }
+
+      if(seen.has(kot)) return;
+      seen.add(kot);
+
+      const status = (order.status || "pending").toLowerCase();
+
+      const items = (order.items || []).map(i => ({
+        ...i,
+        combo_items: i.combo_items || []
+      }));
+
+      // =====================
+      // 💰 PAID → HISTORY
+      // =====================
+      if(status === "paid"){
+
+        const historyContainer = document.getElementById("historyOrders");
+
+        if(historyContainer){
+
+          let itemsHTML = "";
+
+          items.forEach(i => {
+            itemsHTML += `
+              <div style="margin-bottom:6px">
+                ${i.item_name} x ${i.quantity}
+              </div>
+            `;
+          });
+
+          const html = `
+            <div class="panel">
+              <h3>${order.order_no || formatOrderNo(kot)}</h3>
+              <b>${t("paid")}</b><br><br>
+              ${itemsHTML}
+              <button class="small-btn"
+                onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
+                ${t("reorder")}
+              </button>
+            </div>
+          `;
+
+          historyContainer.insertAdjacentHTML("afterbegin", html);
+        }
+
+        return;
+      }
+
+      // =====================
+      // 🆕 ACTIVE ORDER
+      // =====================
+      const newOrder = {
+        kot,
+        status,
+        orderNo: order.order_no || formatOrderNo(kot),
+        items,
+        order_id: order.order_id,
+        is_addon: order.is_addon || false,
+        parent_kot: order.parent_kot || null
+      };
+
+      map.set(kot, newOrder);
+
+      const card = createOrderCard(
+        newOrder.orderNo,
+        kot,
+        items,
+        newOrder.is_addon,
+        newOrder.parent_kot,
+        status
+      );
+
+      if(card) fragment.appendChild(card);
+    });
+
+    // =====================
+    // 🔥 HARD DOM RESET (CRITICAL FIX)
+    // =====================
+    const newContainer = container.cloneNode(false);
+    container.parentNode.replaceChild(newContainer, container);
+
+    newContainer.appendChild(fragment);
+
+    // =====================
+    // 💾 SAVE STATE
+    // =====================
+    activeOrders = Array.from(map.values());
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(activeOrders)
     );
 
-    if(card) fragment.appendChild(card);
-  });
+    console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
 
-  // =====================
-  // 🔥 REPLACE UI AT ONCE (NO FLICKER)
-  // =====================
-  container.innerHTML = "";
-  container.appendChild(fragment);
+    window.__loadingOrders = false;
+    return true;
 
-  // =====================
-  // 💾 SAVE STATE
-  // =====================
-  activeOrders = Array.from(map.values());
+  }catch(e){
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(activeOrders)
-  );
+    console.error("💥 loadCustomerOrders crash:", e);
 
-  console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
-
-  return true; // ✅ SUCCESS
+    window.__loadingOrders = false;
+    return false;
+  }
 }
   
 function injectItemsUI(el, items){
