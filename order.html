@@ -756,13 +756,35 @@ localStorage.setItem("foodstop_lang", lang)
 
 updateLangButton()
 
-document.getElementById("headerTitle").innerHTML = `   ${currentBrandName}   <br>   <span style="font-size:14px;font-weight:normal">
-  ${currentLocationName}   </span>
-  `
+document.getElementById("headerTitle").innerHTML = `   
+  ${currentBrandName}   
+  <br>   
+  <span style="font-size:14px;font-weight:normal">
+    ${currentLocationName}
+  </span>
+`
 
 updateLoginModal()
 
-// 🔥 renderPage rebuilds DOM
+// =====================
+// 🔥 CLEAN STATE FIRST (CRITICAL)
+// =====================
+const STORAGE_KEY = "foodstop_active_orders";
+
+// remove paid / invalid orders
+activeOrders = (activeOrders || []).filter(o =>
+  o &&
+  o.kot &&
+  o.status &&
+  o.status !== "paid"
+);
+
+// sync cache
+localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
+
+// =====================
+// 🔥 REBUILD UI
+// =====================
 renderPage(lastMenu)
 
 initLoyalty()
@@ -772,7 +794,7 @@ const container = document.getElementById("ordersContainer")
 if(!container) return
 
 // =====================
-// 🔥 SAFE REBUILD (FIXED)
+// 🔥 SAFE REBUILD (CLEAN VERSION)
 // =====================
 setTimeout(() => {
 
@@ -781,51 +803,16 @@ if(!freshContainer) return
 
 freshContainer.innerHTML = ""
 
+// =====================
+// 🔥 RENDER ONLY CLEAN ACTIVE ORDERS
+// =====================
 activeOrders.forEach(o => {
 
   const status = (o.status || "pending").toLowerCase()
 
-  // =====================
-  // 💰 HANDLE PAID (UI ONLY, NO STATE MUTATION)
-  // =====================
-  if (status === "paid") {
+  // extra safety (never render paid)
+  if(status === "paid") return
 
-    const historyContainer = document.getElementById("historyOrders")
-
-    if (historyContainer) {
-
-      let itemsHTML = ""
-
-      ;(o.items || []).forEach(i => {
-        itemsHTML += `
-          <div style="margin-bottom:6px">
-            ${i.item_name} x ${i.quantity}
-          </div>
-        `
-      })
-
-      const html = `
-        <div class="panel">
-          <h3>${o.orderNo || formatOrderNo(o.kot)}</h3>
-          <b>${t("paid")}</b><br><br>
-          ${itemsHTML}
-          <button class="small-btn"
-            onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(o.items || []))}'))">
-            ${t("reorder")}
-          </button>
-        </div>
-      `
-
-      historyContainer.insertAdjacentHTML("afterbegin", html)
-    }
-
-    // ❌ DO NOT MODIFY activeOrders HERE
-    return
-  }
-
-  // =====================
-  // 🆕 ACTIVE ORDER
-  // =====================
   const el = createOrderCard(
     o.orderNo || formatOrderNo(o.kot),
     o.kot,
@@ -839,12 +826,11 @@ activeOrders.forEach(o => {
 
 })
 
-console.log("🌐 Orders restored safely after language switch")
+console.log("🌐 Orders restored after language switch (clean)")
 
 }, 0)
 
 }
-
 
 function showLanguagePrompt(){
 
@@ -980,7 +966,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   sessionToken = localStorage.getItem("foodstop_session");
 
   // =====================
-  // 🔐 SESSION HANDLING
+  // 🔐 SESSION
   // =====================
   if(scan === "1"){
     sessionStorage.setItem("qr_used","1");
@@ -1021,65 +1007,84 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   // =====================
-  // 🔥 API FIRST (FINAL FIX)
+  // 🔥 ALWAYS PRELOAD CACHE (FAST UI)
+  // =====================
+  const saved = localStorage.getItem(STORAGE_KEY);
+
+  if(saved){
+    try{
+      const cached = JSON.parse(saved) || [];
+
+      const container = document.getElementById("ordersContainer");
+
+      if(container && cached.length > 0){
+
+        activeOrders = cached.filter(o => o.status !== "paid");
+
+        cached.forEach(o => {
+
+          if(o.status === "paid") return; // 🚫 safety
+
+          const kot = o.kot || o.kot_number;
+          if(!kot) return;
+
+          const card = createOrderCard(
+            o.orderNo || formatOrderNo(kot),
+            kot,
+            o.items || [],
+            false,
+            null,
+            o.status || "pending"
+          );
+
+          if(card) container.appendChild(card);
+        });
+
+        console.log("⚡ Preloaded cache");
+      }
+
+    }catch(e){
+      console.warn("Cache parse fail");
+    }
+  }
+
+  // =====================
+  // 🔥 API (SOURCE OF TRUTH)
   // =====================
   let apiSuccess = false;
+  let apiResult = null;
 
   try{
-    const result = await loadCustomerOrders();
-    apiSuccess = result?.success === true;
+    apiResult = await loadCustomerOrders();
+    apiSuccess = apiResult?.success === true;
   }
   catch(e){
     console.warn("API failed", e);
   }
 
   // =====================
-  // ⚡ FALLBACK (ONLY ON FAIL)
+  // ❗ CRITICAL FIX
   // =====================
-  if(!apiSuccess){
+  if(apiSuccess){
 
-    console.warn("⚠️ API failed → restoring cache");
+    // ✅ If API returned EMPTY → CLEAR EVERYTHING
+    if(!activeOrders || activeOrders.length === 0){
 
-    const saved = localStorage.getItem(STORAGE_KEY);
+      console.log("🧹 API empty → clearing ghost state");
 
-    if(saved){
-      try{
-        const cached = JSON.parse(saved) || [];
+      localStorage.removeItem(STORAGE_KEY);
 
-        activeOrders = [];
-
-        const container = document.getElementById("ordersContainer");
-
-        if(container){
-          const newContainer = container.cloneNode(false);
-          container.parentNode.replaceChild(newContainer, container);
-
-          cached.forEach(o => {
-
-            const kot = o.kot || o.kot_number;
-            if(!kot) return;
-
-            const card = createOrderCard(
-              o.orderNo || formatOrderNo(kot),
-              kot,
-              o.items || [],
-              false,
-              null,
-              o.status || "pending"
-            );
-
-            if(card) newContainer.appendChild(card);
-
-            activeOrders.push(o);
-          });
-        }
-
-        console.log("⚡ Cache restored");
-
-      }catch(e){
-        console.warn("Cache fail", e);
+      const container = document.getElementById("ordersContainer");
+      if(container){
+        const newContainer = container.cloneNode(false);
+        container.parentNode.replaceChild(newContainer, container);
       }
     }
+
+  } else {
+
+    // ⚡ fallback ONLY if API failed
+    console.warn("⚠️ API failed → keeping cache");
   }
 
   // =====================
@@ -1288,12 +1293,30 @@ const type = window.loyaltyConfig?.type || "visit_based";
 let instagramURL = null;
 
 if (instagramHandle && instagramHandle.trim()) {
-const username = instagramHandle.replace("@", "").trim();
-if (username.length > 0) {
-instagramURL = "https://instagram.com/" + username;
-}
+  const username = instagramHandle.replace("@", "").trim();
+  if (username.length > 0) {
+    instagramURL = "https://instagram.com/" + username;
+  }
 }
 
+// =====================
+// 🔥 CLEAN STATE BEFORE UI BUILD (CRITICAL)
+// =====================
+const STORAGE_KEY = "foodstop_active_orders";
+
+activeOrders = (activeOrders || []).filter(o =>
+  o &&
+  o.kot &&
+  o.status &&
+  o.status !== "paid"
+);
+
+// sync clean cache immediately
+localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
+
+// =====================
+// 🔥 BUILD UI
+// =====================
 c.innerHTML = `
 
   <div class="panel">
@@ -1369,7 +1392,6 @@ ${
   </div>
 
   <!-- 🔥 ORDERS -->
-
   <div id="ordersContainer"></div>
 
   <div class="panel">
@@ -1383,60 +1405,64 @@ ${
     <h3>${t("reviewTitle")}</h3>
     <p>${t("reviewExplain")}</p>
 
-<div class="social-row">
+    <div class="social-row">
 
-  ${reviewURL ? `
-    <a class="review-btn" href="${reviewURL}" target="_blank">
-      ⭐ ${t("reviewBtn")}
-    </a>
-  ` : ""}
+      ${reviewURL ? `
+        <a class="review-btn" href="${reviewURL}" target="_blank">
+          ⭐ ${t("reviewBtn")}
+        </a>
+      ` : ""}
 
-  ${mapURL ? `
-    <a class="map-btn" href="${mapURL}" target="_blank">
-      ${t("mapBtn")}
-    </a>
-  ` : ""}
+      ${mapURL ? `
+        <a class="map-btn" href="${mapURL}" target="_blank">
+          ${t("mapBtn")}
+        </a>
+      ` : ""}
 
-  ${instagramURL ? `
-    <a class="instagram-btn" href="${instagramURL}" target="_blank">
-      Instagram
-    </a>
-  ` : ""}
+      ${instagramURL ? `
+        <a class="instagram-btn" href="${instagramURL}" target="_blank">
+          Instagram
+        </a>
+      ` : ""}
 
-</div>
+    </div>
 
   </div>
   `;
 
+// =====================
 // 🔥 LOAD MENU
+// =====================
 loadMenu(items);
 
-// 🔥 CRITICAL FIX: RESTORE ORDERS AFTER DOM RESET
+// =====================
+// 🔥 RESTORE ORDERS (CLEAN + SAFE)
+// =====================
 setTimeout(() => {
 
-const container = document.getElementById("ordersContainer");
-if(!container) return;
+  const container = document.getElementById("ordersContainer");
+  if(!container) return;
 
-container.innerHTML = "";
+  container.innerHTML = "";
 
-activeOrders.forEach(o => {
+  activeOrders.forEach(o => {
 
-  const el = createOrderCard(
-    o.orderNo || formatOrderNo(o.kot),
-    o.kot,
-    o.items || [],
-    o.is_addon || false,
-    o.parent_kot || null,
-    o.status || "pending"
-  );
+    const el = createOrderCard(
+      o.orderNo || formatOrderNo(o.kot),
+      o.kot,
+      o.items || [],
+      o.is_addon || false,
+      o.parent_kot || null,
+      o.status || "pending"
+    );
 
-  if(el) container.appendChild(el);
-});
+    if(el) container.appendChild(el);
+  });
 
-console.log("♻️ Orders restored after renderPage");
-
+  console.log("♻️ Orders restored (clean)");
 
 }, 0);
+
 }
 
 
@@ -3102,8 +3128,8 @@ async function loadCustomerOrders(){
 // 🔒 RACE CONDITION LOCK
 // =====================
 if(window.__loadingOrders){
-console.log("⏳ Skipping duplicate load");
-return { success:false };
+  console.log("⏳ Skipping duplicate load");
+  return { success:false };
 }
 
 window.__loadingOrders = true;
@@ -3154,26 +3180,21 @@ try{
 console.log("📦 API RESPONSE:", data);
 
 // =====================
-// ⚠️ SAFE EMPTY HANDLING (FINAL FIX)
+// 🔥 FINAL EMPTY HANDLING (FIXED)
 // =====================
 if(!data.orders || data.orders.length === 0){
 
-  console.log("⚠️ API returned empty");
+  console.log("🧹 API empty → clearing ALL state (no ghost)");
 
-  // 🔥 ONLY clear if NOTHING exists
-  if(activeOrders.length === 0){
+  // CLEAR MEMORY
+  activeOrders = [];
 
-    console.log("🧹 Truly empty → clearing UI");
+  // CLEAR CACHE
+  localStorage.removeItem(STORAGE_KEY);
 
-    const newContainer = container.cloneNode(false);
-    container.parentNode.replaceChild(newContainer, container);
-
-    localStorage.removeItem(STORAGE_KEY);
-
-  } else {
-
-    console.log("⚡ Ignoring empty response (prevent flicker)");
-  }
+  // CLEAR UI
+  const newContainer = container.cloneNode(false);
+  container.parentNode.replaceChild(newContainer, container);
 
   return { success:true };
 }
@@ -3201,7 +3222,7 @@ data.orders.forEach(order => {
   }));
 
   // =====================
-  // 💰 PAID → HISTORY
+  // 💰 PAID → HISTORY ONLY
   // =====================
   if(status === "paid"){
 
@@ -3234,7 +3255,7 @@ data.orders.forEach(order => {
       historyContainer.insertAdjacentHTML("afterbegin", html);
     }
 
-    return; // ❌ do not keep in active
+    return; // 🚫 never keep in active
   }
 
   // =====================
@@ -3265,7 +3286,15 @@ data.orders.forEach(order => {
 });
 
 // =====================
-// 🔥 HARD DOM RESET
+// 🔥 FINAL STATE
+// =====================
+activeOrders = Array.from(map.values());
+
+// safety: never keep paid
+activeOrders = activeOrders.filter(o => o.status !== "paid");
+
+// =====================
+// 🔥 DOM UPDATE
 // =====================
 const newContainer = container.cloneNode(false);
 container.parentNode.replaceChild(newContainer, container);
@@ -3275,8 +3304,6 @@ newContainer.appendChild(fragment);
 // =====================
 // 💾 SAVE STATE
 // =====================
-activeOrders = Array.from(map.values());
-
 localStorage.setItem(
   STORAGE_KEY,
   JSON.stringify(activeOrders)
@@ -3285,7 +3312,6 @@ localStorage.setItem(
 console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
 
 return { success:true };
-
 
 }catch(e){
 
