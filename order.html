@@ -703,58 +703,39 @@ return TEXT[lang][k] || k
 
 function toggleLang(){
 
-lang = lang==="en" ? "mr" : "en"
-localStorage.setItem("foodstop_lang", lang)
+  lang = lang==="en" ? "mr" : "en"
+  localStorage.setItem("foodstop_lang", lang)
 
-updateLangButton()
+  updateLangButton()
 
-document.getElementById("headerTitle").innerHTML = `
-${currentBrandName}
-<br>
-<span style="font-size:14px;font-weight:normal">
-${currentLocationName}
-</span>
-`
+  document.getElementById("headerTitle").innerHTML = `
+    ${currentBrandName}
+    <br>
+    <span style="font-size:14px;font-weight:normal">
+      ${currentLocationName}
+    </span>
+  `
 
-updateLoginModal()
-renderPage(lastMenu)
+  updateLoginModal()
+  renderPage(lastMenu)
 
-initLoyalty()
-loadOrderHistory()
+  initLoyalty()
+  loadOrderHistory()
 
-const container = document.getElementById("ordersContainer")
-if(!container) return
-container.innerHTML = ""
+  const container = document.getElementById("ordersContainer")
+  if(!container) return
 
-// recreate active orders
-activeOrders.forEach(o=>{
+  // 🔥 CLEAR UI
+  container.innerHTML = ""
 
-createOrderCard(
-  o.orderNo || formatOrderNo(o.kot),
-  o.kot,
-  o.status
-)
-
-const el=document.getElementById("order-"+o.kot)
-
-if(el){
-el.className="status-card "+o.status
-el.innerHTML=`
-<h2>${o.orderNo || ('#' + o.kot)}</h2>
-<h3>${t(o.status)}</h3>
-
-<div style="
-margin-top:12px;
-font-size:14px;
-color:#ffaa00;
-line-height:1.5;
-">
-${t("showChef")}
-</div>
-`
-}
-
-})
+  // 🔥 RECREATE CARDS (ONLY THIS)
+  activeOrders.forEach(o=>{
+    createOrderCard(
+      o.orderNo || formatOrderNo(o.kot),
+      o.kot,
+      o.status
+    )
+  })
 
 }
 
@@ -872,31 +853,25 @@ function updateLangButton(){
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  /* 🔒 Prevent duplicate execution */
   if(document.body.dataset.fsLoaded) return
   document.body.dataset.fsLoaded = "1"
 
   updateLangButton()
   showLanguagePrompt()
 
-  /* 🔐 BASIC LOCATION VALIDATION */
   if(!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)){
     document.getElementById("mainContainer").innerHTML = `
-    <div class="panel" style="text-align:center">
-      <h2>⚠️ Invalid QR</h2>
-      <p>Please scan a valid shop QR code.</p>
-    </div>
+      <div class="panel" style="text-align:center">
+        <h2>⚠️ Invalid QR</h2>
+        <p>Please scan a valid shop QR code.</p>
+      </div>
     `
     return
   }
 
-  /* 🔐 SESSION HANDLING */
   sessionToken = localStorage.getItem("foodstop_session")
 
-  /* ✅ QR SCAN → CREATE NEW SESSION (SAFE) */
   if(scan === "1"){
-
-    console.log("📷 QR scan detected")
 
     sessionStorage.setItem("qr_used", "1")
 
@@ -911,53 +886,34 @@ document.addEventListener("DOMContentLoaded", async () => {
       return
     }
 
-    /* ✅ CLEAN URL */
     history.replaceState({}, "", "?loc=" + locationCode)
   }
 
-  /* ✅ NORMAL REFRESH → REUSE SESSION */
-  else if(sessionToken && isSessionValid()){
-    console.log("✅ Reusing existing session")
-  }
-
-  /* ❌ NO VALID SESSION → BLOCK */
-  else{
-
-    console.log("⚠️ No valid session")
+  else if(!(sessionToken && isSessionValid())){
 
     localStorage.removeItem("foodstop_session")
     localStorage.removeItem("visitSession")
     sessionToken = null
 
     document.getElementById("mainContainer").innerHTML = `
-    <div class="panel" style="text-align:center">
-      <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
-      <p style="margin-top:10px">
-      ${lang==="mr"
-        ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
-        : "Session expired. Please scan QR again."}
-      </p>
-    </div>
+      <div class="panel" style="text-align:center">
+        <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
+        <p style="margin-top:10px">
+          ${lang==="mr"
+            ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
+            : "Session expired. Please scan QR again."}
+        </p>
+      </div>
     `
     return
   }
 
-  /* 🧠 RESTORE CART */
-const savedCart = localStorage.getItem("foodstop_cart");
-
-if(savedCart){
-  try{
-    const parsed = JSON.parse(savedCart);
-
-    // ❌ REMOVE OLD BROKEN ITEMS (no combo flags)
-    cart = parsed;
-
-  }catch(e){
-    cart = [];
+  // 🧠 CART
+  const savedCart = localStorage.getItem("foodstop_cart")
+  if(savedCart){
+    try{ cart = JSON.parse(savedCart) || [] }catch{ cart = [] }
   }
-}
 
-  /* ✅ LOAD APP */
   await loadLocation(locationCode)
 
   if(!sessionToken){
@@ -967,35 +923,28 @@ if(savedCart){
 
   updateLoginModal()
   renderCart()
-  
+
+  // 🔥 ONLY THIS CREATES UI
   await loadCustomerOrders()
+
   await loadOrderHistory()
 
-  // 🔥 REBUILD UI AFTER REFRESH
-  activeOrders.forEach(o=>{
-    createOrderCard(o.kot, o.status)
-  })
-
-  // 🔁 START POLLING
+  // 🔁 polling
   if(activeOrders.length > 0 && !polling){
     startPolling()
   }
-  
+
   retryPendingOrder()
 
-  /* ⏱️ SESSION WATCHDOG (AUTO EXPIRE) */
   setInterval(() => {
 
     if(!isSessionValid()){
-
       showMessage(getBrandTitle(), t("sessionExpired"))
 
       localStorage.removeItem("foodstop_session")
       localStorage.removeItem("visitSession")
 
-      setTimeout(()=>{
-        location.reload()
-      },1500)
+      setTimeout(()=> location.reload(), 1500)
     }
 
   }, 60000)
@@ -3032,77 +2981,44 @@ async function loadCustomerOrders(){
 
   console.log("📦 API ORDERS:", data.orders);
 
-  // =====================
-  // 🔥 GROUP BY ORDER (CRITICAL FIX)
-  // =====================
-  const grouped = {};
+  const newOrders = [];
 
-  data.orders.forEach(o => {
+  data.orders.forEach(order => {
 
-    const orderId = o.order_id;
-    const kot = Number(o.kot_number);
+    const kot = Number(order.kot_number);
+    if(!kot) return;
 
-    if(!orderId || !kot) return;
+    const orderNo = order.order_no?.trim()
+      ? order.order_no
+      : formatOrderNo(kot);
 
-    if(!grouped[orderId]){
-      grouped[orderId] = {
-        order_id: orderId,
-        kot: kot,               // parent KOT
-        status: o.status,
-        allKOTs: []
-      };
-    }
-
-    grouped[orderId].allKOTs.push(kot);
-
-    // take latest status
-    grouped[orderId].status = o.status;
-  });
-
-  const newOrders = Object.values(grouped);
-
-  // =====================
-  // 🔥 UPDATE / MERGE ACTIVE ORDERS
-  // =====================
-  newOrders.forEach(order => {
-
-    let existing = activeOrders.find(o => o.order_id === order.order_id);
-
-    if(!existing){
-      activeOrders.push(order);
-    }else{
-      existing.status = order.status;
-      existing.allKOTs = order.allKOTs;
-    }
-
-    const prevStatus = orderState.get(order.kot);
+    const newStatus = order.status;
+    const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🔥 UI UPDATE (ONLY THIS)
+    // 🔥 ALWAYS RENDER (KEY FIX)
     // =====================
-    createOrderCard(order.kot, order.status);
+    createOrderCard(orderNo, kot, newStatus);
 
     // =====================
     // 🔁 STATUS CHANGE
     // =====================
-    if(prevStatus !== order.status){
+    if(prevStatus !== newStatus){
 
-      console.log(`🔄 ${order.kot}: ${prevStatus} → ${order.status}`);
+      console.log(`🔄 ${kot}: ${prevStatus} → ${newStatus}`);
 
-      orderState.set(order.kot, order.status);
+      orderState.set(kot, newStatus);
 
-      // =====================
       // 🟢 READY FLOW
-      // =====================
-      if(order.status === "ready"){
+      if(newStatus === "ready"){
 
-        const key = "ready_" + order.kot;
+        const key = "ready_" + kot;
 
         if(!localStorage.getItem(key)){
 
           localStorage.setItem(key,"1");
 
-          autoCheckIn(order.kot);
+          autoCheckIn(kot);
 
           setTimeout(()=>{
             if(
@@ -3115,25 +3031,27 @@ async function loadCustomerOrders(){
         }
       }
 
-      // =====================
       // 💸 PAID FLOW
-      // =====================
-      if(order.status === "paid"){
+      if(newStatus === "paid"){
 
         setTimeout(()=>{
-          moveToHistory(order.order_id);
+          moveToHistory(kot); // 🔥 IMPORTANT: use kot (NOT order_id)
         },10000);
       }
     }
 
+    newOrders.push({
+      kot,
+      status: newStatus,
+      orderNo
+    });
+
   });
 
   // =====================
-  // 🚫 REMOVE OLD ORDERS (FIX VANISH BUG)
+  // 🔥 FIX VANISH BUG
   // =====================
-  activeOrders = activeOrders.filter(a =>
-    newOrders.some(n => n.order_id === a.order_id)
-  );
+  activeOrders = newOrders;
 
   // =====================
   // 🔁 START POLLING
@@ -3306,12 +3224,12 @@ async function renderKOTBlocks(order){
   return html
 }
   
-async function createOrderCard(kot, status = "pending"){
+async function createOrderCard(orderNo, kot, status = "pending"){
 
   const safeKot = Number(kot)
 
-  if(isNaN(safeKot) || safeKot <= 0){
-    console.warn("🚫 BLOCKED invalid KOT:", kot)
+  if(!safeKot){
+    console.warn("🚫 INVALID KOT:", kot)
     return null
   }
 
@@ -3327,10 +3245,10 @@ async function createOrderCard(kot, status = "pending"){
 
   card.className = "status-card " + status
 
-  const displayNo = formatOrderNo(safeKot)
+  const displayNo = orderNo || formatOrderNo(safeKot)
 
   // =====================
-  // 🎨 STATUS STYLE HELPER
+  // 🎨 STATUS STYLE
   // =====================
   const getStatusStyle = (s) => {
 
@@ -3346,7 +3264,32 @@ async function createOrderCard(kot, status = "pending"){
       return { bg:"#001f3f", border:"#00c3ff", text:"#00c3ff" }
     }
 
-    return { bg:"#332800", border:"#ffaa00", text:"#ffaa00" } // pending
+    return { bg:"#332800", border:"#ffaa00", text:"#ffaa00" }
+  }
+
+  // =====================
+  // 🔥 FETCH ITEMS (ONLY THIS KOT)
+  // =====================
+  let items = window.__kotCache?.[safeKot]
+
+  if(!items){
+    try{
+      const res = await fetch(API_BASE + "/public/order-items/" + safeKot)
+      const data = await res.json()
+
+      if(data.success){
+        items = data.items || []
+
+        window.__kotCache = window.__kotCache || {}
+        window.__kotCache[safeKot] = items
+      }else{
+        items = []
+      }
+
+    }catch(e){
+      console.error("❌ item fetch failed", e)
+      items = []
+    }
   }
 
   // =====================
@@ -3359,113 +3302,36 @@ async function createOrderCard(kot, status = "pending"){
   if(status === "paid") message = t("paymentMsg")
 
   // =====================
-  // 🔥 FIND ORDER
+  // 🔥 ITEMS UI (SINGLE KOT)
   // =====================
-  const order = activeOrders.find(o => o.kot === safeKot)
+  const itemsHTML = items.length === 0
+    ? `<div style="color:#777">No items</div>`
+    : items.map(item => {
 
-  let kotHTML = ""
+      const s = getStatusStyle(item.status)
 
-  if(order && order.allKOTs){
-
-    const sortedKOTs = [...order.allKOTs].sort((a,b)=>a-b)
-
-    for(let i=0; i<sortedKOTs.length; i++){
-
-      const k = sortedKOTs[i]
-      const isParent = i === 0
-
-      let items = window.__kotCache?.[k]
-
-      if(!items){
-        try{
-          const res = await fetch(API_BASE + "/public/order-items/" + k)
-          const data = await res.json()
-
-          if(data.success){
-            items = data.items || []
-
-            window.__kotCache = window.__kotCache || {}
-            window.__kotCache[k] = items
-          }else{
-            items = []
-          }
-
-        }catch(e){
-          console.error("❌ item fetch failed", e)
-          items = []
-        }
-      }
-
-      // =====================
-      // 🔥 BLOCK STATUS (based on items)
-      // =====================
-      let blockStatus = "pending"
-
-      if(items.some(i => i.status === "ready")){
-        blockStatus = "ready"
-      }else if(items.some(i => i.status === "confirmed")){
-        blockStatus = "confirmed"
-      }else if(items.every(i => i.status === "paid")){
-        blockStatus = "paid"
-      }
-
-      const style = getStatusStyle(blockStatus)
-
-      kotHTML += `
+      return `
         <div style="
-          margin-top:14px;
-          padding:14px;
-          border-radius:12px;
-          text-align:left;
-          background:${style.bg};
-          border:2px solid ${style.border};
+          margin:6px 0;
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
         ">
+          <span>${item.item_name} x${item.quantity}</span>
 
-          <div style="
-            font-weight:bold;
-            margin-bottom:8px;
-            color:${style.text};
+          <span style="
+            font-size:11px;
+            padding:3px 6px;
+            border-radius:6px;
+            background:${s.bg};
+            color:${s.text};
+            border:1px solid ${s.border};
           ">
-            ${isParent ? "🍽️ Order" : "➕ Add-on"} (KOT ${k})
-          </div>
-
-          ${
-            items.length === 0
-            ? `<div style="color:#777">No items</div>`
-            : items.map(item => {
-
-              const s = getStatusStyle(item.status)
-
-              return `
-                <div style="
-                  margin:6px 0;
-                  display:flex;
-                  justify-content:space-between;
-                  align-items:center;
-                ">
-                  <span>
-                    ${item.item_name} x${item.quantity}
-                  </span>
-
-                  <span style="
-                    font-size:11px;
-                    padding:3px 6px;
-                    border-radius:6px;
-                    background:${s.bg};
-                    color:${s.text};
-                    border:1px solid ${s.border};
-                  ">
-                    ${t(item.status)}
-                  </span>
-                </div>
-              `
-            }).join("")
-          }
-
+            ${t(item.status)}
+          </span>
         </div>
       `
-    }
-  }
+    }).join("")
 
   // =====================
   // 🔥 FINAL UI
@@ -3473,7 +3339,16 @@ async function createOrderCard(kot, status = "pending"){
   card.innerHTML = `
     <h2>${displayNo}</h2>
 
-    ${kotHTML}
+    <div style="
+      margin-top:14px;
+      padding:14px;
+      border-radius:12px;
+      text-align:left;
+      background:#111;
+      border:1px solid #333;
+    ">
+      ${itemsHTML}
+    </div>
 
     <div style="margin-top:12px;color:#ffaa00;">
       ${message}
