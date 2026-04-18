@@ -3548,30 +3548,24 @@ function startPolling(){
 
       console.log("🔄 POLL:", data.orders);
 
-      data.orders.forEach(o => {
+      // ✅ FIXED LOOP
+      for (const o of data.orders) {
 
         const kot = Number(o.kot_number);
-        if(!kot) return;
+        if(!kot) continue;
 
         const prevStatus = orderState.get(kot);
 
-        // =====================
-        // 🔥 CREATE / UPDATE CARD
-        // =====================
+        // ✅ NOW VALID
         await createOrderCard(kot, o.status);
 
-        // =====================
-        // 🔄 STATUS CHANGE DETECT
-        // =====================
         if(prevStatus !== o.status){
 
           console.log(`⚡ ${kot}: ${prevStatus} → ${o.status}`);
 
           orderState.set(kot, o.status);
 
-          // =====================
           // READY FLOW
-          // =====================
           if(o.status === "ready"){
 
             const key = "ready_" + kot;
@@ -3590,18 +3584,14 @@ function startPolling(){
             }
           }
 
-          // =====================
           // PAID FLOW
-          // =====================
           if(o.status === "paid"){
-
             setTimeout(()=>{
               moveToHistory(kot);
             },10000);
           }
         }
-
-      });
+      }
 
     }catch(e){
       console.error("polling error", e);
