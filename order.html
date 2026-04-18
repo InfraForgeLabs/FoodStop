@@ -955,7 +955,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   showLanguagePrompt();
 
   // =====================
-  // ❌ INVALID QR
+  // VALIDATION
   // =====================
   if(!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)){
     document.getElementById("mainContainer").innerHTML = `
@@ -969,7 +969,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   sessionToken = localStorage.getItem("foodstop_session");
 
   // =====================
-  // 🔐 SESSION HANDLING
+  // SESSION
   // =====================
   if(scan === "1"){
     sessionStorage.setItem("qr_used","1");
@@ -1002,29 +1002,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔥 RESTORE CACHE FIRST (VERY IMPORTANT)
+  // 🔥 RESTORE CACHE
   // =====================
-  const saved = localStorage.getItem(STORAGE_KEY);
+  try{
+    const saved = localStorage.getItem(STORAGE_KEY);
 
-  if(saved){
-    try{
+    if(saved){
       activeOrders = JSON.parse(saved) || [];
-
-      // remove invalid / paid
-      activeOrders = activeOrders.filter(o =>
-        o && o.kot && o.status && o.status !== "paid"
-      );
-
-      console.log("⚡ Cache restored BEFORE UI:", activeOrders);
-
-    }catch(e){
-      console.warn("Cache parse fail");
-      activeOrders = [];
+      activeOrders = activeOrders.filter(o => o.status !== "paid");
     }
+  }catch(e){
+    activeOrders = [];
   }
 
   // =====================
-  // 🔥 LOAD UI (renderPage happens inside)
+  // 🔥 LOAD UI FIRST
   // =====================
   await loadLocation(locationCode);
 
@@ -1032,11 +1024,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   // =====================
-  // 🔥 RENDER CACHED ORDERS (INSTANT UI)
+  // 🔥 NOW RENDER ORDERS (IMPORTANT ORDER)
   // =====================
-  const container = document.getElementById("ordersContainer");
+  setTimeout(() => {
 
-  if(container && activeOrders.length > 0){
+    const container = document.getElementById("ordersContainer");
+    if(!container) return;
 
     container.innerHTML = "";
 
@@ -1054,42 +1047,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(el) container.appendChild(el);
     });
 
-    console.log("⚡ Orders rendered from cache");
-  }
+    console.log("✅ Orders rendered after UI load");
+
+  }, 0);
 
   // =====================
-  // 🔥 API (SOURCE OF TRUTH)
+  // 🔥 API (REAL DATA)
   // =====================
-  let apiSuccess = false;
-
   try{
-    const result = await loadCustomerOrders();
-    apiSuccess = result?.success === true;
-  }
-  catch(e){
+    await loadCustomerOrders();
+  }catch(e){
     console.warn("API failed", e);
-  }
-
-  // =====================
-  // 🔥 FINAL CLEAN (NO cloneNode)
-  // =====================
-  if(apiSuccess){
-
-    if(!activeOrders || activeOrders.length === 0){
-
-      console.log("🧹 API empty → clearing UI");
-
-      localStorage.removeItem(STORAGE_KEY);
-
-      const container = document.getElementById("ordersContainer");
-
-      if(container){
-        container.innerHTML = ""; // ✅ SAFE CLEAR
-      }
-    }
-
-  } else {
-    console.warn("⚠️ API failed → cache already used");
   }
 
   // =====================
@@ -1098,7 +1066,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadOrderHistory();
 
   // =====================
-  // 🔄 POLLING
+  // POLLING
   // =====================
   setTimeout(() => {
     if(!polling) startPolling();
