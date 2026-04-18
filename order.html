@@ -3104,7 +3104,6 @@ async function loadOrderHistory(){
   container.innerHTML=""
 
   if(!data.orders || data.orders.length === 0){
-
     container.innerHTML = `
     <div class="panel" style="text-align:center;color:#aaa">
       <div style="font-size:40px;margin-bottom:10px">🍽️</div>
@@ -3119,11 +3118,32 @@ async function loadOrderHistory(){
   }
 
   // =====================
-  // 🔥 GROUP BY order_id
+  // 🔥 STEP 1: FILTER ONLY PAID
+  // =====================
+  const paidOrders = data.orders.filter(o => 
+    String(o.status).toLowerCase() === "paid"
+  )
+
+  if(paidOrders.length === 0){
+    container.innerHTML = `
+    <div class="panel" style="text-align:center;color:#aaa">
+      <div style="font-size:40px;margin-bottom:10px">📦</div>
+      <div style="font-size:15px">
+        ${lang==="mr"
+          ? "अजून पूर्ण ऑर्डर नाहीत"
+          : "No completed orders yet"}
+      </div>
+    </div>
+    `
+    return
+  }
+
+  // =====================
+  // 🔥 STEP 2: GROUP BY order_id
   // =====================
   const grouped = {}
 
-  data.orders.forEach(order => {
+  paidOrders.forEach(order => {
 
     const oid = order.order_id
 
@@ -3131,7 +3151,7 @@ async function loadOrderHistory(){
       grouped[oid] = {
         order_id: oid,
         kot: order.kot_number,
-        status: order.status,
+        order_no: order.order_no,
         items: []
       }
     }
@@ -3139,13 +3159,6 @@ async function loadOrderHistory(){
     // ✅ smallest KOT
     if(order.kot_number < grouped[oid].kot){
       grouped[oid].kot = order.kot_number
-    }
-
-    // ✅ status priority
-    const priority = { ready:3, confirmed:2, preparing:2, pending:1 }
-
-    if(priority[order.status] > priority[grouped[oid].status]){
-      grouped[oid].status = order.status
     }
 
     // ✅ merge items
@@ -3156,22 +3169,22 @@ async function loadOrderHistory(){
   })
 
   // =====================
-  // 🔥 SORT latest first
+  // 🔥 STEP 3: SORT
   // =====================
   const ordersList = Object.values(grouped)
     .sort((a,b) => b.order_id - a.order_id)
 
   // =====================
-  // 🔥 RENDER
+  // 🔥 STEP 4: RENDER FULL ORDER
   // =====================
-  ordersList.forEach(order => {
+  ordersList.forEach(order=>{
 
     let itemsHTML = ""
 
     order.items.forEach(i=>{
       itemsHTML += `
       <div style="margin-bottom:6px">
-        ${i.item_name} x ${i.quantity}
+        • ${i.item_name} x ${i.quantity}
       </div>
       `
     })
@@ -3179,11 +3192,15 @@ async function loadOrderHistory(){
     container.innerHTML += `
     <div class="panel">
 
-      <h3>${formatOrderNo(order.kot)}</h3>
+      <h3>${order.order_no || formatOrderNo(order.kot)}</h3>
 
-      <b>${t(order.status)}</b><br><br>
+      <div style="color:#00ff88;font-weight:bold;margin-bottom:8px">
+        ✅ ${t("paid")}
+      </div>
 
-      ${itemsHTML}
+      <div style="margin-top:8px;text-align:left">
+        ${itemsHTML}
+      </div>
 
       <button class="small-btn"
         onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
