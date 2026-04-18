@@ -751,84 +751,62 @@ return TEXT[lang][k] || k
 
 function toggleLang(){
 
-lang = lang==="en" ? "mr" : "en"
-localStorage.setItem("foodstop_lang", lang)
+  // =====================
+  // 🔤 SWITCH LANGUAGE
+  // =====================
+  lang = lang === "en" ? "mr" : "en";
+  localStorage.setItem("foodstop_lang", lang);
 
-updateLangButton()
+  updateLangButton();
 
-document.getElementById("headerTitle").innerHTML = `   
-  ${currentBrandName}   
-  <br>   
-  <span style="font-size:14px;font-weight:normal">
-    ${currentLocationName}
-  </span>
-`
+  // =====================
+  // 🏷️ UPDATE HEADER
+  // =====================
+  const header = document.getElementById("headerTitle");
+  if(header){
+    header.innerHTML = `   
+      ${currentBrandName}   
+      <br>   
+      <span style="font-size:14px;font-weight:normal">
+        ${currentLocationName}
+      </span>
+    `;
+  }
 
-updateLoginModal()
+  // =====================
+  // 🔐 UPDATE LOGIN MODAL TEXT
+  // =====================
+  updateLoginModal();
 
-// =====================
-// 🔥 CLEAN STATE FIRST (CRITICAL)
-// =====================
-const STORAGE_KEY = "foodstop_active_orders";
+  // =====================
+  // 🔥 CLEAN STATE (IMPORTANT)
+  // =====================
+  const STORAGE_KEY = "foodstop_active_orders";
 
-// remove paid / invalid orders
-activeOrders = (activeOrders || []).filter(o =>
-  o &&
-  o.kot &&
-  o.status &&
-  o.status !== "paid"
-);
+  activeOrders = (activeOrders || []).filter(o =>
+    o &&
+    o.kot &&
+    o.status &&
+    o.status !== "paid"
+  );
 
-// sync cache
-localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
 
-// =====================
-// 🔥 REBUILD UI
-// =====================
-renderPage(lastMenu)
+  // =====================
+  // 🔥 REBUILD UI ONLY
+  // =====================
+  renderPage(lastMenu);
 
-initLoyalty()
-loadOrderHistory()
+  // =====================
+  // 🔄 RE-INIT MODULES
+  // =====================
+  initLoyalty();
+  loadOrderHistory();
 
-const container = document.getElementById("ordersContainer")
-if(!container) return
-
-// =====================
-// 🔥 SAFE REBUILD (CLEAN VERSION)
-// =====================
-setTimeout(() => {
-
-const freshContainer = document.getElementById("ordersContainer")
-if(!freshContainer) return
-
-freshContainer.innerHTML = ""
-
-// =====================
-// 🔥 RENDER ONLY CLEAN ACTIVE ORDERS
-// =====================
-activeOrders.forEach(o => {
-
-  const status = (o.status || "pending").toLowerCase()
-
-  // extra safety (never render paid)
-  if(status === "paid") return
-
-  const el = createOrderCard(
-    o.orderNo || formatOrderNo(o.kot),
-    o.kot,
-    o.items || [],
-    o.is_addon || false,
-    o.parent_kot || null,
-    status
-  )
-
-  if(el) freshContainer.appendChild(el)
-
-})
-
-console.log("🌐 Orders restored after language switch (clean)")
-
-}, 0)
+  // =====================
+  // 🔥 REFRESH ORDERS (SINGLE SOURCE OF TRUTH)
+  // =====================
+  loadCustomerOrders();
 
 }
 
@@ -1021,14 +999,38 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔥 LOAD UI (renderPage handles orders)
+  // 🔥 LOAD UI
   // =====================
   await loadLocation(locationCode);
 
   updateLoginModal();
   renderCart();
 
-  // ❌ REMOVE MANUAL ORDER RENDER HERE
+  // =====================
+  // 🔥 INSTANT CACHE RENDER (CRITICAL FIX)
+  // =====================
+  const container = document.getElementById("ordersContainer");
+
+  if(container && activeOrders.length > 0){
+
+    container.innerHTML = "";
+
+    activeOrders.forEach(o => {
+
+      const el = createOrderCard(
+        o.orderNo || formatOrderNo(o.kot),
+        o.kot,
+        o.items || [],
+        o.is_addon || false,
+        o.parent_kot || null,
+        o.status || "pending"
+      );
+
+      if(el) container.appendChild(el);
+    });
+
+    console.log("⚡ Orders rendered instantly from cache");
+  }
 
   // =====================
   // 🔥 API (SOURCE OF TRUTH)
@@ -1252,7 +1254,7 @@ function renderPage(items){
   }
 
   // =====================
-  // 🔥 CLEAN STATE
+  // 🔥 CLEAN STATE (ONLY STATE, NOT UI)
   // =====================
   const STORAGE_KEY = "foodstop_active_orders";
 
@@ -1263,7 +1265,7 @@ function renderPage(items){
   localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
 
   // =====================
-  // 🔥 BUILD UI
+  // 🔥 BUILD UI ONLY
   // =====================
   c.innerHTML = `
     <div class="panel">
@@ -1308,7 +1310,7 @@ function renderPage(items){
       <h3 id="cartTotal">₹0</h3>
     </div>
 
-    <!-- 🔥 ORDERS -->
+    <!-- 🔥 ORDERS (EMPTY — WILL BE FILLED BY API) -->
     <div id="ordersContainer"></div>
 
     <div class="panel">
@@ -1320,16 +1322,11 @@ function renderPage(items){
   `;
 
   // =====================
-  // 🔥 LOAD MENU
+  // 🔥 LOAD MENU ONLY
   // =====================
   loadMenu(items);
 
-  // =====================
-  // 🔥 RESTORE ORDERS (ONLY CALL)
-  // =====================
-  setTimeout(() => {
-    renderOrders();
-  }, 0);
+  // ❌ NO ORDER RENDER HERE
 }
 
 
@@ -3001,6 +2998,9 @@ async function loadCustomerOrders(){
 
   window.__loadingOrders = true;
 
+  const STORAGE_KEY = "foodstop_active_orders";
+  const container = document.getElementById("ordersContainer");
+
   try{
 
     if(!customer){
@@ -3008,12 +3008,14 @@ async function loadCustomerOrders(){
       return { success:false };
     }
 
-    const STORAGE_KEY = "foodstop_active_orders";
-    const container = document.getElementById("ordersContainer");
-
     if(!container){
       return { success:false };
     }
+
+    // =====================
+    // 🔥 ALWAYS RENDER CACHE FIRST (INSTANT UI)
+    // =====================
+    renderFromCache(container);
 
     // =====================
     // 🔥 API CALL
@@ -3026,7 +3028,7 @@ async function loadCustomerOrders(){
         { cache: "no-store" }
       );
     }catch(e){
-      console.warn("❌ API fail", e);
+      console.warn("❌ API fail → using cache");
       return { success:false };
     }
 
@@ -3047,32 +3049,29 @@ async function loadCustomerOrders(){
     console.log("📦 API RESPONSE:", data);
 
     // =====================
-    // 🔥 SAFE EMPTY HANDLING (CRITICAL FIX)
+    // 🔥 EMPTY HANDLING (SMART)
     // =====================
     if(!data.orders || data.orders.length === 0){
 
       console.warn("⚠️ API returned empty");
 
-      // 🧠 DO NOT CLEAR if we already have orders
+      // if we already showed cache → keep it
       if(activeOrders && activeOrders.length > 0){
-
         console.log("🛑 Keeping existing orders (API delay protection)");
         return { success:true };
       }
 
-      // ✅ ONLY clear if truly empty
       console.log("🧹 Truly empty → clearing");
 
       activeOrders = [];
       localStorage.removeItem(STORAGE_KEY);
-
       container.innerHTML = "";
 
       return { success:true };
     }
 
     // =====================
-    // 🔥 BUILD STATE FIRST
+    // 🔥 BUILD STATE
     // =====================
     const map = new Map();
     const seen = new Set();
@@ -3093,7 +3092,7 @@ async function loadCustomerOrders(){
       }));
 
       // =====================
-      // 💰 PAID → HISTORY ONLY
+      // 💰 PAID → HISTORY
       // =====================
       if(status === "paid"){
 
@@ -3144,12 +3143,10 @@ async function loadCustomerOrders(){
     // 🔥 FINAL STATE
     // =====================
     activeOrders = Array.from(map.values());
-
-    // extra safety
     activeOrders = activeOrders.filter(o => o.status !== "paid");
 
     // =====================
-    // 🔥 DOM UPDATE (STABLE)
+    // 🔥 DOM UPDATE (SOURCE OF TRUTH)
     // =====================
     container.innerHTML = "";
 
@@ -3168,12 +3165,9 @@ async function loadCustomerOrders(){
     });
 
     // =====================
-    // 💾 SAVE STATE
+    // 💾 SAVE
     // =====================
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(activeOrders)
-    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
 
     console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
 
@@ -3187,6 +3181,49 @@ async function loadCustomerOrders(){
   }finally{
     window.__loadingOrders = false;
   }
+
+
+  // =====================
+  // 🔥 CACHE RENDER (HELPER)
+  // =====================
+  function renderFromCache(container){
+
+    try{
+
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if(!saved) return;
+
+      const cached = JSON.parse(saved) || [];
+
+      activeOrders = cached.filter(o =>
+        o && o.kot && o.status && o.status !== "paid"
+      );
+
+      if(activeOrders.length === 0) return;
+
+      container.innerHTML = "";
+
+      activeOrders.forEach(o => {
+
+        const el = createOrderCard(
+          o.orderNo,
+          o.kot,
+          o.items,
+          o.is_addon,
+          o.parent_kot,
+          o.status
+        );
+
+        if(el) container.appendChild(el);
+      });
+
+      console.log("⚡ Rendered from cache");
+
+    }catch(e){
+      console.warn("Cache render failed");
+    }
+  }
+
 }
   
 function injectItemsUI(el, items){
