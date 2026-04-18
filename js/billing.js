@@ -1,5 +1,8 @@
 console.log("🔥 BILLING JS FILE LOADED");
 
+window.licenseExpired = false;
+window.licenseLocked = false;
+
 let cart = [];
 let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
@@ -65,6 +68,12 @@ async function checkLicenseStatus() {
       message = "❌ Your license has expired. Limited access. Please renew immediately.";
       color = "#ff4444";
 
+      window.licenseExpired = true;   // 🔥 ADD THIS
+
+      if (!window.licenseLocked) {
+        applyLicenseRestrictions();
+        window.licenseLocked = true;
+      } 
     }
 
     // =====================
@@ -260,6 +269,71 @@ function showLicenseBanner(message, color="#ffaa00") {
       "_blank"
     );
   };
+}
+
+// =====================
+// 🔥 APPLY LICENSE RESTRICTIONS
+// =====================
+function applyLicenseRestrictions() {
+
+  console.log("🚫 License expired → applying restrictions");
+
+  // =====================
+  // ❌ BLOCK TAKE ORDER BUTTON
+  // =====================
+  const takeOrderBtn = document.getElementById("takeOrderBtn");
+
+  if (takeOrderBtn) {
+    takeOrderBtn.disabled = true;
+    takeOrderBtn.innerText = "License Expired";
+    takeOrderBtn.style.background = "#555";
+    takeOrderBtn.style.cursor = "not-allowed";
+  }
+
+  // =====================
+  // ❌ BLOCK START ORDER
+  // =====================
+  const originalStartOrder = window.startOrder;
+
+  window.startOrder = function () {
+    alert("⚠ License expired. Cannot take new orders.");
+  };
+
+  // =====================
+  // ❌ BLOCK KOT
+  // =====================
+  const originalGenerateKOT = window.generateKOT;
+
+  window.generateKOT = async function () {
+    alert("⚠ License expired. Cannot generate KOT.");
+  };
+
+  // =====================
+  // ❌ BLOCK ADD ITEMS
+  // =====================
+  const originalAddMoreItems = window.addMoreItems;
+
+  window.addMoreItems = function () {
+    alert("⚠ License expired. Cannot modify orders.");
+  };
+
+  // =====================
+  // ❌ BLOCK SHIFT OPEN (VERY IMPORTANT)
+  // =====================
+  const originalToggleShift = window.toggleShift;
+
+  window.toggleShift = async function () {
+
+    // allow closing shift
+    if (shiftOpen) {
+      return originalToggleShift.apply(this, arguments);
+    }
+
+    // block opening shift
+    alert("⚠ License expired. Cannot open shift.");
+    return;
+  };
+
 }
 
 function startOrder(){
@@ -1467,6 +1541,12 @@ function updateShiftButton() {
 
 async function toggleShift() {
 
+  // 🔥 BLOCK OPEN SHIFT IF LICENSE EXPIRED
+  if (!shiftOpen && window.licenseExpired) {
+    alert("⚠ License expired. Cannot open shift. Please renew.");
+    return;
+  }
+
   if (shiftOpen) {
 
     if (!confirm(
@@ -1495,7 +1575,6 @@ Unpaid orders will be handled as:
 
     seenPaymentOrders.clear();
 
-    // 🔥 SHOW SHIFT SUMMARY
     const s = res.summary || {};
 
     alert(
@@ -1521,7 +1600,6 @@ Discounts: ₹${s.total_discounts || 0}`
 
     shiftOpen = true;
 
-    // refresh UI
     await loadMenu();
     await loadPaymentQueue();
     await loadTodaySales();
