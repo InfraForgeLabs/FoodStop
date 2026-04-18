@@ -3041,7 +3041,7 @@ async function loadCustomerOrders(){
       API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
     );
   }catch(e){
-    console.warn("Orders API failed");
+    console.warn("❌ Orders API failed");
     return;
   }
 
@@ -3052,7 +3052,7 @@ async function loadCustomerOrders(){
   try{
     data = await res.json();
   }catch(e){
-    console.warn("Invalid JSON");
+    console.warn("❌ Invalid JSON");
     return;
   }
 
@@ -3062,13 +3062,9 @@ async function loadCustomerOrders(){
 
   const seenKots = new Set();
 
-  // =====================
-  // 🔥 GROUP BY ORDER_ID (MAIN FIX)
-  // =====================
   const orderGroups = {};
 
   data.orders.forEach(o => {
-
     if(!o.order_id) return;
 
     if(!orderGroups[o.order_id]){
@@ -3078,27 +3074,17 @@ async function loadCustomerOrders(){
     orderGroups[o.order_id].push(o);
   });
 
-  // =====================
-  // 🔥 PROCESS EACH ORDER
-  // =====================
   for(const orderId in orderGroups){
 
     const group = orderGroups[orderId];
 
-    // =====================
-    // 🔥 CHECK FINAL STATUS
-    // =====================
     const allPaid = group.every(g => g.status === "paid");
 
-    // =====================
-    // 🔥 IF FULL ORDER PAID
-    // =====================
     if(allPaid){
 
       console.log("💰 FULL ORDER PAID:", orderId);
 
       group.forEach(g => {
-
         const kot = Number(g.kot_number);
         if(!kot) return;
 
@@ -3111,9 +3097,6 @@ async function loadCustomerOrders(){
       continue;
     }
 
-    // =====================
-    // 🔥 ACTIVE KOTS
-    // =====================
     for(const o of group){
 
       const kot = Number(o.kot_number);
@@ -3142,6 +3125,13 @@ async function loadCustomerOrders(){
       const cardExists = document.getElementById("order-" + kot);
 
       if(prevStatus === o.status && cardExists){
+
+        // 🔥 STILL HANDLE READY (IMPORTANT)
+        if(o.status === "ready"){
+          console.log("⚡ READY (no change) → forcing check-in:", kot);
+          autoCheckIn(kot);
+        }
+
         continue;
       }
 
@@ -3157,26 +3147,24 @@ async function loadCustomerOrders(){
       orderState.set(kot, o.status);
 
       // =====================
-      // 🔔 READY EVENT
+      // 🔥 READY EVENT FIXED
       // =====================
       if(o.status === "ready"){
 
-        const key = "ready_" + kot;
+        console.log("🚀 READY DETECTED:", kot);
 
-        if(!localStorage.getItem(key)){
-          localStorage.setItem(key,"1");
+        // ❌ REMOVE localStorage BLOCK
+        // ✅ ALWAYS CALL (safe internally)
+        autoCheckIn(kot);
 
-          autoCheckIn(kot);
-
-          setTimeout(()=>{
-            if(
-              !localStorage.getItem("review_done_global") &&
-              !localStorage.getItem("reviewLater")
-            ){
-              showReviewPrompt();
-            }
-          },10000);
-        }
+        setTimeout(()=>{
+          if(
+            !localStorage.getItem("review_done_global") &&
+            !localStorage.getItem("reviewLater")
+          ){
+            showReviewPrompt();
+          }
+        },10000);
       }
     }
   }
