@@ -23,9 +23,78 @@ async function loadLocationData() {
   }
 }
 
+// =====================
+// 🔥 LICENSE CHECK SYSTEM
+// =====================
+async function checkLicenseStatus() {
+
+  try {
+
+    const res = await api("/api/license/validate");
+
+    if (!res || !res.valid) return;
+
+    // skip lifetime
+    if (res.plan === "lifetime") return;
+
+    const expiryDate = new Date(res.expiry);
+    const today = new Date();
+
+    expiryDate.setHours(0,0,0,0);
+    today.setHours(0,0,0,0);
+
+    const daysLeft = Math.ceil(
+      (expiryDate - today) / (1000 * 60 * 60 * 24)
+    );
+
+    console.log("License Days Left:", daysLeft);
+
+    // =====================
+    // 🔥 BANNER + BUTTON
+    // =====================
+    if (daysLeft <= 15) {
+
+      let color = "#ffaa00";
+      let message = `⚠ License expires in ${daysLeft} days`;
+
+      if (daysLeft <= 7) {
+        color = "#ff8800";
+        message = `⚠ URGENT: ${daysLeft} day(s) left!`;
+      }
+
+      if (daysLeft <= 0) {
+        color = "#ff4444";
+        message = "⚠ License expired. Renew now!";
+      }
+
+      showLicenseBanner(message, color);
+
+      // =====================
+      // 🔥 POPUP ONCE PER DAY
+      // =====================
+      const todayKey = new Date().toDateString();
+      const lastShown = localStorage.getItem("licensePopup");
+
+      if (lastShown !== todayKey) {
+        alert(message);
+        localStorage.setItem("licensePopup", todayKey);
+      }
+    }
+
+  } catch (e) {
+    console.log("License check failed");
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
 
   await loadLocationData();
+
+  // =====================
+  // 🔥 LICENSE CHECK (FIRST)
+  // =====================
+  await checkLicenseStatus();
+
   await loadShiftStatus();
   await loadMenu();
   await loadPromos();
@@ -57,27 +126,78 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   setInterval(liveSalesUpdater, 5000);
 
-setInterval(() => {
+  setInterval(() => {
 
-  if (searching) return;
+    if (searching) return;
 
-  let interacting = false;
+    let interacting = false;
 
-  document
-    .querySelectorAll("#paymentQueue input, #paymentQueue select")
-    .forEach(el => {
-      if (el === document.activeElement) {
-        interacting = true;
-      }
-    });
+    document
+      .querySelectorAll("#paymentQueue input, #paymentQueue select")
+      .forEach(el => {
+        if (el === document.activeElement) {
+          interacting = true;
+        }
+      });
 
-  if (!interacting) {
-    loadPaymentQueue();
+    if (!interacting) {
+      loadPaymentQueue();
+    }
+
+  }, 3000);
+
+});
+
+function showLicenseBanner(message, color="#ffaa00") {
+
+  let banner = document.getElementById("licenseBanner");
+
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "licenseBanner";
+
+    banner.style.position = "fixed";
+    banner.style.top = "0";
+    banner.style.left = "0";
+    banner.style.width = "100%";
+    banner.style.padding = "10px";
+    banner.style.textAlign = "center";
+    banner.style.fontWeight = "bold";
+    banner.style.zIndex = "9999";
+    banner.style.display = "flex";
+    banner.style.justifyContent = "center";
+    banner.style.alignItems = "center";
+    banner.style.gap = "15px";
+
+    document.body.appendChild(banner);
   }
 
-}, 3000);
+  banner.style.background = color;
+  banner.style.color = "#000";
 
-}); // ✅ CLOSE DOMContentLoaded
+  banner.innerHTML = `
+    <span>${message}</span>
+
+    <button id="renewBtn" style="
+      background:#000;
+      color:#fff;
+      border:none;
+      padding:6px 12px;
+      border-radius:6px;
+      cursor:pointer;
+      font-weight:bold;
+    ">
+      Renew Now
+    </button>
+  `;
+
+  // =====================
+  // 🔥 REDIRECT TO SALES PAGE
+  // =====================
+  document.getElementById("renewBtn").onclick = () => {
+    window.open("https://foodstop.infraforgelabs.in/", "_blank");
+  };
+}
 
 function startOrder(){
 
