@@ -544,6 +544,7 @@ function startSSE() {
       const data = JSON.parse(event.data);
       console.log("📡 SSE:", data);
       handleSSEOrders(data);
+      handleOrderStateChange(data);
     } catch (e) {
       console.error("SSE parse error", e);
     }
