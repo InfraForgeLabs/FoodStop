@@ -101,6 +101,11 @@ function logout() {
   window.location.replace("/admin-login.html");
 }
 
+// 🔥 MAKE THEM GLOBAL
+window.loadReports = loadReports;
+window.downloadPDF = downloadPDF;
+window.logout = logout;
+  
 async function loadReports() {
 
   const from = document.getElementById("fromDate").value;
