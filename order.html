@@ -2954,15 +2954,15 @@ async function loadCustomerOrders(){
     return;
   }
 
-  if(!data.orders) return;
+  if(!data.orders || !Array.isArray(data.orders)) return;
 
   console.log("📦 API:", data.orders);
 
-  // =====================
-  // 🧠 TRACK WHAT EXISTS NOW
-  // =====================
   const seenKots = new Set();
 
+  // =====================
+  // 🔄 PROCESS API DATA
+  // =====================
   for (const o of data.orders) {
 
     const kot = Number(o.kot_number);
@@ -2973,7 +2973,7 @@ async function loadCustomerOrders(){
     const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🆕 ADD TO STATE IF NEW
+    // 🧠 FIND EXISTING
     // =====================
     let existing = activeOrders.find(x => x.kot === kot);
 
@@ -2984,10 +2984,14 @@ async function loadCustomerOrders(){
         order_id: o.order_id
       };
       activeOrders.push(existing);
+    } else {
+      // ✅ CRITICAL FIX: update object
+      existing.status = o.status;
+      existing.order_id = o.order_id;
     }
 
     // =====================
-    // 🚫 NO CHANGE → SKIP
+    // 🚫 NO CHANGE
     // =====================
     if(prevStatus === o.status){
       continue;
@@ -3008,9 +3012,9 @@ async function loadCustomerOrders(){
     }
 
     // =====================
-    // 🔥 UPDATE ONLY THIS KOT
+    // 🔥 UPDATE UI
     // =====================
-    await createOrderCard(kot, o.status);
+    await createOrderCard(kot, o.status, o.order_id);
 
     orderState.set(kot, o.status);
 
@@ -3039,7 +3043,7 @@ async function loadCustomerOrders(){
   }
 
   // =====================
-  // 🧹 REMOVE VANISHED KOTs
+  // 🧹 REMOVE VANISHED
   // =====================
   activeOrders = activeOrders.filter(o => {
 
@@ -3047,11 +3051,9 @@ async function loadCustomerOrders(){
 
       console.log("❌ Removing vanished KOT:", o.kot);
 
-      // remove UI
       const el = document.getElementById("order-" + o.kot);
       if(el) el.remove();
 
-      // cleanup
       orderState.delete(o.kot);
       kotItemsCache.delete(o.kot);
 
@@ -3060,6 +3062,28 @@ async function loadCustomerOrders(){
 
     return true;
   });
+
+  // =====================
+  // 🔥 🔥 KDS GROUPING FIX (MOST IMPORTANT)
+  // =====================
+
+  // group by order_id
+  const grouped = {};
+
+  for (const o of activeOrders){
+    if(!grouped[o.order_id]){
+      grouped[o.order_id] = [];
+    }
+    grouped[o.order_id].push(o);
+  }
+
+  // sort KOT inside each order
+  Object.values(grouped).forEach(group => {
+    group.sort((a,b) => a.kot - b.kot);
+  });
+
+  // flatten back (maintain grouping order)
+  activeOrders = Object.values(grouped).flat();
 
   // =====================
   // 🔁 START POLLING
@@ -3232,7 +3256,7 @@ async function renderKOTBlocks(order){
   return html
 }
   
-async function createOrderCard(kot, status = "pending"){
+async function createOrderCard(kot, status = "pending", order_id = null){
 
   const safeKot = Number(kot);
 
@@ -3248,24 +3272,26 @@ async function createOrderCard(kot, status = "pending"){
 
   const displayNo = formatOrderNo(safeKot);
 
+  const isNew = !card;
+
   // =====================
   // 🆕 CREATE
   // =====================
   if(!card){
     card = document.createElement("div");
     card.id = "order-" + safeKot;
-    container.appendChild(card);
   }
 
   const prevStatus = card.dataset.status;
 
   card.dataset.status = status;
   card.dataset.kot = safeKot;
+  card.dataset.orderId = order_id;
 
   card.className = "status-card " + status;
 
   // =====================
-  // 🔥 ALWAYS REFRESH ITEMS (CRITICAL FIX)
+  // 🔥 FETCH ITEMS
   // =====================
   let items = [];
 
@@ -3306,9 +3332,6 @@ async function createOrderCard(kot, status = "pending"){
       </div>
     `).join("");
 
-  // =====================
-  // 🔥 RENDER ONLY IF NEEDED
-  // =====================
   const newHTML = `
     <h2>${displayNo}</h2>
 
@@ -3331,9 +3354,28 @@ async function createOrderCard(kot, status = "pending"){
     </div>
   `;
 
-  // 🔥 Prevent unnecessary DOM replace
   if(card.innerHTML !== newHTML){
     card.innerHTML = newHTML;
+  }
+
+  // =====================
+  // 🔥 🔥 KDS POSITION FIX (IMPORTANT)
+  // =====================
+  if(isNew){
+
+    // find all cards of same order
+    const sameOrderCards = Array.from(container.children)
+      .filter(el => el.dataset.orderId == order_id);
+
+    if(sameOrderCards.length === 0){
+      // first KOT → append
+      container.appendChild(card);
+    }else{
+      // insert after last KOT of same order
+      const last = sameOrderCards[sameOrderCards.length - 1];
+      last.after(card);
+    }
+
   }
 
   return card;
