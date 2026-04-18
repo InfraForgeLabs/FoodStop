@@ -3161,21 +3161,43 @@ async function loadOrderHistory(){
       grouped[oid].kot = order.kot_number
     }
 
-    // ✅ merge items
-    if(order.items){
-      grouped[oid].items.push(...order.items)
+    // 🔥 GET ITEMS (API + CACHE FALLBACK)
+    let items = []
+
+    if(order.items && order.items.length){
+      items = order.items
     }
+    else if(typeof kotItemsCache !== "undefined"){
+      items = kotItemsCache.get(order.kot_number) || []
+    }
+
+    grouped[oid].items.push(...items)
 
   })
 
   // =====================
-  // 🔥 STEP 3: SORT
+  // 🔥 STEP 3: FILTER EMPTY + SORT
   // =====================
   const ordersList = Object.values(grouped)
+    .filter(o => o.items.length > 0) // ❌ remove empty cards
     .sort((a,b) => b.order_id - a.order_id)
 
+  if(ordersList.length === 0){
+    container.innerHTML = `
+    <div class="panel" style="text-align:center;color:#aaa">
+      <div style="font-size:40px;margin-bottom:10px">📭</div>
+      <div style="font-size:15px">
+        ${lang==="mr"
+          ? "ऑर्डर तपशील उपलब्ध नाही"
+          : "Order details not available"}
+      </div>
+    </div>
+    `
+    return
+  }
+
   // =====================
-  // 🔥 STEP 4: RENDER FULL ORDER
+  // 🔥 STEP 4: RENDER
   // =====================
   ordersList.forEach(order=>{
 
