@@ -715,7 +715,9 @@ function handleOrderStateChange(newOrders) {
 
       console.log(`🔄 Status changed: ${o.kot} → ${o.status}`);
 
-      // 🎉 READY SOUND
+      // =====================
+      // 🎉 READY STATUS
+      // =====================
       if (o.status === "ready") {
 
         const audio = document.getElementById("readySound");
@@ -724,7 +726,26 @@ function handleOrderStateChange(newOrders) {
           audio.play().catch(()=>{});
         }
 
-        // scroll to order
+        // =====================
+        // ✅ AUTO CHECK-IN (INSTANT)
+        // =====================
+        if (!o.is_addon) {
+          autoCheckIn(o.kot);
+        }
+
+        // =====================
+        // ⭐ REVIEW POPUP (AFTER 10s)
+        // =====================
+        if (!localStorage.getItem("review_done_global")) {
+
+          setTimeout(() => {
+            showReviewPrompt();
+          }, 10000); // ⏱️ 10 seconds
+        }
+
+        // =====================
+        // 📜 SCROLL TO ORDER
+        // =====================
         if (!readyHandled.has(o.kot)) {
 
           const el = document.querySelector(`[data-kot="${o.kot}"]`);
