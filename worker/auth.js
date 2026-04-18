@@ -19,18 +19,29 @@ app.post("/signup", async (c) => {
     longitude,
     google_review_url,
     google_map_url,
-    logo_url
+    logo_url,
+    instagram_handle   // ✅ NEW (optional)
   } = await c.req.json();
 
-  // ✅ validation
-  if (!username || !password || !email || !brand_name || !location_name || !latitude || !longitude) {
+  // =====================
+  // ✅ VALIDATION
+  // =====================
+  if (
+    !username ||
+    !password ||
+    !email ||
+    !brand_name ||
+    !location_name ||
+    !latitude ||
+    !longitude
+  ) {
     return c.json({ error: "All fields required" }, 400);
   }
 
   const hashed = await hashPassword(password);
 
   // =========================
-  // 🔥 AUTO GENERATE LOCATION CODE (BRAND + LOCATION)
+  // 🔥 AUTO GENERATE LOCATION CODE
   // =========================
 
   let brandCode = brand_name
@@ -73,6 +84,21 @@ app.post("/signup", async (c) => {
   }
 
   // =========================
+  // ✨ FORMAT INSTAGRAM HANDLE (optional)
+  // =========================
+
+  let formattedInstagram = null;
+
+  if (instagram_handle) {
+    formattedInstagram = instagram_handle.trim();
+
+    // ensure starts with @
+    if (formattedInstagram && !formattedInstagram.startsWith("@")) {
+      formattedInstagram = "@" + formattedInstagram;
+    }
+  }
+
+  // =========================
   // 💾 INSERT LOCATION
   // =========================
 
@@ -88,9 +114,10 @@ app.post("/signup", async (c) => {
       google_review_url,
       google_map_url,
       code,
-      logo_url
+      logo_url,
+      instagram_handle
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   .bind(
     brand_name,
@@ -103,7 +130,8 @@ app.post("/signup", async (c) => {
     google_review_url || null,
     google_map_url || null,
     finalCode,
-    logo_url || null
+    logo_url || null,
+    formattedInstagram || null   // ✅ SAFE OPTIONAL
   )
   .run();
 
@@ -119,6 +147,7 @@ app.post("/signup", async (c) => {
       location_code: finalCode,
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
+      instagram_handle: formattedInstagram || null, // ✅ optional in token
       exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60)
     },
     c.env.JWT_SECRET
@@ -256,41 +285,81 @@ app.get("/location/get", async (c) => {
 });
 
 // =====================
-// UPDATE LOCATION
+// UPDATE LOCATION (FULL FLEX)
 // =====================
 app.post("/location/update", async (c) => {
 
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const body = await c.req.json();
-  const { logo_url } = body;
+  const {
+    latitude,
+    longitude,
+    google_review_url,
+    google_map_url,
+    logo_url,
+    instagram_handle
+  } = await c.req.json();
 
   try {
 
-    // 🔥 STEP 1: Get old logo
-    const existing = await c.env.DB.prepare(
-      "SELECT logo_url FROM locations WHERE id = ?"
-    ).bind(payload.location_id).first();
+    // =====================
+    // 🖼 HANDLE LOGO DELETE
+    // =====================
+    if (logo_url) {
+      const existing = await c.env.DB.prepare(
+        "SELECT logo_url FROM locations WHERE id = ?"
+      ).bind(payload.location_id).first();
 
-    // 🔥 STEP 2: Delete old logo if new one provided
-    if (logo_url && existing?.logo_url) {
+      if (existing?.logo_url) {
+        const oldFile = existing.logo_url.split("/").pop();
 
-      const oldFile = existing.logo_url.split("/").pop();
-
-      if (oldFile) {
-        await c.env.R2_BUCKET.delete(oldFile);
-        console.log("Old logo deleted:", oldFile);
+        if (oldFile) {
+          await c.env.R2_BUCKET.delete(oldFile);
+          console.log("Old logo deleted:", oldFile);
+        }
       }
     }
 
-    // 🔥 STEP 3: Update DB
+    // =====================
+    // 📸 FORMAT INSTAGRAM
+    // =====================
+    let formattedInstagram = null;
+
+    if (instagram_handle) {
+      formattedInstagram = instagram_handle
+        .replace(/^https?:\/\/(www\.)?instagram\.com\//, "")
+        .replace(/\/$/, "")
+        .trim();
+
+      if (!formattedInstagram.startsWith("@")) {
+        formattedInstagram = "@" + formattedInstagram;
+      }
+    }
+
+    // =====================
+    // 💾 UPDATE (PARTIAL SAFE)
+    // =====================
     await c.env.DB.prepare(`
       UPDATE locations
-      SET logo_url = COALESCE(?, logo_url)
+      SET
+        latitude = COALESCE(?, latitude),
+        longitude = COALESCE(?, longitude),
+        google_review_url = COALESCE(?, google_review_url),
+        google_map_url = COALESCE(?, google_map_url),
+        logo_url = COALESCE(?, logo_url),
+        instagram_handle = COALESCE(?, instagram_handle)
       WHERE id = ?
     `)
-    .bind(logo_url ?? null, payload.location_id)
+    .bind(
+      latitude ?? null,
+      longitude ?? null,
+      google_review_url ?? null,
+      google_map_url ?? null,
+      logo_url ?? null,
+      formattedInstagram ?? null,
+      payload.location_id
+    )
     .run();
 
     return c.json({ success: true });

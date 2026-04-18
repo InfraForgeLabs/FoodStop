@@ -94,7 +94,7 @@ app.post("/shift/open", async (c) => {
 
 
 // =====================
-// CLOSE SHIFT (WITH SUMMARY + CLEANUP)
+// CLOSE SHIFT (WITH SUMMARY + CLEANUP + ITEMS SYNC)
 // =====================
 app.post("/shift/close", async (c) => {
 
@@ -130,21 +130,36 @@ app.post("/shift/close", async (c) => {
     const shiftId = shift.id;
 
     // =====================
-    // HANDLE UNPAID ORDERS (🔥 FIXED LOGIC)
+    // 🟢 NOT COOKED → CANCELLED (ORDERS)
     // =====================
-
-    // 🟢 NOT COOKED → CANCELLED
     await c.env.DB.prepare(`
       UPDATE orders
       SET status = 'cancelled'
       WHERE shift_id = ?
-      AND status IN ('pending', 'preparing')
+      AND status IN ('pending', 'confirmed', 'preparing')
       AND money_collected = 0
     `)
     .bind(shiftId)
     .run();
 
-    // 🔥 COOKED → WASTED
+    // =====================
+    // 🟢 NOT COOKED → CANCELLED (ITEMS)
+    // =====================
+    await c.env.DB.prepare(`
+      UPDATE order_items
+      SET status = 'cancelled'
+      WHERE order_id IN (
+        SELECT id FROM orders
+        WHERE shift_id = ?
+        AND status = 'cancelled'
+      )
+    `)
+    .bind(shiftId)
+    .run();
+
+    // =====================
+    // 🔥 COOKED → WASTED (ORDERS)
+    // =====================
     await c.env.DB.prepare(`
       UPDATE orders
       SET status = 'wasted',
@@ -157,7 +172,22 @@ app.post("/shift/close", async (c) => {
     .run();
 
     // =====================
-    // SHIFT SUMMARY (FIXED)
+    // 🔥 COOKED → WASTED (ITEMS)
+    // =====================
+    await c.env.DB.prepare(`
+      UPDATE order_items
+      SET status = 'wasted'
+      WHERE order_id IN (
+        SELECT id FROM orders
+        WHERE shift_id = ?
+        AND status = 'wasted'
+      )
+    `)
+    .bind(shiftId)
+    .run();
+
+    // =====================
+    // SHIFT SUMMARY
     // =====================
     const summary = await c.env.DB.prepare(`
       SELECT

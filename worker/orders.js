@@ -27,7 +27,7 @@ function getBrandCode(brand_name) {
 
 
 // =====================
-// CREATE ORDER (STABLE + COMBO SUPPORT)
+// CREATE ORDER (UPDATED WITH kot_number)
 // =====================
 app.post("/orders/create", async (c) => {
 
@@ -38,9 +38,6 @@ app.post("/orders/create", async (c) => {
 
   try {
 
-    // =====================
-    // 🔥 FIX: GET LOCATION ID FROM CODE
-    // =====================
     const locationCode = payload?.location_code;
 
     if (!locationCode) {
@@ -62,9 +59,6 @@ app.post("/orders/create", async (c) => {
 
     const locationId = Number(locationRow.id);
 
-    // =====================
-    // 1️⃣ GET OPEN SHIFT
-    // =====================
     const shift = await c.env.DB.prepare(`
       SELECT id
       FROM shifts
@@ -89,17 +83,11 @@ app.post("/orders/create", async (c) => {
       return c.json({ error: "Cart is empty" }, 400);
     }
 
-    // =====================
-    // 🔥 CALCULATE TOTAL
-    // =====================
     const total = items.reduce(
       (sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
 
-    // =====================
-    // 2️⃣ GENERATE KOT
-    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -117,47 +105,24 @@ app.post("/orders/create", async (c) => {
 
     let orderId;
 
-    // =====================
-    // 3️⃣ INSERT ORDER
-    // =====================
-    try {
-
-      const result = await c.env.DB.prepare(`
-        INSERT INTO orders (
-          location_id,
-          shift_id,
-          kot_number,
-          total_amount,
-          status,
-          created_at
-        )
-        VALUES (?, ?, ?, ?, 'pending',
-          datetime('now', '+5 hours', '+30 minutes')
-        )
-      `)
-      .bind(
-        locationId,
-        shift.id,
-        nextKot,
-        total
+    const result = await c.env.DB.prepare(`
+      INSERT INTO orders (
+        location_id,
+        shift_id,
+        kot_number,
+        total_amount,
+        status,
+        created_at
       )
-      .run();
+      VALUES (?, ?, ?, ?, 'pending',
+        datetime('now', '+5 hours', '+30 minutes')
+      )
+    `)
+    .bind(locationId, shift.id, nextKot, total)
+    .run();
 
-      orderId = Number(result.meta.last_row_id);
+    orderId = Number(result.meta.last_row_id);
 
-    } catch (err) {
-
-      if (err.message.includes("UNIQUE")) {
-        console.log("KOT collision, retrying...");
-        return app.fetch(c.req);
-      }
-
-      throw err;
-    }
-
-    // =====================
-    // 🔥 4️⃣ INSERT ITEMS (SAFE + COMBO)
-    // =====================
     const queries = [];
 
     for (const item of items) {
@@ -170,7 +135,6 @@ app.post("/orders/create", async (c) => {
       const itemPrice = Number(item?.price || 0);
       const itemQty = Number(item?.quantity || 1);
 
-      // 🔥 COMBO SUPPORT
       if (item?.combo_id && Array.isArray(item?.items)) {
 
         // main combo
@@ -180,22 +144,17 @@ app.post("/orders/create", async (c) => {
               order_id,
               item_name,
               price,
-              quantity
+              quantity,
+              kot_number,
+              status
             )
-            VALUES (?, ?, ?, ?)
-          `).bind(
-            orderId,
-            itemName,
-            itemPrice,
-            itemQty
-          )
+            VALUES (?, ?, ?, ?, ?, 'pending')
+          `).bind(orderId, itemName, itemPrice, itemQty, nextKot)
         );
 
         // sub items
         for (const sub of item.items) {
-
-          const subName =
-            (typeof sub?.name === "string" ? sub.name : "Item");
+          const subName = (typeof sub?.name === "string" ? sub.name : "Item");
 
           queries.push(
             c.env.DB.prepare(`
@@ -203,21 +162,16 @@ app.post("/orders/create", async (c) => {
                 order_id,
                 item_name,
                 price,
-                quantity
+                quantity,
+                kot_number,
+                status
               )
-              VALUES (?, ?, 0, ?)
-            `).bind(
-              orderId,
-              "  ↳ " + subName,
-              itemQty
-            )
+              VALUES (?, ?, 0, ?, ?, 'pending')
+            `).bind(orderId, "  ↳ " + subName, itemQty, nextKot)
           );
         }
 
-      }
-
-      // 🔹 NORMAL ITEM
-      else {
+      } else {
 
         queries.push(
           c.env.DB.prepare(`
@@ -225,26 +179,19 @@ app.post("/orders/create", async (c) => {
               order_id,
               item_name,
               price,
-              quantity
+              quantity,
+              kot_number,
+              status
             )
-            VALUES (?, ?, ?, ?)
-          `).bind(
-            orderId,
-            itemName,
-            itemPrice,
-            itemQty
-          )
+            VALUES (?, ?, ?, ?, ?, 'pending')
+          `).bind(orderId, itemName, itemPrice, itemQty, nextKot)
         );
 
       }
-
     }
 
     await c.env.DB.batch(queries);
 
-    // =====================
-    // 5️⃣ FORMAT ORDER NUMBER
-    // =====================
     const brandCode = getBrandCode(payload.brand_name);
 
     const formattedOrderNo =
@@ -270,22 +217,178 @@ app.post("/orders/create", async (c) => {
 });
 
 // =====================
-// CONFIRM QR ORDER
+// ADD ITEMS (POS → DIRECT READY FLOW)
 // =====================
-app.post("/orders/confirm", async (c) => {
+app.post("/orders/add-items", async (c) => {
 
   const payload = await authenticate(c);
   if (!payload)
     return c.json({ error: "Unauthorized" }, 401);
 
-  const { order_id } = await c.req.json();
+  try {
 
-  if (!order_id) {
-    return c.json({ success:false, error:"Order ID required" },400);
+    const body = await c.req.json();
+    const { order_id, items } = body;
+
+    if (!order_id || !Array.isArray(items) || items.length === 0) {
+      return c.json({ error: "Invalid request" }, 400);
+    }
+
+    const locationCode = payload?.location_code;
+
+    const locationRow = await c.env.DB.prepare(`
+      SELECT id FROM locations WHERE code = ? LIMIT 1
+    `).bind(String(locationCode)).first();
+
+    if (!locationRow) {
+      return c.json({ error: "Invalid location" }, 400);
+    }
+
+    const locationId = Number(locationRow.id);
+
+    const shift = await c.env.DB.prepare(`
+      SELECT id, kot_counter
+      FROM shifts
+      WHERE location_id = ? AND is_open = 1
+      LIMIT 1
+    `).bind(locationId).first();
+
+    if (!shift) {
+      return c.json({ error: "Shift closed" }, 400);
+    }
+
+    const order = await c.env.DB.prepare(`
+      SELECT id, money_collected, status
+      FROM orders
+      WHERE id = ? AND location_id = ?
+    `).bind(order_id, locationId).first();
+
+    if (!order) {
+      return c.json({ error: "Order not found" }, 404);
+    }
+
+    if (order.money_collected == 1) {
+      return c.json({ error: "Payment already collected" }, 400);
+    }
+
+    const addTotal = items.reduce(
+      (sum, item) =>
+        sum + (Number(item.price || 0) * Number(item.quantity || 1)),
+      0
+    );
+
+    const kotUpdate = await c.env.DB.prepare(`
+      UPDATE shifts
+      SET kot_counter = kot_counter + 1
+      WHERE id = ?
+      RETURNING kot_counter
+    `).bind(shift.id).first();
+
+    const newKot = Number(kotUpdate.kot_counter);
+
+    const queries = [];
+
+    for (const item of items) {
+
+      const itemName =
+        (typeof item?.item_name === "string" && item.item_name.trim())
+          ? item.item_name
+          : "Item";
+
+      const itemPrice = Number(item?.price || 0);
+      const itemQty = Number(item?.quantity || 1);
+
+      /* 🔥 KEY CHANGE HERE */
+      const status = "confirmed"; // ✅ POS = DIRECT READY
+
+      if (item?.combo_id && Array.isArray(item?.items)) {
+
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+              order_id, item_name, price, quantity, kot_number, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+          `).bind(order_id, itemName, itemPrice, itemQty, newKot, status)
+        );
+
+        for (const sub of item.items) {
+
+          const subName = (typeof sub?.name === "string" ? sub.name : "Item");
+
+          queries.push(
+            c.env.DB.prepare(`
+              INSERT INTO order_items (
+                order_id, item_name, price, quantity, kot_number, status
+              )
+              VALUES (?, ?, 0, ?, ?, ?)
+            `).bind(order_id, "  ↳ " + subName, itemQty, newKot, status)
+          );
+        }
+
+      } else {
+
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+              order_id, item_name, price, quantity, kot_number, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+          `).bind(order_id, itemName, itemPrice, itemQty, newKot, status)
+        );
+
+      }
+    }
+
+    await c.env.DB.batch(queries);
+
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET total_amount = total_amount + ?
+      WHERE id = ?
+    `).bind(addTotal, order_id).run();
+
+    return c.json({
+      success: true,
+      kot_number: newKot,
+      added_amount: addTotal
+    });
+
+  } catch (err) {
+
+    console.error("ADD-ON KOT ERROR:", err);
+
+    return c.json({
+      success: false,
+      error: err.message
+    }, 400);
+  }
+});
+
+// =====================
+// CONFIRM KOT
+// =====================
+
+app.post("/orders/confirm-kot", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload)
+    return c.json({ success: false, error: "Unauthorized" }, 401);
+
+  const { order_id, kot_number } = await c.req.json();
+
+  if (!order_id || kot_number === undefined) {
+    return c.json({
+      success: false,
+      error: "order_id and kot_number required"
+    }, 400);
   }
 
+  /* =====================
+     VALIDATE ORDER
+  ===================== */
   const order = await c.env.DB.prepare(`
-    SELECT id, customer_mobile, status
+    SELECT id, customer_mobile
     FROM orders
     WHERE id = ?
     AND location_id = ?
@@ -297,33 +400,56 @@ app.post("/orders/confirm", async (c) => {
     return c.json({ success:false, error:"Order not found" },404);
   }
 
-  // Only QR orders can be confirmed
   if (!order.customer_mobile) {
     return c.json({
       success:false,
-      error:"POS orders do not require confirmation"
+      error:"POS orders do not need confirmation"
     },400);
   }
 
-  if (order.status !== "pending") {
-    return c.json({
-      success:false,
-      error:"Order already confirmed"
-    },400);
-  }
-
+  /* =====================
+     UPDATE THIS KOT
+  ===================== */
   await c.env.DB.prepare(`
-    UPDATE orders
+    UPDATE order_items
     SET status = 'confirmed'
-    WHERE id = ?
-    AND location_id = ?
+    WHERE order_id = ?
+    AND kot_number = ?
+    AND status = 'pending'
   `)
-  .bind(order_id, payload.location_id)
+  .bind(order_id, kot_number)
   .run();
 
+  /* =====================
+     🔥 CHECK ALL KOTs
+  ===================== */
+  const remaining = await c.env.DB.prepare(`
+    SELECT COUNT(*) as count
+    FROM order_items
+    WHERE order_id = ?
+    AND status != 'confirmed'
+  `)
+  .bind(order_id)
+  .first();
+
+  /* =====================
+     🔥 UPDATE ORDER STATUS
+  ===================== */
+  if (remaining.count === 0) {
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET status = 'confirmed'
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(order_id, payload.location_id)
+    .run();
+  }
+
   return c.json({
-    success:true,
-    status:"confirmed"
+    success: true,
+    message: `KOT #${kot_number} confirmed`,
+    kot_number
   });
 
 });
@@ -347,15 +473,18 @@ app.get("/promotions/active", async (c) => {
 });
 
 // =====================
-// GET TODAY ORDERS (Optimized - No N+1)
+// GET TODAY ORDERS (FINAL PRODUCTION FIX)
 // =====================
 app.get("/orders/today", async (c) => {
 
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  /* ===== AUTO CANCEL OLD QR ORDERS ===== */
+  const locationId = payload.location_id;
 
+  // =====================
+  // AUTO CANCEL OLD QR ORDERS (ORDERS)
+  // =====================
   await c.env.DB.prepare(`
     UPDATE orders
     SET status = 'cancelled'
@@ -364,27 +493,64 @@ app.get("/orders/today", async (c) => {
     AND customer_mobile IS NOT NULL
     AND created_at < datetime('now','+5 hours','+30 minutes','-150 minutes')
   `)
-  .bind(payload.location_id)
+  .bind(locationId)
   .run();
 
-  /* ===== FETCH ORDERS ===== */
+  // =====================
+  // AUTO CANCEL OLD QR ORDERS (ITEMS SYNC) 🔥
+  // =====================
+  await c.env.DB.prepare(`
+    UPDATE order_items
+    SET status = 'cancelled'
+    WHERE order_id IN (
+      SELECT id FROM orders
+      WHERE location_id = ?
+      AND status = 'cancelled'
+    )
+  `)
+  .bind(locationId)
+  .run();
 
+  // =====================
+  // FETCH ORDERS + ITEMS
+  // =====================
   const rows = await c.env.DB.prepare(`
     SELECT 
-      o.*,
+      o.id,
+      o.location_id,
+      o.shift_id,
+      o.kot_number as order_kot_number,
+      o.total_amount,
+      o.status as order_status,
+      o.created_at,
+      o.food_cost,
+      o.customer_mobile,
+
       oi.item_name,
-      oi.quantity
+      oi.quantity,
+      oi.kot_number,
+      oi.status as item_status
+
     FROM orders o
     LEFT JOIN order_items oi
       ON oi.order_id = o.id
+
     WHERE o.location_id = ?
-    AND o.status != 'cancelled'
+    
+    -- ✅ STRICT ACTIVE FILTER (CANCELLED / WASTED)
+    AND o.status IN ('pending','confirmed','ready','paid')
+
+    -- ✅ TODAY FILTER
     AND date(o.created_at) = date('now', '+5 hours', '+30 minutes')
+
     ORDER BY o.id DESC
   `)
-  .bind(payload.location_id)
+  .bind(locationId)
   .all();
 
+  // =====================
+  // GROUP DATA
+  // =====================
   const groupedOrders = {};
 
   for (const row of rows.results) {
@@ -395,10 +561,9 @@ app.get("/orders/today", async (c) => {
         id: row.id,
         location_id: row.location_id,
         shift_id: row.shift_id,
-        kot_number: row.kot_number,
-        kot_sequence: row.kot_sequence,
+        kot_number: row.order_kot_number,
         total_amount: row.total_amount,
-        status: row.status,
+        status: row.order_status,
         created_at: row.created_at,
         food_cost: row.food_cost,
         customer_mobile: row.customer_mobile,
@@ -411,15 +576,230 @@ app.get("/orders/today", async (c) => {
 
       groupedOrders[row.id].items.push({
         item_name: row.item_name,
-        quantity: row.quantity
+        quantity: row.quantity,
+        kot_number: row.kot_number,
+        status: row.item_status
       });
 
     }
 
   }
 
+  // =====================
+  // RETURN RESPONSE
+  // =====================
   return c.json({
     orders: Object.values(groupedOrders)
+  });
+
+});
+
+// =====================
+// KOT MARK READY (WITH INVENTORY)
+// =====================
+app.post("/orders/mark-kot-ready", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  const { order_id, kot_number } = await c.req.json();
+
+  console.log("\n====================");
+  console.log("🔥 MARK KOT READY + INVENTORY");
+  console.log("Order:", order_id, "KOT:", kot_number);
+  console.log("====================\n");
+
+  // =====================
+  // VALIDATE ORDER
+  // =====================
+  const order = await c.env.DB.prepare(`
+    SELECT *
+    FROM orders
+    WHERE id = ?
+    AND location_id = ?
+  `)
+  .bind(order_id, payload.location_id)
+  .first();
+
+  if (!order)
+    return c.json({ error: "Order not found" }, 404);
+
+  if (order.status === "cancelled")
+    return c.json({ error: "Order is cancelled" }, 400);
+
+  // =====================
+  // GET KOT ITEMS (ONLY THIS KOT)
+  // =====================
+  const items = await c.env.DB.prepare(`
+    SELECT *
+    FROM order_items
+    WHERE order_id = ?
+    AND kot_number = ?
+  `)
+  .bind(order_id, Number(kot_number))
+  .all();
+
+  if (!items.results.length) {
+    return c.json({ error: "No items found for this KOT" }, 404);
+  }
+
+  // =====================
+  // PREVENT DOUBLE PROCESS
+  // =====================
+  const alreadyReady = items.results.every(i => i.status === "ready");
+
+  if (alreadyReady) {
+    console.log("⚠️ KOT already processed");
+    return c.json({ success: true });
+  }
+
+  let kotFoodCost = 0;
+
+  // =====================
+  // PROCESS ONLY THIS KOT
+  // =====================
+  for (const item of items.results) {
+
+    let cleanName = String(item.item_name || "").trim();
+
+    // skip combo sub items
+    if (
+      cleanName.startsWith("↳") ||
+      cleanName.startsWith("  ↳")
+    ) continue;
+
+    cleanName = cleanName.replace(/^↳\s*/, "").trim();
+
+    const menuItem = await c.env.DB.prepare(`
+      SELECT id, recipe_id, combo_items
+      FROM menu_items
+      WHERE item_name = ?
+      AND location_id = ?
+    `)
+    .bind(cleanName, payload.location_id)
+    .first();
+
+    if (!menuItem) continue;
+
+    // =====================
+    // COMBO
+    // =====================
+    if (menuItem.combo_items) {
+
+      let comboIds = [];
+
+      try {
+        comboIds = JSON.parse(menuItem.combo_items);
+      } catch {
+        continue;
+      }
+
+      const placeholders = comboIds.map(() => "?").join(",");
+
+      const comboItems = await c.env.DB.prepare(`
+        SELECT id, item_name, recipe_id
+        FROM menu_items
+        WHERE id IN (${placeholders})
+        AND location_id = ?
+      `)
+      .bind(...comboIds, payload.location_id)
+      .all();
+
+      for (const comboItem of comboItems.results) {
+
+        if (!comboItem.recipe_id) continue;
+
+        const cost = await processRecipe(
+          c,
+          comboItem.recipe_id,
+          payload.location_id,
+          Number(item.quantity || 1),
+          "SALE",
+          order_id
+        );
+
+        kotFoodCost += Number(cost || 0);
+      }
+
+    }
+
+    // =====================
+    // NORMAL ITEM
+    // =====================
+    else if (menuItem.recipe_id) {
+
+      const cost = await processRecipe(
+        c,
+        menuItem.recipe_id,
+        payload.location_id,
+        Number(item.quantity || 1),
+        "SALE",
+        order_id
+      );
+
+      kotFoodCost += Number(cost || 0);
+    }
+
+  }
+
+  kotFoodCost = Number(kotFoodCost.toFixed(2));
+
+  console.log("💰 KOT FOOD COST:", kotFoodCost);
+
+  // =====================
+  // MARK ITEMS READY
+  // =====================
+  await c.env.DB.prepare(`
+    UPDATE order_items
+    SET status = 'ready'
+    WHERE order_id = ?
+    AND kot_number = ?
+  `)
+  .bind(order_id, Number(kot_number))
+  .run();
+
+  // =====================
+  // ADD COST TO ORDER (ACCUMULATE)
+  // =====================
+  await c.env.DB.prepare(`
+    UPDATE orders
+    SET food_cost = COALESCE(food_cost, 0) + ?
+    WHERE id = ?
+    AND location_id = ?
+  `)
+  .bind(kotFoodCost, order_id, payload.location_id)
+  .run();
+
+  // =====================
+  // CHECK FINAL STATUS
+  // =====================
+  const pending = await c.env.DB.prepare(`
+    SELECT COUNT(*) as count
+    FROM order_items
+    WHERE order_id = ?
+    AND status != 'ready'
+  `)
+  .bind(order_id)
+  .first();
+
+  if (pending.count === 0) {
+
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET status = 'ready'
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(order_id, payload.location_id)
+    .run();
+
+    console.log("🎉 ORDER FULLY READY");
+  }
+
+  return c.json({
+    success: true,
+    kot_food_cost: kotFoodCost,
+    order_status: pending.count === 0 ? "ready" : "pending"
   });
 
 });
@@ -448,7 +828,7 @@ app.get("/orders/pending", async (c) => {
 
 
 // =====================
-// MARK READY (WITH DETAILED INVENTORY LOGS)
+// MARK READY (FINAL - NO INVENTORY)
 // =====================
 app.post("/orders/mark-ready", async (c) => {
 
@@ -459,7 +839,7 @@ app.post("/orders/mark-ready", async (c) => {
   const { order_id } = await c.req.json();
 
   console.log("\n====================");
-  console.log("🔥 MARK READY START");
+  console.log("🔥 FINAL MARK READY CHECK");
   console.log("Order ID:", order_id);
   console.log("====================\n");
 
@@ -478,171 +858,53 @@ app.post("/orders/mark-ready", async (c) => {
   if (!order)
     return c.json({ error: "Order not found" }, 404);
 
-  if (order.status === "ready") {
-    console.log("⚠️ Already marked ready:", order_id);
-    return c.json({ success: true });
-  }
+  if (order.status === "cancelled")
+    return c.json({ error: "Order is cancelled" }, 400);
 
   // =====================
-  // GET ORDER ITEMS
+  // CHECK IF ALL ITEMS READY
   // =====================
-  const items = await c.env.DB.prepare(`
-    SELECT *
+  const pendingCheck = await c.env.DB.prepare(`
+    SELECT COUNT(*) as count
     FROM order_items
     WHERE order_id = ?
+    AND status != 'ready'
   `)
   .bind(order_id)
-  .all();
+  .first();
 
-  console.log("🧾 ORDER ITEMS:", items.results.length);
+  if (pendingCheck.count > 0) {
 
-  let totalFoodCost = 0;
+    console.log("❌ Still pending items");
 
-  // =====================
-  // PROCESS ITEMS
-  // =====================
-  for (const item of items.results) {
-
-    let cleanName = String(item.item_name || "").trim();
-
-    console.log("\n➡️ Processing Item:", cleanName, "| Qty:", item.quantity);
-
-    // 🚫 SKIP COMBO SUB ITEMS
-    if (
-      cleanName.startsWith("↳") ||
-      cleanName.startsWith("  ↳")
-    ) {
-      console.log("⏭️ Skipping combo sub-item");
-      continue;
-    }
-
-    cleanName = cleanName.replace(/^↳\s*/, "").trim();
-
-    // =====================
-    // GET MENU ITEM
-    // =====================
-    const menuItem = await c.env.DB.prepare(`
-      SELECT id, recipe_id, combo_items
-      FROM menu_items
-      WHERE item_name = ?
-      AND location_id = ?
-    `)
-    .bind(cleanName, payload.location_id)
-    .first();
-
-    if (!menuItem) {
-      console.warn("⚠️ Menu item not found for:", cleanName);
-      continue;
-    }
-
-    // =====================
-    // 🔥 COMBO ITEM
-    // =====================
-    if (menuItem.combo_items) {
-
-      console.log("🔥 COMBO DETECTED:", cleanName);
-
-      let comboIds = [];
-
-      try {
-        comboIds = JSON.parse(menuItem.combo_items);
-      } catch {
-        console.log("❌ Failed to parse combo_items");
-        continue;
-      }
-
-      if (!Array.isArray(comboIds) || comboIds.length === 0) {
-        console.log("⚠️ Empty combo items");
-        continue;
-      }
-
-      const placeholders = comboIds.map(() => "?").join(",");
-
-      const comboItems = await c.env.DB.prepare(`
-        SELECT id, item_name, recipe_id
-        FROM menu_items
-        WHERE id IN (${placeholders})
-        AND location_id = ?
-      `)
-      .bind(...comboIds, payload.location_id)
-      .all();
-
-      for (const comboItem of comboItems.results) {
-
-        console.log("   ↳ Sub Item:", comboItem.item_name);
-
-        if (!comboItem.recipe_id) {
-          console.log("     ⚠️ No recipe_id, skipping");
-          continue;
-        }
-
-        console.log("     🔧 Recipe ID:", comboItem.recipe_id);
-        console.log("     📦 Deduct Qty:", item.quantity);
-
-        const cost = await processRecipe(
-          c,
-          comboItem.recipe_id,
-          payload.location_id,
-          Number(item.quantity || 1),
-          "SALE",
-          order_id
-        );
-
-        console.log("     💰 Cost:", cost);
-
-        totalFoodCost += Number(cost || 0);
-      }
-
-    }
-
-    // =====================
-    // 🔹 NORMAL ITEM
-    // =====================
-    else if (menuItem.recipe_id) {
-
-      console.log("🔹 NORMAL ITEM:", cleanName);
-      console.log("   🔧 Recipe ID:", menuItem.recipe_id);
-      console.log("   📦 Deduct Qty:", item.quantity);
-
-      const cost = await processRecipe(
-        c,
-        menuItem.recipe_id,
-        payload.location_id,
-        Number(item.quantity || 1),
-        "SALE",
-        order_id
-      );
-
-      console.log("   💰 Cost:", cost);
-
-      totalFoodCost += Number(cost || 0);
-    }
+    return c.json({
+      success: false,
+      error: "Some KOTs are still pending"
+    }, 400);
 
   }
 
-  totalFoodCost = Number(totalFoodCost.toFixed(2));
-
-  console.log("\n💵 TOTAL FOOD COST:", totalFoodCost);
-  console.log("====================\n");
-
   // =====================
-  // UPDATE ORDER
+  // UPDATE ORDER STATUS
   // =====================
-  await c.env.DB.prepare(`
-    UPDATE orders
-    SET status = 'ready',
-        food_cost = ?
-    WHERE id = ?
-    AND location_id = ?
-  `)
-  .bind(totalFoodCost, order_id, payload.location_id)
-  .run();
+  if (order.status !== "ready") {
 
-  console.log("✅ ORDER MARKED READY");
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET status = 'ready'
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(order_id, payload.location_id)
+    .run();
+
+    console.log("🎉 ORDER MARKED READY");
+  }
 
   return c.json({
     success: true,
-    food_cost: totalFoodCost
+    message: "Order is fully ready",
+    food_cost: order.food_cost || 0
   });
 
 });
@@ -1119,40 +1381,131 @@ app.post("/orders/collect-money", async (c) => {
 });
 
 // =====================
-// GET FOR PAYMENT (FINAL FIXED)
+// GET FOR PAYMENT (FIXED - MULTI KOT SAFE)
 // =====================
 app.get("/orders/for-payment", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload)
+  if (!payload) {
     return c.json({ error: "Unauthorized" }, 401);
+  }
 
-  const orders = await c.env.DB.prepare(`
-    SELECT
-           id,
-           kot_number,
-           total_amount,
-           final_amount,
-           points_discount,
-           loyalty_discount,
-           promo_discount,
-           promo_code,
-           status,
-           money_collected,
-           payment_type
-    FROM orders
-    WHERE location_id = ?
-    AND status NOT IN ('paid', 'wasted', 'cancelled')
-    ORDER BY id DESC
-  `)
-  .bind(payload.location_id)
-  .all();
+  try {
 
-  return c.json({ orders: orders.results });
+    // =====================
+    // 1. GET ORDERS
+    // =====================
+    const ordersRes = await c.env.DB.prepare(`
+      SELECT
+        id,
+        kot_number,
+        total_amount,
+        final_amount,
+        points_discount,
+        loyalty_discount,
+        promo_discount,
+        promo_code,
+        status,
+        money_collected,
+        payment_type
+      FROM orders
+      WHERE location_id = ?
+      AND status NOT IN ('paid', 'wasted', 'cancelled')
+      ORDER BY id DESC
+    `)
+    .bind(payload.location_id)
+    .all();
+
+    const orders = ordersRes.results || [];
+
+    if (orders.length === 0) {
+      return c.json({ orders: [] });
+    }
+
+    // =====================
+    // 2. GET ALL ITEMS (OPTIMIZED 🔥)
+    // =====================
+    const orderIds = orders.map(o => o.id);
+
+    const itemsRes = await c.env.DB.prepare(`
+      SELECT
+        order_id,
+        id,
+        item_name,
+        price,
+        quantity,
+        status,
+        kot_number
+      FROM order_items
+      WHERE order_id IN (${orderIds.map(() => '?').join(',')})
+    `)
+    .bind(...orderIds)
+    .all();
+
+    const items = itemsRes.results || [];
+
+    // =====================
+    // 3. GROUP ITEMS BY ORDER
+    // =====================
+    const itemsMap = {};
+
+    items.forEach(item => {
+      if (!itemsMap[item.order_id]) {
+        itemsMap[item.order_id] = [];
+      }
+      itemsMap[item.order_id].push(item);
+    });
+
+    // =====================
+    // 4. BUILD FINAL RESPONSE
+    // =====================
+    const finalOrders = orders.map(order => {
+
+      const orderItems = itemsMap[order.id] || [];
+
+      // 🔥 CHECK: ALL ITEMS READY
+      const allItemsReady =
+        orderItems.length > 0 &&
+        orderItems.every(i => i.status === "ready");
+
+      // 🔥 OPTIONAL: KOT STATUS BREAKDOWN
+      const kotStatus = {};
+      orderItems.forEach(i => {
+        if (!kotStatus[i.kot_number]) {
+          kotStatus[i.kot_number] = {
+            total: 0,
+            ready: 0
+          };
+        }
+        kotStatus[i.kot_number].total++;
+        if (i.status === "ready") {
+          kotStatus[i.kot_number].ready++;
+        }
+      });
+
+      return {
+        ...order,
+        items: orderItems,
+        all_items_ready: allItemsReady,
+        kot_status: kotStatus // optional but powerful
+      };
+    });
+
+    return c.json({ orders: finalOrders });
+
+  } catch (err) {
+
+    console.error("FOR-PAYMENT ERROR:", err);
+
+    return c.json({
+      error: "Internal Server Error",
+      details: err.message
+    }, 500);
+  }
 });
 
 // =====================
-// PAYMENT FINALIZE (NO INVENTORY DEDUCTION)
+// PAYMENT FINALIZE (FINAL - CLEAN)
 // =====================
 app.post("/orders/pay", async (c) => {
   try {
@@ -1163,6 +1516,13 @@ app.post("/orders/pay", async (c) => {
 
     const { order_id } = await c.req.json();
 
+    if (!order_id) {
+      return c.json({ error: "order_id required" }, 400);
+    }
+
+    // =====================
+    // FETCH ORDER
+    // =====================
     const order = await c.env.DB.prepare(`
       SELECT *
       FROM orders
@@ -1183,12 +1543,13 @@ app.post("/orders/pay", async (c) => {
       return c.json({ error: "Order not ready yet" }, 400);
 
     // =====================
-    // USE EXISTING FOOD COST
+    // CALCULATIONS
     // =====================
-
     const totalFoodCost = Number(order.food_cost || 0);
 
-    const saleAmount = Number(order.final_amount ?? order.total_amount ?? 0);
+    const saleAmount = Number(
+      order.final_amount ?? order.total_amount ?? 0
+    );
 
     const margin = Number((saleAmount - totalFoodCost).toFixed(2));
 
@@ -1197,9 +1558,8 @@ app.post("/orders/pay", async (c) => {
       : 0;
 
     // =====================
-    // MARK PAID
+    // BILL NUMBER
     // =====================
-
     const location = await c.env.DB.prepare(`
       SELECT code
       FROM locations
@@ -1208,13 +1568,14 @@ app.post("/orders/pay", async (c) => {
     .bind(payload.location_id)
     .first();
 
-    const locationCode = location?.code || "LOC";
-
     const brandCode = getBrandCode(payload.brand_name);
 
     const billNumber =
       `${brandCode}-${String(order.kot_number).padStart(4, "0")}`;
 
+    // =====================
+    // UPDATE ORDER → PAID
+    // =====================
     await c.env.DB.prepare(`
       UPDATE orders
       SET status = 'paid',
@@ -1235,9 +1596,19 @@ app.post("/orders/pay", async (c) => {
     .run();
 
     // =====================
-    // RESET LOYALTY IF REDEEMED
+    // ✅ UPDATE ORDER ITEMS → PAID
     // =====================
+    await c.env.DB.prepare(`
+      UPDATE order_items
+      SET status = 'paid'
+      WHERE order_id = ?
+    `)
+    .bind(order_id)
+    .run();
 
+    // =====================
+    // LOYALTY RESET
+    // =====================
     if (order.loyalty_customer_id) {
 
       await c.env.DB.prepare(`
@@ -1262,22 +1633,24 @@ app.post("/orders/pay", async (c) => {
       .run();
     }
 
+    // =====================
+    // RESPONSE
+    // =====================
     return c.json({
       success: true,
       bill_number: billNumber,
-      final_amount: order.final_amount || order.total_amount,
+      final_amount: saleAmount,
       food_cost: totalFoodCost,
       margin,
       margin_perc: marginPerc
     });
 
-  }
-  catch (err) {
+  } catch (err) {
 
     console.error("FINALIZE ERROR:", err);
 
     return c.json({
-      error: err.message
+      error: err.message || "Internal Server Error"
     }, 500);
   }
 });

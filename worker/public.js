@@ -23,7 +23,8 @@ app.get("/public/menu/:code", async (c) => {
       latitude,
       longitude,
       google_review_url,
-      google_map_url
+      google_map_url,
+      instagram_handle
     FROM locations
     WHERE code = ?
   `).bind(code).first();
@@ -196,9 +197,9 @@ app.get("/public/menu/:code", async (c) => {
     longitude: location.longitude,
     google_review_url: location.google_review_url,
     google_map_url: location.google_map_url,
+    instagram_handle: location.instagram_handle,
     shift_open: !!shift,
 
-    // 🔥 FIXED
     loyalty: loyaltyResponse,
     promo_enabled: !!promoExists,
 
@@ -296,7 +297,7 @@ app.post("/public/start-session/:code", async (c) => {
 });
 
 // =====================
-// CREATE PUBLIC ORDER (FINAL WITH POINTS STORAGE)
+// PUBLIC ORDER (POS-STYLE COMBO)
 // =====================
 app.post("/public/order", async (c) => {
 
@@ -305,7 +306,7 @@ app.post("/public/order", async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: "Invalid JSON" }, 400);
+    return c.json({ success: false, error: "Invalid JSON" }, 400);
   }
 
   const location_code = String(body?.location_code || "").trim();
@@ -313,156 +314,76 @@ app.post("/public/order", async (c) => {
   const mobile = body?.mobile || "";
   const session_token = String(body?.session_token || "").trim();
 
-  const discount = Number(body?.discount || 0);
-
   if (!location_code || items.length === 0) {
-    return c.json({ error: "Invalid request" }, 400);
+    return c.json({ success: false, error: "Invalid request" }, 400);
   }
 
   try {
 
+    // LOCATION
     const location = await c.env.DB.prepare(`
       SELECT id, brand_name
       FROM locations
       WHERE code = ?
     `).bind(location_code).first();
 
-    if (!location) return c.json({ error: "Invalid location" }, 404);
+    if (!location) {
+      return c.json({ success: false, error: "Invalid location" }, 404);
+    }
 
     const locationId = location.id;
 
+    // SESSION
     const session = await c.env.DB.prepare(`
       SELECT id FROM public_sessions
       WHERE session_token = ?
       AND location_id = ?
       AND expires_at > datetime('now','+5 hours','+30 minutes')
-    `).bind(session_token, locationId).first();
+    `)
+    .bind(session_token, locationId)
+    .first();
 
-    if (!session) return c.json({ error: "INVALID_SESSION" }, 400);
+    if (!session) {
+      return c.json({ success: false, error: "INVALID_SESSION" }, 400);
+    }
 
+    // SHIFT
     const shift = await c.env.DB.prepare(`
-      SELECT id FROM shifts
+      SELECT id
+      FROM shifts
       WHERE location_id = ?
       AND is_open = 1
       LIMIT 1
-    `).bind(locationId).first();
+    `)
+    .bind(locationId)
+    .first();
 
-    if (!shift) return c.json({ error: "CART_CLOSED" }, 400);
+    if (!shift) {
+      return c.json({ success: false, error: "CART_CLOSED" }, 400);
+    }
 
     const shiftId = shift.id;
 
-    // =====================
-    // CALCULATE TOTAL
-    // =====================
-    let total = 0;
-    const finalItems = [];
+    // TOTAL
+    const total = items.reduce(
+      (sum, item) =>
+        sum + (Number(item.price || 0) * Number(item.quantity || 1)),
+      0
+    );
 
-    for (const item of items) {
-
-      const dbItem = await c.env.DB.prepare(`
-        SELECT id, item_name, price
-        FROM menu_items
-        WHERE id = ?
-        AND location_id = ?
-        AND is_active = 1
-      `).bind(item.id, locationId).first();
-
-      if (!dbItem) continue;
-
-      const qty = Number(item.quantity || 1);
-      const price = Number(dbItem.price || 0);
-
-      total += price * qty;
-
-      finalItems.push({
-        item_name: dbItem.item_name,
-        price,
-        quantity: qty
-      });
-    }
-
-    if (!finalItems.length) {
-      return c.json({ error: "INVALID_ITEMS" }, 400);
-    }
-
-    // =====================
-    // 🔥 VALIDATE POINTS (UNCHANGED LOGIC + FIXED COOLDOWN)
-    // =====================
-    let requiredPoints = 0;
-    let canUsePoints = false;
-
-    if (discount > 0 && mobile) {
-
-      const config = await c.env.DB.prepare(`
-        SELECT visit_target, reward_item_price
-        FROM loyalty_configs
-        WHERE location_id = ?
-      `).bind(locationId).first();
-
-      const customer = await c.env.DB.prepare(`
-        SELECT id, points, last_redeemed_at
-        FROM loyalty_customers
-        WHERE mobile = ? AND location_id = ?
-      `).bind(mobile, locationId).first();
-
-      if (!config || !customer) {
-        return c.json({ error: "INVALID_LOYALTY" }, 400);
-      }
-
-      requiredPoints = config?.visit_target || 50;
-      const rewardValue = config?.reward_item_price || 50;
-
-      // ❌ INVALID DISCOUNT (ANTI-TAMPER)
-      if (discount !== rewardValue) {
-        return c.json({ error: "INVALID_DISCOUNT" }, 400);
-      }
-
-      // ❌ NOT ENOUGH POINTS
-      if ((customer.points || 0) < requiredPoints) {
-        return c.json({ error: "NOT_ENOUGH_POINTS" }, 400);
-      }
-
-      // 🔥 FIXED COOLDOWN (SQL BASED)
-      const cooldown = await c.env.DB.prepare(`
-        SELECT 
-          CASE 
-            WHEN datetime(last_redeemed_at, '+12 hours') > datetime('now','+5 hours','+30 minutes')
-            THEN 1 ELSE 0 
-          END as blocked
-        FROM loyalty_customers
-        WHERE mobile = ? AND location_id = ?
-      `).bind(mobile, locationId).first();
-
-      if (cooldown?.blocked) {
-        return c.json({ error: "COOLDOWN_ACTIVE" }, 400);
-      }
-
-      canUsePoints = true;
-    }
-
-    // =====================
-    // APPLY DISCOUNT
-    // =====================
-    const appliedDiscount = Math.min(discount, total);
-
-    const originalTotal = total;
-    const finalTotal = total - appliedDiscount;
-
-    // =====================
-    // KOT
-    // =====================
+    // NEW KOT
     const kot = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
       WHERE id = ?
       RETURNING kot_counter
-    `).bind(shiftId).first();
+    `)
+    .bind(shiftId)
+    .first();
 
     const kotNumber = kot.kot_counter;
 
-    // =====================
-    // INSERT ORDER
-    // =====================
+    // CREATE ORDER
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
         location_id,
@@ -470,50 +391,68 @@ app.post("/public/order", async (c) => {
         kot_number,
         total_amount,
         final_amount,
-        points_discount,
         customer_mobile,
         status,
         created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', datetime('now','+5 hours','+30 minutes'))
+      VALUES (?, ?, ?, ?, ?, ?, 'pending',
+        datetime('now','+5 hours','+30 minutes'))
     `)
-    .bind(
-      locationId,
-      shiftId,
-      kotNumber,
-      originalTotal,
-      finalTotal,
-      appliedDiscount,
-      mobile
-    )
+    .bind(locationId, shiftId, kotNumber, total, total, mobile)
     .run();
 
     const orderId = result.meta.last_row_id;
 
-    await c.env.DB.batch(
-      finalItems.map(i =>
-        c.env.DB.prepare(`
-          INSERT INTO order_items (order_id,item_name,price,quantity)
-          VALUES (?,?,?,?)
-        `).bind(orderId, i.item_name, i.price, i.quantity)
-      )
-    );
+    const queries = [];
 
-    // =====================
-    // 🔥 DEDUCT POINTS (UNCHANGED)
-    // =====================
-    if (canUsePoints && appliedDiscount > 0) {
+    for (const item of items) {
 
-      await c.env.DB.prepare(`
-        UPDATE loyalty_customers
-        SET points = points - ?,
-            last_redeemed_at = datetime('now','+5 hours','+30 minutes')
-        WHERE mobile = ? AND location_id = ?
-      `)
-      .bind(requiredPoints, mobile, locationId)
-      .run();
+      const name = item.item_name || item.name || "Item";
+      const price = Number(item.price || 0);
+      const qty = Number(item.quantity || 1);
 
+      // 🔥 COMBO
+      if (item.combo_id && Array.isArray(item.items)) {
+
+        // main combo
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+              order_id, item_name, price, quantity, kot_number, status
+            )
+            VALUES (?, ?, ?, ?, ?, 'pending')
+          `).bind(orderId, name, price, qty, kotNumber)
+        );
+
+        // sub items
+        for (const sub of item.items) {
+          const subName = sub.name || sub.item_name || "Item";
+
+          queries.push(
+            c.env.DB.prepare(`
+              INSERT INTO order_items (
+                order_id, item_name, price, quantity, kot_number, status
+              )
+              VALUES (?, ?, 0, ?, ?, 'pending')
+            `).bind(orderId, "  ↳ " + subName, qty, kotNumber)
+          );
+        }
+
+      } else {
+
+        // normal item
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+              order_id, item_name, price, quantity, kot_number, status
+            )
+            VALUES (?, ?, ?, ?, ?, 'pending')
+          `).bind(orderId, name, price, qty, kotNumber)
+        );
+      }
     }
+
+    await c.env.DB.batch(queries);
 
     const brand = (location.brand_name || "FS")
       .replace(/[^a-zA-Z]/g, "")
@@ -522,18 +461,176 @@ app.post("/public/order", async (c) => {
 
     return c.json({
       success: true,
-      order_no: `${brand}-${String(kotNumber).padStart(4,"0")}`,
+      order_id: orderId,
       kot_number: kotNumber,
-      total: finalTotal,
-      original_total: originalTotal,
-      points_discount: appliedDiscount
+      order_no: `${brand}-${String(kotNumber).padStart(4,"0")}`,
+      total_amount: total
     });
 
   } catch (err) {
-    console.error("ORDER ERROR:", err);
-    return c.json({ error: "SERVER_ERROR" }, 500);
+
+    console.error("PUBLIC ORDER ERROR:", err);
+
+    return c.json({
+      success: false,
+      error: "SERVER_ERROR"
+    }, 500);
+  }
+
+});
+
+// =====================
+// PUBLIC ADD ITEMS (POS-STYLE COMBO)
+// =====================
+app.post("/public/add-items", async (c) => {
+
+  let body = {};
+
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: "Invalid JSON" }, 400);
+  }
+
+  const order_id = Number(body?.order_id || 0);
+  const items = Array.isArray(body?.items) ? body.items : [];
+  const session_token = String(body?.session_token || "").trim();
+
+  if (!order_id || !items.length) {
+    return c.json({ success: false, error: "Invalid request" }, 400);
+  }
+
+  try {
+
+    const order = await c.env.DB.prepare(`
+      SELECT id, location_id, shift_id, status
+      FROM orders
+      WHERE id = ?
+    `).bind(order_id).first();
+
+    if (!order) {
+      return c.json({ success: false, error: "Order not found" }, 404);
+    }
+
+    if (order.status === "paid") {
+      return c.json({ success: false, error: "Order already paid" }, 400);
+    }
+
+    const session = await c.env.DB.prepare(`
+      SELECT id FROM public_sessions
+      WHERE session_token = ?
+      AND location_id = ?
+      AND expires_at > datetime('now','+5 hours','+30 minutes')
+    `)
+    .bind(session_token, order.location_id)
+    .first();
+
+    if (!session) {
+      return c.json({ success: false, error: "INVALID_SESSION" }, 400);
+    }
+
+    const total = items.reduce(
+      (sum, item) =>
+        sum + (Number(item.price || 0) * Number(item.quantity || 1)),
+      0
+    );
+
+    const kot = await c.env.DB.prepare(`
+      UPDATE shifts
+      SET kot_counter = kot_counter + 1
+      WHERE id = ?
+      RETURNING kot_counter
+    `)
+    .bind(order.shift_id)
+    .first();
+
+    const kotNumber = kot.kot_counter;
+
+    const queries = [];
+
+    for (const item of items) {
+
+      const name = item.item_name || item.name || "Item";
+      const price = Number(item.price || 0);
+      const qty = Number(item.quantity || 1);
+
+      if (item.combo_id && Array.isArray(item.items)) {
+
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+              order_id, item_name, price, quantity, kot_number, status
+            )
+            VALUES (?, ?, ?, ?, ?, 'pending')
+          `).bind(order_id, name, price, qty, kotNumber)
+        );
+
+        for (const sub of item.items) {
+
+          const subName = sub.name || "Item";
+
+          queries.push(
+            c.env.DB.prepare(`
+              INSERT INTO order_items (
+                order_id, item_name, price, quantity, kot_number, status
+              )
+              VALUES (?, ?, 0, ?, ?, 'pending')
+            `).bind(order_id, "  ↳ " + subName, qty, kotNumber)
+          );
+        }
+
+      } else {
+
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+              order_id, item_name, price, quantity, kot_number, status
+            )
+            VALUES (?, ?, ?, ?, ?, 'pending')
+          `).bind(order_id, name, price, qty, kotNumber)
+        );
+      }
+    }
+
+    await c.env.DB.batch(queries);
+
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET total_amount = total_amount + ?,
+          final_amount = final_amount + ?
+      WHERE id = ?
+    `).bind(total, total, order_id).run();
+
+    return c.json({
+      success: true,
+      order_id,
+      kot_number: kotNumber,
+      added_total: total
+    });
+
+  } catch (err) {
+    console.error("PUBLIC ADD ITEMS ERROR:", err);
+    return c.json({ success: false, error: "SERVER_ERROR" }, 500);
   }
 });
+
+
+app.get("/public/order-items/:kot", async (c) => {
+
+  const kot = Number(c.req.param("kot"))
+
+  const items = await c.env.DB.prepare(`
+    SELECT item_name, quantity, status, kot_number
+    FROM order_items
+    WHERE kot_number = ?
+    ORDER BY id ASC
+  `).bind(kot).all()
+
+  return c.json({
+    success: true,
+    items: items.results || []
+  })
+})
 
 // =====================
 // LOCATION ACTIVE ORDERS
@@ -585,175 +682,153 @@ app.get("/public/location-active-orders/:code", async (c) => {
 });
 
 // =====================
-// ORDER STATUS
+// ORDER STATUS (FINAL FIX)
 // =====================
 app.get("/public/order-status/:code/:kot", async (c) => {
 
-  const code = c.req.param("code");
-  const kot = Number(c.req.param("kot"))
+  const kot = Number(c.req.param("kot"));
 
-  if(!kot || isNaN(kot)){
-    return c.json({ error: "INVALID_KOT" }, 400)
+  if (!kot || isNaN(kot)) {
+    return c.json({ error: "INVALID_KOT" }, 400);
   }
 
   try {
 
-    const location = await c.env.DB.prepare(`
-      SELECT id
-      FROM locations
-      WHERE code = ?
+    const items = await c.env.DB.prepare(`
+      SELECT status
+      FROM order_items
+      WHERE kot_number = ?
     `)
-    .bind(code)
-    .first();
+    .bind(kot)
+    .all();
 
-    if (!location) {
-      return c.json({
-        success: false,
-        error_code: "INVALID_LOCATION"
-      }, 404);
+    if (!items.results || items.results.length === 0) {
+      return c.json({ error: "NOT_FOUND" }, 404);
     }
 
-    const order = await c.env.DB.prepare(`
-      SELECT status
-      FROM orders
-      WHERE location_id = ?
-      AND kot_number = ?
-      ORDER BY id DESC
-      LIMIT 1
-    `)
-    .bind(location.id, kot)
-    .first();
+    const statuses = items.results.map(i => i.status);
 
-    if (!order) {
-      return c.json({ error: "Order not found" }, 404);
+    let finalStatus = "pending";
+
+    if (statuses.every(s => s === "ready")) {
+      finalStatus = "ready";
+    } 
+    else if (statuses.some(s => s === "confirmed")) {
+      finalStatus = "confirmed";
     }
 
     return c.json({
-      status: order.status
+      success: true,
+      status: finalStatus
     });
 
   } catch (err) {
     return c.json({ error: err.message }, 500);
   }
+
 });
+
+// =====================
+// CUSTOMER ACTIVE ORDERS (KDS + ADD-ON FIX - NO DB CHANGE)
+// =====================
 
 app.get("/public/customer-orders/:mobile/:code", async (c) => {
 
   const mobile = c.req.param("mobile");
   const code = c.req.param("code");
 
-  try {
+  // =====================
+  // 📍 GET LOCATION
+  // =====================
+  const location = await c.env.DB.prepare(`
+    SELECT id FROM locations WHERE code = ?
+  `).bind(code).first();
 
-    // =====================
-    // GET LOCATION ID
-    // =====================
-    const location = await c.env.DB.prepare(`
-      SELECT id
-      FROM locations
-      WHERE code = ?
-    `)
-    .bind(code)
-    .first();
-
-    if(!location){
-      return c.json({ orders: [] });
-    }
-
-    // =====================
-    // FETCH ORDERS (FILTERED)
-    // =====================
-    const orders = await c.env.DB.prepare(`
-      SELECT id, kot_number, status, created_at
-      FROM orders
-      WHERE customer_mobile = ?
-      AND location_id = ?
-      AND created_at >= datetime('now','-30 days')
-      ORDER BY created_at DESC
-    `)
-    .bind(mobile, location.id)
-    .all();
-
-    const result = [];
-
-    for (const order of orders.results || []) {
-
-      const items = await c.env.DB.prepare(`
-        SELECT item_name, quantity, price
-        FROM order_items
-        WHERE order_id = ?
-      `)
-      .bind(order.id)
-      .all();
-
-      result.push({
-        kot_number: order.kot_number,
-        status: order.status,
-        created_at: order.created_at,
-        items: items.results || []
-      });
-
-    }
-
-    return c.json({
-      orders: result
-    });
-
-  } catch (err) {
-
-    console.error("CUSTOMER ORDERS ERROR:", err);
-
+  if (!location) {
     return c.json({ orders: [] });
-
   }
 
-});
+  // =====================
+  // 🔥 FETCH KOT-LEVEL DATA
+  // =====================
+  const kots = await c.env.DB.prepare(`
+    SELECT 
+      oi.kot_number,
+      o.id as order_id,
+      o.created_at,
 
-// =====================
-// CUSTOMER ACTIVE ORDERS
-// =====================
+      CASE
+        WHEN SUM(CASE WHEN oi.status = 'pending' THEN 1 ELSE 0 END) > 0 THEN 'pending'
+        WHEN SUM(CASE WHEN oi.status = 'confirmed' THEN 1 ELSE 0 END) > 0 THEN 'confirmed'
+        WHEN SUM(CASE WHEN oi.status = 'ready' THEN 1 ELSE 0 END) > 0 THEN 'ready'
+        ELSE 'paid'
+      END as status
 
-app.get("/public/customer-active-orders/:mobile/:code", async (c) => {
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
 
-  const mobile = c.req.param("mobile");
-  const code = c.req.param("code");
+    WHERE o.customer_mobile = ?
+    AND o.location_id = ?
 
-  try {
+    GROUP BY oi.kot_number
 
-    const location = await c.env.DB.prepare(`
-      SELECT id
-      FROM locations
-      WHERE code = ?
-    `)
-    .bind(code)
-    .first();
+    ORDER BY oi.kot_number ASC   -- ✅ CRITICAL FIX
+  `)
+  .bind(mobile, location.id)
+  .all();
 
-    if(!location){
-      return c.json({orders:[]})
+  const result = [];
+
+  // =====================
+  // 🔥 TRACK LAST KOT PER ORDER (ADD-ON LOGIC)
+  // =====================
+  const lastKotPerOrder = {};
+
+  for (const kot of kots.results || []) {
+
+    let parent_kot = null;
+
+    // =====================
+    // ➕ ADD-ON DETECTION
+    // =====================
+    if (lastKotPerOrder[kot.order_id]) {
+      parent_kot = lastKotPerOrder[kot.order_id];
     }
 
-    const orders = await c.env.DB.prepare(`
-      SELECT kot_number, status
-      FROM orders
-      WHERE customer_mobile = ?
-      AND location_id = ?
-      AND status IN ('pending','confirmed','ready')
-      ORDER BY id DESC
+    // update last seen kot
+    lastKotPerOrder[kot.order_id] = kot.kot_number;
+
+    // =====================
+    // 🔥 FETCH ITEMS FOR THIS KOT
+    // =====================
+    const items = await c.env.DB.prepare(`
+      SELECT 
+        item_name, 
+        quantity, 
+        price, 
+        status
+      FROM order_items
+      WHERE kot_number = ?
     `)
-    .bind(mobile, location.id)
+    .bind(kot.kot_number)
     .all();
 
-    return c.json({
-      orders: orders.results || []
+    result.push({
+      order_id: kot.order_id,
+      kot_number: kot.kot_number,
+      status: kot.status,
+      created_at: kot.created_at,
+      parent_kot: parent_kot,   // ✅ GENERATED ADD-ON LINK
+      items: items.results || []
     });
-
-  } catch (err) {
-
-    console.error("CUSTOMER ACTIVE ORDERS ERROR:", err);
-
-    return c.json({ orders: [] });
-
   }
 
+  // =====================
+  // 🔁 OPTIONAL: REVERSE FOR UI (LATEST ON TOP)
+  // =====================
+  result.reverse();
+
+  return c.json({ orders: result });
 });
 
 // =====================
