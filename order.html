@@ -2959,10 +2959,11 @@ async function loadCustomerOrders(){
 
   const newMap = new Map();
 
-  data.orders.forEach(o => {
+  // ✅ FIX: replaced forEach with for...of
+  for (const o of data.orders) {
 
     const kot = Number(o.kot_number);
-    if(!kot || kot <= 0) return;
+    if(!kot || kot <= 0) continue;
 
     const orderNo = o.order_no || formatOrderNo(kot);
 
@@ -2976,17 +2977,22 @@ async function loadCustomerOrders(){
     const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🔥 CREATE / UPDATE CARD (NO CLEAR)
+    // 🔥 CREATE / UPDATE CARD
     // =====================
-    await createOrderCard(kot, o.status)
+    await createOrderCard(kot, o.status);
 
+    // =====================
+    // 🔄 STATUS CHANGE
+    // =====================
     if(prevStatus !== o.status){
 
       console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
 
       orderState.set(kot, o.status);
 
-      // READY FLOW
+      // =====================
+      // 🍽 READY FLOW
+      // =====================
       if(o.status === "ready"){
 
         const key = "ready_" + kot;
@@ -3007,18 +3013,19 @@ async function loadCustomerOrders(){
         }
       }
 
-      // PAID FLOW
+      // =====================
+      // 💰 PAID FLOW
+      // =====================
       if(o.status === "paid"){
         setTimeout(()=>{
           moveToHistory(kot);
         },10000);
       }
     }
-
-  });
+  }
 
   // =====================
-  // 🔥 SYNC STATE (NO VANISH)
+  // 🔥 SYNC STATE
   // =====================
   activeOrders = Array.from(newMap.values());
 
