@@ -1280,9 +1280,11 @@ const type = window.loyaltyConfig?.type || "visit_based";
 // ✅ Instagram URL builder
 let instagramURL = null;
 
-if (instagramHandle) {
-  const username = instagramHandle.replace("@", "");
-  instagramURL = "https://instagram.com/" + username;
+if (instagramHandle && instagramHandle.trim()) {
+  const username = instagramHandle.replace("@", "").trim();
+  if (username.length > 0) {
+    instagramURL = "https://instagram.com/" + username;
+  }
 }
 
 c.innerHTML=`
