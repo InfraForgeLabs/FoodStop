@@ -1037,19 +1037,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   // =====================
-  // 🔥 API FIRST (CRITICAL FIX)
+  // 🔥 API FIRST (FINAL FIX)
   // =====================
   let apiSuccess = false;
 
   try{
-    apiSuccess = await loadCustomerOrders();
+    const result = await loadCustomerOrders();
+    apiSuccess = result?.success === true;
   }
   catch(e){
     console.warn("API failed", e);
   }
 
   // =====================
-  // ⚡ FALLBACK TO CACHE ONLY IF API FAILS
+  // ⚡ FALLBACK (ONLY ON FAIL)
   // =====================
   if(!apiSuccess){
 
@@ -1085,16 +1086,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             if(card) newContainer.appendChild(card);
 
-            activeOrders.push({
-              kot,
-              status: o.status,
-              items: o.items || []
-            });
-
+            activeOrders.push(o);
           });
         }
 
-        console.log("⚡ Cache restored (fallback)");
+        console.log("⚡ Cache restored");
 
       }catch(e){
         console.warn("Cache fail", e);
@@ -3095,53 +3091,42 @@ async function placeOrder(){
   
 async function loadCustomerOrders(){
 
-  // =====================
-  // 🔒 RACE CONDITION LOCK
-  // =====================
   if(window.__loadingOrders){
     console.log("⏳ Skipping duplicate load");
-    return false;
+    return { success:false };
   }
+
   window.__loadingOrders = true;
 
   try{
 
     if(!customer){
       console.warn("⚠️ No customer");
-      window.__loadingOrders = false;
-      return false;
+      return { success:false };
     }
-
-    console.log("📥 Loading orders...");
 
     const STORAGE_KEY = "foodstop_active_orders";
     const container = document.getElementById("ordersContainer");
 
     if(!container){
-      window.__loadingOrders = false;
-      return false;
+      return { success:false };
     }
 
     let res;
 
-    // =====================
-    // 🔥 API CALL
-    // =====================
     try{
       res = await fetch(
         API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode,
         { cache: "no-store" }
       );
     }catch(e){
-      console.warn("❌ API fail → fallback to cache", e);
-      window.__loadingOrders = false;
-      return false;
+      console.warn("❌ API fail", e);
+      return { success:false };
     }
 
     if(!res.ok){
       console.warn("❌ HTTP error:", res.status);
-      window.__loadingOrders = false;
-      return false;
+      return { success:false };
     }
 
     let data;
@@ -3150,32 +3135,29 @@ async function loadCustomerOrders(){
       data = await res.json();
     }catch(e){
       console.warn("❌ JSON parse fail");
-      window.__loadingOrders = false;
-      return false;
+      return { success:false };
     }
 
     console.log("📦 API RESPONSE:", data);
 
     // =====================
-    // 🔥 SOURCE OF TRUTH (CRITICAL FIX)
+    // 🔥 NO ORDERS (SOURCE OF TRUTH)
     // =====================
     if(!data.orders || data.orders.length === 0){
 
-      console.log("🧹 API says NO ORDERS → HARD RESET");
+      console.log("🧹 No orders → clear UI");
 
       const newContainer = container.cloneNode(false);
       container.parentNode.replaceChild(newContainer, container);
 
       activeOrders = [];
-
       localStorage.removeItem(STORAGE_KEY);
 
-      window.__loadingOrders = false;
-      return true;
+      return { success:true };
     }
 
     // =====================
-    // 🔥 BUILD NEW UI
+    // 🔥 BUILD UI
     // =====================
     const fragment = document.createDocumentFragment();
     const map = new Map();
@@ -3184,11 +3166,7 @@ async function loadCustomerOrders(){
     data.orders.forEach(order => {
 
       const kot = Number(order.kot_number || order.kot);
-
-      if(!kot){
-        console.warn("❌ Missing KOT:", order);
-        return;
-      }
+      if(!kot) return;
 
       if(seen.has(kot)) return;
       seen.add(kot);
@@ -3200,9 +3178,7 @@ async function loadCustomerOrders(){
         combo_items: i.combo_items || []
       }));
 
-      // =====================
       // 💰 PAID → HISTORY
-      // =====================
       if(status === "paid"){
 
         const historyContainer = document.getElementById("historyOrders");
@@ -3234,12 +3210,10 @@ async function loadCustomerOrders(){
           historyContainer.insertAdjacentHTML("afterbegin", html);
         }
 
-        return; // ❌ do not include in active
+        return;
       }
 
-      // =====================
-      // 🆕 ACTIVE ORDER
-      // =====================
+      // ACTIVE
       const newOrder = {
         kot,
         status,
@@ -3284,15 +3258,15 @@ async function loadCustomerOrders(){
 
     console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
 
-    window.__loadingOrders = false;
-    return true;
+    return { success:true };
 
   }catch(e){
 
     console.error("💥 loadCustomerOrders crash:", e);
+    return { success:false };
 
+  }finally{
     window.__loadingOrders = false;
-    return false;
   }
 }
   
