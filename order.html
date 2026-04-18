@@ -3460,11 +3460,10 @@ function createOrderCard(
   const existing = document.getElementById("order-" + safeKot);
 
   // =====================
-  // 🧠 STATUS TRACKING (IMPORTANT)
+  // 🧠 STATUS TRACKING
   // =====================
   const prevStatus = orderState.get(safeKot);
 
-  // 🔊 PLAY SOUND ONLY ON CHANGE → READY
   if(prevStatus !== status){
     if(status === "ready"){
       playReadySound();
@@ -3567,7 +3566,7 @@ function createOrderCard(
   `;
 
   // =====================
-  // 🔄 UPDATE
+  // 🔄 UPDATE EXISTING
   // =====================
   if(existing){
     existing.className = "status-card " + statusClass;
@@ -3576,14 +3575,12 @@ function createOrderCard(
   }
 
   // =====================
-  // 🆕 CREATE
-  // =====================
+  // 🆕 CREATE ONLY (NO DOM APPEND HERE)
+// =====================
   const card = document.createElement("div");
   card.className = "status-card " + statusClass;
   card.id = "order-" + safeKot;
   card.innerHTML = html;
-
-  document.getElementById("ordersContainer")?.appendChild(card);
 
   return card;
 }
