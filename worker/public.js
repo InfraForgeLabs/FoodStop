@@ -729,7 +729,7 @@ app.get("/public/order-status/:code/:kot", async (c) => {
 });
 
 // =====================
-// CUSTOMER ACTIVE ORDERS (KDS + ADD-ON FIX - NO DB CHANGE)
+// CUSTOMER ORDERS
 // =====================
 
 app.get("/public/customer-orders/:mobile/:code", async (c) => {
@@ -827,6 +827,102 @@ app.get("/public/customer-orders/:mobile/:code", async (c) => {
   // 🔁 OPTIONAL: REVERSE FOR UI (LATEST ON TOP)
   // =====================
   result.reverse();
+
+  return c.json({ orders: result });
+});
+
+
+app.get("/public/customer-order-history/:mobile/:code", async (c) => {
+
+  const mobile = c.req.param("mobile");
+  const code = c.req.param("code");
+
+  const location = await c.env.DB.prepare(`
+    SELECT id FROM locations WHERE code = ?
+  `).bind(code).first();
+
+  if (!location) {
+    return c.json({ orders: [] });
+  }
+
+  // =====================
+  // 🔥 GET ALL PAID ITEMS (STRICT)
+  // =====================
+  const rows = await c.env.DB.prepare(`
+    SELECT 
+      oi.order_id,
+      oi.item_name,
+      oi.quantity,
+      oi.price,
+      oi.kot_number
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
+
+    WHERE o.customer_mobile = ?
+    AND o.location_id = ?
+    AND oi.status = 'paid'
+
+    ORDER BY oi.order_id DESC, oi.kot_number ASC
+  `)
+  .bind(mobile, location.id)
+  .all();
+
+  const grouped = {};
+
+  for (const row of rows.results || []) {
+
+    // ❌ SKIP BAD DATA
+    if(!row || !row.item_name) continue;
+
+    if(!grouped[row.order_id]){
+      grouped[row.order_id] = {
+        order_id: row.order_id,
+        kot: row.kot_number,
+        itemsMap: {},
+        total: 0
+      };
+    }
+
+    // ✅ ensure smallest KOT = parent
+    if(row.kot_number < grouped[row.order_id].kot){
+      grouped[row.order_id].kot = row.kot_number;
+    }
+
+    const key = row.item_name;
+
+    if(!grouped[row.order_id].itemsMap[key]){
+      grouped[row.order_id].itemsMap[key] = {
+        item_name: row.item_name,
+        quantity: 0
+      };
+    }
+
+    const qty = Number(row.quantity || 1);
+    const price = Number(row.price || 0);
+
+    grouped[row.order_id].itemsMap[key].quantity += qty;
+    grouped[row.order_id].total += price * qty;
+  }
+
+  // =====================
+  // 🔥 FINAL CLEAN RESULT
+  // =====================
+  const result = Object.values(grouped)
+    .map(o => {
+      const items = Object.values(o.itemsMap);
+
+      return {
+        order_id: o.order_id,
+        kot_number: o.kot,
+        items,
+        total: o.total,
+        status: "paid"
+      };
+    })
+    // ❌ CRITICAL FIX → REMOVE EMPTY ORDERS
+    .filter(o => o.items && o.items.length > 0)
+    // 🔥 SORT LATEST FIRST
+    .sort((a, b) => b.order_id - a.order_id);
 
   return c.json({ orders: result });
 });
