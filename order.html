@@ -971,6 +971,12 @@ if(savedCart){
   await loadCustomerOrders()
   await loadOrderHistory()
 
+  // 🔥 REBUILD UI AFTER REFRESH
+  activeOrders.forEach(o=>{
+    createOrderCard(o.kot, o.status)
+  })
+
+  // 🔁 START POLLING
   if(activeOrders.length > 0 && !polling){
     startPolling()
   }
@@ -3338,6 +3344,26 @@ async function createOrderCard(kot, status = "pending"){
   const displayNo = formatOrderNo(safeKot)
 
   // =====================
+  // 🎨 STATUS STYLE HELPER
+  // =====================
+  const getStatusStyle = (s) => {
+
+    if(s === "ready"){
+      return { bg:"#003d1f", border:"#00ff88", text:"#00ff88" }
+    }
+
+    if(s === "confirmed"){
+      return { bg:"#1a2f5a", border:"#4aa3ff", text:"#4aa3ff" }
+    }
+
+    if(s === "paid"){
+      return { bg:"#001f3f", border:"#00c3ff", text:"#00c3ff" }
+    }
+
+    return { bg:"#332800", border:"#ffaa00", text:"#ffaa00" } // pending
+  }
+
+  // =====================
   // 🔥 MESSAGE
   // =====================
   let message = ""
@@ -3355,18 +3381,13 @@ async function createOrderCard(kot, status = "pending"){
 
   if(order && order.allKOTs){
 
-    // ✅ DO NOT MUTATE ORIGINAL
     const sortedKOTs = [...order.allKOTs].sort((a,b)=>a-b)
 
     for(let i=0; i<sortedKOTs.length; i++){
 
       const k = sortedKOTs[i]
-
       const isParent = i === 0
 
-      // =====================
-      // 🔥 CACHE FIRST
-      // =====================
       let items = window.__kotCache?.[k]
 
       if(!items){
@@ -3377,7 +3398,6 @@ async function createOrderCard(kot, status = "pending"){
           if(data.success){
             items = data.items || []
 
-            // store cache
             window.__kotCache = window.__kotCache || {}
             window.__kotCache[k] = items
           }else{
@@ -3390,20 +3410,35 @@ async function createOrderCard(kot, status = "pending"){
         }
       }
 
+      // =====================
+      // 🔥 BLOCK STATUS (based on items)
+      // =====================
+      let blockStatus = "pending"
+
+      if(items.some(i => i.status === "ready")){
+        blockStatus = "ready"
+      }else if(items.some(i => i.status === "confirmed")){
+        blockStatus = "confirmed"
+      }else if(items.every(i => i.status === "paid")){
+        blockStatus = "paid"
+      }
+
+      const style = getStatusStyle(blockStatus)
+
       kotHTML += `
         <div style="
           margin-top:14px;
           padding:14px;
           border-radius:12px;
           text-align:left;
-          background:${isParent ? "#002b1a" : "#2a1f00"};
-          border:2px solid ${isParent ? "#00ff88" : "#ffaa00"};
+          background:${style.bg};
+          border:2px solid ${style.border};
         ">
 
           <div style="
             font-weight:bold;
             margin-bottom:8px;
-            color:${isParent ? "#00ff88" : "#ffaa00"};
+            color:${style.text};
           ">
             ${isParent ? "🍽️ Order" : "➕ Add-on"} (KOT ${k})
           </div>
@@ -3411,14 +3446,34 @@ async function createOrderCard(kot, status = "pending"){
           ${
             items.length === 0
             ? `<div style="color:#777">No items</div>`
-            : items.map(item => `
-                <div style="margin:6px 0">
-                  ${item.item_name} x${item.quantity}
-                  <span style="font-size:12px;color:#aaa">
-                    (${item.status})
+            : items.map(item => {
+
+              const s = getStatusStyle(item.status)
+
+              return `
+                <div style="
+                  margin:6px 0;
+                  display:flex;
+                  justify-content:space-between;
+                  align-items:center;
+                ">
+                  <span>
+                    ${item.item_name} x${item.quantity}
+                  </span>
+
+                  <span style="
+                    font-size:11px;
+                    padding:3px 6px;
+                    border-radius:6px;
+                    background:${s.bg};
+                    color:${s.text};
+                    border:1px solid ${s.border};
+                  ">
+                    ${t(item.status)}
                   </span>
                 </div>
-              `).join("")
+              `
+            }).join("")
           }
 
         </div>
@@ -3603,20 +3658,42 @@ function reorder(items){
   }
 
 }
+
+function moveToHistory(orderId){
+
+  const index = activeOrders.findIndex(o => o.order_id === orderId)
+  if(index === -1) return
+
+  const order = activeOrders[index]
+
+  activeOrders.splice(index,1)
+
+  const el = document.getElementById("order-" + order.kot)
+  if(el) el.remove()
+
+  const history = document.getElementById("historyOrders")
+
+  if(history){
+
+    const div = document.createElement("div")
+    div.className = "status-card paid"
+
+    div.innerHTML = `
+      <h3>${formatOrderNo(order.kot)}</h3>
+      <div style="margin-top:6px;color:#00c3ff">
+        ✅ ${t("paid")}
+      </div>
+    `
+
+    history.prepend(div)
+  }
+}
   
-/* polling */
-
 function startPolling(){
-
-  console.log("🚀 POLLING ACTIVE ORDERS:", activeOrders)
 
   if(polling) return
 
   polling = setInterval(async()=>{
-
-    activeOrders = activeOrders
-      .map(o => ({ ...o, kot: Number(o.kot) }))
-      .filter(o => !isNaN(o.kot) && o.kot > 0)
 
     if(activeOrders.length === 0){
       clearInterval(polling)
@@ -3628,7 +3705,7 @@ function startPolling(){
       activeOrders.map(async (order) => {
 
         const kot = Number(order.kot)
-        if(isNaN(kot) || kot <= 0) return
+        if(!kot) return
 
         let res
         try{
@@ -3636,140 +3713,77 @@ function startPolling(){
             `${API_BASE}/public/order-status/${locationCode}/${kot}`
           )
         }catch(e){
-          console.warn("🌐 Network error")
           return
         }
 
         if(!res.ok) return
 
-        let data
-        try{
-          data = await res.json()
-        }catch(e){
-          return
-        }
-
+        const data = await res.json()
         if(!data.status) return
 
-        // 🔥 SKIP IF NO CHANGE (IMPORTANT)
-        if(order.status === data.status){
-          return
-        }
+        // ✅ skip if no change
+        if(order.status === data.status) return
 
-        const el = document.getElementById("order-" + kot)
-        if(!el) return
+        console.log("🔄 STATUS:", kot, order.status, "→", data.status)
 
-        let message = ""
-
-        if(data.status === "pending") message = t("pendingMsg")
-        if(data.status === "confirmed") message = t("preparingMsg")
+        order.status = data.status
 
         // =====================
-        // 🟢 READY (FINAL STABLE LOGIC)
+        // 🟢 READY FLOW
         // =====================
         if(data.status === "ready"){
 
-          message = t("readyMsg")
+          const readyKey = "ready_" + kot
+          const reviewKey = "review_" + kot
 
-          const readyKey  = "ready_handled_" + kot
-          const scrollKey = "ready_scrolled_" + kot
-          const reviewKey = "review_shown_" + customer.mobile + "_" + kot
-
-          // 🔥 MAIN READY TRIGGER (ONLY ONCE EVER)
           if(!localStorage.getItem(readyKey)){
 
-            console.log("🔥 READY TRIGGER:", kot)
+            localStorage.setItem(readyKey,"1")
 
-            localStorage.setItem(readyKey, "1")
-
-            // 🔊 SOUND
+            // 🔊 sound
             const snd = document.getElementById("readySound")
             if(snd){
               snd.currentTime = 0
               snd.play().catch(()=>{})
             }
 
-            // 📳 VIBRATION
+            // 📳 vibration
             if(navigator.vibrate){
               try{ navigator.vibrate(200) }catch(e){}
             }
 
-            // 🎯 AUTO CHECK-IN
+            // ✅ check-in
             autoCheckIn(kot)
 
-            // ⭐ REVIEW POPUP (RELIABLE)
-            if(
-              !localStorage.getItem("review_done_global") &&
-              !localStorage.getItem(reviewKey)
-            ){
-              setTimeout(() => {
-                console.log("⭐ Showing review popup:", kot)
+            // ⭐ review after 10 sec
+            setTimeout(()=>{
+              if(!localStorage.getItem(reviewKey)){
                 showReviewPrompt()
-                localStorage.setItem(reviewKey, "1")
-              }, 2000)
-            }
-          }
-
-          // 📍 SCROLL ONLY ONCE (PERSISTENT)
-          if(!localStorage.getItem(scrollKey)){
-
-            localStorage.setItem(scrollKey, "1")
-
-            el.scrollIntoView({
-              behavior:"smooth",
-              block:"center"
-            })
+                localStorage.setItem(reviewKey,"1")
+              }
+            },10000)
           }
         }
 
-        if(data.status === "paid"){
-          message = t("paymentMsg")
-        }
-
         // =====================
-        // 🎨 UI UPDATE
-        // =====================
-        el.className = "status-card " + data.status
-
-        el.innerHTML = `
-          <h2>${order.orderNo || formatOrderNo(kot)}</h2>
-          <h3>${t(data.status)}</h3>
-
-          <div style="margin-top:12px;font-size:14px;color:#ffaa00;">
-            ${message}
-          </div>
-
-          <div style="margin-top:10px;font-size:12px;color:#bbb;">
-            ${t("keepOpen")}
-          </div>
-        `
-
-        order.status = data.status
-
-        // =====================
-        // 🧹 CLEANUP AFTER PAID
+        // 💸 PAID FLOW
         // =====================
         if(data.status === "paid"){
+
           setTimeout(()=>{
-
-            const card = document.getElementById("order-" + kot)
-            if(card) card.remove()
-
-            activeOrders = activeOrders.filter(o => o.kot !== kot)
-
-            // 🔥 CLEAN ALL LOCKS (FIXED KEYS)
-            localStorage.removeItem("checkin_done_" + kot)
-            localStorage.removeItem("ready_handled_" + kot)
-            localStorage.removeItem("ready_scrolled_" + kot)
-            localStorage.removeItem("review_shown_" + customer.mobile + "_" + kot)
-
+            moveToHistory(order.order_id)
           },10000)
         }
+
+        // =====================
+        // 🎨 UI UPDATE (🔥 FIX)
+        // =====================
+        await createOrderCard(kot, data.status)
 
       })
     )
 
-  }, 2000)
+  },2000)
 }
   
   
