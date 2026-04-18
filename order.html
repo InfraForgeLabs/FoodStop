@@ -2116,6 +2116,9 @@ if (type === "visit_based"){
 
   const percent = Math.min((visits / target) * 100, 100);
 
+  const rewardName =
+    window.loyaltyConfig.reward_item_name || "Reward";
+
   const isUnlocked =
     visits >= target || data.reward_status === "available";
 
@@ -2123,7 +2126,7 @@ if (type === "visit_based"){
 
   html += `
     <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-      🎁 ${rewardText}
+      🎁 ${rewardName}
     </div>
 
     <div class="reward-wrapper">
@@ -2176,14 +2179,45 @@ if (type === "visit_based"){
         ">
           👉 ${
             lang==="mr"
-              ? "आता वापरा आणि १ फ्री मिळवा"
-              : `Use now & get FREE 1 ${window.loyaltyConfig.reward_item_name || "item"}`
+              ? `आता वापरा आणि १ फ्री ${rewardName} मिळवा`
+              : `Use now & get FREE 1 ${rewardName}`
+          }
+        </div>
+
+      </div>
+      `
+      : visits === (target - 1)
+      ? `
+      <!-- 🔥 NEAR REWARD STATE -->
+      <div style="
+        margin-top:12px;
+        padding:12px;
+        border-radius:10px;
+        background:#2a1a00;
+        border:1px solid #ffaa00;
+        text-align:center;
+      ">
+
+        <div style="font-weight:bold;color:#ffaa00;">
+          🔥 ${
+            lang==="mr"
+              ? `पुढील ऑर्डरमध्ये ${rewardName} जोडा आणि FREE मिळवा`
+              : `Add ${rewardName} in your next order to unlock it FREE`
+          }
+        </div>
+
+        <div style="font-size:12px;color:#bbb;margin-top:6px;">
+          ${
+            lang==="mr"
+              ? "ऑर्डर तयार झाल्यावर रिवॉर्ड सक्रिय होईल"
+              : "Reward unlocks after your next order is ready"
           }
         </div>
 
       </div>
       `
       : `
+      <!-- 🟡 NORMAL PROGRESS -->
       <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
         ${visits} / ${target} ${t("visitsRemaining")}
       </div>
