@@ -2,7 +2,7 @@
 <html>
 <head>
 <title>FoodStop QR Order</title>
-  
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  
 
 <style>
@@ -406,64 +406,7 @@ html {
 
 button {
   -webkit-tap-highlight-color: transparent;
-} 
-
-.social-row{
-  display:flex;
-  gap:10px;
-  flex-wrap:wrap;
-  margin-top:10px;
-}
-
-.review-btn{
-  display:inline-flex;
-  align-items:center;
-  background:#444;
-  padding:6px 10px;
-  border-radius:6px;
-  font-size:13px;
-  text-decoration:none;
-  color:white;
-  font-weight:bold;
-}
-
-.map-btn{
-  display:inline-flex;
-  align-items:center;
-  background:#202124;
-  padding:6px 10px;
-  border-radius:6px;
-  font-size:13px;
-  text-decoration:none;
-  color:white;
-  font-weight:bold;
-}
-
-.instagram-btn{
-  display:inline-flex;
-  align-items:center;
-  background:linear-gradient(
-    45deg,
-    #f58529,
-    #dd2a7b,
-    #8134af,
-    #515bd4
-  );
-  padding:6px 10px;
-  border-radius:6px;
-  font-size:13px;
-  text-decoration:none;
-  color:white;
-  font-weight:bold;
-}
-
-.review-btn:hover,
-.map-btn:hover,
-.instagram-btn:hover{
-  transform:scale(1.05);
-  transition:0.15s;
-}
-  
+}  
 </style>
 </head>
   
@@ -514,369 +457,6 @@ button {
   
 <script>
 
-let eventSource = null;
-let sseStarted = false;
-let reconnectTimer = null;
-
-function startSSE() {
-
-  if (!customer) return;
-
-  // 🛑 prevent duplicate connections
-  if (sseStarted && eventSource) {
-    console.log("⚠️ SSE already running");
-    return;
-  }
-
-  // 🔒 clear reconnect timer
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-
-  // 🔒 close old connection safely
-  if (eventSource) {
-    eventSource.close();
-    eventSource = null;
-  }
-
-  const url = `${API_BASE}/orders-stream?mobile=${customer.mobile}&loc=${locationCode}`;
-
-  console.log("🚀 SSE connecting:", url);
-
-  eventSource = new EventSource(url);
-  sseStarted = true;
-
-  // =====================
-  // 📡 MESSAGE
-  // =====================
-  eventSource.onmessage = (event) => {
-    try {
-
-      if (!event.data) return;
-
-      const data = JSON.parse(event.data);
-
-      if (!Array.isArray(data)) return;
-
-      console.log("📡 SSE:", data);
-
-      const grouped = handleSSEOrders(data);
-      handleOrderStateChange(grouped);
-
-    } catch (e) {
-      console.error("❌ SSE parse error", e);
-    }
-  };
-
-  // =====================
-  // ❌ ERROR HANDLING (FIXED)
-  // =====================
-  eventSource.onerror = () => {
-
-    console.warn("⚠️ SSE error");
-
-    // prevent multiple reconnect loops
-    if (reconnectTimer) return;
-
-    sseStarted = false;
-
-    if (eventSource) {
-      eventSource.close();
-      eventSource = null;
-    }
-
-    reconnectTimer = setTimeout(() => {
-      console.log("🔁 Reconnecting SSE...");
-      reconnectTimer = null;
-      startSSE();
-    }, 5000); // 🔥 increased delay (IMPORTANT)
-  };
-}
-
-function handleSSEOrders(rows) {
-
-  if (!rows) return [];
-
-  if (rows.length === 0) {
-    updateOrdersUI([]);
-    return [];
-  }
-
-  const grouped = {};
-  const paidOrders = [];
-
-  rows.forEach(o => {
-
-    if (!o.kot_number) return;
-
-    const key = o.kot_number;
-
-    // =====================
-    // 🔥 CREATE GROUP
-    // =====================
-    if (!grouped[key]) {
-      grouped[key] = {
-        kot: o.kot_number,
-        status: (o.status || "pending").toLowerCase(),
-        order_id: o.id,
-
-        // 🔥 ADD-ON SUPPORT
-        parent_kot: o.parent_kot || null,
-        is_addon: !!o.parent_kot,
-
-        items: []
-      };
-    }
-
-    // =====================
-    // 🍱 ITEMS
-    // =====================
-    if (o.item_name) {
-      grouped[key].items.push({
-        item_name: o.item_name,
-        quantity: o.quantity
-      });
-    }
-
-  });
-
-  const finalOrders = Object.values(grouped);
-
-  // =====================
-  // 🔥 SPLIT ACTIVE vs PAID
-  // =====================
-  const active = [];
-
-  finalOrders.forEach(o => {
-    if (o.status === "paid") {
-      paidOrders.push(o);
-    } else {
-      active.push(o);
-    }
-  });
-
-  // =====================
-  // 🔥 SORT (IMPORTANT UX)
-  // =====================
-  active.sort((a, b) => a.kot - b.kot);
-
-  // =====================
-  // 🔥 UPDATE UI
-  // =====================
-  updateOrdersUI(active);
-
-  // =====================
-  // 🔥 MOVE TO HISTORY
-  // =====================
-  if (paidOrders.length > 0) {
-    moveToHistory(paidOrders);
-  }
-
-  return active;
-}
-
-function moveToHistory(paidOrders) {
-
-  const historyContainer = document.getElementById("historyOrders");
-  if (!historyContainer) return;
-
-  paidOrders.forEach(o => {
-
-    // avoid duplicates
-    if (document.querySelector(`[data-history-kot="${o.kot}"]`)) return;
-
-    const el = createOrderCard(
-      formatOrderNo(o.kot),
-      o.kot,
-      o.items || [],
-      false,
-      null,
-      "paid"
-    );
-
-    if (el) {
-      el.setAttribute("data-history-kot", o.kot);
-      historyContainer.prepend(el);
-    }
-
-  });
-
-  console.log("📦 Moved to history:", paidOrders);
-}
-  
-function handleOrderStateChange(newOrders) {
-
-  newOrders.forEach(o => {
-
-    const prev = orderState.get(o.kot);
-
-    if (prev && prev !== o.status) {
-
-      console.log(`🔄 Status changed: ${o.kot} → ${o.status}`);
-
-      // =====================
-      // 🎉 READY STATUS
-      // =====================
-      if (o.status === "ready") {
-
-        const audio = document.getElementById("readySound");
-
-        if (audio) {
-          audio.play().catch(()=>{});
-        }
-
-        // =====================
-        // ✅ AUTO CHECK-IN (INSTANT)
-        // =====================
-        if (!o.is_addon) {
-          autoCheckIn(o.kot);
-        }
-
-        // =====================
-        // ⭐ REVIEW POPUP (AFTER 10s)
-        // =====================
-        if (!localStorage.getItem("review_done_global")) {
-
-          setTimeout(() => {
-            showReviewPrompt();
-          }, 10000); // ⏱️ 10 seconds
-        }
-
-        // =====================
-        // 📜 SCROLL TO ORDER
-        // =====================
-        if (!readyHandled.has(o.kot)) {
-
-          const el = document.querySelector(`[data-kot="${o.kot}"]`);
-
-          if (el) {
-            el.scrollIntoView({
-              behavior: "smooth",
-              block: "center"
-            });
-          }
-
-          readyHandled.add(o.kot);
-        }
-      }
-    }
-
-    orderState.set(o.kot, o.status);
-
-  });
-}
-  
-function updateOrdersUI(newOrders) {
-
-  const container = document.getElementById("ordersContainer");
-  if (!container) return;
-
-  // =====================
-  // 🔥 TRACK EXISTING
-  // =====================
-  const existingCards = new Map();
-
-  container.querySelectorAll(".status-card").forEach(el => {
-    const kot = Number(el.getAttribute("data-kot"));
-    if (kot) existingCards.set(kot, el);
-  });
-
-  // =====================
-  // 🔥 SPLIT
-  // =====================
-  const parents = newOrders.filter(o => !o.is_addon);
-  const addons  = newOrders.filter(o => o.is_addon);
-
-  const addonMap = {};
-
-  addons.forEach(a => {
-    if (!addonMap[a.parent_kot]) {
-      addonMap[a.parent_kot] = [];
-    }
-    addonMap[a.parent_kot].push(a);
-  });
-
-  parents.sort((a,b)=>a.kot - b.kot);
-
-  parents.forEach(parent => {
-
-    let group = document.getElementById("group-" + parent.kot);
-
-    if (!group) {
-      group = document.createElement("div");
-      group.className = "order-group";
-      group.id = "group-" + parent.kot;
-      container.appendChild(group);
-    }
-
-    // =====================
-    // 🟢 PARENT
-    // =====================
-    const existingParent = existingCards.get(parent.kot);
-    const prevStatus = orderState.get(parent.kot);
-
-    if (!existingParent || prevStatus !== parent.status) {
-
-      const newCard = createOrderCard(
-        formatOrderNo(parent.kot),
-        parent.kot,
-        parent.items || [],
-        false,
-        null,
-        parent.status
-      );
-
-      if (existingParent) {
-        group.replaceChild(newCard, existingParent);
-      } else {
-        group.appendChild(newCard);
-      }
-    }
-
-    // =====================
-    // 🟡 ADDONS (SEPARATE CARDS)
-    // =====================
-    const children = addonMap[parent.kot] || [];
-
-    children.sort((a,b)=>a.kot - b.kot);
-
-    children.forEach(addon => {
-
-      const existingAddon = existingCards.get(addon.kot);
-      const prevStatus = orderState.get(addon.kot);
-
-      if (existingAddon && prevStatus === addon.status) return;
-
-      const newAddon = createOrderCard(
-        formatOrderNo(addon.kot),
-        addon.kot,
-        addon.items || [],
-        true,
-        addon.parent_kot,
-        addon.status
-      );
-
-      if (existingAddon) {
-        existingAddon.parentNode.replaceChild(newAddon, existingAddon);
-      } else {
-        group.appendChild(newAddon);
-      }
-    });
-
-  });
-
-  // =====================
-  // 💾 SAVE STATE
-  // =====================
-  newOrders.forEach(o => {
-    orderState.set(o.kot, o.status);
-  });
-
-  localStorage.setItem("foodstop_active_orders", JSON.stringify(newOrders));
-  activeOrders = newOrders;
-}
-  
 /* SINGLE TAB CONTROL */
 
 const tabId = Date.now()
@@ -932,6 +512,7 @@ if(sessionStorage.getItem("qr_used")){
   
 let cart=[]
 let activeOrders=[]
+let polling=null
 let lastMenu = []
   
 let placingOrder = false
@@ -945,7 +526,6 @@ if(!customer) customer=null
   
 let reviewURL=null
 let mapURL=null
-let instagramHandle = null;  
 
 let currentBrandName = "FoodStop";
 let currentLocationName = "";
@@ -1113,62 +693,58 @@ return TEXT[lang][k] || k
 
 function toggleLang(){
 
-  // =====================
-  // 🔤 SWITCH LANGUAGE
-  // =====================
-  lang = lang === "en" ? "mr" : "en";
-  localStorage.setItem("foodstop_lang", lang);
+lang = lang==="en" ? "mr" : "en"
+localStorage.setItem("foodstop_lang", lang)
 
-  updateLangButton();
+updateLangButton()
 
-  // =====================
-  // 🏷️ UPDATE HEADER
-  // =====================
-  const header = document.getElementById("headerTitle");
-  if(header){
-    header.innerHTML = `   
-      ${currentBrandName}   
-      <br>   
-      <span style="font-size:14px;font-weight:normal">
-        ${currentLocationName}
-      </span>
-    `;
-  }
+document.getElementById("headerTitle").innerHTML = `
+${currentBrandName}
+<br>
+<span style="font-size:14px;font-weight:normal">
+${currentLocationName}
+</span>
+`
 
-  // =====================
-  // 🔐 UPDATE LOGIN MODAL TEXT
-  // =====================
-  updateLoginModal();
+updateLoginModal()
+renderPage(lastMenu)
 
-  // =====================
-  // 🔥 CLEAN STATE (IMPORTANT)
-  // =====================
-  const STORAGE_KEY = "foodstop_active_orders";
+initLoyalty()
+loadOrderHistory()
 
-  activeOrders = (activeOrders || []).filter(o =>
-    o &&
-    o.kot &&
-    o.status &&
-    o.status !== "paid"
-  );
+const container = document.getElementById("ordersContainer")
+if(!container) return
+container.innerHTML = ""
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
+// recreate active orders
+activeOrders.forEach(o=>{
 
-  // =====================
-  // 🔥 REBUILD UI ONLY
-  // =====================
-  renderPage(lastMenu);
+createOrderCard(
+  o.orderNo || formatOrderNo(o.kot),
+  o.kot,
+  o.status
+)
 
-  // =====================
-  // 🔄 RE-INIT MODULES
-  // =====================
-  initLoyalty();
-  loadOrderHistory();
+const el=document.getElementById("order-"+o.kot)
 
-  // =====================
-  // 🔥 REFRESH ORDERS (SINGLE SOURCE OF TRUTH)
-  // =====================
-  loadCustomerOrders();
+if(el){
+el.className="status-card "+o.status
+el.innerHTML=`
+<h2>${o.orderNo || ('#' + o.kot)}</h2>
+<h3>${t(o.status)}</h3>
+
+<div style="
+margin-top:12px;
+font-size:14px;
+color:#ffaa00;
+line-height:1.5;
+">
+${t("showChef")}
+</div>
+`
+}
+
+})
 
 }
 
@@ -1286,121 +862,129 @@ function updateLangButton(){
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  if(document.body.dataset.fsLoaded) return;
-  document.body.dataset.fsLoaded = "1";
+  /* 🔒 Prevent duplicate execution */
+  if(document.body.dataset.fsLoaded) return
+  document.body.dataset.fsLoaded = "1"
 
-  const STORAGE_KEY = "foodstop_active_orders";
+  updateLangButton()
+  showLanguagePrompt()
 
-  updateLangButton();
-  showLanguagePrompt();
-
-  // =====================
-  // VALIDATION
-  // =====================
+  /* 🔐 BASIC LOCATION VALIDATION */
   if(!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)){
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
       <h2>⚠️ Invalid QR</h2>
       <p>Please scan a valid shop QR code.</p>
-    </div>`;
-    return;
+    </div>
+    `
+    return
   }
 
-  sessionToken = localStorage.getItem("foodstop_session");
+  /* 🔐 SESSION HANDLING */
+  sessionToken = localStorage.getItem("foodstop_session")
 
-  // =====================
-  // SESSION
-  // =====================
+  /* ✅ QR SCAN → CREATE NEW SESSION (SAFE) */
   if(scan === "1"){
-    sessionStorage.setItem("qr_used","1");
 
-    localStorage.removeItem("foodstop_session");
-    localStorage.removeItem("visitSession");
-    localStorage.removeItem(STORAGE_KEY);
+    console.log("📷 QR scan detected")
 
-    sessionToken = null;
+    sessionStorage.setItem("qr_used", "1")
 
-    const started = await startSession(locationCode);
+    localStorage.removeItem("foodstop_session")
+    localStorage.removeItem("visitSession")
+    sessionToken = null
+
+    const started = await startSession(locationCode)
+
     if(!started){
-      showMessage(getBrandTitle(), t("sessionExpired"));
-      return;
+      showMessage(getBrandTitle(), t("sessionExpired"))
+      return
     }
 
-    history.replaceState({}, "", "?loc=" + locationCode);
+    /* ✅ CLEAN URL */
+    history.replaceState({}, "", "?loc=" + locationCode)
   }
-  else if(!sessionToken || !isSessionValid()){
-    localStorage.removeItem("foodstop_session");
-    localStorage.removeItem("visitSession");
-    localStorage.removeItem(STORAGE_KEY);
+
+  /* ✅ NORMAL REFRESH → REUSE SESSION */
+  else if(sessionToken && isSessionValid()){
+    console.log("✅ Reusing existing session")
+  }
+
+  /* ❌ NO VALID SESSION → BLOCK */
+  else{
+
+    console.log("⚠️ No valid session")
+
+    localStorage.removeItem("foodstop_session")
+    localStorage.removeItem("visitSession")
+    sessionToken = null
 
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
-      <h2>📷 Scan QR</h2>
-      <p>Session expired. Please scan again.</p>
-    </div>`;
-    return;
+      <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
+      <p style="margin-top:10px">
+      ${lang==="mr"
+        ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
+        : "Session expired. Please scan QR again."}
+      </p>
+    </div>
+    `
+    return
   }
 
-  // =====================
-  // 🔥 RESTORE CACHE
-  // =====================
+  /* 🧠 RESTORE CART */
+const savedCart = localStorage.getItem("foodstop_cart");
+
+if(savedCart){
   try{
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const parsed = JSON.parse(savedCart);
 
-    if(saved){
-      activeOrders = JSON.parse(saved) || [];
+    // ❌ REMOVE OLD BROKEN ITEMS (no combo flags)
+    cart = parsed;
 
-      activeOrders = activeOrders.filter(o =>
-        o && o.kot && o.status && o.status !== "paid"
-      );
+  }catch(e){
+    cart = [];
+  }
+}
 
-      console.log("⚡ Cache restored:", activeOrders);
+  /* ✅ LOAD APP */
+  await loadLocation(locationCode)
+
+  if(!sessionToken){
+    showMessage(getBrandTitle(), t("sessionExpired"))
+    return
+  }
+
+  updateLoginModal()
+  renderCart()
+  
+  await loadCustomerOrders()
+  await loadOrderHistory()
+
+  if(activeOrders.length > 0 && !polling){
+    startPolling()
+  }
+  
+  retryPendingOrder()
+
+  /* ⏱️ SESSION WATCHDOG (AUTO EXPIRE) */
+  setInterval(() => {
+
+    if(!isSessionValid()){
+
+      showMessage(getBrandTitle(), t("sessionExpired"))
+
+      localStorage.removeItem("foodstop_session")
+      localStorage.removeItem("visitSession")
+
+      setTimeout(()=>{
+        location.reload()
+      },1500)
     }
-  }catch(e){
-    activeOrders = [];
-  }
 
-  // =====================
-  // 🔥 LOAD UI
-  // =====================
-  await loadLocation(locationCode);
+  }, 60000)
 
-  updateLoginModal();
-  renderCart();
-
-  // =====================
-  // ✅ FIXED CACHE RENDER (GROUPED)
-  // =====================
-  const container = document.getElementById("ordersContainer");
-
-  if(container && activeOrders.length > 0){
-    console.log("⚡ Rendering cache (KDS grouped)");
-    updateOrdersUI(activeOrders); // ✅ IMPORTANT FIX
-  }
-
-  // =====================
-  // 🔥 API SYNC
-  // =====================
-  try{
-    await loadCustomerOrders();
-  }catch(e){
-    console.warn("API failed", e);
-  }
-
-  // =====================
-  // 🔥 SSE
-  // =====================
-  if(customer){
-    console.log("🚀 Starting SSE...");
-    startSSE();
-  }
-
-  // =====================
-  // HISTORY
-  // =====================
-  await loadOrderHistory();
-
-});
+})
   
 
 /* session check */
@@ -1531,7 +1115,6 @@ async function loadLocation(code){
 
   reviewURL = data.google_review_url || null
   mapURL = data.google_map_url || null
-  instagramHandle = data.instagram_handle || null;
 
   locationLat = data.latitude
   locationLng = data.longitude
@@ -1585,97 +1168,121 @@ async function loadLocation(code){
 
 function renderPage(items){
 
-  const c = document.getElementById("mainContainer");
+const c=document.getElementById("mainContainer")
 
-  const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
-  const target = window.loyaltyConfig?.visit_target || 10;
-  const type = window.loyaltyConfig?.type || "visit_based";
+// ✅ variables
+const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
+const target = window.loyaltyConfig?.visit_target || 10;
+const type = window.loyaltyConfig?.type || "visit_based";
 
-  let instagramURL = null;
+c.innerHTML=`
 
-  if (instagramHandle && instagramHandle.trim()) {
-    const username = instagramHandle.replace("@", "").trim();
-    if (username.length > 0) {
-      instagramURL = "https://instagram.com/" + username;
+<div class="panel">
+
+  <!-- 🔥 DYNAMIC TITLE -->
+  <h2>
+    ${
+      window.loyaltyConfig?.enabled
+        ? t("loyaltyTitle")
+        : (lang==="mr" ? "तुमचे खाते" : "Your Account")
     }
+  </h2>
+
+  ${
+    window.loyaltyConfig?.enabled
+    ? `
+      <!-- ✅ LOYALTY DESCRIPTION -->
+      <p>
+        ${
+          type === "points_based"
+            ? (lang==="mr"
+                ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
+                : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
+              )
+            : (
+                rewardItem && rewardItem !== "Reward"
+                  ? (lang==="mr"
+                      ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
+                      : `🎁 Get FREE ${rewardItem} after ${target} visits`
+                    )
+                  : (lang==="mr"
+                      ? `🎁 ${target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा`
+                      : `🎁 Unlock a FREE reward after ${target} visits`
+                    )
+              )
+        }
+      </p>
+
+      <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
+        📍 ${lang==="mr"
+           ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा.<br><br>तुमचा ऑर्डर तयार झाल्यावर तुमची भेट आपोआप नोंदवली जाते.<br><br>तुम्ही:<br>• इथून मेनूमधून ऑर्डर करा<br>• काउंटरवरून ऑर्डर करू शकता (QR ऑर्डरवर रिवॉर्ड मिळेल)"
+          : "Order using this QR to earn loyalty rewards.<br><br>Your visit is automatically recorded when your order is ready.<br><br>You can:<br>• Order from the menu here<br>• Order at the counter (QR orders earn rewards)"
+          }
+      </p>
+    `
+    : ""
   }
 
-  // =====================
-  // 🔥 CLEAN STATE (ONLY STATE, NOT UI)
-  // =====================
-  const STORAGE_KEY = "foodstop_active_orders";
+  ${
+    !customer
+    ? `
+      <!-- ✅ ONLY SHOW IF NOT LOGGED IN -->
+      <p style="font-size:13px;color:#bbb">
+        ${lang==="mr"
+          ? "ऑर्डर करण्यासाठी लॉगिन करा"
+          : "Login to place your order"}
+      </p>
+    `
+    : ""
+  }
 
-  activeOrders = (activeOrders || []).filter(o =>
-    o && o.kot && o.status && o.status !== "paid"
-  );
+  <!-- 🔥 ALWAYS PRESENT (CONTROLLED BY JS) -->
+  <div id="loyaltyBox"></div>
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
+</div>
 
-  // =====================
-  // 🔥 BUILD UI ONLY
-  // =====================
-  c.innerHTML = `
-    <div class="panel">
-      <h2>
-        ${
-          window.loyaltyConfig?.enabled
-            ? t("loyaltyTitle")
-            : (lang==="mr" ? "तुमचे खाते" : "Your Account")
-        }
-      </h2>
 
-      ${
-        window.loyaltyConfig?.enabled
-        ? `
-        <p>
-          ${
-            type === "points_based"
-              ? (lang==="mr"
-                  ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
-                  : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
-                )
-              : `🎁 Get FREE ${rewardItem} after ${target} visits`
-          }
-        </p>
-        `
-        : ""
-      }
+<div class="panel menu-panel">
 
-      <div id="loyaltyBox"></div>
-    </div>
+  <div class="menu-scroll">
 
-    <div class="panel menu-panel">
-      <div class="menu-scroll">
-        <div id="categoryBar" class="category-bar"></div>
-        <div id="menuGrid" class="menu-grid"></div>
-      </div>
-    </div>
+    <div id="categoryBar" class="category-bar"></div>
 
-    <div class="panel">
-      <h2>${t("cart")}</h2>
-      <div id="cartList"></div>
-      <h3 id="cartTotal">₹0</h3>
-    </div>
+    <div id="menuGrid" class="menu-grid"></div>
 
-    <!-- 🔥 ORDERS (EMPTY — WILL BE FILLED BY API) -->
-    <div id="ordersContainer"></div>
+  </div>
 
-    <div class="panel">
-      <h2 id="historyToggle" onclick="toggleHistory()">
-        ${t("previousOrders")} ▶
-      </h2>
-      <div id="historyOrders" style="display:none"></div>
-    </div>
-  `;
+</div>
 
-  // =====================
-  // 🔥 LOAD MENU ONLY
-  // =====================
-  loadMenu(items);
+<div class="panel">
+<h2>${t("cart")}</h2>
+<div id="cartList"></div>
+<h3 id="cartTotal">₹0</h3>
+</div>
 
-  // ❌ NO ORDER RENDER HERE
+<div id="ordersContainer"></div>
+
+<div class="panel">
+<h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
+${t("previousOrders")} ▶
+</h2>
+
+<div id="historyOrders" style="display:none"></div>
+</div>
+
+</div>
+
+<div class="panel">
+<h3>${t("reviewTitle")}</h3>
+<p>${t("reviewExplain")}</p>
+${(reviewURL || true) ? `<a class="review-btn" href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}" target="_blank">${t("reviewBtn")}</a>` : ""}
+${mapURL ? `<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>` : ""}
+</div>
+`
+
+loadMenu(items)
+
 }
-
 
 function loadMenu(items){
 
@@ -1691,7 +1298,7 @@ function loadMenu(items){
   const sections = {}
 
   items
-    .filter(i => true)
+    .filter(i => !i.is_addon && i.type !== "addon")
     .forEach(i => {
 
       const section =
@@ -3038,44 +2645,44 @@ document.getElementById("messageModal").style.display = "none"
   
 async function submitLoyalty(){
 
-  const name = document.getElementById("loyaltyName").value.trim();
-  const mobile = document.getElementById("loyaltyMobile").value.trim();
+const name=document.getElementById("loyaltyName").value.trim()
+const mobile=document.getElementById("loyaltyMobile").value.trim()
 
-  if(!name || !mobile){
-    showMessage(getBrandTitle(), t("enterDetails"));
-    return;
-  }
-
-  await fetch(API_BASE + "/public/loyalty-register", {
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({
-      name,
-      mobile,
-      location_code: locationCode
-    })
-  });
-
-  customer = { name, mobile };
-
-  localStorage.setItem("loyaltyUser", JSON.stringify(customer));
-
-  closeModal();
-
-  renderPage(lastMenu);
-  renderCart();
-
-  initLoyalty();
-
-  // 🔥 INITIAL LOAD (ONE TIME ONLY)
-  await loadCustomerOrders();
-  await loadOrderHistory();
-
-  // 🔥 START SSE (MAIN FIX)
-  console.log("🚀 Starting SSE after login...");
-  startSSE();
+if(!name || !mobile){
+showMessage(getBrandTitle(), t("enterDetails"))
+return
 }
+
+await fetch(API_BASE+"/public/loyalty-register",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+    name,
+    mobile,
+    location_code: locationCode   // ✅ FIX
+  })
+})
   
+customer={name,mobile}
+
+localStorage.setItem("loyaltyUser",JSON.stringify(customer))
+
+closeModal()
+
+renderPage(lastMenu)
+renderCart()
+
+initLoyalty()
+
+/* NEW: load active orders immediately */
+await loadCustomerOrders()
+await loadOrderHistory()
+
+if(activeOrders.length>0 && !polling){
+startPolling()
+}
+
+}
 
 function logout(){
 
@@ -3090,414 +2697,338 @@ initLoyalty()
 
 }
 
-function getActiveKOT() {
-
-  if (!activeOrders || activeOrders.length === 0) return null;
-
-  const validStates = ["pending", "confirmed", "preparing", "ready"];
-
-  return activeOrders
-    .filter(o =>
-      o &&
-      o.kot &&
-      o.order_id &&
-      validStates.includes(o.status)
-    )
-    .sort((a,b) => b.kot - a.kot)[0] || null;
-}
-  
+/* order */
 async function placeOrder(){
 
-  console.log("🟢 placeOrder() called");
-
   if(!customer){
-    showMessage(getBrandTitle(), t("startOrderingExplain"));
-    openModal();
-    return;
+    showMessage(getBrandTitle(), t("startOrderingExplain"))
+    openModal()
+    return
   }
 
   if(!isSessionValid()){
-    showMessage(getBrandTitle(), t("sessionExpired"));
-    return;
+    showMessage(getBrandTitle(), t("sessionExpired"))
+    return
   }
 
   if(placingOrder){
-    showMessage(getBrandTitle(), t("orderProcessing"));
-    return;
+    showMessage(getBrandTitle(), t("orderProcessing"))
+    return
   }
 
   if(!shiftOpen){
-    showMessage(getBrandTitle(), t("ordersClosed"));
-    return;
+    showMessage(getBrandTitle(), t("ordersClosed"))
+    return
   }
 
-  if(cart.length === 0){
-    console.warn("⚠️ Cart empty");
-    return;
-  }
+  if(cart.length === 0) return
 
-  placingOrder = true;
+  placingOrder = true
 
-  const stickyBtn = document.getElementById("stickyOrderBtn");
+  const stickyBtn = document.getElementById("stickyOrderBtn")
 
   if(stickyBtn){
-    stickyBtn.disabled = true;
-    stickyBtn.innerText = "Sending Order...";
+    stickyBtn.disabled = true
+    stickyBtn.innerText = lang==="mr"
+      ? "ऑर्डर पाठवत आहे..."
+      : "Sending Order..."
   }
 
-  // =====================
-  // 🔥 BUILD PAYLOAD
-  // =====================
-  const itemsPayload = cart.map(i => {
+  const discount = appliedPointsDiscount || 0;
 
-    if(i.isCombo){
+  const payload = {
+    location_code: locationCode,
+    mobile: customer?.mobile || null,
+    session_token: sessionToken,
+    lang: lang,
+    discount: discount,
+    items: cart.map(i => {
+
+      if(i.isCombo){
+        return {
+          combo_id: i.id,
+          item_name: i.name,
+          price: i.price,
+          quantity: i.quantity,
+          items: i.items
+        }
+      }
+
       return {
-        combo_id: i.id,
+        id: i.id,
         item_name: i.name,
         price: i.price,
-        quantity: i.quantity,
-        items: (i.items || []).map(ci => ({
-          item_name: ci.name,
-          quantity: 1
-        }))
-      };
-    }
+        quantity: i.quantity
+      }
 
-    return {
-      id: i.id,
-      item_name: i.name,
-      price: i.price,
-      quantity: i.quantity
-    };
-  });
+    })
+  }
 
   try{
 
-    // =====================
-    // 🔥 GET ACTIVE KOT (SSE BASED)
-    // =====================
-    const activeOrder = getActiveKOT();
-
-    let endpoint;
-    let body;
-    let isAddon = false;
-
-    // =====================
-    // ➕ ADD-ON FLOW
-    // =====================
-    if(activeOrder && activeOrder.order_id){
-
-      console.log("➕ ADD-ON FLOW → order_id:", activeOrder.order_id);
-
-      endpoint = "/public/add-items";
-
-      body = {
-        order_id: activeOrder.order_id,
-        session_token: sessionToken,
-        items: itemsPayload
-      };
-
-      isAddon = true;
-
-    } else {
-
-      console.log("🟢 NEW ORDER FLOW");
-
-      endpoint = "/public/order";
-
-      body = {
-        location_code: locationCode,
-        mobile: customer.mobile,
-        session_token: sessionToken,
-        items: itemsPayload
-      };
-    }
-
-    console.log("📦 FINAL BODY:", body);
-
-    // =====================
-    // 🚀 API CALL
-    // =====================
-    const res = await fetch(API_BASE + endpoint,{
+    const res = await fetch(API_BASE+"/public/order",{
       method:"POST",
       headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify(body)
-    });
+      body: JSON.stringify(payload)
+    })
 
-    if(!res.ok){
-      console.error("❌ HTTP ERROR:", res.status);
-      throw new Error("HTTP error");
-    }
+    const data = await res.json()
 
-    const data = await res.json();
+    console.log("🧾 ORDER API RESPONSE:", data) // 🔥 DEBUG
 
-    console.log("🧾 RESPONSE:", data);
-
+    // =====================
+    // ❌ ERROR
+    // =====================
     if(!data.success){
-      throw new Error(data.error || "Order failed");
-    }
 
-    const kot = Number(data.kot_number);
+      placingOrder = false
 
-    if(!kot){
-      throw new Error("Invalid KOT");
-    }
+      let msg = t("ordersClosed")
 
-    const orderNo = data.order_no || formatOrderNo(kot);
+      if(data.error_code === "INVALID_SESSION"){  
+        localStorage.removeItem("foodstop_session")
+        localStorage.removeItem("visitSession")  
+        sessionToken = null
+        msg = t("sessionExpired")
+      }
+      else if(data.error_code === "CART_CLOSED"){
+        msg = t("cartClosedNow")
+      }
+      else if(data.error_code === "INVALID_ITEMS"){
+        msg = "Invalid items in cart"
+      }
+      else if(data.error_code === "SERVER_ERROR"){
+        msg = "Server error. Please try again."
+      }
 
-    console.log("🎯 KOT:", kot, "| ADDON:", isAddon);
-
-    // =====================
-    // 🔥 OPTIONAL INSTANT UI (SAFE)
-    // =====================
-    // 👉 Only show temporary card if no SSE yet
-    if(!activeOrders.find(o => o.kot === kot)){
-
-      const snapshot = cart.map(i => ({
-        item_name: i.name,
-        quantity: i.quantity
-      }));
-
-      createOrderCard(
-        orderNo,
-        kot,
-        snapshot,
-        isAddon,
-        isAddon ? activeOrder?.kot : null
-      );
+      showMessage(getBrandTitle(), msg)
+      resetOrderButton()
+      return
     }
 
     // =====================
-    // 🔥 TEMP STATE (SSE WILL OVERRIDE)
+    // ✅ SAFE KOT HANDLING (🔥 FIX)
     // =====================
-    activeOrders.push({
-      kot,
-      orderNo,
-      status: "pending",
-      items: cart,
-      order_id: isAddon ? activeOrder?.order_id : data.order_id,
-      is_addon: isAddon,
-      parent_kot: isAddon ? activeOrder?.kot : null
-    });
+    const kot = Number(data.kot_number)
 
-    localStorage.setItem(
-      "foodstop_active_orders",
-      JSON.stringify(activeOrders)
-    );
+    if(isNaN(kot) || kot <= 0){
+      console.error("❌ INVALID KOT FROM API:", data)
+
+      showMessage(
+        getBrandTitle(),
+        "Order placed but tracking failed. Please contact counter."
+      )
+
+      resetOrderButton()
+      return
+    }
+
+    const orderNo = data.order_no || formatOrderNo(kot)
+
+    const card = createOrderCard(orderNo, kot)
+
+    orderState.set(kot, "pending");
 
     // =====================
-    // 💬 USER MESSAGE
+    // 🔥 CLEAR CART
     // =====================
+    cart = []
+    appliedPointsDiscount = 0
+    localStorage.removeItem("foodstop_cart")
+
+    renderCart()
+    initLoyalty()
+
     showMessage(
       getBrandTitle(),
-      isAddon
-        ? "✅ Items added to your order"
-        : `✅ Order Placed!\nOrder No: ${orderNo}`
-    );
+      t("orderReceived") + "\n\n" + t("keepOpen")
+    )
 
-    // =====================
-    // 🧹 CLEAR CART
-    // =====================
-    cart = [];
-    localStorage.removeItem("foodstop_cart");
-    renderCart();
+    if(!polling) startPolling()
+
+    setTimeout(()=>{
+      resetOrderButton()
+    }, 200)
 
   } catch(err){
 
-    console.error("❌ ORDER ERROR:", err);
+    console.error("💥 ORDER ERROR:", err)
 
-    showMessage(getBrandTitle(), "Network error");
+    resetOrderButton()
 
-  } finally {
+    pendingOrder = payload
 
-    placingOrder = false;
-    resetOrderButton();
+    localStorage.setItem(
+      "foodstop_pending_order",
+      JSON.stringify(payload)
+    )
+
+    showMessage(
+      getBrandTitle(),
+      lang==="mr"
+      ? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे. इंटरनेट आल्यावर ती आपोआप पाठवली जाईल."
+      : "Network issue. Your order was saved and will send automatically when connection returns."
+    )
+
+  }
+
+}
+  
+async function loadCustomerOrders(){
+
+  if(!customer) return;
+
+  let res;
+
+  try{
+    res = await fetch(
+      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
+    );
+  }catch(e){
+    console.warn("Orders API failed");
+    return;
+  }
+
+  if(!res.ok) return;
+
+  let data;
+
+  try{
+    data = await res.json();
+  }catch(e){
+    console.warn("Invalid JSON");
+    return;
+  }
+
+  if(!data.orders) return;
+
+  console.log("API ORDERS:", data.orders);
+
+  // 🔥 RESET ACTIVE LIST
+  activeOrders = [];
+
+  data.orders.forEach(order => {
+
+    let kot = order.kot_number ?? order.kot ?? order.id;
+    kot = Number(kot);
+
+    if(isNaN(kot) || kot <= 0){
+      console.warn("❌ Invalid KOT:", order);
+      return;
+    }
+
+    const orderNo = order.order_no?.trim()
+      ? order.order_no
+      : formatOrderNo(kot);
+
+    const newStatus = order.status;
+    const prevStatus = orderState.get(kot);
+
+    let el = document.getElementById("order-" + kot);
+
+    // =====================
+    // 🆕 FIRST TIME (CREATE CARD)
+    // =====================
+    if(prevStatus === undefined){
+
+      orderState.set(kot, newStatus);
+
+      createOrderCard(orderNo, kot, newStatus);
+
+      el = document.getElementById("order-" + kot);
+
+      // 🔥 FORCE UI UPDATE (IMPORTANT)
+      if(el){
+        el.className = "status-card " + newStatus;
+
+        const h3 = el.querySelector("h3");
+        if(h3) h3.innerText = t(newStatus);
+      }
+
+      // ✅ READY HANDLING
+      if(newStatus === "ready"){
+
+        console.log("🔥 READY (FIRST LOAD):", kot);
+
+        autoCheckIn(kot);
+
+        if(
+          !localStorage.getItem("review_done_global") &&
+          !localStorage.getItem("reviewLater")
+        ){
+          setTimeout(()=>{
+            closeMessageModal();
+            showReviewPrompt();
+          }, 1200);
+        }
+      }
+
+      activeOrders.push({ kot, status: newStatus, orderNo });
+      return;
+    }
+
+    // =====================
+    // 🔁 STATUS UPDATE (🔥 FIXED)
+    // =====================
+    if(prevStatus !== newStatus){
+
+      console.log(`🔄 ${kot}: ${prevStatus} → ${newStatus}`);
+
+      orderState.set(kot, newStatus);
+
+      if(el){
+        el.className = "status-card " + newStatus;
+
+        const h3 = el.querySelector("h3");
+        if(h3) h3.innerText = t(newStatus);
+
+        // 🔥 FORCE MESSAGE UPDATE (CRITICAL FIX)
+        const msgBox = el.querySelector("div:last-child");
+        if(msgBox){
+          msgBox.innerText =
+            newStatus === "pending"   ? t("pendingMsg") :
+            newStatus === "confirmed" ? t("preparingMsg") :
+            newStatus === "ready"     ? t("readyMsg") :
+            "";
+        }
+      }
+
+      // =====================
+      // 🎯 READY STATE
+      // =====================
+      if(newStatus === "ready"){
+
+        console.log("🔥 READY TRIGGER:", kot);
+
+        autoCheckIn(kot);
+
+        if(
+          !localStorage.getItem("review_done_global") &&
+          !localStorage.getItem("reviewLater")
+        ){
+          setTimeout(()=>{
+            closeMessageModal();
+            showReviewPrompt();
+          }, 1200);
+        }
+      }
+    }
+
+    // =====================
+    // TRACK ACTIVE
+    // =====================
+    activeOrders.push({ kot, status: newStatus, orderNo });
+
+  });
+
+  // =====================
+  // START POLLING
+  // =====================
+  if(!polling && activeOrders.length > 0){
+    startPolling();
   }
 }
   
-// =====================
-// 🔑 GLOBAL KEY (IMPORTANT)
-// =====================
-const STORAGE_KEY = "foodstop_active_orders";
-
-
-// =====================
-// 🔥 CACHE RENDER (HELPER)
-// =====================
-function renderFromCache(container){
-
-  try{
-
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if(!saved) return;
-
-    const cached = JSON.parse(saved) || [];
-
-    activeOrders = cached.filter(o =>
-      o && o.kot && o.status && o.status !== "paid"
-    );
-
-    if(activeOrders.length === 0) return;
-
-    container.innerHTML = "";
-
-    activeOrders.forEach(o => {
-
-      const el = createOrderCard(
-        o.orderNo || formatOrderNo(o.kot),
-        o.kot,
-        o.items || [],
-        o.is_addon || false,
-        o.parent_kot || null,
-        o.status || "pending"
-      );
-
-      if(el) container.appendChild(el);
-    });
-
-    console.log("⚡ Rendered from cache");
-
-  }catch(e){
-    console.warn("Cache render failed", e);
-  }
-}
-
-
-// =====================
-// 🔥 MAIN FUNCTION
-// =====================
-async function loadCustomerOrders(){
-
-  if(window.__loadingOrders){
-    return { success:false };
-  }
-
-  window.__loadingOrders = true;
-
-  const container = document.getElementById("ordersContainer");
-
-  try{
-
-    if(!customer || !container){
-      return { success:false };
-    }
-
-    // =====================
-    // 🔥 1. CACHE FIRST (FAST UI)
-    // =====================
-    renderFromCache(container);
-
-    // =====================
-    // 🔥 2. API CALL
-    // =====================
-    const res = await fetch(
-      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode,
-      { cache: "no-store" }
-    );
-
-    if(!res.ok){
-      console.warn("❌ API failed → keeping cache");
-      return { success:false };
-    }
-
-    const data = await res.json();
-
-    console.log("📦 API RESPONSE:", data);
-
-    // =====================
-    // 🔥 3. EMPTY HANDLING (FIXED)
-    // =====================
-    if(!data.orders || data.orders.length === 0){
-
-      console.log("⚠️ API returned empty");
-
-      // 🛑 FIRST LOAD PROTECTION (prevents disappearing)
-      if(!window.__ordersInitialized){
-
-        console.log("🛑 Ignoring first empty (network delay)");
-
-        window.__ordersInitialized = true;
-        return { success:true };
-      }
-
-      // 🧹 REAL EMPTY (after init)
-      console.log("🧹 Clearing confirmed empty");
-
-      activeOrders = [];
-      localStorage.removeItem(STORAGE_KEY);
-
-      container.innerHTML = "";
-
-      return { success:true };
-    }
-
-    // =====================
-    // 🔥 4. BUILD STATE
-    // =====================
-    const map = new Map();
-
-    data.orders.forEach(order => {
-
-      const kot = Number(order.kot_number || order.kot);
-      if(!kot) return;
-
-      const status = (order.status || "pending").toLowerCase();
-
-      // ❌ NEVER KEEP PAID
-      if(status === "paid") return;
-
-      map.set(kot, {
-        kot,
-        status,
-        orderNo: order.order_no || formatOrderNo(kot),
-        items: order.items || [],
-        order_id: order.order_id,
-        is_addon: order.is_addon || false,
-        parent_kot: order.parent_kot || null
-      });
-
-    });
-
-    activeOrders = Array.from(map.values());
-
-    // =====================
-    // 🔥 5. FINAL RENDER
-    // =====================
-    container.innerHTML = "";
-
-    activeOrders.forEach(o => {
-
-      const el = createOrderCard(
-        o.orderNo,
-        o.kot,
-        o.items,
-        o.is_addon,
-        o.parent_kot,
-        o.status
-      );
-
-      if(el) container.appendChild(el);
-    });
-
-    // =====================
-    // 💾 SAVE STATE
-    // =====================
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
-
-    console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
-
-    // 🔥 IMPORTANT FLAG
-    window.__ordersInitialized = true;
-
-    return { success:true };
-
-  }catch(e){
-    console.error("💥 loadCustomerOrders crash:", e);
-    return { success:false };
-  }finally{
-    window.__loadingOrders = false;
-  }
-}
   
 async function loadOrderHistory(){
 
@@ -3545,9 +3076,7 @@ ${lang==="mr"
 return
 }
 
-data.orders
-  .filter(order => order.status === "paid")
-  .forEach(order => {
+data.orders.forEach(order=>{
 
 let itemsHTML=""
 
@@ -3573,36 +3102,6 @@ ${t("reorder")}
 })
 
 }
-
-function addToHistoryUI(order){
-
-  const container = document.getElementById("historyOrders");
-  if(!container) return;
-
-  let itemsHTML = "";
-
-  (order.items || []).forEach(i=>{
-    itemsHTML += `
-      <div style="margin-bottom:6px">
-        ${i.item_name} x ${i.quantity}
-      </div>
-    `;
-  });
-
-  const html = `
-    <div class="panel">
-      <h3>${order.orderNo || formatOrderNo(order.kot)}</h3>
-      <b>${t("paid")}</b><br><br>
-      ${itemsHTML}
-      <button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items || []))}'))">
-        ${t("reorder")}
-      </button>
-    </div>
-  `;
-
-  // 🔥 ADD ON TOP (latest first)
-  container.insertAdjacentHTML("afterbegin", html);
-}
   
 function toggleHistory(){
 
@@ -3623,143 +3122,52 @@ function toggleHistory(){
 
 }
   
-function createOrderCard(
-  orderNo,
-  kot,
-  items,
-  isAddon = false,
-  parentKot = null,
-  status = "pending"
-) {
+function createOrderCard(orderNo, kot, status = "pending"){
 
-  const safeKot = Number(kot);
-  if (isNaN(safeKot) || safeKot <= 0) return null;
+  const safeKot = Number(kot)
 
-  status = (status || "pending").toLowerCase();
+  // 🚫 HARD BLOCK INVALID KOT
+  if(isNaN(safeKot) || safeKot <= 0){
+    console.warn("🚫 BLOCKED invalid KOT:", kot)
+    return null
+  }
 
-  const safeItems = Array.isArray(items) ? items : [];
+  // 🧹 PREVENT DUPLICATE DOM CARDS
+  const existing = document.getElementById("order-" + safeKot)
+  if(existing){
+    return existing
+  }
 
-  // =====================
-  // 🎨 STATUS CLASS
-  // =====================
-  let statusClass = "pending";
+  let message = ""
 
-  if (status === "paid") statusClass = "paid";
-  else if (status === "ready") statusClass = "ready";
-  else if (status === "confirmed" || status === "preparing") statusClass = "confirmed";
+  if(status === "pending") message = t("pendingMsg")
+  if(status === "confirmed") message = t("preparingMsg")
+  if(status === "ready") message = t("readyMsg")
+  if(status === "paid") message = t("paymentMsg")
 
-  // =====================
-  // 💬 MESSAGE
-  // =====================
-  let message =
-    status === "pending"   ? t("pendingMsg") :
-    status === "confirmed" ? t("preparingMsg") :
-    status === "ready"     ? t("readyMsg") :
-    status === "paid"      ? t("paymentMsg") :
-    "";
-
-  // =====================
-  // 🍱 ITEMS
-  // =====================
-  const itemsHTML = safeItems.map(i => {
-
-    const comboHTML = i.combo_items
-      ? `<div style="font-size:12px;color:#aaa;margin-top:4px">
-          ${i.combo_items.map(ci => `• ${ci.item_name}`).join("<br>")}
-        </div>`
-      : "";
-
-    return `
-      <div style="margin-bottom:8px;text-align:center;font-size:14px;color:#eee;">
-        ${i.item_name} x ${i.quantity}
-        ${comboHTML}
-      </div>
-    `;
-  }).join("");
-
-  // =====================
-  // ➕ ADDON LABEL
-  // =====================
-  const addonHeader = isAddon
-    ? `<div style="
-        background:#ffaa00;
-        color:black;
-        font-size:11px;
-        padding:4px 10px;
-        border-radius:8px;
-        margin-bottom:8px;
-        display:inline-block;
-        font-weight:bold;
-      ">
-        ➕ ADD-ON (KOT ${parentKot})
-      </div>`
-    : "";
-
-  // =====================
-  // 🎯 STYLE
-  // =====================
-  const style = isAddon
-    ? `
-      margin-top:10px;
-      border:2px dashed #ffaa00;
-      background:#2a1a00;
-      box-shadow:0 0 12px rgba(255,170,0,0.25);
-    `
-    : "";
-
-  const card = document.createElement("div");
-
-  card.className = "status-card " + statusClass;
-  if (isAddon) card.classList.add("addon");
-
-  card.id = "order-" + safeKot;
-  card.setAttribute("data-kot", safeKot);
-  card.style.cssText = style;
+  const card = document.createElement("div")
+  card.className = "status-card " + status
+  card.id = "order-" + safeKot
 
   card.innerHTML = `
-    ${addonHeader}
+    <h2>${orderNo || formatOrderNo(safeKot)}</h2>
+    <h3>${t(status)}</h3>
 
-    <div style="font-size:22px;margin-bottom:6px;">
-      ${orderNo}
-    </div>
-
-    <div style="font-size:14px;margin-bottom:10px;">
-      ${t(status)}
-    </div>
-
-    <div style="color:#ffaa00;font-size:13px;">
+    <div style="margin-top:12px;color:#ffaa00;">
       ${message}
     </div>
 
-    <div style="margin-top:12px;">
-      ${itemsHTML}
+    <div style="margin-top:10px;font-size:12px;color:#bbb;">
+      ${t("keepOpen")}
     </div>
-  `;
+  `
 
-  return card;
-}
-  
-function playReadySound(){
-  try{
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = "square";
-    osc.frequency.setValueAtTime(900, ctx.currentTime);
-
-    gain.gain.setValueAtTime(0.25, ctx.currentTime);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start();
-    osc.stop(ctx.currentTime + 0.2);
-
-  }catch(e){
-    console.warn("Sound blocked");
+  const container = document.getElementById("ordersContainer")
+  if(container){
+    container.appendChild(card)
   }
+
+  return card
 }
   
 function reorder(items){
@@ -3918,131 +3326,247 @@ function reorder(items){
     )
   }
 
-}   
+}
+  
+/* polling */
+
+function startPolling(){
+
+  console.log("🚀 POLLING ACTIVE ORDERS:", activeOrders)
+
+  if(polling) return
+
+  polling = setInterval(async()=>{
+
+    activeOrders = activeOrders
+      .map(o => ({ ...o, kot: Number(o.kot) }))
+      .filter(o => !isNaN(o.kot) && o.kot > 0)
+
+    if(activeOrders.length === 0){
+      clearInterval(polling)
+      polling = null
+      return
+    }
+
+    await Promise.all(
+      activeOrders.map(async (order) => {
+
+        const kot = Number(order.kot)
+        if(isNaN(kot) || kot <= 0) return
+
+        let res
+        try{
+          res = await fetch(
+            `${API_BASE}/public/order-status/${locationCode}/${kot}`
+          )
+        }catch(e){
+          console.warn("🌐 Network error")
+          return
+        }
+
+        if(!res.ok) return
+
+        let data
+        try{
+          data = await res.json()
+        }catch(e){
+          return
+        }
+
+        if(!data.status) return
+
+        // 🔥 SKIP IF NO CHANGE (IMPORTANT)
+        if(order.status === data.status){
+          return
+        }
+
+        const el = document.getElementById("order-" + kot)
+        if(!el) return
+
+        let message = ""
+
+        if(data.status === "pending") message = t("pendingMsg")
+        if(data.status === "confirmed") message = t("preparingMsg")
+
+        // =====================
+        // 🟢 READY (FINAL STABLE LOGIC)
+        // =====================
+        if(data.status === "ready"){
+
+          message = t("readyMsg")
+
+          const readyKey  = "ready_handled_" + kot
+          const scrollKey = "ready_scrolled_" + kot
+          const reviewKey = "review_shown_" + customer.mobile + "_" + kot
+
+          // 🔥 MAIN READY TRIGGER (ONLY ONCE EVER)
+          if(!localStorage.getItem(readyKey)){
+
+            console.log("🔥 READY TRIGGER:", kot)
+
+            localStorage.setItem(readyKey, "1")
+
+            // 🔊 SOUND
+            const snd = document.getElementById("readySound")
+            if(snd){
+              snd.currentTime = 0
+              snd.play().catch(()=>{})
+            }
+
+            // 📳 VIBRATION
+            if(navigator.vibrate){
+              try{ navigator.vibrate(200) }catch(e){}
+            }
+
+            // 🎯 AUTO CHECK-IN
+            autoCheckIn(kot)
+
+            // ⭐ REVIEW POPUP (RELIABLE)
+            if(
+              !localStorage.getItem("review_done_global") &&
+              !localStorage.getItem(reviewKey)
+            ){
+              setTimeout(() => {
+                console.log("⭐ Showing review popup:", kot)
+                showReviewPrompt()
+                localStorage.setItem(reviewKey, "1")
+              }, 2000)
+            }
+          }
+
+          // 📍 SCROLL ONLY ONCE (PERSISTENT)
+          if(!localStorage.getItem(scrollKey)){
+
+            localStorage.setItem(scrollKey, "1")
+
+            el.scrollIntoView({
+              behavior:"smooth",
+              block:"center"
+            })
+          }
+        }
+
+        if(data.status === "paid"){
+          message = t("paymentMsg")
+        }
+
+        // =====================
+        // 🎨 UI UPDATE
+        // =====================
+        el.className = "status-card " + data.status
+
+        el.innerHTML = `
+          <h2>${order.orderNo || formatOrderNo(kot)}</h2>
+          <h3>${t(data.status)}</h3>
+
+          <div style="margin-top:12px;font-size:14px;color:#ffaa00;">
+            ${message}
+          </div>
+
+          <div style="margin-top:10px;font-size:12px;color:#bbb;">
+            ${t("keepOpen")}
+          </div>
+        `
+
+        order.status = data.status
+
+        // =====================
+        // 🧹 CLEANUP AFTER PAID
+        // =====================
+        if(data.status === "paid"){
+          setTimeout(()=>{
+
+            const card = document.getElementById("order-" + kot)
+            if(card) card.remove()
+
+            activeOrders = activeOrders.filter(o => o.kot !== kot)
+
+            // 🔥 CLEAN ALL LOCKS (FIXED KEYS)
+            localStorage.removeItem("checkin_done_" + kot)
+            localStorage.removeItem("ready_handled_" + kot)
+            localStorage.removeItem("ready_scrolled_" + kot)
+            localStorage.removeItem("review_shown_" + customer.mobile + "_" + kot)
+
+          },10000)
+        }
+
+      })
+    )
+
+  }, 2000)
+}
+  
   
 function resetOrderButton(){
 
+  const stickyBtn = document.getElementById("stickyOrderBtn")
+  if(!stickyBtn) return
+
   placingOrder = false
 
-  const stickyBtn = document.getElementById("stickyOrderBtn")
-
-  if(stickyBtn){
-    stickyBtn.disabled = false
-    stickyBtn.innerText = t("place") + " ₹" + 
-      (document.getElementById("cartTotal")?.innerText.replace("₹","") || "0")
-  }
+  // re-render properly
+  renderCart()
 }
   
 async function retryPendingOrder(){
 
-  if(!pendingOrder) return;
+if(!pendingOrder) return
 
-  try{
+try{
 
-    const res = await fetch(API_BASE + "/public/order",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(pendingOrder)
-    });
+const res = await fetch(API_BASE+"/public/order",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify(pendingOrder)
+})
 
-    const data = await res.json();
+const data = await res.json()
+  
 
-    if(data.success){
+if(data.success){
 
-      const kot = Number(data.kot_number);
-      const orderNo = data.order_no || formatOrderNo(kot);
+localStorage.removeItem("foodstop_pending_order")
+pendingOrder=null
 
-      // =====================
-      // 🧹 CLEAR PENDING
-      // =====================
-      localStorage.removeItem("foodstop_pending_order");
-      pendingOrder = null;
+createOrderCard(data.order_no,data.kot_number)
 
-      // =====================
-      // 🔥 SAFE UI (TEMP ONLY)
-      // =====================
-      if(!activeOrders.find(o => o.kot === kot)){
+showMessage(
+getBrandTitle(),
+lang==="mr"
+? "सेव्ह केलेली ऑर्डर आता पाठवली गेली आहे."
+: "Your saved order has now been sent."
+)
 
-        createOrderCard(
-          orderNo,
-          kot,
-          pendingOrder?.items || [],
-          false,
-          null,
-          "pending"
-        );
-      }
+if(!polling) startPolling()
 
-      // =====================
-      // 🔥 TEMP STATE (SSE WILL FIX)
-      // =====================
-      activeOrders.push({
-        kot,
-        orderNo,
-        status: "pending",
-        items: pendingOrder?.items || [],
-        order_id: data.order_id
-      });
+}
 
-      localStorage.setItem(
-        "foodstop_active_orders",
-        JSON.stringify(activeOrders)
-      );
+}catch(e){
+/* still offline */
+}
 
-      // =====================
-      // 💬 USER MESSAGE
-      // =====================
-      showMessage(
-        getBrandTitle(),
-        lang==="mr"
-          ? "सेव्ह केलेली ऑर्डर आता पाठवली गेली आहे."
-          : "Your saved order has now been sent."
-      );
-
-      // ❌ NO POLLING
-      // ❌ NO startPolling()
-
-      // ✅ SSE will automatically update
-
-    }
-
-  } catch(e){
-    console.warn("Retry failed (offline)", e);
-  }
 }
 
 
 let currentItem = null;
 
-/* retry when internet returns */
-window.addEventListener("online", () => {
-  console.log("🌐 Back online → retry pending order");
-  retryPendingOrder();
-});
 
-/* when tab becomes active again */
+/* retry when internet returns */
+
+window.addEventListener("online", retryPendingOrder)  
 document.addEventListener("visibilitychange", async () => {
 
-  if(document.visibilityState === "visible" && customer){
+if(document.visibilityState === "visible" && customer){
 
-    console.log("👁️ Tab active → syncing");
+await loadCustomerOrders()
 
-    // 🔥 ONE-TIME SYNC (safe)
-    try{
-      await loadCustomerOrders();
-    }catch(e){
-      console.warn("Sync failed", e);
-    }
+if(activeOrders.length>0 && !polling){
+startPolling()
+}
 
-    // 🔥 ENSURE SSE RUNNING (IMPORTANT)
-    if(!sseStarted){
-      console.log("🔄 Restarting SSE...");
-      startSSE();
-    }
+}
 
-  }
-
-});
+})
 
 </script>
 <div class="sticky-order">
