@@ -3139,7 +3139,7 @@ async function loadOrderHistory(){
   }
 
   // =====================
-  // 🔥 STEP 2: GROUP BY order_id
+  // 🔥 STEP 2: GROUP + BUILD ITEMS
   // =====================
   const grouped = {}
 
@@ -3152,7 +3152,7 @@ async function loadOrderHistory(){
         order_id: oid,
         kot: order.kot_number,
         order_no: order.order_no,
-        items: []
+        itemsMap: {}
       }
     }
 
@@ -3161,25 +3161,52 @@ async function loadOrderHistory(){
       grouped[oid].kot = order.kot_number
     }
 
-    // 🔥 GET ITEMS (API + CACHE FALLBACK)
-    let items = []
+    // =====================
+    // 🔥 BUILD ITEMS (ROBUST)
+    // =====================
 
+    // Case 1: structured items array
     if(order.items && order.items.length){
-      items = order.items
-    }
-    else if(typeof kotItemsCache !== "undefined"){
-      items = kotItemsCache.get(order.kot_number) || []
+      order.items.forEach(i => {
+
+        const key = i.item_name
+
+        if(!grouped[oid].itemsMap[key]){
+          grouped[oid].itemsMap[key] = {
+            item_name: i.item_name,
+            quantity: 0
+          }
+        }
+
+        grouped[oid].itemsMap[key].quantity += Number(i.quantity || 1)
+      })
     }
 
-    grouped[oid].items.push(...items)
+    // Case 2: flat row fallback
+    else if(order.item_name){
+      const key = order.item_name
+
+      if(!grouped[oid].itemsMap[key]){
+        grouped[oid].itemsMap[key] = {
+          item_name: order.item_name,
+          quantity: 0
+        }
+      }
+
+      grouped[oid].itemsMap[key].quantity += Number(order.quantity || 1)
+    }
 
   })
 
   // =====================
-  // 🔥 STEP 3: FILTER EMPTY + SORT
+  // 🔥 STEP 3: FINALIZE + FILTER + SORT
   // =====================
   const ordersList = Object.values(grouped)
-    .filter(o => o.items.length > 0) // ❌ remove empty cards
+    .map(o => ({
+      ...o,
+      items: Object.values(o.itemsMap)
+    }))
+    .filter(o => o.items.length > 0) // ❌ remove empty
     .sort((a,b) => b.order_id - a.order_id)
 
   if(ordersList.length === 0){
