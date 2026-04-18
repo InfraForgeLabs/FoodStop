@@ -1126,6 +1126,10 @@ async function loadLocation(code){
   reviewURL = data.google_review_url || null
   mapURL = data.google_map_url || null
 
+  window.brandConfig = {
+    instagram_handle: data.instagram_handle || ""
+  };
+
   locationLat = data.latitude
   locationLng = data.longitude
   shiftOpen = data.shift_open
@@ -1185,16 +1189,13 @@ const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
 const target = window.loyaltyConfig?.visit_target || 10;
 const type = window.loyaltyConfig?.type || "visit_based";
 
-// ✅ NEW: brand info
+// ✅ ONLY Instagram from brandConfig
 const instagramHandle = window.brandConfig?.instagram_handle || "";
-const mapURL = window.brandConfig?.map_url || "";
-const reviewURL = window.brandConfig?.review_url || "";
 
 c.innerHTML = `
 
 <div class="panel">
 
-  <!-- 🔥 DYNAMIC TITLE -->
   <h2>
     ${
       window.loyaltyConfig?.enabled
@@ -1255,12 +1256,10 @@ c.innerHTML = `
 
 
 <div class="panel menu-panel">
-
   <div class="menu-scroll">
     <div id="categoryBar" class="category-bar"></div>
     <div id="menuGrid" class="menu-grid"></div>
   </div>
-
 </div>
 
 <div class="panel">
@@ -1279,7 +1278,7 @@ c.innerHTML = `
 </div>
 
 
-<!-- 🔥 NEW: SOCIAL + MAP PANEL -->
+<!-- 🔥 SOCIAL PANEL -->
 <div class="panel">
 
   <h3>${t("reviewTitle")}</h3>
@@ -1289,19 +1288,23 @@ c.innerHTML = `
 
     ${
       reviewURL
-      ? `<a class="review-btn" href="${reviewURL}" target="_blank">${t("reviewBtn")}</a>`
+      ? `<a class="review-btn" href="${reviewURL}" target="_blank">
+          ⭐ ${t("reviewBtn")}
+        </a>`
       : ""
     }
 
     ${
       mapURL
       ? `
-      <a class="map-btn" href="${mapURL}" target="_blank" style="display:flex;align-items:center;gap:8px">
-        <!-- Google Maps Icon -->
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <a class="map-btn" href="${mapURL}" target="_blank"
+         style="display:flex;align-items:center;gap:8px">
+        
+        <svg width="18" height="18" viewBox="0 0 24 24">
           <path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z" fill="#EA4335"/>
           <circle cx="12" cy="9" r="3" fill="white"/>
         </svg>
+
         ${t("mapBtn")}
       </a>`
       : ""
@@ -1310,11 +1313,12 @@ c.innerHTML = `
     ${
       instagramHandle
       ? `
-      <a class="insta-btn" href="https://instagram.com/${instagramHandle.replace("@","")}" target="_blank"
+      <a class="insta-btn"
+         href="https://instagram.com/${instagramHandle.replace("@","")}"
+         target="_blank"
          style="display:flex;align-items:center;gap:8px">
-        
-        <!-- Instagram Icon -->
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+
+        <svg width="18" height="18" viewBox="0 0 24 24">
           <rect x="2" y="2" width="20" height="20" rx="5" fill="#E1306C"/>
           <circle cx="12" cy="12" r="4" fill="white"/>
           <circle cx="17.5" cy="6.5" r="1.5" fill="white"/>
