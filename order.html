@@ -516,6 +516,7 @@ button {
 
 let eventSource = null;
 let sseStarted = false;
+let reconnectTimer = null;
 
 function startSSE() {
 
@@ -527,9 +528,16 @@ function startSSE() {
     return;
   }
 
-  // close old (safety)
+  // 🔒 clear reconnect timer
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  // 🔒 close old connection safely
   if (eventSource) {
     eventSource.close();
+    eventSource = null;
   }
 
   const url = `${API_BASE}/orders-stream?mobile=${customer.mobile}&loc=${locationCode}`;
@@ -539,26 +547,50 @@ function startSSE() {
   eventSource = new EventSource(url);
   sseStarted = true;
 
+  // =====================
+  // 📡 MESSAGE
+  // =====================
   eventSource.onmessage = (event) => {
     try {
+
+      if (!event.data) return;
+
       const data = JSON.parse(event.data);
+
+      if (!Array.isArray(data)) return;
+
       console.log("📡 SSE:", data);
+
       const grouped = handleSSEOrders(data);
       handleOrderStateChange(grouped);
+
     } catch (e) {
-      console.error("SSE parse error", e);
+      console.error("❌ SSE parse error", e);
     }
   };
 
+  // =====================
+  // ❌ ERROR HANDLING (FIXED)
+  // =====================
   eventSource.onerror = () => {
-    console.warn("⚠️ SSE reconnecting...");
+
+    console.warn("⚠️ SSE error");
+
+    // prevent multiple reconnect loops
+    if (reconnectTimer) return;
+
     sseStarted = false;
 
-    eventSource.close();
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
 
-    setTimeout(() => {
+    reconnectTimer = setTimeout(() => {
+      console.log("🔁 Reconnecting SSE...");
+      reconnectTimer = null;
       startSSE();
-    }, 3000);
+    }, 5000); // 🔥 increased delay (IMPORTANT)
   };
 }
 
