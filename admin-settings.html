@@ -40,6 +40,8 @@
     <input id="reviewURL" placeholder="Google Review URL">
     <input id="mapURL" placeholder="Google Maps URL">
 
+    <input id="instagramHandle" placeholder="Instagram Handle (optional)">
+
     <div class="gps-info">
     Paste Google Maps link (Share → Copy Link)
     </div>
@@ -165,6 +167,9 @@ async function loadLocation() {
 
   document.getElementById("mapURL").value =
     res.google_map_url || "";
+
+  document.getElementById("instagramHandle").value =
+    res.instagram_handle || "";
 }
   
 function parseGoogleMapsURL(url) {
@@ -214,6 +219,25 @@ async function updateLocation() {
   const google_map_url =
     document.getElementById("mapURL").value.trim();
 
+  const instagram_input =
+    document.getElementById("instagramHandle")?.value.trim() || "";
+
+  // =====================
+  // 📸 FORMAT INSTAGRAM HANDLE
+  // =====================
+  let instagram_handle = null;
+
+  if (instagram_input) {
+    instagram_handle = instagram_input
+      .replace(/^https?:\/\/(www\.)?instagram\.com\//, "")
+      .replace(/\/$/, "")
+      .trim();
+
+    if (!instagram_handle.startsWith("@")) {
+      instagram_handle = "@" + instagram_handle;
+    }
+  }
+
   if (!google_map_url) {
     alert("Please paste Google Maps URL.");
     return;
@@ -236,16 +260,16 @@ async function updateLocation() {
       latitude,
       longitude,
       google_review_url,
-      google_map_url
+      google_map_url,
+      instagram_handle   // ✅ NEW
     }
   );
 
   if (res && res.success) {
-    alert("Cart location updated successfully. Please login again.");
+    alert("Settings updated successfully. Please login again.");
     localStorage.removeItem("token");
     window.location.href = "/admin-login.html";
   }
-
 }
   
 // =====================
