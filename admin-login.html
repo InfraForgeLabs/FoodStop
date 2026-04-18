@@ -53,6 +53,8 @@
       <input id="reviewURL" placeholder="Google Review URL">
       <input id="mapURL" placeholder="Google Maps URL">
 
+      <input id="instagramHandle" placeholder="Instagram Handle (optional)">
+
       <div class="gps-info">
        Paste Google Maps link (Share → Copy Link)
       </div>
@@ -244,9 +246,29 @@ async function register(username, password) {
   const brand_name =
     document.getElementById("brandNameInput").value.trim();
 
+  const instagram_input =
+    document.getElementById("instagramHandle")?.value.trim() || "";
+
   const file = document.getElementById("logoFile").files[0];
 
   let logo_url = null;
+
+  // =====================
+  // 📸 FORMAT INSTAGRAM HANDLE
+  // =====================
+  let instagram_handle = null;
+
+  if (instagram_input) {
+    instagram_handle = instagram_input
+      .replace("https://instagram.com/", "")
+      .replace("https://www.instagram.com/", "")
+      .replace("/", "")
+      .trim();
+
+    if (instagram_handle && !instagram_handle.startsWith("@")) {
+      instagram_handle = "@" + instagram_handle;
+    }
+  }
 
   // =====================
   // LOGO UPLOAD
@@ -300,7 +322,8 @@ async function register(username, password) {
     longitude,
     google_review_url,
     google_map_url,
-    logo_url
+    logo_url,
+    instagram_handle   // ✅ NEW
   });
 
   if (!res || !res.token) {
