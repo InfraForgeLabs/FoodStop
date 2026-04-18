@@ -560,6 +560,7 @@ function formatOrderNo(kot) {
 
 const orderState = new Map();   // kot -> lastStatus
 const readyHandled = new Set(); // kot already scrolled
+const kotItemsCache = new Map(); // 🔥 isolate items per KOT  
   
 /* translations */
 
@@ -2959,7 +2960,6 @@ async function loadCustomerOrders(){
 
   const newMap = new Map();
 
-  // ✅ FIX: replaced forEach with for...of
   for (const o of data.orders) {
 
     const kot = Number(o.kot_number);
@@ -2977,48 +2977,49 @@ async function loadCustomerOrders(){
     const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🔥 CREATE / UPDATE CARD
+    // 🚫 SKIP IF NO CHANGE (CRITICAL)
+    // =====================
+    if(prevStatus === o.status){
+      continue;
+    }
+
+    console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
+
+    // =====================
+    // 💰 PAID → MOVE IMMEDIATELY
+    // =====================
+    if(o.status === "paid"){
+      moveToHistory(kot);
+      orderState.set(kot, o.status);
+      continue;
+    }
+
+    // =====================
+    // 🔥 UPDATE ONLY THIS KOT
     // =====================
     await createOrderCard(kot, o.status);
 
+    orderState.set(kot, o.status);
+
     // =====================
-    // 🔄 STATUS CHANGE
+    // 🍽 READY FLOW
     // =====================
-    if(prevStatus !== o.status){
+    if(o.status === "ready"){
 
-      console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
+      const key = "ready_" + kot;
 
-      orderState.set(kot, o.status);
+      if(!localStorage.getItem(key)){
+        localStorage.setItem(key,"1");
 
-      // =====================
-      // 🍽 READY FLOW
-      // =====================
-      if(o.status === "ready"){
+        autoCheckIn(kot);
 
-        const key = "ready_" + kot;
-
-        if(!localStorage.getItem(key)){
-          localStorage.setItem(key,"1");
-
-          autoCheckIn(kot);
-
-          setTimeout(()=>{
-            if(
-              !localStorage.getItem("review_done_global") &&
-              !localStorage.getItem("reviewLater")
-            ){
-              showReviewPrompt();
-            }
-          },10000);
-        }
-      }
-
-      // =====================
-      // 💰 PAID FLOW
-      // =====================
-      if(o.status === "paid"){
         setTimeout(()=>{
-          moveToHistory(kot);
+          if(
+            !localStorage.getItem("review_done_global") &&
+            !localStorage.getItem("reviewLater")
+          ){
+            showReviewPrompt();
+          }
         },10000);
       }
     }
@@ -3216,57 +3217,41 @@ async function createOrderCard(kot, status = "pending"){
 
   const displayNo = formatOrderNo(safeKot);
 
-  // =====================
-  // 🆕 CREATE CARD
-  // =====================
+  // 🆕 CREATE
   if(!card){
     card = document.createElement("div");
     card.id = "order-" + safeKot;
     container.appendChild(card);
   }
 
-  // =====================
-  // 🔥 ALWAYS UPDATE (NO EARLY RETURN)
-  // =====================
+  // ✅ PREVENT UNNECESSARY RE-RENDER
+  const prevStatus = card.dataset.status;
+  if(prevStatus === status){
+    return card;
+  }
+
   card.dataset.status = status;
+  card.dataset.kot = safeKot;
+
   card.className = "status-card " + status;
 
   // =====================
-  // 🎨 STYLE HELPER
+  // 🔥 FETCH ONLY ONCE PER KOT
   // =====================
-  const getStatusStyle = (s) => {
+  if(!kotItemsCache.has(safeKot)){
 
-    if(s === "ready"){
-      return { bg:"#003d1f", border:"#00ff88", text:"#00ff88" };
+    try{
+      const res = await fetch(API_BASE + "/public/order-items/" + safeKot);
+      const data = await res.json();
+
+      kotItemsCache.set(safeKot, data.success ? (data.items || []) : []);
+    }catch(e){
+      console.error("❌ item fetch failed", e);
+      kotItemsCache.set(safeKot, []);
     }
-
-    if(s === "confirmed"){
-      return { bg:"#1a2f5a", border:"#4aa3ff", text:"#4aa3ff" };
-    }
-
-    if(s === "paid"){
-      return { bg:"#001f3f", border:"#00c3ff", text:"#00c3ff" };
-    }
-
-    return { bg:"#332800", border:"#ffaa00", text:"#ffaa00" };
-  };
-
-  // =====================
-  // 🔥 ALWAYS FETCH LATEST ITEMS (NO STALE CACHE)
-  // =====================
-  let items = [];
-
-  try{
-    const res = await fetch(API_BASE + "/public/order-items/" + safeKot);
-    const data = await res.json();
-
-    if(data.success){
-      items = data.items || [];
-    }
-
-  }catch(e){
-    console.error("❌ item fetch failed", e);
   }
+
+  const items = kotItemsCache.get(safeKot);
 
   // =====================
   // 🔥 MESSAGE
@@ -3282,35 +3267,15 @@ async function createOrderCard(kot, status = "pending"){
   // =====================
   const itemsHTML = items.length === 0
     ? `<div style="color:#777">No items</div>`
-    : items.map(item => {
-
-      const s = getStatusStyle(item.status);
-
-      return `
-        <div style="
-          margin:6px 0;
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-        ">
-          <span>${item.item_name} x${item.quantity}</span>
-
-          <span style="
-            font-size:11px;
-            padding:3px 6px;
-            border-radius:6px;
-            background:${s.bg};
-            color:${s.text};
-            border:1px solid ${s.border};
-          ">
-            ${t(item.status)}
-          </span>
-        </div>
-      `;
-    }).join("");
+    : items.map(item => `
+      <div style="margin:6px 0;display:flex;justify-content:space-between;">
+        <span>${item.item_name} x${item.quantity}</span>
+        <span style="font-size:11px;">${t(item.status)}</span>
+      </div>
+    `).join("");
 
   // =====================
-  // 🔥 FINAL UI
+  // 🔥 RENDER
   // =====================
   card.innerHTML = `
     <h2>${displayNo}</h2>
@@ -3319,7 +3284,6 @@ async function createOrderCard(kot, status = "pending"){
       margin-top:14px;
       padding:14px;
       border-radius:12px;
-      text-align:left;
       background:#111;
       border:1px solid #333;
     ">
@@ -3496,33 +3460,60 @@ function reorder(items){
 
 }
 
-function moveToHistory(orderId){
+function moveToHistory(kot){
 
-  const index = activeOrders.findIndex(o => o.order_id === orderId)
-  if(index === -1) return
+  const safeKot = Number(kot);
+  if(!safeKot) return;
 
-  const order = activeOrders[index]
+  // =====================
+  // 🔥 FIND BY KOT (NOT order_id)
+  // =====================
+  const index = activeOrders.findIndex(o => o.kot === safeKot);
+  if(index === -1) return;
 
-  activeOrders.splice(index,1)
+  const order = activeOrders[index];
 
-  const el = document.getElementById("order-" + order.kot)
-  if(el) el.remove()
+  // =====================
+  // 🔥 REMOVE FROM ACTIVE
+  // =====================
+  activeOrders.splice(index,1);
 
-  const history = document.getElementById("historyOrders")
+  // =====================
+  // 🧹 CLEAR CACHE (IMPORTANT)
+  // =====================
+  if(typeof kotItemsCache !== "undefined"){
+    kotItemsCache.delete(safeKot);
+  }
+
+  // =====================
+  // 🧹 CLEAR STATE
+  // =====================
+  orderState.delete(safeKot);
+
+  // =====================
+  // ❌ REMOVE UI CARD
+  // =====================
+  const el = document.getElementById("order-" + safeKot);
+  if(el) el.remove();
+
+  // =====================
+  // 📜 ADD TO HISTORY
+  // =====================
+  const history = document.getElementById("historyOrders");
 
   if(history){
 
-    const div = document.createElement("div")
-    div.className = "status-card paid"
+    const div = document.createElement("div");
+    div.className = "status-card paid";
 
     div.innerHTML = `
-      <h3>${formatOrderNo(order.kot)}</h3>
+      <h3>${formatOrderNo(safeKot)}</h3>
       <div style="margin-top:6px;color:#00c3ff">
         ✅ ${t("paid")}
       </div>
-    `
+    `;
 
-    history.prepend(div)
+    history.prepend(div);
   }
 }
   
@@ -3544,50 +3535,59 @@ function startPolling(){
 
       const data = await res.json();
 
-      if(!data.orders) return;
+      if(!data.orders || !Array.isArray(data.orders)) return;
 
       console.log("🔄 POLL:", data.orders);
 
-      // ✅ FIXED LOOP
       for (const o of data.orders) {
 
         const kot = Number(o.kot_number);
-        if(!kot) continue;
+        if(!kot || kot <= 0) continue;
 
         const prevStatus = orderState.get(kot);
 
-        // ✅ NOW VALID
+        // =====================
+        // 🚫 SKIP IF NO CHANGE (CRITICAL)
+        // =====================
+        if(prevStatus === o.status){
+          continue;
+        }
+
+        console.log(`⚡ ${kot}: ${prevStatus} → ${o.status}`);
+
+        // =====================
+        // 💰 PAID → MOVE IMMEDIATELY
+        // =====================
+        if(o.status === "paid"){
+          moveToHistory(kot);
+          orderState.set(kot, o.status);
+          continue;
+        }
+
+        // =====================
+        // 🔥 UPDATE ONLY THIS KOT
+        // =====================
         await createOrderCard(kot, o.status);
 
-        if(prevStatus !== o.status){
+        orderState.set(kot, o.status);
 
-          console.log(`⚡ ${kot}: ${prevStatus} → ${o.status}`);
+        // =====================
+        // 🍽 READY FLOW
+        // =====================
+        if(o.status === "ready"){
 
-          orderState.set(kot, o.status);
+          const key = "ready_" + kot;
 
-          // READY FLOW
-          if(o.status === "ready"){
+          if(!localStorage.getItem(key)){
 
-            const key = "ready_" + kot;
+            localStorage.setItem(key,"1");
 
-            if(!localStorage.getItem(key)){
+            document.getElementById("readySound")?.play();
 
-              localStorage.setItem(key,"1");
+            autoCheckIn(kot);
 
-              document.getElementById("readySound")?.play();
-
-              autoCheckIn(kot);
-
-              setTimeout(()=>{
-                showReviewPrompt();
-              },10000);
-            }
-          }
-
-          // PAID FLOW
-          if(o.status === "paid"){
             setTimeout(()=>{
-              moveToHistory(kot);
+              showReviewPrompt();
             },10000);
           }
         }
