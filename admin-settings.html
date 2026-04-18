@@ -77,6 +77,19 @@
     </button>
   </div>
 
+
+  <div class="card">
+     <h3>Update License</h3>
+
+     <input id="newLicenseKey" placeholder="Enter New License Key">
+
+     <button id="btnUpdateLicense">
+       Update License
+     </button>
+
+     <!-- 🔥 ADD THIS -->
+     <p id="licenseInfo" style="margin-top:10px;color:#888;"></p>
+  </div>
   <!-- ========================= -->
   <!-- DELETE ACCOUNT (ADDED) -->
   <!-- ========================= -->
@@ -120,28 +133,79 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  // ✅ CORRECT USAGE
+  // =====================
+  // HEADER
+  // =====================
   await renderHeader("Settings");
 
-  document.getElementById("btnSaveLocation")?.addEventListener("click", updateLocation);
-  document.getElementById("btnChangePassword")?.addEventListener("click", changePassword);
-  document.getElementById("btnDeleteAccount")?.addEventListener("click", deleteAccount);
+  // =====================
+  // EVENTS
+  // =====================
+  document.getElementById("btnSaveLocation")
+    ?.addEventListener("click", updateLocation);
+
+  document.getElementById("btnChangePassword")
+    ?.addEventListener("click", changePassword);
+
+  document.getElementById("btnDeleteAccount")
+    ?.addEventListener("click", deleteAccount);
 
   document.getElementById("btnUpdateLogo")
     ?.addEventListener("click", updateLogo);
 
-  document.getElementById("mapURL")?.addEventListener("input", function () {
-    const coords = parseGoogleMapsURL(this.value);
-    const preview = document.getElementById("coordsPreview");
+  document.getElementById("btnUpdateLicense")
+    ?.addEventListener("click", updateLicense);
 
-    preview.innerText = coords
-      ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
-      : "";
-  });
+  // =====================
+  // MAP PREVIEW
+  // =====================
+  document.getElementById("mapURL")
+    ?.addEventListener("input", function () {
 
+      const coords = parseGoogleMapsURL(this.value);
+      const preview = document.getElementById("coordsPreview");
+
+      preview.innerText = coords
+        ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
+        : "";
+    });
+
+  // =====================
+  // LOAD LOCATION
+  // =====================
   await loadLocation();
-});
 
+  // =====================
+  // LICENSE INFO (SAFE)
+  // =====================
+  try {
+    const license = await api("/api/license/validate");
+
+    const el = document.getElementById("licenseInfo");
+
+    // 🔒 prevent crash if element missing
+    if (!el) return;
+
+    if (license) {
+
+      if (license.valid) {
+
+        const expiry = new Date(license.expiry).toLocaleDateString();
+
+        el.innerText = `Plan: ${license.plan} | Expiry: ${expiry}`;
+
+      } else {
+
+        el.innerText = "⚠ License expired. Please renew.";
+        el.style.color = "#b30000";
+      }
+    }
+
+  } catch (e) {
+    console.log("License info not available");
+  }
+
+});
 
 
 // =====================
@@ -331,6 +395,41 @@ async function changePassword() {
   }
 }
 
+// =====================
+// UPDATE LICENSE
+// =====================
+async function updateLicense() {
+
+  const license_key =
+    document.getElementById("newLicenseKey").value.trim();
+
+  if (!license_key) {
+    alert("Enter a license key");
+    return;
+  }
+
+  if (!confirm("Are you sure you want to update your license?")) {
+    return;
+  }
+
+  const res = await api(
+    "/api/license/update",
+    "POST",
+    { license_key }
+  );
+
+  if (!res || !res.success) {
+    alert(res?.error || "License update failed");
+    return;
+  }
+
+  alert("License updated successfully. Please login again.");
+
+  // force logout
+  localStorage.removeItem("token");
+  window.location.href = "/admin-login.html";
+}
+  
 // =====================
 // DELETE ACCOUNT
 // =====================
