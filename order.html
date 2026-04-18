@@ -2333,8 +2333,6 @@ async function autoCheckIn(kot){
     return false;
   }
 
-  // allow retry if cooldown or error
-
   try{
 
     console.log("🚀 AUTO CHECK-IN:", kot)
@@ -2351,15 +2349,11 @@ async function autoCheckIn(kot){
     })
 
     // =====================
-    // ❌ HARD FAIL (500 / 404 / etc)
+    // ❌ HARD FAIL
     // =====================
     if(!res.ok){
-
       console.warn("❌ API ERROR:", res.status)
-
-      // 🔒 STOP RETRY IF SERVER FAIL
       localStorage.setItem(checkinKey, "error")
-
       return false
     }
 
@@ -2373,7 +2367,6 @@ async function autoCheckIn(kot){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
 
-      // 🔥 NEW → SHOW COOLDOWN MESSAGE (IMPROVED UI ONLY)
       if(
         data.error_code === "COOLDOWN_ACTIVE" ||
         data.error === "COOLDOWN_ACTIVE"
@@ -2404,10 +2397,8 @@ async function autoCheckIn(kot){
         showMessage(getBrandTitle(), msg);
       }
 
-      // ONLY lock on true success
-      if(data.success){
-        localStorage.setItem(checkinKey, "1")
-      }
+      // mark as error so we don’t loop spam
+      localStorage.setItem(checkinKey, "error")
 
       return false
     }
@@ -2415,11 +2406,30 @@ async function autoCheckIn(kot){
     // =====================
     // ✅ SUCCESS
     // =====================
-    localStorage.setItem(checkinKey, "1")
 
+    // 🔥 FIX: consistent key value
+    localStorage.setItem(checkinKey, "success")
+
+    // 🔥 PREVENT MULTIPLE POPUPS
+    const popupKey = "visit_popup_" + kot
+
+    if (!sessionStorage.getItem(popupKey)) {
+
+      sessionStorage.setItem(popupKey, "1")
+
+      // 🎉 SHOW MESSAGE
+      showMessage(getBrandTitle(), t("checkinSuccess"))
+
+      // 🔊 SOUND
+      document.getElementById("readySound")?.play()
+
+      console.log("🎉 Visit recorded UI shown")
+    }
+
+    // 🔄 UPDATE LOYALTY UI
     setTimeout(() => {
-      initLoyalty();
-    }, 300);
+      initLoyalty()
+    }, 300)
 
     return true
 
@@ -2427,7 +2437,6 @@ async function autoCheckIn(kot){
 
     console.error("💥 AUTO CHECK-IN CRASH:", e)
 
-    // 🔒 STOP LOOP
     localStorage.setItem(checkinKey, "error")
 
     return false
