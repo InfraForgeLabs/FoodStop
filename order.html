@@ -1037,60 +1037,69 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   // =====================
-  // ⚡ CACHE RESTORE
-  // =====================
-  const saved = localStorage.getItem(STORAGE_KEY);
-
-  if(saved){
-    try{
-      const cached = JSON.parse(saved) || [];
-
-      activeOrders = [];
-
-      cached.forEach(o => {
-
-        const kot = o.kot || o.kot_number;
-        if(!kot) return;
-
-        createOrderCard(
-          o.orderNo || formatOrderNo(kot),
-          kot,
-          o.items || [],
-          false,
-          null,
-          o.status || "pending"
-        );
-
-        activeOrders.push({
-          kot,
-          status: o.status,
-          items: o.items || []
-        });
-
-      });
-
-      console.log("⚡ Cache restored");
-
-    }catch(e){
-      console.warn("Cache fail", e);
-    }
-  }
-
-  // =====================
-  // 🔥 API SYNC (FINAL FIX)
+  // 🔥 API FIRST (CRITICAL FIX)
   // =====================
   let apiSuccess = false;
 
   try{
-    // ❌ DO NOT CLEAR CONTAINER HERE
     apiSuccess = await loadCustomerOrders();
   }
   catch(e){
     console.warn("API failed", e);
   }
 
+  // =====================
+  // ⚡ FALLBACK TO CACHE ONLY IF API FAILS
+  // =====================
   if(!apiSuccess){
-    console.warn("⚠️ Keeping cache UI");
+
+    console.warn("⚠️ API failed → restoring cache");
+
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if(saved){
+      try{
+        const cached = JSON.parse(saved) || [];
+
+        activeOrders = [];
+
+        const container = document.getElementById("ordersContainer");
+
+        if(container){
+          const newContainer = container.cloneNode(false);
+          container.parentNode.replaceChild(newContainer, container);
+
+          cached.forEach(o => {
+
+            const kot = o.kot || o.kot_number;
+            if(!kot) return;
+
+            const card = createOrderCard(
+              o.orderNo || formatOrderNo(kot),
+              kot,
+              o.items || [],
+              false,
+              null,
+              o.status || "pending"
+            );
+
+            if(card) newContainer.appendChild(card);
+
+            activeOrders.push({
+              kot,
+              status: o.status,
+              items: o.items || []
+            });
+
+          });
+        }
+
+        console.log("⚡ Cache restored (fallback)");
+
+      }catch(e){
+        console.warn("Cache fail", e);
+      }
+    }
   }
 
   // =====================
@@ -1292,10 +1301,6 @@ function renderPage(items){
 
   const c = document.getElementById("mainContainer")
 
-  // 🔥 PRESERVE EXISTING ORDERS (CRITICAL FIX)
-  const existingOrdersHTML =
-    document.getElementById("ordersContainer")?.innerHTML || "";
-
   // ✅ variables
   const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
   const target = window.loyaltyConfig?.visit_target || 10;
@@ -1388,7 +1393,7 @@ function renderPage(items){
   </div>
 
   <!-- 🔥 PRESERVED ORDERS -->
-  <div id="ordersContainer">${existingOrdersHTML}</div>
+  <div id="ordersContainer"></div>
 
   <div class="panel">
     <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
@@ -3111,6 +3116,7 @@ async function loadCustomerOrders(){
 
     const STORAGE_KEY = "foodstop_active_orders";
     const container = document.getElementById("ordersContainer");
+
     if(!container){
       window.__loadingOrders = false;
       return false;
@@ -3127,7 +3133,7 @@ async function loadCustomerOrders(){
         { cache: "no-store" }
       );
     }catch(e){
-      console.warn("❌ API fail → keep existing UI", e);
+      console.warn("❌ API fail → fallback to cache", e);
       window.__loadingOrders = false;
       return false;
     }
@@ -3151,21 +3157,18 @@ async function loadCustomerOrders(){
     console.log("📦 API RESPONSE:", data);
 
     // =====================
-    // ⚠️ SAFE EMPTY RESPONSE
+    // 🔥 SOURCE OF TRUTH (CRITICAL FIX)
     // =====================
     if(!data.orders || data.orders.length === 0){
 
-      console.warn("⚠️ API returned empty");
+      console.log("🧹 API says NO ORDERS → HARD RESET");
 
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const newContainer = container.cloneNode(false);
+      container.parentNode.replaceChild(newContainer, container);
 
-      if(!saved && activeOrders.length === 0){
-        console.log("🧹 Truly empty → clearing UI");
-        container.innerHTML = "";
-        activeOrders = [];
-      }else{
-        console.log("⚡ Keeping existing UI (cache/memory)");
-      }
+      activeOrders = [];
+
+      localStorage.removeItem(STORAGE_KEY);
 
       window.__loadingOrders = false;
       return true;
@@ -3176,7 +3179,7 @@ async function loadCustomerOrders(){
     // =====================
     const fragment = document.createDocumentFragment();
     const map = new Map();
-    const seen = new Set(); // ✅ prevent duplicates
+    const seen = new Set();
 
     data.orders.forEach(order => {
 
@@ -3231,7 +3234,7 @@ async function loadCustomerOrders(){
           historyContainer.insertAdjacentHTML("afterbegin", html);
         }
 
-        return;
+        return; // ❌ do not include in active
       }
 
       // =====================
@@ -3262,7 +3265,7 @@ async function loadCustomerOrders(){
     });
 
     // =====================
-    // 🔥 HARD DOM RESET (CRITICAL FIX)
+    // 🔥 HARD DOM RESET
     // =====================
     const newContainer = container.cloneNode(false);
     container.parentNode.replaceChild(newContainer, container);
