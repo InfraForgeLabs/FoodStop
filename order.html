@@ -3074,74 +3074,125 @@ async function loadCustomerOrders(){
     
 async function loadOrderHistory(){
 
-if(!customer) return
+  if(!customer) return
 
-let res
+  let res
 
-try{
-  res = await fetch(
-    API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
-  )
-}catch(e){
-  console.warn("History API failed")
-  return
-}
+  try{
+    res = await fetch(
+      API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
+    )
+  }catch(e){
+    console.warn("History API failed")
+    return
+  }
 
-if(!res.ok) return
+  if(!res.ok) return
 
-let data
+  let data
 
-try{
-  data = await res.json()
-}catch(e){
-  console.warn("Invalid history JSON")
-  return
-}
+  try{
+    data = await res.json()
+  }catch(e){
+    console.warn("Invalid history JSON")
+    return
+  }
 
-const container = document.getElementById("historyOrders")
-if(!container) return
+  const container = document.getElementById("historyOrders")
+  if(!container) return
 
-container.innerHTML=""
+  container.innerHTML=""
 
-if(!data.orders || data.orders.length === 0){
+  if(!data.orders || data.orders.length === 0){
 
-container.innerHTML = `
-<div class="panel" style="text-align:center;color:#aaa">
-<div style="font-size:40px;margin-bottom:10px">🍽️</div>
-<div style="font-size:15px">
-${lang==="mr" 
-? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
-: "No orders yet.<br>Place your first order today!"}
-</div>
-</div>
-`
-return
-}
+    container.innerHTML = `
+    <div class="panel" style="text-align:center;color:#aaa">
+      <div style="font-size:40px;margin-bottom:10px">🍽️</div>
+      <div style="font-size:15px">
+      ${lang==="mr" 
+        ? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
+        : "No orders yet.<br>Place your first order today!"}
+      </div>
+    </div>
+    `
+    return
+  }
 
-data.orders.forEach(order=>{
+  // =====================
+  // 🔥 GROUP BY order_id
+  // =====================
+  const grouped = {}
 
-let itemsHTML=""
+  data.orders.forEach(order => {
 
-order.items.forEach(i=>{
-itemsHTML += `
-<div style="margin-bottom:6px">
-  ${i.item_name} x ${i.quantity}
-</div>
-`
-})
+    const oid = order.order_id
 
-container.innerHTML += `
-<div class="panel">
-<h3>${order.order_no || formatOrderNo(order.kot_number)}</h3>
-<b>${t(order.status)}</b><br><br>
-${itemsHTML}
-<button class="small-btn" onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
-${t("reorder")}
-</button>
-</div>
-`
+    if(!grouped[oid]){
+      grouped[oid] = {
+        order_id: oid,
+        kot: order.kot_number,
+        status: order.status,
+        items: []
+      }
+    }
 
-})
+    // ✅ smallest KOT
+    if(order.kot_number < grouped[oid].kot){
+      grouped[oid].kot = order.kot_number
+    }
+
+    // ✅ status priority
+    const priority = { ready:3, confirmed:2, preparing:2, pending:1 }
+
+    if(priority[order.status] > priority[grouped[oid].status]){
+      grouped[oid].status = order.status
+    }
+
+    // ✅ merge items
+    if(order.items){
+      grouped[oid].items.push(...order.items)
+    }
+
+  })
+
+  // =====================
+  // 🔥 SORT latest first
+  // =====================
+  const ordersList = Object.values(grouped)
+    .sort((a,b) => b.order_id - a.order_id)
+
+  // =====================
+  // 🔥 RENDER
+  // =====================
+  ordersList.forEach(order => {
+
+    let itemsHTML = ""
+
+    order.items.forEach(i=>{
+      itemsHTML += `
+      <div style="margin-bottom:6px">
+        ${i.item_name} x ${i.quantity}
+      </div>
+      `
+    })
+
+    container.innerHTML += `
+    <div class="panel">
+
+      <h3>${formatOrderNo(order.kot)}</h3>
+
+      <b>${t(order.status)}</b><br><br>
+
+      ${itemsHTML}
+
+      <button class="small-btn"
+        onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
+        ${t("reorder")}
+      </button>
+
+    </div>
+    `
+  })
 
 }
   
