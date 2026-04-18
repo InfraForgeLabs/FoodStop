@@ -140,7 +140,11 @@ function renderReports(data, from, to) {
   const foodCostPercent = Number(summary.food_cost_percent || 0);
   const grossMarginPercent = Number(summary.gross_margin_percent || 0);
   const overheads = Number(summary.total_overheads || 0);
-  const wastage = Number(summary.total_wastage || 0);
+  
+  const orderWastage = Number(summary.order_wastage || 0);
+  const inventoryWastage = Number(summary.inventory_wastage || 0);
+  const wastage = orderWastage + inventoryWastage;
+  
   const netProfit = Number(summary.net_profit || 0);
   
   const div = document.getElementById("reportData");
@@ -169,9 +173,14 @@ function renderReports(data, from, to) {
       <p><strong>Gross Profit:</strong> ₹${grossProfit.toFixed(2)}</p>
       <p><strong>Overheads:</strong> ₹${overheads.toFixed(2)}</p>
 
-      <p style="color:#ff4444;">
+      <div style="color:#ff4444;">
         <strong>Wastage:</strong> ₹${wastage.toFixed(2)}
-      </p>
+  
+        <div style="font-size:12px; margin-top:4px; color:#aaa;">
+          ↳ <span style="color:#e67e22;">Orders:</span> ₹${orderWastage.toFixed(2)}<br>
+          ↳ <span style="color:#3498db;">Inventory:</span> ₹${inventoryWastage.toFixed(2)}
+        </div>
+      </div>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
