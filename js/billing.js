@@ -43,42 +43,71 @@ async function checkLicenseStatus() {
     expiryDate.setHours(0,0,0,0);
     today.setHours(0,0,0,0);
 
-    const daysLeft = Math.ceil(
+    let daysLeft = Math.ceil(
       (expiryDate - today) / (1000 * 60 * 60 * 24)
     );
 
     console.log("License Days Left:", daysLeft);
 
     // =====================
-    // 🔥 BANNER + BUTTON
+    // 🔥 FIX NEGATIVE DISPLAY
     // =====================
-    if (daysLeft <= 15) {
+    if (daysLeft < 0) daysLeft = 0;
 
-      let color = "#ffaa00";
-      let message = `⚠ License expires in ${daysLeft} days`;
+    let message = "";
+    let color = "#ffaa00";
 
-      if (daysLeft <= 7) {
-        color = "#ff8800";
-        message = `⚠ URGENT: ${daysLeft} day(s) left!`;
-      }
+    // =====================
+    // 🔴 EXPIRED
+    // =====================
+    if (daysLeft === 0) {
 
-      if (daysLeft <= 0) {
-        color = "#ff4444";
-        message = "⚠ License expired. Renew now!";
-      }
+      message = "❌ Your license has expired. Limited access. Please renew immediately.";
+      color = "#ff4444";
 
-      showLicenseBanner(message, color);
+    }
 
-      // =====================
-      // 🔥 POPUP ONCE PER DAY
-      // =====================
-      const todayKey = new Date().toDateString();
-      const lastShown = localStorage.getItem("licensePopup");
+    // =====================
+    // 🟠 URGENT (1–7 days)
+    // =====================
+    else if (daysLeft <= 7) {
 
-      if (lastShown !== todayKey) {
-        alert(message);
-        localStorage.setItem("licensePopup", todayKey);
-      }
+      message = `🚨 Your license expires in ${daysLeft} day(s)! Renew now to avoid interruption.`;
+      color = "#ff8800";
+
+    }
+
+    // =====================
+    // 🟡 WARNING (8–15 days)
+    // =====================
+    else if (daysLeft <= 15) {
+
+      message = `⚠ Your license will expire in ${daysLeft} days. Please plan renewal.`;
+      color = "#ffaa00";
+
+    }
+
+    // =====================
+    // 🟢 SAFE (>15 days)
+    // =====================
+    else {
+      return; // no banner
+    }
+
+    // =====================
+    // 🔥 SHOW BANNER
+    // =====================
+    showLicenseBanner(message, color);
+
+    // =====================
+    // 🔥 POPUP ONCE PER DAY
+    // =====================
+    const todayKey = new Date().toDateString();
+    const lastShown = localStorage.getItem("licensePopup");
+
+    if (lastShown !== todayKey) {
+      alert(message);
+      localStorage.setItem("licensePopup", todayKey);
     }
 
   } catch (e) {
@@ -160,14 +189,15 @@ function showLicenseBanner(message, color="#ffaa00") {
     banner.style.top = "0";
     banner.style.left = "0";
     banner.style.width = "100%";
-    banner.style.padding = "10px";
-    banner.style.textAlign = "center";
+    banner.style.padding = "10px 15px";
     banner.style.fontWeight = "bold";
     banner.style.zIndex = "9999";
+
     banner.style.display = "flex";
-    banner.style.justifyContent = "center";
+    banner.style.justifyContent = "space-between";
     banner.style.alignItems = "center";
-    banner.style.gap = "15px";
+    banner.style.flexWrap = "wrap";
+    banner.style.gap = "10px";
 
     document.body.appendChild(banner);
   }
@@ -175,27 +205,60 @@ function showLicenseBanner(message, color="#ffaa00") {
   banner.style.background = color;
   banner.style.color = "#000";
 
-  banner.innerHTML = `
-    <span>${message}</span>
+  const locationCode = localStorage.getItem("location_code") || "unknown";
 
-    <button id="renewBtn" style="
-      background:#000;
-      color:#fff;
-      border:none;
-      padding:6px 12px;
-      border-radius:6px;
-      cursor:pointer;
-      font-weight:bold;
-    ">
-      Renew Now
-    </button>
+  banner.innerHTML = `
+    <span style="flex:1; min-width:200px;">
+      ${message}
+    </span>
+
+    <div style="display:flex; gap:10px;">
+
+      <button id="renewBtn" style="
+        background:#000;
+        color:#fff;
+        border:none;
+        padding:6px 12px;
+        border-radius:6px;
+        cursor:pointer;
+        font-weight:bold;
+      ">
+        Renew Now
+      </button>
+
+      <button id="contactBtn" style="
+        background:#222;
+        color:#fff;
+        border:none;
+        padding:6px 12px;
+        border-radius:6px;
+        cursor:pointer;
+        font-weight:bold;
+      ">
+        Contact Sales
+      </button>
+
+    </div>
   `;
 
   // =====================
-  // 🔥 REDIRECT TO SALES PAGE
+  // 🔥 RENEW BUTTON
   // =====================
   document.getElementById("renewBtn").onclick = () => {
-    window.open("https://foodstop.infraforgelabs.in/", "_blank");
+    window.open(
+      `https://foodstop.infraforgelabs.in/?action=renew&loc=${locationCode}`,
+      "_blank"
+    );
+  };
+
+  // =====================
+  // 🔥 CONTACT BUTTON
+  // =====================
+  document.getElementById("contactBtn").onclick = () => {
+    window.open(
+      `https://foodstop.infraforgelabs.in/?action=contact&loc=${locationCode}`,
+      "_blank"
+    );
   };
 }
 
