@@ -2999,7 +2999,7 @@ async function loadCustomerOrders(){
     // =====================
     // 🔥 CREATE / UPDATE CARD
     // =====================
-    createOrderCard(orderNo, kot, o.status);
+    createOrderCard(kot, o.status);
 
     if(prevStatus !== o.status){
 
@@ -3682,7 +3682,7 @@ if(data.success){
 localStorage.removeItem("foodstop_pending_order")
 pendingOrder=null
 
-createOrderCard(data.order_no,data.kot_number)
+createOrderCard(data.kot_number)
 
 showMessage(
 getBrandTitle(),
