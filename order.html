@@ -3028,129 +3028,115 @@ async function loadCustomerOrders(){
     return;
   }
 
-  if(!data.orders) return;
+  if(!data.success || !data.orders) return;
 
-  console.log("API ORDERS:", data.orders);
+  console.log("📦 API ORDERS:", data.orders);
 
-  // 🔥 RESET ACTIVE LIST
-  activeOrders = [];
+  // =====================
+  // 🔥 GROUP BY ORDER (CRITICAL FIX)
+  // =====================
+  const grouped = {};
 
-  data.orders.forEach(order => {
+  data.orders.forEach(o => {
 
-    let kot = order.kot_number ?? order.kot ?? order.id;
-    kot = Number(kot);
+    const orderId = o.order_id;
+    const kot = Number(o.kot_number);
 
-    if(isNaN(kot) || kot <= 0){
-      console.warn("❌ Invalid KOT:", order);
-      return;
+    if(!orderId || !kot) return;
+
+    if(!grouped[orderId]){
+      grouped[orderId] = {
+        order_id: orderId,
+        kot: kot,               // parent KOT
+        status: o.status,
+        allKOTs: []
+      };
     }
 
-    const orderNo = order.order_no?.trim()
-      ? order.order_no
-      : formatOrderNo(kot);
+    grouped[orderId].allKOTs.push(kot);
 
-    const newStatus = order.status;
-    const prevStatus = orderState.get(kot);
+    // take latest status
+    grouped[orderId].status = o.status;
+  });
 
-    let el = document.getElementById("order-" + kot);
+  const newOrders = Object.values(grouped);
+
+  // =====================
+  // 🔥 UPDATE / MERGE ACTIVE ORDERS
+  // =====================
+  newOrders.forEach(order => {
+
+    let existing = activeOrders.find(o => o.order_id === order.order_id);
+
+    if(!existing){
+      activeOrders.push(order);
+    }else{
+      existing.status = order.status;
+      existing.allKOTs = order.allKOTs;
+    }
+
+    const prevStatus = orderState.get(order.kot);
 
     // =====================
-    // 🆕 FIRST TIME (CREATE CARD)
+    // 🔥 UI UPDATE (ONLY THIS)
     // =====================
-    if(prevStatus === undefined){
+    createOrderCard(order.kot, order.status);
 
-      orderState.set(kot, newStatus);
+    // =====================
+    // 🔁 STATUS CHANGE
+    // =====================
+    if(prevStatus !== order.status){
 
-      createOrderCard(orderNo, kot, newStatus);
+      console.log(`🔄 ${order.kot}: ${prevStatus} → ${order.status}`);
 
-      el = document.getElementById("order-" + kot);
+      orderState.set(order.kot, order.status);
 
-      // 🔥 FORCE UI UPDATE (IMPORTANT)
-      if(el){
-        el.className = "status-card " + newStatus;
+      // =====================
+      // 🟢 READY FLOW
+      // =====================
+      if(order.status === "ready"){
 
-        const h3 = el.querySelector("h3");
-        if(h3) h3.innerText = t(newStatus);
-      }
+        const key = "ready_" + order.kot;
 
-      // ✅ READY HANDLING
-      if(newStatus === "ready"){
+        if(!localStorage.getItem(key)){
 
-        console.log("🔥 READY (FIRST LOAD):", kot);
+          localStorage.setItem(key,"1");
 
-        autoCheckIn(kot);
+          autoCheckIn(order.kot);
 
-        if(
-          !localStorage.getItem("review_done_global") &&
-          !localStorage.getItem("reviewLater")
-        ){
           setTimeout(()=>{
-            closeMessageModal();
-            showReviewPrompt();
-          }, 1200);
-        }
-      }
-
-      activeOrders.push({ kot, status: newStatus, orderNo });
-      return;
-    }
-
-    // =====================
-    // 🔁 STATUS UPDATE (🔥 FIXED)
-    // =====================
-    if(prevStatus !== newStatus){
-
-      console.log(`🔄 ${kot}: ${prevStatus} → ${newStatus}`);
-
-      orderState.set(kot, newStatus);
-
-      if(el){
-        el.className = "status-card " + newStatus;
-
-        const h3 = el.querySelector("h3");
-        if(h3) h3.innerText = t(newStatus);
-
-        // 🔥 FORCE MESSAGE UPDATE (CRITICAL FIX)
-        const msgBox = el.querySelector("div:last-child");
-        if(msgBox){
-          msgBox.innerText =
-            newStatus === "pending"   ? t("pendingMsg") :
-            newStatus === "confirmed" ? t("preparingMsg") :
-            newStatus === "ready"     ? t("readyMsg") :
-            "";
+            if(
+              !localStorage.getItem("review_done_global") &&
+              !localStorage.getItem("reviewLater")
+            ){
+              showReviewPrompt();
+            }
+          },10000);
         }
       }
 
       // =====================
-      // 🎯 READY STATE
+      // 💸 PAID FLOW
       // =====================
-      if(newStatus === "ready"){
+      if(order.status === "paid"){
 
-        console.log("🔥 READY TRIGGER:", kot);
-
-        autoCheckIn(kot);
-
-        if(
-          !localStorage.getItem("review_done_global") &&
-          !localStorage.getItem("reviewLater")
-        ){
-          setTimeout(()=>{
-            closeMessageModal();
-            showReviewPrompt();
-          }, 1200);
-        }
+        setTimeout(()=>{
+          moveToHistory(order.order_id);
+        },10000);
       }
     }
-
-    // =====================
-    // TRACK ACTIVE
-    // =====================
-    activeOrders.push({ kot, status: newStatus, orderNo });
 
   });
 
   // =====================
-  // START POLLING
+  // 🚫 REMOVE OLD ORDERS (FIX VANISH BUG)
+  // =====================
+  activeOrders = activeOrders.filter(a =>
+    newOrders.some(n => n.order_id === a.order_id)
+  );
+
+  // =====================
+  // 🔁 START POLLING
   // =====================
   if(!polling && activeOrders.length > 0){
     startPolling();
@@ -3695,93 +3681,94 @@ function startPolling(){
 
   polling = setInterval(async()=>{
 
-    if(activeOrders.length === 0){
-      clearInterval(polling)
-      polling = null
-      return
-    }
+    if(!customer) return
 
-    await Promise.all(
-      activeOrders.map(async (order) => {
+    try{
 
-        const kot = Number(order.kot)
-        if(!kot) return
+      const res = await fetch(
+        `${API_BASE}/public/customer-active-orders/${customer.mobile}/${locationCode}`
+      )
 
-        let res
-        try{
-          res = await fetch(
-            `${API_BASE}/public/order-status/${locationCode}/${kot}`
-          )
-        }catch(e){
-          return
+      const data = await res.json()
+
+      if(!data.success) return
+
+      const grouped = {}
+
+      // =====================
+      // 🔥 GROUP BY ORDER
+      // =====================
+      data.orders.forEach(o => {
+
+        if(!grouped[o.order_id]){
+          grouped[o.order_id] = {
+            order_id: o.order_id,
+            kot: o.kot_number,
+            status: o.status,
+            allKOTs: []
+          }
         }
 
-        if(!res.ok) return
+        grouped[o.order_id].allKOTs.push(o.kot_number)
 
-        const data = await res.json()
-        if(!data.status) return
+        // latest status
+        grouped[o.order_id].status = o.status
+      })
 
-        // ✅ skip if no change
-        if(order.status === data.status) return
+      const orders = Object.values(grouped)
 
-        console.log("🔄 STATUS:", kot, order.status, "→", data.status)
+      // =====================
+      // 🔥 UPDATE UI
+      // =====================
+      orders.forEach(order => {
 
-        order.status = data.status
+        let existing = activeOrders.find(o => o.order_id === order.order_id)
+
+        if(!existing){
+          activeOrders.push(order)
+        }else{
+          existing.status = order.status
+          existing.allKOTs = order.allKOTs
+        }
+
+        createOrderCard(order.kot, order.status)
 
         // =====================
-        // 🟢 READY FLOW
+        // READY FLOW
         // =====================
-        if(data.status === "ready"){
+        if(order.status === "ready"){
 
-          const readyKey = "ready_" + kot
-          const reviewKey = "review_" + kot
+          const key = "ready_" + order.kot
 
-          if(!localStorage.getItem(readyKey)){
+          if(!localStorage.getItem(key)){
 
-            localStorage.setItem(readyKey,"1")
+            localStorage.setItem(key,"1")
 
-            // 🔊 sound
-            const snd = document.getElementById("readySound")
-            if(snd){
-              snd.currentTime = 0
-              snd.play().catch(()=>{})
-            }
+            document.getElementById("readySound")?.play()
 
-            // 📳 vibration
-            if(navigator.vibrate){
-              try{ navigator.vibrate(200) }catch(e){}
-            }
+            autoCheckIn(order.kot)
 
-            // ✅ check-in
-            autoCheckIn(kot)
-
-            // ⭐ review after 10 sec
             setTimeout(()=>{
-              if(!localStorage.getItem(reviewKey)){
-                showReviewPrompt()
-                localStorage.setItem(reviewKey,"1")
-              }
+              showReviewPrompt()
             },10000)
           }
         }
 
         // =====================
-        // 💸 PAID FLOW
+        // PAID FLOW
         // =====================
-        if(data.status === "paid"){
+        if(order.status === "paid"){
 
           setTimeout(()=>{
             moveToHistory(order.order_id)
           },10000)
         }
 
-        // =====================
-        // 🎨 UI UPDATE (🔥 FIX)
-        // =====================
-        await createOrderCard(kot, data.status)
-
       })
-    )
+
+    }catch(e){
+      console.error("polling error", e)
+    }
 
   },2000)
 }
