@@ -3628,7 +3628,7 @@ function moveToHistory(kot){
   if(!safeKot) return;
 
   // =====================
-  // 🔥 FIND BY KOT (NOT order_id)
+  // 🔥 FIND ORDER
   // =====================
   const index = activeOrders.findIndex(o => o.kot === safeKot);
   if(index === -1) return;
@@ -3641,15 +3641,12 @@ function moveToHistory(kot){
   activeOrders.splice(index,1);
 
   // =====================
-  // 🧹 CLEAR CACHE (IMPORTANT)
+  // 🧹 CLEAN CACHE
   // =====================
   if(typeof kotItemsCache !== "undefined"){
     kotItemsCache.delete(safeKot);
   }
 
-  // =====================
-  // 🧹 CLEAR STATE
-  // =====================
   orderState.delete(safeKot);
 
   // =====================
@@ -3659,24 +3656,45 @@ function moveToHistory(kot){
   if(el) el.remove();
 
   // =====================
-  // 📜 ADD TO HISTORY
+  // 📜 ADD TO HISTORY (WITH ITEMS)
   // =====================
   const history = document.getElementById("historyOrders");
+  if(!history) return;
 
-  if(history){
+  // 🔥 GET ITEMS (VERY IMPORTANT)
+  const items = order.items || [];
 
-    const div = document.createElement("div");
-    div.className = "status-card paid";
+  let itemsHTML = "";
 
-    div.innerHTML = `
-      <h3>${formatOrderNo(safeKot)}</h3>
-      <div style="margin-top:6px;color:#00c3ff">
-        ✅ ${t("paid")}
+  items.forEach(i=>{
+    itemsHTML += `
+      <div style="margin-bottom:6px">
+        • ${i.item_name} x ${i.quantity}
       </div>
     `;
+  });
 
-    history.prepend(div);
-  }
+  const div = document.createElement("div");
+  div.className = "panel";
+
+  div.innerHTML = `
+    <h3>${order.order_no || formatOrderNo(safeKot)}</h3>
+
+    <div style="color:#00ff88;font-weight:bold;margin-bottom:8px">
+      ✅ ${t("paid")}
+    </div>
+
+    <div style="margin-top:8px;text-align:left">
+      ${itemsHTML}
+    </div>
+
+    <button class="small-btn"
+      onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
+      ${t("reorder")}
+    </button>
+  `;
+
+  history.prepend(div);
 }
   
 function startPolling(){
