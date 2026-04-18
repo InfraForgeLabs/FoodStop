@@ -755,15 +755,33 @@ function updateOrdersUI(newOrders) {
 
   const existingKOTs = new Set();
 
+  // 🔥 clear container (KDS rebuild approach)
+  container.innerHTML = "";
+
   // =====================
-  // 🔥 UPDATE / CREATE CARDS
+  // 🔥 SORT (PARENT → ADDON)
   // =====================
+  newOrders.sort((a, b) => {
+
+    if (a.is_addon && !b.is_addon) return 1;
+    if (!a.is_addon && b.is_addon) return -1;
+
+    if (a.parent_kot && b.parent_kot) {
+      return a.parent_kot - b.parent_kot;
+    }
+
+    return a.kot - b.kot;
+  });
+
+  // =====================
+  // 🔥 BUILD GROUPS
+  // =====================
+  const groupMap = {};
+
   newOrders.forEach(o => {
 
     const kot = Number(o.kot);
     existingKOTs.add(kot);
-
-    let el = document.getElementById("order-" + kot);
 
     const card = createOrderCard(
       formatOrderNo(o.kot),
@@ -776,26 +794,54 @@ function updateOrdersUI(newOrders) {
 
     if (!card) return;
 
-    // 🆕 NEW CARD
-    if (!el) {
+    // =====================
+    // 🟢 PARENT ORDER
+    // =====================
+    if (!o.is_addon) {
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "order-group";
+      wrapper.id = "group-" + kot;
+
+      wrapper.appendChild(card);
+      container.appendChild(wrapper);
+
+      groupMap[kot] = wrapper;
+    }
+
+  });
+
+  // =====================
+  // 🟡 ADDONS (SECOND PASS)
+  // =====================
+  newOrders.forEach(o => {
+
+    if (!o.is_addon) return;
+
+    const card = createOrderCard(
+      formatOrderNo(o.kot),
+      o.kot,
+      o.items || [],
+      true,
+      o.parent_kot,
+      o.status || "pending"
+    );
+
+    if (!card) return;
+
+    const parentWrapper = groupMap[o.parent_kot];
+
+    if (parentWrapper) {
+      parentWrapper.appendChild(card);
+    } else {
+      // fallback (rare case)
       container.appendChild(card);
     }
+
   });
 
   // =====================
-  // 🗑️ REMOVE OLD CARDS
-  // =====================
-  document.querySelectorAll("#ordersContainer .status-card").forEach(el => {
-
-    const kot = Number(el.getAttribute("data-kot"));
-
-    if (!existingKOTs.has(kot)) {
-      el.remove();
-    }
-  });
-
-  // =====================
-  // 💾 SAVE CACHE
+  // 💾 CACHE
   // =====================
   localStorage.setItem(
     "foodstop_active_orders",
@@ -3581,32 +3627,6 @@ function createOrderCard(
 
   status = (status || "pending").toLowerCase();
 
-  const existing = document.getElementById("order-" + safeKot);
-
-  // =====================
-  // 🧠 STATUS TRACKING
-  // =====================
-  const prevStatus = orderState.get(safeKot);
-
-  if (prevStatus !== status) {
-    if (status === "ready") {
-      playReadySound();
-      console.log("🔊 READY SOUND:", safeKot);
-    }
-    orderState.set(safeKot, status);
-  }
-
-  // =====================
-  // 🚫 PREVENT DOWNGRADE
-  // =====================
-  if (existing) {
-
-    const currentClass = existing.className || "";
-
-    if (currentClass.includes("paid")) return existing;
-    if (currentClass.includes("ready") && status === "pending") return existing;
-  }
-
   const safeItems = Array.isArray(items) ? items : [];
 
   // =====================
@@ -3648,84 +3668,63 @@ function createOrderCard(
   }).join("");
 
   // =====================
-  // ➕ ADDON BADGE
+  // ➕ ADDON LABEL
   // =====================
-  const addonBadge = isAddon
-    ? `<span style="
+  const addonHeader = isAddon
+    ? `<div style="
         background:#ffaa00;
         color:black;
-        font-size:10px;
-        padding:2px 6px;
-        border-radius:6px;
-        margin-left:6px;
+        font-size:11px;
+        padding:4px 10px;
+        border-radius:8px;
+        margin-bottom:8px;
+        display:inline-block;
+        font-weight:bold;
       ">
-        ADD-ON${parentKot ? ` #${parentKot}` : ""}
-      </span>`
+        ➕ ADD-ON (KOT ${parentKot})
+      </div>`
     : "";
 
   // =====================
-  // 🎯 ADDON STYLE (KEY PART)
+  // 🎯 STYLE
   // =====================
-  const addonStyle = isAddon
+  const style = isAddon
     ? `
-      margin-left:20px;
-      border:1px solid #ffaa00;
-      box-shadow:0 0 10px rgba(255,170,0,0.3);
+      margin-top:10px;
+      border:2px dashed #ffaa00;
+      background:#2a1a00;
+      box-shadow:0 0 12px rgba(255,170,0,0.25);
     `
     : "";
 
-  const html = `
-    <div style="display:flex;justify-content:center;align-items:center;gap:6px;">
-      <h2 style="margin:0">${orderNo}</h2>
-      ${addonBadge}
-    </div>
-
-    <h3 style="margin-top:6px">
-      ${safeKot}
-      ${isAddon && parentKot ? ` • ADD-ON #${parentKot}` : ""}
-      • ${t(status)}
-    </h3>
-
-    <div class="order-msg" style="margin-top:10px;color:#ffaa00;">
-      ${message}
-    </div>
-
-    <div class="order-items" style="margin-top:12px;text-align:center;">
-      ${itemsHTML}
-    </div>
-  `;
-
-  // =====================
-  // 🔄 UPDATE EXISTING
-  // =====================
-  if (existing) {
-
-    if (prevStatus === status) return existing;
-
-    existing.className = "status-card " + statusClass;
-    existing.setAttribute("data-kot", safeKot);
-
-    // 🔥 APPLY ADDON STYLE
-    existing.style.cssText = addonStyle;
-
-    existing.innerHTML = html;
-
-    return existing;
-  }
-
-  // =====================
-  // 🆕 CREATE NEW
-  // =====================
   const card = document.createElement("div");
 
   card.className = "status-card " + statusClass;
+  if (isAddon) card.classList.add("addon");
+
   card.id = "order-" + safeKot;
   card.setAttribute("data-kot", safeKot);
+  card.style.cssText = style;
 
-  // 🔥 APPLY ADDON STYLE
-  card.style.cssText = addonStyle;
+  card.innerHTML = `
+    ${addonHeader}
 
-  card.innerHTML = html;
+    <div style="font-size:22px;margin-bottom:6px;">
+      ${orderNo}
+    </div>
+
+    <div style="font-size:14px;margin-bottom:10px;">
+      ${t(status)}
+    </div>
+
+    <div style="color:#ffaa00;font-size:13px;">
+      ${message}
+    </div>
+
+    <div style="margin-top:12px;">
+      ${itemsHTML}
+    </div>
+  `;
 
   return card;
 }
