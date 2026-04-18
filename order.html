@@ -3919,12 +3919,23 @@ function startPolling(){
         }
 
         // =====================
-        // 🔥 ALWAYS UPDATE CARD (IMPORTANT)
+        // 🔥 ALWAYS UPDATE CARD
         // =====================
         await createOrderCard(kot, o.status);
 
         // =====================
-        // 🔄 STATUS CHANGE LOGIC ONLY
+        // 🔥 IMPORTANT FIX
+        // Handle READY even after reload
+        // =====================
+        if(o.status === "ready"){
+
+          // always try check-in (safe)
+          autoCheckIn(kot);
+
+        }
+
+        // =====================
+        // 🔄 STATUS CHANGE LOGIC
         // =====================
         if(prevStatus !== o.status){
 
@@ -3932,18 +3943,23 @@ function startPolling(){
 
           orderState.set(kot, o.status);
 
-          // READY FLOW
+          // =====================
+          // 🎉 READY FLOW
+          // =====================
           if(o.status === "ready"){
 
-            const key = "ready_" + kot;
-
-            if(!localStorage.getItem(key)){
-
-              localStorage.setItem(key,"1");
-
+            // 🔊 play sound only once per session
+            if(!sessionStorage.getItem("ready_sound_" + kot)){
+              sessionStorage.setItem("ready_sound_" + kot, "1");
               document.getElementById("readySound")?.play();
+            }
 
-              autoCheckIn(kot);
+            // 🔁 auto check-in (safe, no duplicates)
+            autoCheckIn(kot);
+
+            // ⭐ review popup (once)
+            if(!sessionStorage.getItem("review_" + kot)){
+              sessionStorage.setItem("review_" + kot, "1");
 
               setTimeout(()=>{
                 showReviewPrompt();
