@@ -3140,7 +3140,7 @@ async function loadOrderHistory(){
   }
 
   // =====================
-  // 🔥 2. GROUP BY order_id
+  // 🔥 2. GROUP + TOTAL
   // =====================
   const grouped = {}
 
@@ -3153,7 +3153,8 @@ async function loadOrderHistory(){
         order_id: oid,
         order_no: order.order_no,
         kot: order.kot_number,
-        itemsMap: {}
+        itemsMap: {},
+        total: 0 // 🔥 NEW
       }
     }
 
@@ -3163,13 +3164,15 @@ async function loadOrderHistory(){
     }
 
     // =====================
-    // 🔥 BUILD ITEMS
+    // 🔥 BUILD ITEMS + TOTAL
     // =====================
     if(order.items && order.items.length){
 
       order.items.forEach(i => {
 
         const key = i.item_name
+        const qty = Number(i.quantity || 1)
+        const price = Number(i.price || 0)
 
         if(!grouped[oid].itemsMap[key]){
           grouped[oid].itemsMap[key] = {
@@ -3178,12 +3181,17 @@ async function loadOrderHistory(){
           }
         }
 
-        grouped[oid].itemsMap[key].quantity += Number(i.quantity || 1)
+        grouped[oid].itemsMap[key].quantity += qty
+
+        // 🔥 ADD TO TOTAL
+        grouped[oid].total += price * qty
       })
 
     } else if(order.item_name){
 
       const key = order.item_name
+      const qty = Number(order.quantity || 1)
+      const price = Number(order.price || 0)
 
       if(!grouped[oid].itemsMap[key]){
         grouped[oid].itemsMap[key] = {
@@ -3192,13 +3200,16 @@ async function loadOrderHistory(){
         }
       }
 
-      grouped[oid].itemsMap[key].quantity += Number(order.quantity || 1)
+      grouped[oid].itemsMap[key].quantity += qty
+
+      // 🔥 ADD TO TOTAL
+      grouped[oid].total += price * qty
     }
 
   })
 
   // =====================
-  // 🔥 3. CONVERT + SORT
+  // 🔥 3. FINALIZE + SORT
   // =====================
   const ordersList = Object.values(grouped)
     .map(o => ({
@@ -3208,7 +3219,7 @@ async function loadOrderHistory(){
     .sort((a,b) => b.order_id - a.order_id)
 
   // =====================
-  // 🔥 4. RENDER (same style)
+  // 🔥 4. RENDER
   // =====================
   ordersList.forEach(order=>{
 
@@ -3237,11 +3248,17 @@ async function loadOrderHistory(){
 
     container.innerHTML += `
     <div class="panel">
+
       <h3>${order.order_no || formatOrderNo(order.kot)}</h3>
 
       <b style="color:#00ff88">✅ ${t("paid")}</b><br><br>
 
       ${itemsHTML}
+
+      <!-- 🔥 TOTAL -->
+      <div style="margin-top:10px;font-weight:bold;color:#fff">
+        ₹${order.total}
+      </div>
 
       ${
         order.items.length > 0
@@ -3253,6 +3270,7 @@ async function loadOrderHistory(){
         `
         : ""
       }
+
     </div>
     `
   })
