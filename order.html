@@ -514,6 +514,176 @@ button {
   
 <script>
 
+let eventSource = null;
+let sseStarted = false;
+
+function startSSE() {
+
+  if (!customer) return;
+
+  // 🛑 prevent duplicate connections
+  if (sseStarted && eventSource) {
+    console.log("⚠️ SSE already running");
+    return;
+  }
+
+  // close old (safety)
+  if (eventSource) {
+    eventSource.close();
+  }
+
+  const url = `${API_BASE}/orders-stream?mobile=${customer.mobile}&loc=${locationCode}`;
+
+  console.log("🚀 SSE connecting:", url);
+
+  eventSource = new EventSource(url);
+  sseStarted = true;
+
+  eventSource.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      console.log("📡 SSE:", data);
+      handleSSEOrders(data);
+    } catch (e) {
+      console.error("SSE parse error", e);
+    }
+  };
+
+  eventSource.onerror = () => {
+    console.warn("⚠️ SSE reconnecting...");
+    sseStarted = false;
+
+    eventSource.close();
+
+    setTimeout(() => {
+      startSSE();
+    }, 3000);
+  };
+}
+
+function handleSSEOrders(rows) {
+
+  if (!rows || rows.length === 0) return;
+
+  const grouped = {};
+
+  rows.forEach(o => {
+
+    if (!o.kot_number) return;
+
+    if (!grouped[o.kot_number]) {
+      grouped[o.kot_number] = {
+        kot: o.kot_number,
+        status: o.status,
+        items: []
+      };
+    }
+
+    grouped[o.kot_number].items.push({
+      item_name: o.item_name,
+      quantity: o.quantity
+    });
+
+  });
+
+  updateOrdersUI(Object.values(grouped));
+}
+
+function handleOrderStateChange(newOrders) {
+
+  newOrders.forEach(o => {
+
+    const prev = orderState.get(o.kot);
+
+    if (prev && prev !== o.status) {
+
+      console.log(`🔄 Status changed: ${o.kot} → ${o.status}`);
+
+      // 🎉 READY SOUND
+      if (o.status === "ready") {
+
+        const audio = document.getElementById("readySound");
+
+        if (audio) {
+          audio.play().catch(()=>{});
+        }
+
+        // scroll to order
+        if (!readyHandled.has(o.kot)) {
+
+          const el = document.querySelector(`[data-kot="${o.kot}"]`);
+
+          if (el) {
+            el.scrollIntoView({
+              behavior: "smooth",
+              block: "center"
+            });
+          }
+
+          readyHandled.add(o.kot);
+        }
+      }
+    }
+
+    orderState.set(o.kot, o.status);
+
+  });
+}
+  
+function updateOrdersUI(newOrders) {
+
+  const container = document.getElementById("ordersContainer");
+  if (!container) return;
+
+  // 🛑 PROTECT AGAINST EMPTY DATA
+  if (!newOrders || newOrders.length === 0) {
+    console.log("⚠️ Empty SSE update ignored");
+    return;
+  }
+
+  // =====================
+  // 🔥 PREVENT UNNECESSARY RE-RENDER
+  // =====================
+  const currentHash = JSON.stringify(activeOrders || []);
+  const newHash = JSON.stringify(newOrders);
+
+  if (currentHash === newHash) {
+    // no change → skip render
+    return;
+  }
+
+  console.log("🔄 Updating UI from SSE");
+
+  // =====================
+  // 🔥 RENDER
+  // =====================
+  container.innerHTML = "";
+
+  newOrders.forEach(o => {
+
+    const el = createOrderCard(
+      formatOrderNo(o.kot),
+      o.kot,
+      o.items || [],
+      false,
+      null,
+      o.status || "pending"
+    );
+
+    if (el) container.appendChild(el);
+  });
+
+  // =====================
+  // 💾 SAVE CACHE
+  // =====================
+  localStorage.setItem(
+    "foodstop_active_orders",
+    JSON.stringify(newOrders)
+  );
+
+  activeOrders = newOrders;
+}
+  
 /* SINGLE TAB CONTROL */
 
 const tabId = Date.now()
@@ -569,7 +739,6 @@ if(sessionStorage.getItem("qr_used")){
   
 let cart=[]
 let activeOrders=[]
-let polling=null
 let lastMenu = []
   
 let placingOrder = false
@@ -980,7 +1149,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔥 RESTORE CACHE (STATE ONLY)
+  // 🔥 RESTORE CACHE
   // =====================
   try{
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -1007,7 +1176,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderCart();
 
   // =====================
-  // 🔥 INSTANT CACHE RENDER (CRITICAL FIX)
+  // 🔥 INSTANT CACHE RENDER (NO DELAY)
   // =====================
   const container = document.getElementById("ordersContainer");
 
@@ -1033,7 +1202,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔥 API (SOURCE OF TRUTH)
+  // 🔥 API (INITIAL SYNC ONLY)
   // =====================
   try{
     await loadCustomerOrders();
@@ -1042,16 +1211,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
+  // 🔥 START SSE (MAIN FIX)
+  // =====================
+  if(customer){
+    console.log("🚀 Starting SSE...");
+    startSSE();
+  }
+
+  // =====================
   // HISTORY
   // =====================
   await loadOrderHistory();
-
-  // =====================
-  // 🔄 POLLING
-  // =====================
-  setTimeout(() => {
-    if(!polling) startPolling();
-  }, 1000);
 
 });
   
@@ -2691,44 +2861,44 @@ document.getElementById("messageModal").style.display = "none"
   
 async function submitLoyalty(){
 
-const name=document.getElementById("loyaltyName").value.trim()
-const mobile=document.getElementById("loyaltyMobile").value.trim()
+  const name = document.getElementById("loyaltyName").value.trim();
+  const mobile = document.getElementById("loyaltyMobile").value.trim();
 
-if(!name || !mobile){
-showMessage(getBrandTitle(), t("enterDetails"))
-return
+  if(!name || !mobile){
+    showMessage(getBrandTitle(), t("enterDetails"));
+    return;
+  }
+
+  await fetch(API_BASE + "/public/loyalty-register", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      name,
+      mobile,
+      location_code: locationCode
+    })
+  });
+
+  customer = { name, mobile };
+
+  localStorage.setItem("loyaltyUser", JSON.stringify(customer));
+
+  closeModal();
+
+  renderPage(lastMenu);
+  renderCart();
+
+  initLoyalty();
+
+  // 🔥 INITIAL LOAD (ONE TIME ONLY)
+  await loadCustomerOrders();
+  await loadOrderHistory();
+
+  // 🔥 START SSE (MAIN FIX)
+  console.log("🚀 Starting SSE after login...");
+  startSSE();
 }
-
-await fetch(API_BASE+"/public/loyalty-register",{
-  method:"POST",
-  headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({
-    name,
-    mobile,
-    location_code: locationCode   // ✅ FIX
-  })
-})
   
-customer={name,mobile}
-
-localStorage.setItem("loyaltyUser",JSON.stringify(customer))
-
-closeModal()
-
-renderPage(lastMenu)
-renderCart()
-
-initLoyalty()
-
-/* NEW: load active orders immediately */
-await loadCustomerOrders()
-await loadOrderHistory()
-
-if(activeOrders.length>0 && !polling){
-startPolling()
-}
-
-}
 
 function logout(){
 
@@ -2783,7 +2953,7 @@ async function placeOrder(){
   }
 
   // =====================
-  // 🔥 BUILD PAYLOAD (COMBO SAFE)
+  // 🔥 BUILD PAYLOAD
   // =====================
   const itemsPayload = cart.map(i => {
 
@@ -2811,7 +2981,7 @@ async function placeOrder(){
   try{
 
     // =====================
-    // 🔥 FIND ACTIVE ORDER (STRICT)
+    // 🔥 FIND ACTIVE ORDER
     // =====================
     const activeOrder = activeOrders
       .filter(o =>
@@ -2835,7 +3005,7 @@ async function placeOrder(){
       endpoint = "/public/add-items";
 
       body = {
-        order_id: activeOrder.order_id,   // 🔥 CRITICAL
+        order_id: activeOrder.order_id,
         session_token: sessionToken,
         items: itemsPayload
       };
@@ -2879,7 +3049,7 @@ async function placeOrder(){
     }
 
     // =====================
-    // 🔥 SNAPSHOT (COMBO SAFE)
+    // 🔥 SNAPSHOT
     // =====================
     const orderItemsSnapshot = cart.map(i => {
 
@@ -2910,30 +3080,29 @@ async function placeOrder(){
     console.log("🎯 KOT:", kot, "| ADDON:", isAddon);
 
     // =====================
-    // 🔥 UI CREATE
+    // 🔥 UI CREATE (INSTANT)
     // =====================
     createOrderCard(
       orderNo,
       kot,
       orderItemsSnapshot,
       isAddon,
-      isAddon ? activeOrder.kot : null
+      isAddon ? activeOrder?.kot : null
     );
 
     // =====================
-    // 🔥 STATE UPDATE (SAFE)
+    // 🔥 STATE UPDATE
     // =====================
     activeOrders.push({
       kot,
       orderNo,
       status: "pending",
       items: orderItemsSnapshot,
-      order_id: isAddon ? activeOrder.order_id : data.order_id, // 🔥 KEY FIX
+      order_id: isAddon ? activeOrder.order_id : data.order_id,
       is_addon: isAddon,
       parent_kot: isAddon ? activeOrder.kot : null
     });
 
-    // 🔥 persist
     localStorage.setItem(
       "foodstop_active_orders",
       JSON.stringify(activeOrders)
@@ -2942,19 +3111,10 @@ async function placeOrder(){
     console.log("📦 ACTIVE ORDERS:", activeOrders);
 
     // =====================
-    // 🔊 ADD-ON ALERT
+    // 🔥 SSE RECONNECT (IMPORTANT)
     // =====================
-    if(isAddon){
-      console.log("🔔 Add-on order placed");
-    }
-
-    // =====================
-    // 🚀 POLLING
-    // =====================
-    if(!polling){
-      console.log("🚀 Starting polling...");
-      startPolling();
-    }
+    console.log("🚀 Restarting SSE after order...");
+    startSSE();
 
     // =====================
     // 💬 USER MESSAGE
