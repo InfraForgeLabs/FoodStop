@@ -241,10 +241,7 @@ async function downloadPDF() {
   const from = document.getElementById("fromDate").value;
   const to = document.getElementById("toDate").value;
 
-  if (!from || !to) {
-    alert("Select date range");
-    return;
-  }
+  if (!from || !to) return alert("Select date range");
 
   const res = await api(`/api/reports?from=${from}&to=${to}`);
   if (!res) return;
@@ -254,10 +251,36 @@ async function downloadPDF() {
 
   const doc = new jsPDF("p", "mm", "a4");
 
-  // ✅ USE SHARED PDF CORE (logo + header)
+  // ✅ HEADER + LOGO
   await createPDF(doc, brand, "Sales Report", from, to);
 
-  // ================= TABLE =================
+  // =========================
+  // SUMMARY TABLE
+  // =========================
+
+  const summaryRows = [
+    ["Total Orders", summary.total_orders || 0],
+    ["Total Sales", "₹" + Number(summary.total_sales || 0).toFixed(2)],
+    ["Cash", "₹" + Number(summary.cash_total || 0).toFixed(2)],
+    ["UPI", "₹" + Number(summary.upi_total || 0).toFixed(2)],
+    ["Loyalty Used", summary.loyalty_used || 0],
+    ["Promo Used", summary.promo_used || 0],
+    ["Food Cost", "₹" + Number(summary.total_food_cost || 0).toFixed(2)],
+    ["Gross Profit", "₹" + Number(summary.gross_profit || 0).toFixed(2)],
+    ["Overheads", "₹" + Number(summary.total_overheads || 0).toFixed(2)],
+    ["Wastage", "₹" + Number(summary.total_wastage || 0).toFixed(2)],
+    ["Net Profit", "₹" + Number(summary.net_profit || 0).toFixed(2)]
+  ];
+
+  doc.autoTable({
+    startY: 85,
+    head: [["Metric", "Value"]],
+    body: summaryRows
+  });
+
+  // =========================
+  // ORDERS TABLE
+  // =========================
 
   const rows = orders.map(o => {
 
@@ -287,7 +310,7 @@ async function downloadPDF() {
   });
 
   doc.autoTable({
-    startY: 85,
+    startY: doc.lastAutoTable.finalY + 10,
     head: [["Bill #","KOT #","Amount","Payment","Loyalty","Promo","Time"]],
     body: rows
   });
