@@ -1492,6 +1492,10 @@ async function toggleRecentBills() {
 }
 
 function formatKOT(num) {
-  const prefix = localStorage.getItem("location_code") || "STR";
+  let prefix = localStorage.getItem("location_code");
+
+  // ✅ Take only first 3 letters before dash
+  prefix = prefix.split("-")[0].substring(0, 3).toUpperCase();
+
   return `${prefix}-${String(num).padStart(4, "0")}`;
 }
