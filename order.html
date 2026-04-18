@@ -731,7 +731,12 @@ function toggleLang(){
 
   // 🔥 RECREATE CARDS (FIXED)
   activeOrders.forEach(o=>{
-    createOrderCard(o.kot, o.status)
+    createOrderCard(
+      o.kot,
+      o.status,
+      o.order_id,
+      o.parent_kot   // 🔥 IMPORTANT
+    )
   })
 
 }
@@ -3245,7 +3250,7 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
   }
 
   // =====================
-  // 🔥 SAFETY: ALWAYS IN DOM
+  // 🔥 ENSURE IN DOM
   // =====================
   if(!card.parentElement){
     container.appendChild(card);
@@ -3271,6 +3276,7 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
         color:black;
         padding:3px 6px;
         border-radius:6px;
+        margin-left:6px;
       ">
         ADD-ON #${parent_kot}
       </span>`
@@ -3319,12 +3325,21 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
     `).join("");
 
   // =====================
-  // 🔥 RENDER
+  // 🔥 CENTERED HEADER FIX
   // =====================
   const newHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h2>${displayNo}</h2>
-      ${addonLabel}
+    <div style="text-align:center;">
+
+      <div style="
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        gap:8px;
+      ">
+        <h2 style="margin:0;">${displayNo}</h2>
+        ${addonLabel}
+      </div>
+
     </div>
 
     <div style="
@@ -3346,8 +3361,10 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
     </div>
   `;
 
-  // 🔥 FORCE UPDATE if addon present
-  if(card.innerHTML !== newHTML || parent_kot){
+  // =====================
+  // 🔥 STABLE RENDER (NO FLICKER)
+  // =====================
+  if(card.innerHTML !== newHTML){
     card.innerHTML = newHTML;
   }
 
