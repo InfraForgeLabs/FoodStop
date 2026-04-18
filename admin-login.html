@@ -254,15 +254,14 @@ async function register(username, password) {
   let logo_url = null;
 
   // =====================
-  // 📸 FORMAT INSTAGRAM HANDLE
+  // 📸 FORMAT INSTAGRAM HANDLE (ROBUST)
   // =====================
   let instagram_handle = null;
 
   if (instagram_input) {
     instagram_handle = instagram_input
-      .replace("https://instagram.com/", "")
-      .replace("https://www.instagram.com/", "")
-      .replace("/", "")
+      .replace(/^https?:\/\/(www\.)?instagram\.com\//, "")
+      .replace(/\/$/, "")
       .trim();
 
     if (instagram_handle && !instagram_handle.startsWith("@")) {
@@ -323,7 +322,7 @@ async function register(username, password) {
     google_review_url,
     google_map_url,
     logo_url,
-    instagram_handle   // ✅ NEW
+    instagram_handle   // ✅ optional
   });
 
   if (!res || !res.token) {
@@ -354,12 +353,11 @@ async function register(username, password) {
   const locationId = locRes.location_id;
   const locationCode = locRes.location_code;
 
-  // ✅ SAVE BOTH
   localStorage.setItem("location_id", locationId);
   localStorage.setItem("admin_location_code", locationCode);
 
   // =====================
-  // REDIRECT WITH LOC
+  // REDIRECT
   // =====================
   window.location.href = "admin-billing.html?loc=" + locationCode;
 }
