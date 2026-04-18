@@ -3076,11 +3076,23 @@ async function loadCustomerOrders(){
     console.log("📦 API RESPONSE:", data);
 
     // =====================
-    // 🔥 3. EMPTY → CLEAR (NO GHOST)
+    // 🔥 3. EMPTY HANDLING (FIXED)
     // =====================
     if(!data.orders || data.orders.length === 0){
 
-      console.log("🧹 API empty → clearing ALL");
+      console.log("⚠️ API returned empty");
+
+      // 🛑 FIRST LOAD PROTECTION (prevents disappearing)
+      if(!window.__ordersInitialized){
+
+        console.log("🛑 Ignoring first empty (network delay)");
+
+        window.__ordersInitialized = true;
+        return { success:true };
+      }
+
+      // 🧹 REAL EMPTY (after init)
+      console.log("🧹 Clearing confirmed empty");
 
       activeOrders = [];
       localStorage.removeItem(STORAGE_KEY);
@@ -3120,7 +3132,7 @@ async function loadCustomerOrders(){
     activeOrders = Array.from(map.values());
 
     // =====================
-    // 🔥 5. FINAL RENDER (ONLY SOURCE)
+    // 🔥 5. FINAL RENDER
     // =====================
     container.innerHTML = "";
 
@@ -3139,11 +3151,14 @@ async function loadCustomerOrders(){
     });
 
     // =====================
-    // 💾 SAVE CLEAN STATE
+    // 💾 SAVE STATE
     // =====================
     localStorage.setItem(STORAGE_KEY, JSON.stringify(activeOrders));
 
     console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
+
+    // 🔥 IMPORTANT FLAG
+    window.__ordersInitialized = true;
 
     return { success:true };
 
@@ -3153,26 +3168,6 @@ async function loadCustomerOrders(){
   }finally{
     window.__loadingOrders = false;
   }
-}
-  
-function injectItemsUI(el, items){
-
-  let container = el.querySelector(".order-items");
-
-  if(!container){
-    container = document.createElement("div");
-    container.className = "order-items";
-    container.style.marginTop = "10px";
-    container.style.fontSize = "14px";
-    container.style.color = "#ccc";
-    el.appendChild(container);
-  }
-
-  container.innerHTML = items.map(i => `
-    <div style="margin-bottom:6px">
-      ${i.item_name} x ${i.quantity}
-    </div>
-  `).join("");
 }
   
 async function loadOrderHistory(){
