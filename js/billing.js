@@ -16,6 +16,7 @@ async function loadLocationData() {
 
   if (res?.success) {
     localStorage.setItem("brand_name", res.brand_name);
+    localStorage.setItem("location_code", res.location_code);
     console.log("✅ Brand loaded:", res.brand_name);
   } else {
     console.log("❌ Failed to load location");
@@ -844,7 +845,7 @@ async function loadPaymentQueue() {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
-    card.dataset.kot = String(order.kot_number);
+    card.dataset.kot = formatKOT(order.kot_number);
 
     // =====================
     // 🔥 STATUS FIX (USE all_items_ready)
@@ -895,7 +896,7 @@ async function loadPaymentQueue() {
         const done = s.ready === s.total;
         return `
           <div style="font-size:11px;color:${done ? '#00ff88' : '#ffaa00'};">
-            KOT ${kot} → ${done ? "✅ Ready" : `⏳ ${s.ready}/${s.total}`}
+            KOT #${kot} → ${done ? "✅ Ready" : `⏳ ${s.ready}/${s.total}`}
           </div>
         `;
       }).join("");
@@ -903,7 +904,7 @@ async function loadPaymentQueue() {
 
     card.innerHTML = `
       <h3>
-        ${order.order_no || "KOT #" + order.kot_number}
+        ${order.order_no || formatKOT(order.kot_number)}
 
         ${
           order.money_collected == 0
@@ -1468,7 +1469,7 @@ async function toggleRecentBills() {
       container.innerHTML += `
         <div class="bill-card">
           <h3>${order.bill_number}</h3>
-          <div><strong>KOT #${order.kot_number}</strong></div>
+          <div><strong>${formatKOT(order.kot_number)}</strong></div>
           <div>Total: ₹${order.total_amount}</div>
           <div style="color:#00ff88;">${order.payment_type}</div>
           <div style="font-size:12px;color:#aaa;margin-top:6px;">
@@ -1488,4 +1489,9 @@ async function toggleRecentBills() {
     icon.innerText = "▶";
     recentBillsVisible = false;
   }
+}
+
+function formatKOT(num) {
+  const prefix = localStorage.getItem("location_code") || "STR";
+  return `${prefix}-${String(num).padStart(4, "0")}`;
 }
