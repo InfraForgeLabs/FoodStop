@@ -887,7 +887,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const started = await startSession(locationCode)
 
     if (!started) {
-      showMessage(getBrandTitle(), t("sessionExpired"))
+      showMessage(getBrandTitle(), "Please scan Shop QR")
       return
     }
 
@@ -903,7 +903,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     sessionExpired = true
   }
 
-  // 🧠 CART (load anyway for UX, optional)
+  // 🧠 CART (optional load, but will be cleared if expired)
   const savedCart = localStorage.getItem("foodstop_cart")
   if (savedCart) {
     try { cart = JSON.parse(savedCart) || [] } catch { cart = [] }
@@ -912,29 +912,51 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ✅ ALWAYS LOAD MENU
   await loadLocation(locationCode)
 
-  // ❗ IF SESSION EXPIRED → SHOW QR PROMPT + STOP
+  // ❗ SESSION EXPIRED MODE
   if (sessionExpired) {
 
+    // ✅ Show QR prompt (UPDATED TEXT)
     document.getElementById("mainContainer").insertAdjacentHTML("afterbegin", `
       <div class="panel" style="text-align:center">
         <h2>📷 ${lang === "mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
         <p style="margin-top:10px">
           ${lang === "mr"
-            ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
-            : "Session expired. Please scan QR again."}
+            ? "कृपया Shop QR स्कॅन करा"
+            : "Please scan Shop QR"}
         </p>
       </div>
     `)
 
-    // Optional: disable ordering UI
+    // ❌ Disable everything except menu + review
     document.body.classList.add("session-expired")
+
+    // ❌ Clear cart completely
+    cart = []
+    localStorage.removeItem("foodstop_cart")
+
+    const cartEl = document.getElementById("cartContainer")
+    if (cartEl) cartEl.style.display = "none"
+
+    // ❌ Hide order sections
+    const ordersEl = document.getElementById("ordersContainer")
+    if (ordersEl) ordersEl.style.display = "none"
+
+    const historyEl = document.getElementById("orderHistoryContainer")
+    if (historyEl) historyEl.style.display = "none"
+
+    // ❌ Disable Add buttons
+    document.querySelectorAll(".add-btn").forEach(btn => {
+      btn.disabled = true
+      btn.innerText = lang === "mr" ? "QR स्कॅन करा" : "Scan QR"
+      btn.onclick = () => alert(lang === "mr" ? "कृपया QR स्कॅन करा" : "Please scan Shop QR")
+    })
 
     return
   }
 
   // ❌ EXTRA SAFETY
   if (!sessionToken) {
-    showMessage(getBrandTitle(), t("sessionExpired"))
+    showMessage(getBrandTitle(), "Please scan Shop QR")
     return
   }
 
@@ -958,12 +980,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (!isSessionValid()) {
 
-      showMessage(getBrandTitle(), t("sessionExpired"))
+      showMessage(getBrandTitle(), "Please scan Shop QR")
 
       localStorage.removeItem("foodstop_session")
       localStorage.removeItem("visitSession")
 
-      // Soft reload → triggers QR UI state
       setTimeout(() => location.reload(), 1500)
     }
 
