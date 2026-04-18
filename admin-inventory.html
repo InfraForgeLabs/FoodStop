@@ -107,6 +107,28 @@
   </div>
 </div>
 
+<div class="card">
+  <h3>Log Wastage</h3>
+
+  <div class="form-group">
+
+    <select id="wasteItem"></select>
+
+    <input type="number" id="wasteQty" placeholder="Quantity">
+
+    <select id="wasteReason">
+      <option value="SPOILAGE">Spoilage</option>
+      <option value="OVERPRODUCTION">Overproduction</option>
+      <option value="BURNT">Burnt</option>
+      <option value="EXPIRED">Expired</option>
+      <option value="PREP_ERROR">Prep Error</option>
+    </select>
+
+    <button onclick="addWastage()">Log</button>
+
+  </div>
+</div>
+  
 <!-- OVERHEAD EXPENSES -->
 <div class="card">
   <h3>Overhead Expenses</h3>
@@ -236,6 +258,7 @@
     <option value="PURCHASE">Purchases</option>
     <option value="PRODUCTION">Production</option>
     <option value="SALE">Sales</option>
+    <option value="WASTAGE">Wastage</option>
   </select>
 
   <input type="date" id="movFromDate">
@@ -289,11 +312,16 @@ async function loadInventory() {
 
   const rawTable = document.getElementById("rawInventoryTable");
   const subTable = document.getElementById("subRecipeTable");
-  const select = document.getElementById("purchaseItem");
+  const purchaseSelect = document.getElementById("purchaseItem");
+
+  // ✅ NEW: wastage dropdown
+  const wasteSelect = document.getElementById("wasteItem");
 
   rawTable.innerHTML = "";
   subTable.innerHTML = "";
-  select.innerHTML = "";
+  purchaseSelect.innerHTML = "";
+
+  if (wasteSelect) wasteSelect.innerHTML = "";
 
   let totalInventoryValue = 0;
 
@@ -303,15 +331,12 @@ async function loadInventory() {
     const costPerUnit = Number(item.avg_cost_per_unit || 0);
     const stockValue = stock * costPerUnit;
 
-    // Only count raw items in total
-    if (item.recipe_id == null || item.recipe_id === 0) {
-      totalInventoryValue += stockValue;
-    }
-
     let row = "";
 
     // ✅ RAW ITEMS
     if (item.recipe_id == null || item.recipe_id === 0) {
+
+      totalInventoryValue += stockValue;
 
       row = `
         <tr>
@@ -339,16 +364,25 @@ async function loadInventory() {
 
       rawTable.innerHTML += row;
 
-      // ✅ Add to purchase dropdown
-      select.innerHTML += `
+      // ✅ Purchase dropdown
+      purchaseSelect.innerHTML += `
         <option value="${item.id}">
           ${item.name} (${item.unit})
         </option>
       `;
 
+      // ✅ Wastage dropdown (NEW)
+      if (wasteSelect) {
+        wasteSelect.innerHTML += `
+          <option value="${item.id}">
+            ${item.name} (${item.unit})
+          </option>
+        `;
+      }
+
     } else {
 
-      // 🔒 SUB-RECIPE ITEMS (NO ACTION COLUMN)
+      // 🔒 SUB-RECIPE ITEMS
       row = `
         <tr>
           <td>${item.name}</td>
@@ -366,7 +400,7 @@ async function loadInventory() {
 
   });
 
-  // ✅ TOTAL ROW (RAW ONLY)
+  // ✅ TOTAL INVENTORY VALUE
   rawTable.innerHTML += `
     <tr style="font-weight:bold;background:#111;">
       <td colspan="5">Total Inventory Value</td>
@@ -499,6 +533,32 @@ async function addPurchase() {
   loadMovements();
 }
 
+async function addWastage() {
+
+  const itemId = document.getElementById("wasteItem").value;
+  const qty = parseFloat(document.getElementById("wasteQty").value);
+  const reason = document.getElementById("wasteReason").value;
+
+  if (!itemId || qty <= 0)
+    return alert("Enter valid values");
+
+  const res = await api("/api/inventory/wastage", "POST", {
+    item_id: itemId,
+    quantity: qty,
+    reason
+  });
+
+  if (!res || res.error)
+    return alert(res?.error || "Failed");
+
+  document.getElementById("wasteQty").value = "";
+
+  alert("Wastage logged ✅");
+
+  loadInventory();
+  loadMovements();
+}
+  
 async function addOverhead() {
 
   const category =
@@ -903,7 +963,13 @@ async function loadMovements() {
     table.innerHTML += `
       <tr>
         <td>${m.item_name}</td>
-        <td class="${m.movement_type === 'IN' ? 'in-move' : 'out-move'}">
+        <td class="${
+          m.reference_type === 'WASTAGE'
+            ? 'waste-move'
+            : m.movement_type === 'IN'
+            ? 'in-move'
+            : 'out-move'
+        }">
           ${m.movement_type}
         </td>
         <td>${qty}</td>
