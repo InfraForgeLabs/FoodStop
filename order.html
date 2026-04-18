@@ -728,13 +728,9 @@ function toggleLang(){
   // 🔥 CLEAR UI
   container.innerHTML = ""
 
-  // 🔥 RECREATE CARDS (ONLY THIS)
+  // 🔥 RECREATE CARDS (FIXED)
   activeOrders.forEach(o=>{
-    createOrderCard(
-      o.orderNo || formatOrderNo(o.kot),
-      o.kot,
-      o.status
-    )
+    createOrderCard(o.kot, o.status)
   })
 
 }
@@ -2986,19 +2982,15 @@ async function loadCustomerOrders(){
   data.orders.forEach(order => {
 
     const kot = Number(order.kot_number);
-    if(!kot) return;
-
-    const orderNo = order.order_no?.trim()
-      ? order.order_no
-      : formatOrderNo(kot);
+    if(isNaN(kot) || kot <= 0) return;
 
     const newStatus = order.status;
     const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🔥 ALWAYS RENDER (KEY FIX)
+    // 🔥 ALWAYS RENDER (FIXED)
     // =====================
-    createOrderCard(orderNo, kot, newStatus);
+    createOrderCard(kot, newStatus);
 
     // =====================
     // 🔁 STATUS CHANGE
@@ -3035,15 +3027,14 @@ async function loadCustomerOrders(){
       if(newStatus === "paid"){
 
         setTimeout(()=>{
-          moveToHistory(kot); // 🔥 IMPORTANT: use kot (NOT order_id)
+          moveToHistory(kot);
         },10000);
       }
     }
 
     newOrders.push({
       kot,
-      status: newStatus,
-      orderNo
+      status: newStatus
     });
 
   });
@@ -3224,11 +3215,11 @@ async function renderKOTBlocks(order){
   return html
 }
   
-async function createOrderCard(orderNo, kot, status = "pending"){
+async function createOrderCard(kot, status = "pending"){
 
   const safeKot = Number(kot)
 
-  if(!safeKot){
+  if(isNaN(safeKot) || safeKot <= 0){
     console.warn("🚫 INVALID KOT:", kot)
     return null
   }
@@ -3245,7 +3236,7 @@ async function createOrderCard(orderNo, kot, status = "pending"){
 
   card.className = "status-card " + status
 
-  const displayNo = orderNo || formatOrderNo(safeKot)
+  const displayNo = formatOrderNo(safeKot)
 
   // =====================
   // 🎨 STATUS STYLE
@@ -3268,7 +3259,7 @@ async function createOrderCard(orderNo, kot, status = "pending"){
   }
 
   // =====================
-  // 🔥 FETCH ITEMS (ONLY THIS KOT)
+  // 🔥 FETCH ITEMS
   // =====================
   let items = window.__kotCache?.[safeKot]
 
@@ -3302,7 +3293,7 @@ async function createOrderCard(orderNo, kot, status = "pending"){
   if(status === "paid") message = t("paymentMsg")
 
   // =====================
-  // 🔥 ITEMS UI (SINGLE KOT)
+  // 🔥 ITEMS UI
   // =====================
   const itemsHTML = items.length === 0
     ? `<div style="color:#777">No items</div>`
