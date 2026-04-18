@@ -999,49 +999,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔥 LOAD APP
-  // =====================
-  await loadLocation(locationCode);
-
-  updateLoginModal();
-  renderCart();
-
-  // =====================
-  // 🔥 ALWAYS PRELOAD CACHE (FAST UI)
+  // 🔥 RESTORE CACHE FIRST (CRITICAL FIX)
   // =====================
   const saved = localStorage.getItem(STORAGE_KEY);
 
   if(saved){
     try{
-      const cached = JSON.parse(saved) || [];
+      activeOrders = JSON.parse(saved) || [];
 
-      const container = document.getElementById("ordersContainer");
+      // remove paid / invalid
+      activeOrders = activeOrders.filter(o =>
+        o && o.kot && o.status && o.status !== "paid"
+      );
 
-      if(container && cached.length > 0){
-
-        activeOrders = cached.filter(o => o.status !== "paid");
-
-        cached.forEach(o => {
-
-          if(o.status === "paid") return; // 🚫 safety
-
-          const kot = o.kot || o.kot_number;
-          if(!kot) return;
-
-          const card = createOrderCard(
-            o.orderNo || formatOrderNo(kot),
-            kot,
-            o.items || [],
-            false,
-            null,
-            o.status || "pending"
-          );
-
-          if(card) container.appendChild(card);
-        });
-
-        console.log("⚡ Preloaded cache");
-      }
+      console.log("⚡ Cache restored BEFORE UI");
 
     }catch(e){
       console.warn("Cache parse fail");
@@ -1049,28 +1020,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
+  // 🔥 LOAD APP (THIS CALLS renderPage)
+  // =====================
+  await loadLocation(locationCode);
+
+  updateLoginModal();
+  renderCart();
+
+  // =====================
   // 🔥 API (SOURCE OF TRUTH)
   // =====================
   let apiSuccess = false;
-  let apiResult = null;
 
   try{
-    apiResult = await loadCustomerOrders();
-    apiSuccess = apiResult?.success === true;
+    const result = await loadCustomerOrders();
+    apiSuccess = result?.success === true;
   }
   catch(e){
     console.warn("API failed", e);
   }
 
   // =====================
-  // ❗ CRITICAL FIX
+  // ❗ FINAL SAFETY CLEAN
   // =====================
   if(apiSuccess){
 
-    // ✅ If API returned EMPTY → CLEAR EVERYTHING
     if(!activeOrders || activeOrders.length === 0){
 
-      console.log("🧹 API empty → clearing ghost state");
+      console.log("🧹 API empty → clearing UI");
 
       localStorage.removeItem(STORAGE_KEY);
 
@@ -1082,9 +1059,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
   } else {
-
-    // ⚡ fallback ONLY if API failed
-    console.warn("⚠️ API failed → keeping cache");
+    console.warn("⚠️ API failed → cache already used");
   }
 
   // =====================
