@@ -220,14 +220,35 @@ async function updateLocation() {
     document.getElementById("mapURL").value.trim();
 
   const instagram_input =
-    document.getElementById("instagramHandle")?.value.trim() || "";
+    document.getElementById("instagramHandle")?.value.trim() ?? "";
+
+  let latitude = null;
+  let longitude = null;
 
   // =====================
-  // 📸 FORMAT INSTAGRAM HANDLE
+  // 📍 HANDLE MAP (OPTIONAL)
   // =====================
-  let instagram_handle = null;
+  if (google_map_url) {
+    const coords = parseGoogleMapsURL(google_map_url);
 
-  if (instagram_input) {
+    if (!coords) {
+      alert("Invalid Google Maps link.");
+      return;
+    }
+
+    latitude = coords.lat;
+    longitude = coords.lng;
+  }
+
+  // =====================
+  // 📸 HANDLE INSTAGRAM
+  // =====================
+  let instagram_handle;
+
+  if (instagram_input === "") {
+    // 🔥 allow clearing
+    instagram_handle = "";
+  } else {
     instagram_handle = instagram_input
       .replace(/^https?:\/\/(www\.)?instagram\.com\//, "")
       .replace(/\/$/, "")
@@ -238,31 +259,35 @@ async function updateLocation() {
     }
   }
 
-  if (!google_map_url) {
-    alert("Please paste Google Maps URL.");
-    return;
+  // =====================
+  // 🚀 BUILD PAYLOAD (ONLY SEND FILLED)
+  // =====================
+  const payload = {};
+
+  if (latitude !== null && longitude !== null) {
+    payload.latitude = latitude;
+    payload.longitude = longitude;
+    payload.google_map_url = google_map_url;
   }
 
-  const coords = parseGoogleMapsURL(google_map_url);
-
-  if (!coords) {
-    alert("Invalid Google Maps link.");
-    return;
+  if (google_review_url) {
+    payload.google_review_url = google_review_url;
   }
 
-  const latitude = coords.lat;
-  const longitude = coords.lng;
+  if (instagram_handle !== undefined) {
+    payload.instagram_handle = instagram_handle;
+  }
+
+  // 🔥 nothing to update
+  if (Object.keys(payload).length === 0) {
+    alert("Nothing to update.");
+    return;
+  }
 
   const res = await api(
     "/api/location/update",
     "POST",
-    {
-      latitude,
-      longitude,
-      google_review_url,
-      google_map_url,
-      instagram_handle   // ✅ NEW
-    }
+    payload
   );
 
   if (res && res.success) {
