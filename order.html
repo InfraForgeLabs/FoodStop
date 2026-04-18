@@ -1190,7 +1190,7 @@ const target = window.loyaltyConfig?.visit_target || 10;
 const type = window.loyaltyConfig?.type || "visit_based";
 
 // ✅ ONLY Instagram from brandConfig
-const instagramHandle = window.brandConfig?.instagram_handle || "";
+const instagramHandle = (window.brandConfig?.instagram_handle || "").trim();
 
 c.innerHTML = `
 
