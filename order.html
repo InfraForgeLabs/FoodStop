@@ -855,13 +855,14 @@ function updateLangButton(){
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  if(document.body.dataset.fsLoaded) return
+  if (document.body.dataset.fsLoaded) return
   document.body.dataset.fsLoaded = "1"
 
   updateLangButton()
   showLanguagePrompt()
 
-  if(!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)){
+  // ❌ INVALID QR
+  if (!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)) {
     document.getElementById("mainContainer").innerHTML = `
       <div class="panel" style="text-align:center">
         <h2>⚠️ Invalid QR</h2>
@@ -872,8 +873,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   sessionToken = localStorage.getItem("foodstop_session")
+  let sessionExpired = false
 
-  if(scan === "1"){
+  // ✅ SCAN FLOW (fresh session)
+  if (scan === "1") {
 
     sessionStorage.setItem("qr_used", "1")
 
@@ -883,70 +886,85 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const started = await startSession(locationCode)
 
-    if(!started){
+    if (!started) {
       showMessage(getBrandTitle(), t("sessionExpired"))
       return
     }
 
+    sessionToken = localStorage.getItem("foodstop_session")
     history.replaceState({}, "", "?loc=" + locationCode)
   }
 
-  else if(!(sessionToken && isSessionValid())){
-
+  // ❌ SESSION INVALID
+  else if (!(sessionToken && isSessionValid())) {
     localStorage.removeItem("foodstop_session")
     localStorage.removeItem("visitSession")
     sessionToken = null
+    sessionExpired = true
+  }
 
-    document.getElementById("mainContainer").innerHTML = `
+  // 🧠 CART (load anyway for UX, optional)
+  const savedCart = localStorage.getItem("foodstop_cart")
+  if (savedCart) {
+    try { cart = JSON.parse(savedCart) || [] } catch { cart = [] }
+  }
+
+  // ✅ ALWAYS LOAD MENU
+  await loadLocation(locationCode)
+
+  // ❗ IF SESSION EXPIRED → SHOW QR PROMPT + STOP
+  if (sessionExpired) {
+
+    document.getElementById("mainContainer").insertAdjacentHTML("afterbegin", `
       <div class="panel" style="text-align:center">
-        <h2>📷 ${lang==="mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
+        <h2>📷 ${lang === "mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
         <p style="margin-top:10px">
-          ${lang==="mr"
+          ${lang === "mr"
             ? "सेशन संपले. कृपया पुन्हा QR स्कॅन करा."
             : "Session expired. Please scan QR again."}
         </p>
       </div>
-    `
+    `)
+
+    // Optional: disable ordering UI
+    document.body.classList.add("session-expired")
+
     return
   }
 
-  // 🧠 CART
-  const savedCart = localStorage.getItem("foodstop_cart")
-  if(savedCart){
-    try{ cart = JSON.parse(savedCart) || [] }catch{ cart = [] }
-  }
-
-  await loadLocation(locationCode)
-
-  if(!sessionToken){
+  // ❌ EXTRA SAFETY
+  if (!sessionToken) {
     showMessage(getBrandTitle(), t("sessionExpired"))
     return
   }
 
+  // ✅ NORMAL FLOW
   updateLoginModal()
   renderCart()
 
-  // 🔥 ONLY THIS CREATES UI
+  // 🔥 LOAD ORDERS
   await loadCustomerOrders()
-
   await loadOrderHistory()
 
-  // 🔁 polling
-  if(activeOrders.length > 0 && !polling){
+  // 🔁 START POLLING
+  if (activeOrders.length > 0 && !polling) {
     startPolling()
   }
 
   retryPendingOrder()
 
+  // ⏱️ SESSION CHECK LOOP
   setInterval(() => {
 
-    if(!isSessionValid()){
+    if (!isSessionValid()) {
+
       showMessage(getBrandTitle(), t("sessionExpired"))
 
       localStorage.removeItem("foodstop_session")
       localStorage.removeItem("visitSession")
 
-      setTimeout(()=> location.reload(), 1500)
+      // Soft reload → triggers QR UI state
+      setTimeout(() => location.reload(), 1500)
     }
 
   }, 60000)
