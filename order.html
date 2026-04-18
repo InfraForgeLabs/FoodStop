@@ -3098,184 +3098,205 @@ async function placeOrder(){
   
 async function loadCustomerOrders(){
 
-  if(window.__loadingOrders){
-    console.log("⏳ Skipping duplicate load");
-    return { success:false };
-  }
+// =====================
+// 🔒 RACE CONDITION LOCK
+// =====================
+if(window.__loadingOrders){
+console.log("⏳ Skipping duplicate load");
+return { success:false };
+}
 
-  window.__loadingOrders = true;
+window.__loadingOrders = true;
 
-  try{
+try{
 
-    if(!customer){
-      console.warn("⚠️ No customer");
-      return { success:false };
-    }
+if(!customer){
+  console.warn("⚠️ No customer");
+  return { success:false };
+}
 
-    const STORAGE_KEY = "foodstop_active_orders";
-    const container = document.getElementById("ordersContainer");
+const STORAGE_KEY = "foodstop_active_orders";
+const container = document.getElementById("ordersContainer");
 
-    if(!container){
-      return { success:false };
-    }
+if(!container){
+  return { success:false };
+}
 
-    let res;
+let res;
 
-    try{
-      res = await fetch(
-        API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode,
-        { cache: "no-store" }
-      );
-    }catch(e){
-      console.warn("❌ API fail", e);
-      return { success:false };
-    }
+// =====================
+// 🔥 API CALL
+// =====================
+try{
+  res = await fetch(
+    API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode,
+    { cache: "no-store" }
+  );
+}catch(e){
+  console.warn("❌ API fail", e);
+  return { success:false };
+}
 
-    if(!res.ok){
-      console.warn("❌ HTTP error:", res.status);
-      return { success:false };
-    }
+if(!res.ok){
+  console.warn("❌ HTTP error:", res.status);
+  return { success:false };
+}
 
-    let data;
+let data;
 
-    try{
-      data = await res.json();
-    }catch(e){
-      console.warn("❌ JSON parse fail");
-      return { success:false };
-    }
+try{
+  data = await res.json();
+}catch(e){
+  console.warn("❌ JSON parse fail");
+  return { success:false };
+}
 
-    console.log("📦 API RESPONSE:", data);
+console.log("📦 API RESPONSE:", data);
 
-    // =====================
-    // 🔥 NO ORDERS (SOURCE OF TRUTH)
-    // =====================
-    if(!data.orders || data.orders.length === 0){
+// =====================
+// ⚠️ SAFE EMPTY HANDLING (FINAL FIX)
+// =====================
+if(!data.orders || data.orders.length === 0){
 
-      console.log("🧹 No orders → clear UI");
+  console.log("⚠️ API returned empty");
 
-      const newContainer = container.cloneNode(false);
-      container.parentNode.replaceChild(newContainer, container);
+  // 🔥 ONLY clear if NOTHING exists
+  if(activeOrders.length === 0){
 
-      activeOrders = [];
-      localStorage.removeItem(STORAGE_KEY);
+    console.log("🧹 Truly empty → clearing UI");
 
-      return { success:true };
-    }
-
-    // =====================
-    // 🔥 BUILD UI
-    // =====================
-    const fragment = document.createDocumentFragment();
-    const map = new Map();
-    const seen = new Set();
-
-    data.orders.forEach(order => {
-
-      const kot = Number(order.kot_number || order.kot);
-      if(!kot) return;
-
-      if(seen.has(kot)) return;
-      seen.add(kot);
-
-      const status = (order.status || "pending").toLowerCase();
-
-      const items = (order.items || []).map(i => ({
-        ...i,
-        combo_items: i.combo_items || []
-      }));
-
-      // 💰 PAID → HISTORY
-      if(status === "paid"){
-
-        const historyContainer = document.getElementById("historyOrders");
-
-        if(historyContainer){
-
-          let itemsHTML = "";
-
-          items.forEach(i => {
-            itemsHTML += `
-              <div style="margin-bottom:6px">
-                ${i.item_name} x ${i.quantity}
-              </div>
-            `;
-          });
-
-          const html = `
-            <div class="panel">
-              <h3>${order.order_no || formatOrderNo(kot)}</h3>
-              <b>${t("paid")}</b><br><br>
-              ${itemsHTML}
-              <button class="small-btn"
-                onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
-                ${t("reorder")}
-              </button>
-            </div>
-          `;
-
-          historyContainer.insertAdjacentHTML("afterbegin", html);
-        }
-
-        return;
-      }
-
-      // ACTIVE
-      const newOrder = {
-        kot,
-        status,
-        orderNo: order.order_no || formatOrderNo(kot),
-        items,
-        order_id: order.order_id,
-        is_addon: order.is_addon || false,
-        parent_kot: order.parent_kot || null
-      };
-
-      map.set(kot, newOrder);
-
-      const card = createOrderCard(
-        newOrder.orderNo,
-        kot,
-        items,
-        newOrder.is_addon,
-        newOrder.parent_kot,
-        status
-      );
-
-      if(card) fragment.appendChild(card);
-    });
-
-    // =====================
-    // 🔥 HARD DOM RESET
-    // =====================
     const newContainer = container.cloneNode(false);
     container.parentNode.replaceChild(newContainer, container);
 
-    newContainer.appendChild(fragment);
+    localStorage.removeItem(STORAGE_KEY);
 
-    // =====================
-    // 💾 SAVE STATE
-    // =====================
-    activeOrders = Array.from(map.values());
+  } else {
 
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(activeOrders)
-    );
-
-    console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
-
-    return { success:true };
-
-  }catch(e){
-
-    console.error("💥 loadCustomerOrders crash:", e);
-    return { success:false };
-
-  }finally{
-    window.__loadingOrders = false;
+    console.log("⚡ Ignoring empty response (prevent flicker)");
   }
+
+  return { success:true };
 }
+
+// =====================
+// 🔥 BUILD UI
+// =====================
+const fragment = document.createDocumentFragment();
+const map = new Map();
+const seen = new Set();
+
+data.orders.forEach(order => {
+
+  const kot = Number(order.kot_number || order.kot);
+  if(!kot) return;
+
+  if(seen.has(kot)) return;
+  seen.add(kot);
+
+  const status = (order.status || "pending").toLowerCase();
+
+  const items = (order.items || []).map(i => ({
+    ...i,
+    combo_items: i.combo_items || []
+  }));
+
+  // =====================
+  // 💰 PAID → HISTORY
+  // =====================
+  if(status === "paid"){
+
+    const historyContainer = document.getElementById("historyOrders");
+
+    if(historyContainer){
+
+      let itemsHTML = "";
+
+      items.forEach(i => {
+        itemsHTML += `
+          <div style="margin-bottom:6px">
+            ${i.item_name} x ${i.quantity}
+          </div>
+        `;
+      });
+
+      const html = `
+        <div class="panel">
+          <h3>${order.order_no || formatOrderNo(kot)}</h3>
+          <b>${t("paid")}</b><br><br>
+          ${itemsHTML}
+          <button class="small-btn"
+            onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(items))}'))">
+            ${t("reorder")}
+          </button>
+        </div>
+      `;
+
+      historyContainer.insertAdjacentHTML("afterbegin", html);
+    }
+
+    return; // ❌ do not keep in active
+  }
+
+  // =====================
+  // 🆕 ACTIVE ORDER
+  // =====================
+  const newOrder = {
+    kot,
+    status,
+    orderNo: order.order_no || formatOrderNo(kot),
+    items,
+    order_id: order.order_id,
+    is_addon: order.is_addon || false,
+    parent_kot: order.parent_kot || null
+  };
+
+  map.set(kot, newOrder);
+
+  const card = createOrderCard(
+    newOrder.orderNo,
+    kot,
+    items,
+    newOrder.is_addon,
+    newOrder.parent_kot,
+    status
+  );
+
+  if(card) fragment.appendChild(card);
+});
+
+// =====================
+// 🔥 HARD DOM RESET
+// =====================
+const newContainer = container.cloneNode(false);
+container.parentNode.replaceChild(newContainer, container);
+
+newContainer.appendChild(fragment);
+
+// =====================
+// 💾 SAVE STATE
+// =====================
+activeOrders = Array.from(map.values());
+
+localStorage.setItem(
+  STORAGE_KEY,
+  JSON.stringify(activeOrders)
+);
+
+console.log("✅ FINAL ACTIVE ORDERS:", activeOrders);
+
+return { success:true };
+
+
+}catch(e){
+
+console.error("💥 loadCustomerOrders crash:", e);
+return { success:false };
+
+}finally{
+window.__loadingOrders = false;
+}
+}
+
   
 function injectItemsUI(el, items){
 
