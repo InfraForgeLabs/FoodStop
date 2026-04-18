@@ -406,7 +406,64 @@ html {
 
 button {
   -webkit-tap-highlight-color: transparent;
-}  
+} 
+
+.social-row{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:10px;
+}
+
+.review-btn{
+  display:inline-flex;
+  align-items:center;
+  background:#444;
+  padding:6px 10px;
+  border-radius:6px;
+  font-size:13px;
+  text-decoration:none;
+  color:white;
+  font-weight:bold;
+}
+
+.map-btn{
+  display:inline-flex;
+  align-items:center;
+  background:#202124;
+  padding:6px 10px;
+  border-radius:6px;
+  font-size:13px;
+  text-decoration:none;
+  color:white;
+  font-weight:bold;
+}
+
+.instagram-btn{
+  display:inline-flex;
+  align-items:center;
+  background:linear-gradient(
+    45deg,
+    #f58529,
+    #dd2a7b,
+    #8134af,
+    #515bd4
+  );
+  padding:6px 10px;
+  border-radius:6px;
+  font-size:13px;
+  text-decoration:none;
+  color:white;
+  font-weight:bold;
+}
+
+.review-btn:hover,
+.map-btn:hover,
+.instagram-btn:hover{
+  transform:scale(1.05);
+  transition:0.15s;
+}
+  
 </style>
 </head>
   
@@ -526,6 +583,7 @@ if(!customer) customer=null
   
 let reviewURL=null
 let mapURL=null
+let instagramHandle = null;  
 
 let currentBrandName = "FoodStop";
 let currentLocationName = "";
@@ -1158,6 +1216,7 @@ async function loadLocation(code){
 
   reviewURL = data.google_review_url || null
   mapURL = data.google_map_url || null
+  instagramHandle = data.instagram_handle || null;
 
   locationLat = data.latitude
   locationLng = data.longitude
@@ -1211,18 +1270,25 @@ async function loadLocation(code){
 
 function renderPage(items){
 
-const c=document.getElementById("mainContainer")
+const c = document.getElementById("mainContainer")
 
 // ✅ variables
 const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
 const target = window.loyaltyConfig?.visit_target || 10;
 const type = window.loyaltyConfig?.type || "visit_based";
 
+// ✅ Instagram URL builder
+let instagramURL = null;
+
+if (instagramHandle) {
+  const username = instagramHandle.replace("@", "");
+  instagramURL = "https://instagram.com/" + username;
+}
+
 c.innerHTML=`
 
 <div class="panel">
 
-  <!-- 🔥 DYNAMIC TITLE -->
   <h2>
     ${
       window.loyaltyConfig?.enabled
@@ -1234,7 +1300,6 @@ c.innerHTML=`
   ${
     window.loyaltyConfig?.enabled
     ? `
-      <!-- ✅ LOYALTY DESCRIPTION -->
       <p>
         ${
           type === "points_based"
@@ -1258,8 +1323,8 @@ c.innerHTML=`
 
       <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
         📍 ${lang==="mr"
-           ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा.<br><br>तुमचा ऑर्डर तयार झाल्यावर तुमची भेट आपोआप नोंदवली जाते.<br><br>तुम्ही:<br>• इथून मेनूमधून ऑर्डर करा<br>• काउंटरवरून ऑर्डर करू शकता (QR ऑर्डरवर रिवॉर्ड मिळेल)"
-          : "Order using this QR to earn loyalty rewards.<br><br>Your visit is automatically recorded when your order is ready.<br><br>You can:<br>• Order from the menu here<br>• Order at the counter (QR orders earn rewards)"
+           ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा.<br><br>तुमचा ऑर्डर तयार झाल्यावर तुमची भेट आपोआप नोंदवली जाते."
+           : "Order using this QR to earn loyalty rewards.<br><br>Your visit is automatically recorded when your order is ready."
           }
       </p>
     `
@@ -1269,7 +1334,6 @@ c.innerHTML=`
   ${
     !customer
     ? `
-      <!-- ✅ ONLY SHOW IF NOT LOGGED IN -->
       <p style="font-size:13px;color:#bbb">
         ${lang==="mr"
           ? "ऑर्डर करण्यासाठी लॉगिन करा"
@@ -1279,47 +1343,88 @@ c.innerHTML=`
     : ""
   }
 
-  <!-- 🔥 ALWAYS PRESENT (CONTROLLED BY JS) -->
   <div id="loyaltyBox"></div>
 
 </div>
 
 
 <div class="panel menu-panel">
-
   <div class="menu-scroll">
-
     <div id="categoryBar" class="category-bar"></div>
-
     <div id="menuGrid" class="menu-grid"></div>
-
   </div>
-
 </div>
 
 <div class="panel">
-<h2>${t("cart")}</h2>
-<div id="cartList"></div>
-<h3 id="cartTotal">₹0</h3>
+  <h2>${t("cart")}</h2>
+  <div id="cartList"></div>
+  <h3 id="cartTotal">₹0</h3>
 </div>
 
 <div id="ordersContainer"></div>
 
 <div class="panel">
-<h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
-${t("previousOrders")} ▶
-</h2>
-
-<div id="historyOrders" style="display:none"></div>
+  <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
+    ${t("previousOrders")} ▶
+  </h2>
+  <div id="historyOrders" style="display:none"></div>
 </div>
 
 </div>
+
+<!-- ===================== -->
+<!-- 🔥 SOCIAL BUTTONS -->
+<!-- ===================== -->
 
 <div class="panel">
-<h3>${t("reviewTitle")}</h3>
-<p>${t("reviewExplain")}</p>
-${(reviewURL || true) ? `<a class="review-btn" href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}" target="_blank">${t("reviewBtn")}</a>` : ""}
-${mapURL ? `<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>` : ""}
+  <h3>${t("reviewTitle")}</h3>
+  <p>${t("reviewExplain")}</p>
+
+  <div class="social-row">
+
+    ${reviewURL ? `
+      <a class="review-btn" href="${reviewURL}" target="_blank">
+        ⭐ ${t("reviewBtn")}
+      </a>
+    ` : ""}
+
+    ${mapURL ? `
+      <a class="map-btn" href="${mapURL}" target="_blank">
+
+        <svg xmlns="http://www.w3.org/2000/svg"
+             width="16" height="16"
+             viewBox="0 0 24 24"
+             style="margin-right:6px">
+
+          <path fill="#34A853" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+          <circle cx="12" cy="9" r="2.5" fill="#4285F4"/>
+
+        </svg>
+
+        ${t("mapBtn")}
+      </a>
+    ` : ""}
+
+    ${instagramURL ? `
+      <a class="instagram-btn"
+         href="${instagramURL}"
+         target="_blank">
+
+        <svg xmlns="http://www.w3.org/2000/svg"
+             width="16" height="16"
+             viewBox="0 0 24 24"
+             fill="white"
+             style="margin-right:6px">
+
+          <path d="M7.75 2C4.574 2 2 4.574 2 7.75v8.5C2 19.426 4.574 22 7.75 22h8.5C19.426 22 22 19.426 22 16.25v-8.5C22 4.574 19.426 2 16.25 2h-8.5zm0 2h8.5C18.216 4 20 5.784 20 7.75v8.5c0 1.966-1.784 3.75-3.75 3.75h-8.5C5.784 20 4 18.216 4 16.25v-8.5C4 5.784 5.784 4 7.75 4zm8.25 1.5a1.25 1.25 0 100 2.5 1.25 1.25 0 000-2.5zM12 7a5 5 0 100 10 5 5 0 000-10zm0 2a3 3 0 110 6 3 3 0 010-6z"/>
+        
+        </svg>
+
+        Instagram
+      </a>
+    ` : ""}
+
+  </div>
 </div>
 `
 
