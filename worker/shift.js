@@ -40,7 +40,7 @@ app.get("/shift/status", async (c) => {
 
 
 // =====================
-// OPEN SHIFT
+// OPEN SHIFT (LICENSE PROTECTED)
 // =====================
 app.post("/shift/open", async (c) => {
 
@@ -53,6 +53,47 @@ app.post("/shift/open", async (c) => {
 
   try {
 
+    // =====================
+    // 🔥 CHECK LICENSE
+    // =====================
+    const location = await c.env.DB.prepare(`
+      SELECT license_key FROM locations WHERE id = ?
+    `)
+    .bind(locationId)
+    .first();
+
+    if (!location || !location.license_key) {
+      return c.json({ error: "No license found" }, 403);
+    }
+
+    const license = await c.env.DB.prepare(`
+      SELECT * FROM licenses WHERE license_key = ?
+    `)
+    .bind(location.license_key)
+    .first();
+
+    if (!license) {
+      return c.json({ error: "Invalid license" }, 403);
+    }
+
+    const now = new Date();
+
+    const isLifetime =
+      license.plan_type &&
+      license.plan_type.toLowerCase() === "lifetime";
+
+    if (
+      license.status !== "active" ||
+      (!isLifetime && new Date(license.expiry_date) < now)
+    ) {
+      return c.json({
+        error: "License expired. Please renew."
+      }, 403);
+    }
+
+    // =====================
+    // 🔁 CHECK EXISTING SHIFT
+    // =====================
     const existing = await c.env.DB.prepare(`
       SELECT id
       FROM shifts
@@ -70,6 +111,9 @@ app.post("/shift/open", async (c) => {
       }, 400);
     }
 
+    // =====================
+    // 🚀 OPEN SHIFT
+    // =====================
     await c.env.DB.prepare(`
       INSERT INTO shifts (
         location_id,

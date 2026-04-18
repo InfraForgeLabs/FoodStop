@@ -865,5 +865,81 @@ app.get("/expenses/log", async (c) => {
 
 });
 
+app.post("/inventory/wastage", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  try {
+    const { item_id, quantity, reason } = await c.req.json();
+
+    if (!item_id || quantity <= 0) {
+      return c.json({ error: "Invalid input" }, 400);
+    }
+
+    const item = await c.env.DB.prepare(`
+      SELECT stock_quantity, avg_cost_per_unit
+      FROM inventory_items
+      WHERE id = ?
+      AND location_id = ?
+      AND is_deleted = 0
+    `)
+    .bind(item_id, payload.location_id)
+    .first();
+
+    if (!item) {
+      return c.json({ error: "Item not found" }, 404);
+    }
+
+    const currentStock = Number(item.stock_quantity || 0);
+    const avgCost = Number(item.avg_cost_per_unit || 0);
+    const qty = Number(quantity);
+
+    if (currentStock < qty) {
+      return c.json({ error: "Not enough stock" }, 400);
+    }
+
+    const newStock = currentStock - qty;
+
+    // 🔹 Update stock
+    await c.env.DB.prepare(`
+      UPDATE inventory_items
+      SET stock_quantity = ?
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(newStock, item_id, payload.location_id)
+    .run();
+
+    // 🔹 Insert movement (IST TIME)
+    await c.env.DB.prepare(`
+      INSERT INTO inventory_movements (
+        location_id,
+        item_id,
+        movement_type,
+        quantity,
+        reference_type,
+        reference_id,
+        cost_per_unit,
+        created_at
+      )
+      VALUES (?, ?, 'OUT', ?, 'WASTAGE', NULL, ?, datetime('now','+5 hours','+30 minutes'))
+    `)
+    .bind(
+      payload.location_id,
+      item_id,
+      qty,
+      avgCost
+    )
+    .run();
+
+    return c.json({ success: true });
+
+  } catch (err) {
+    console.error(err);
+    return c.json({ error: "Server error" }, 500);
+  }
+});
+
 export { processRecipe };
 export default app;

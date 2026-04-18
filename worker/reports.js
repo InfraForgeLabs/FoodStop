@@ -30,29 +30,21 @@ app.get("/reports", async (c) => {
   try {
 
     // =====================
-    // SUMMARY QUERY (🔥 FIXED WITH WASTAGE)
+    // ORDERS SUMMARY (NO WASTAGE HERE)
     // =====================
     const summary = await c.env.DB.prepare(`
       SELECT
         COUNT(CASE WHEN status = 'paid' THEN 1 END) as total_orders,
 
-        -- 💰 SALES (ONLY PAID)
         COALESCE(SUM(CASE WHEN status = 'paid' THEN final_amount ELSE 0 END), 0) as total_sales,
 
-        -- 🍗 FOOD COST (ONLY SOLD)
         COALESCE(SUM(CASE WHEN status = 'paid' THEN food_cost ELSE 0 END), 0) as total_food_cost,
 
-        -- 🔥 WASTAGE (IMPORTANT)
-        COALESCE(SUM(CASE WHEN status = 'wasted' THEN food_cost ELSE 0 END), 0) as total_wastage,
-
-        -- 📈 GROSS PROFIT (ONLY SALES)
         COALESCE(SUM(CASE WHEN status = 'paid' THEN (final_amount - food_cost) ELSE 0 END), 0) as gross_profit,
 
-        -- 💳 PAYMENT SPLIT
         COALESCE(SUM(CASE WHEN payment_type = 'Cash' AND status = 'paid' THEN final_amount ELSE 0 END), 0) as cash_total,
         COALESCE(SUM(CASE WHEN payment_type = 'UPI' AND status = 'paid' THEN final_amount ELSE 0 END), 0) as upi_total,
 
-        -- 🎁 DISCOUNTS
         COUNT(CASE WHEN loyalty_discount > 0 AND status = 'paid' THEN 1 END) as loyalty_used,
         COUNT(CASE WHEN promo_discount > 0 AND status = 'paid' THEN 1 END) as promo_used,
 
@@ -61,20 +53,54 @@ app.get("/reports", async (c) => {
 
       FROM orders
       WHERE location_id = ?
-      AND (
-        (status = 'paid' AND DATE(paid_at) BETWEEN ? AND ?)
-        OR
-        (status = 'wasted' AND DATE(created_at) BETWEEN ? AND ?)
-      )
+      AND status = 'paid'
+      AND DATE(paid_at) BETWEEN ? AND ?
     `)
-    .bind(payload.location_id, from, to, from, to)
+    .bind(payload.location_id, from, to)
     .first();
+
+    // =====================
+    // 🔥 ORDER WASTAGE
+    // =====================
+    const orderWastage = await c.env.DB.prepare(`
+      SELECT 
+        COALESCE(SUM(food_cost), 0) as total
+      FROM orders
+      WHERE location_id = ?
+      AND status = 'wasted'
+      AND DATE(created_at) BETWEEN ? AND ?
+    `)
+    .bind(payload.location_id, from, to)
+    .first();
+
+    // =====================
+    // 🔥 INVENTORY WASTAGE
+    // =====================
+    const invWastage = await c.env.DB.prepare(`
+      SELECT 
+        COALESCE(SUM(quantity * cost_per_unit), 0) as total
+      FROM inventory_movements
+      WHERE location_id = ?
+      AND reference_type = 'WASTAGE'
+      AND DATE(created_at) BETWEEN ? AND ?
+    `)
+    .bind(payload.location_id, from, to)
+    .first();
+
+    // =====================
+    // COMBINE WASTAGE
+    // =====================
+    const totalWastage =
+      Number(orderWastage?.total || 0) +
+      Number(invWastage?.total || 0);
 
     const totalSales = Number(summary?.total_sales || 0);
     const totalFoodCost = Number(summary?.total_food_cost || 0);
-    const totalWastage = Number(summary?.total_wastage || 0);
     const grossProfit = Number(summary?.gross_profit || 0);
 
+    // =====================
+    // PERCENTAGES
+    // =====================
     const foodCostPercent =
       totalSales > 0
         ? ((totalFoodCost / totalSales) * 100).toFixed(2)
@@ -86,7 +112,7 @@ app.get("/reports", async (c) => {
         : 0;
 
     // =====================
-    // OVERHEAD QUERY
+    // OVERHEAD
     // =====================
     const overhead = await c.env.DB.prepare(`
       SELECT COALESCE(SUM(amount),0) as total_overheads
@@ -100,12 +126,16 @@ app.get("/reports", async (c) => {
     const totalOverheads = Number(overhead?.total_overheads || 0);
 
     // =====================
-    // FINAL NET PROFIT (🔥 REAL)
+    // FINAL NET PROFIT
     // =====================
-    const netProfit = totalSales - totalFoodCost - totalWastage - totalOverheads;
+    const netProfit =
+      totalSales -
+      totalFoodCost -
+      totalWastage -
+      totalOverheads;
 
     // =====================
-    // ORDERS LIST (ONLY PAID)
+    // ORDERS LIST
     // =====================
     const orders = await c.env.DB.prepare(`
       SELECT 
@@ -135,9 +165,16 @@ app.get("/reports", async (c) => {
         total_orders: summary?.total_orders || 0,
         total_sales: totalSales,
         total_food_cost: totalFoodCost,
-        total_wastage: totalWastage,   // 🔥 NEW
+
+        // 🔥 FINAL WASTAGE
+        total_wastage: totalWastage,
+
+        // 🔥 BREAKDOWN (OPTIONAL UI)
+        order_wastage: Number(orderWastage?.total || 0),
+        inventory_wastage: Number(invWastage?.total || 0),
+
         gross_profit: grossProfit,
-        net_profit: netProfit,         // 🔥 NEW
+        net_profit: netProfit,
 
         food_cost_percent: foodCostPercent,
         gross_margin_percent: grossMarginPercent,

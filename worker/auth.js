@@ -5,7 +5,7 @@ import { verifyPassword, hashPassword } from "./hash.js";
 const app = new Hono();
 
 // =====================
-// SIGNUP
+// SIGNUP (LICENSE BASED)
 // =====================
 app.post("/signup", async (c) => {
 
@@ -20,11 +20,12 @@ app.post("/signup", async (c) => {
     google_review_url,
     google_map_url,
     logo_url,
-    instagram_handle   // ✅ NEW (optional)
+    instagram_handle,
+    license_key
   } = await c.req.json();
 
   // =====================
-  // ✅ VALIDATION
+  // VALIDATION
   // =====================
   if (
     !username ||
@@ -33,42 +34,55 @@ app.post("/signup", async (c) => {
     !brand_name ||
     !location_name ||
     !latitude ||
-    !longitude
+    !longitude ||
+    !license_key
   ) {
-    return c.json({ error: "All fields required" }, 400);
+    return c.json({ error: "All fields including license key required" }, 400);
   }
 
   const hashed = await hashPassword(password);
 
   // =========================
-  // 🔥 AUTO GENERATE LOCATION CODE
+  // 🔥 VALIDATE LICENSE
   // =========================
 
-  let brandCode = brand_name
-    .replace(/[^a-zA-Z]/g, "")
-    .substring(0, 3)
-    .toUpperCase();
+  const license = await c.env.DB.prepare(`
+    SELECT *
+    FROM licenses
+    WHERE license_key = ?
+    LIMIT 1
+  `)
+  .bind(license_key)
+  .first();
 
-  let locationCode = location_name
-    .replace(/[^a-zA-Z]/g, "")
-    .substring(0, 3)
-    .toUpperCase();
-
-  // fallback safety
-  if (brandCode.length < 3) {
-    brandCode = (brandCode + "XXX").substring(0, 3);
+  if (!license) {
+    return c.json({ error: "Invalid license key" }, 400);
   }
 
-  if (locationCode.length < 3) {
-    locationCode = (locationCode + "XXX").substring(0, 3);
+  if (license.is_used) {
+    return c.json({ error: "License already used" }, 400);
   }
+
+  if (license.status !== "active") {
+    return c.json({ error: "License inactive" }, 400);
+  }
+
+  const now = new Date();
+  if (new Date(license.expiry_date) < now) {
+    return c.json({ error: "License expired" }, 400);
+  }
+
+  // =========================
+  // GENERATE LOCATION CODE
+  // =========================
+
+  let brandCode = brand_name.replace(/[^a-zA-Z]/g, "").substring(0, 3).toUpperCase();
+  let locationCode = location_name.replace(/[^a-zA-Z]/g, "").substring(0, 3).toUpperCase();
+
+  if (brandCode.length < 3) brandCode = (brandCode + "XXX").substring(0, 3);
+  if (locationCode.length < 3) locationCode = (locationCode + "XXX").substring(0, 3);
 
   let baseCode = `${brandCode}-${locationCode}`;
-
-  // =========================
-  // 🔁 ENSURE UNIQUE CODE
-  // =========================
-
   let finalCode = baseCode;
   let counter = 1;
 
@@ -84,22 +98,20 @@ app.post("/signup", async (c) => {
   }
 
   // =========================
-  // ✨ FORMAT INSTAGRAM HANDLE (optional)
+  // FORMAT INSTAGRAM
   // =========================
 
   let formattedInstagram = null;
 
   if (instagram_handle) {
     formattedInstagram = instagram_handle.trim();
-
-    // ensure starts with @
-    if (formattedInstagram && !formattedInstagram.startsWith("@")) {
+    if (!formattedInstagram.startsWith("@")) {
       formattedInstagram = "@" + formattedInstagram;
     }
   }
 
   // =========================
-  // 💾 INSERT LOCATION
+  // INSERT LOCATION (WITH LICENSE KEY)
   // =========================
 
   const result = await c.env.DB.prepare(`
@@ -115,9 +127,10 @@ app.post("/signup", async (c) => {
       google_map_url,
       code,
       logo_url,
-      instagram_handle
+      instagram_handle,
+      license_key
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   .bind(
     brand_name,
@@ -131,23 +144,38 @@ app.post("/signup", async (c) => {
     google_map_url || null,
     finalCode,
     logo_url || null,
-    formattedInstagram || null   // ✅ SAFE OPTIONAL
+    formattedInstagram || null,
+    license_key   // 🔥 STORE HERE
   )
   .run();
 
+  const locationId = result.meta.last_row_id;
+
   // =========================
-  // 🔐 TOKEN
+  // 🔥 MARK LICENSE AS USED
+  // =========================
+
+  await c.env.DB.prepare(`
+    UPDATE licenses
+    SET is_used = 1,
+        location_id = ?
+    WHERE id = ?
+  `)
+  .bind(locationId, license.id)
+  .run();
+
+  // =========================
+  // TOKEN
   // =========================
 
   const token = await sign(
     {
-      location_id: result.meta.last_row_id,
+      location_id: locationId,
       brand_name,
       location_name,
       location_code: finalCode,
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
-      instagram_handle: formattedInstagram || null, // ✅ optional in token
       exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60)
     },
     c.env.JWT_SECRET
@@ -160,6 +188,7 @@ app.post("/signup", async (c) => {
 // LOGIN
 // =====================
 app.post("/login", async (c) => {
+
   const { username, password } = await c.req.json();
 
   if (!username || !password) {
@@ -179,6 +208,50 @@ app.post("/login", async (c) => {
   if (!valid) {
     return c.json({ error: "Invalid credentials" }, 401);
   }
+
+  // =========================
+  // 🔥 LICENSE VALIDATION
+  // =========================
+
+  if (!user.license_key) {
+    return c.json({ error: "No license assigned" }, 403);
+  }
+
+  const license = await c.env.DB.prepare(`
+    SELECT *
+    FROM licenses
+    WHERE license_key = ?
+    LIMIT 1
+  `)
+  .bind(user.license_key)
+  .first();
+
+  if (!license) {
+    return c.json({ error: "Invalid license" }, 403);
+  }
+
+  const now = new Date();
+
+  if (new Date(license.expiry_date) < now && license.status === "active") {
+    await c.env.DB.prepare(`
+      UPDATE licenses
+      SET status = 'expired'
+      WHERE id = ?
+    `).bind(license.id).run();
+  }
+
+  const isLifetime = license.plan_type === "lifetime";
+
+  if (
+    license.status !== "active" ||
+    (!isLifetime && new Date(license.expiry_date) < now)
+  ) {
+    return c.json({ error: "License expired. Please renew." }, 403);
+  }
+
+  // =========================
+  // TOKEN
+  // =========================
 
   const token = await sign(
     {
@@ -459,6 +532,125 @@ app.get("/api/logo/:file", async (c) => {
       "Cache-Control": "public, max-age=31536000"
     }
   });
+});
+
+// =====================
+// LICENSE VALIDATE
+// =====================
+
+app.get("/license/validate", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ valid: false }, 401);
+
+  const locationId = payload.location_id;
+
+  const location = await c.env.DB.prepare(`
+    SELECT license_key FROM locations WHERE id = ?
+  `).bind(locationId).first();
+
+  if (!location || !location.license_key) {
+    return c.json({ valid: false });
+  }
+
+  const license = await c.env.DB.prepare(`
+    SELECT * FROM licenses WHERE license_key = ?
+  `).bind(location.license_key).first();
+
+  if (!license) {
+    return c.json({ valid: false });
+  }
+
+  const now = new Date();
+
+  const isLifetime =
+    license.plan_type &&
+    license.plan_type.toLowerCase() === "lifetime";
+
+  const isValid =
+    license.status === "active" &&
+    (isLifetime || new Date(license.expiry_date) > now);
+
+  return c.json({
+    valid: isValid,
+    plan: license.plan_type,
+    expiry: license.expiry_date
+  });
+});
+
+// =====================
+// LICENSE UPDATE
+// =====================
+
+app.post("/license/update", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  const locationId = payload.location_id;
+
+  const { license_key } = await c.req.json();
+
+  if (!license_key) {
+    return c.json({ error: "License key required" }, 400);
+  }
+
+  const newLicense = await c.env.DB.prepare(`
+    SELECT * FROM licenses WHERE license_key = ?
+  `).bind(license_key).first();
+
+  if (!newLicense) {
+    return c.json({ error: "Invalid license key" }, 400);
+  }
+
+  if (newLicense.is_used) {
+    return c.json({ error: "License already used" }, 400);
+  }
+
+  if (newLicense.status !== "active") {
+    return c.json({ error: "License inactive" }, 400);
+  }
+
+  const now = new Date();
+
+  const isLifetime =
+    newLicense.plan_type &&
+    newLicense.plan_type.toLowerCase() === "lifetime";
+
+  if (!isLifetime && new Date(newLicense.expiry_date) < now) {
+    return c.json({ error: "License expired" }, 400);
+  }
+
+  const location = await c.env.DB.prepare(`
+    SELECT license_key FROM locations WHERE id = ?
+  `).bind(locationId).first();
+
+  const oldLicenseKey = location?.license_key;
+
+  // optional: free old license
+  if (oldLicenseKey) {
+    await c.env.DB.prepare(`
+      UPDATE licenses
+      SET is_used = 0,
+          location_id = NULL
+      WHERE license_key = ?
+    `).bind(oldLicenseKey).run();
+  }
+
+  await c.env.DB.prepare(`
+    UPDATE locations
+    SET license_key = ?
+    WHERE id = ?
+  `).bind(license_key, locationId).run();
+
+  await c.env.DB.prepare(`
+    UPDATE licenses
+    SET is_used = 1,
+        location_id = ?
+    WHERE license_key = ?
+  `).bind(locationId, license_key).run();
+
+  return c.json({ success: true });
 });
 
 export default app;
