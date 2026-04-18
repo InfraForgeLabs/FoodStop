@@ -86,8 +86,9 @@
 
 <script src="/js/api.js"></script>
 
-<script>
-
+<script type="module">
+import { createPDF, addFooter } from "/js/pdf-core.js";
+  
 (function() {
   const token = localStorage.getItem("token");
   if (!token) {
@@ -235,7 +236,7 @@ function renderReports(data, from, to) {
 async function downloadPDF() {
 
   const { jsPDF } = window.jspdf;
-  const brand = await window.getBrand(); // 🔥 dynamic branding
+  const brand = await window.getBrand();
 
   const from = document.getElementById("fromDate").value;
   const to = document.getElementById("toDate").value;
@@ -251,39 +252,27 @@ async function downloadPDF() {
   const summary = res.summary || {};
   const orders = res.orders || [];
 
-  const location = brand.location_name || brand.brand_name;
-
   const doc = new jsPDF("p", "mm", "a4");
 
-  function formatDate(d) {
-    return new Date(d).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric"
-    });
-  }
+  // ✅ USE SHARED PDF CORE (logo + header)
+  await createPDF(doc, brand, "Sales Report", from, to);
 
-  const rangeText = `${formatDate(from)} - ${formatDate(to)}`;
-
-  // =========================
-  // BUILD ORDER ROWS
-  // =========================
+  // ================= TABLE =================
 
   const rows = orders.map(o => {
 
     let paidTime = "";
 
     if (o.paid_at) {
-      paidTime = new Date(
-        o.paid_at.replace(" ", "T")
-      ).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
+      paidTime = new Date(o.paid_at.replace(" ", "T"))
+        .toLocaleString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
+        });
     }
 
     return [
@@ -297,106 +286,22 @@ async function downloadPDF() {
     ];
   });
 
-  // =========================
-  // LOAD LOGO (FIXED)
-  // =========================
+  doc.autoTable({
+    startY: 85,
+    head: [["Bill #","KOT #","Amount","Payment","Loyalty","Promo","Time"]],
+    body: rows
+  });
 
-  const logoUrl = brand.logo_url;
+  const finalY = doc.lastAutoTable.finalY + 10;
 
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.src = logoUrl;
+  doc.text(`Total Orders: ${orders.length}`, 14, finalY);
 
-  img.onload = () => generatePDF(true);
-  img.onerror = () => {
-    console.warn("Logo failed, generating without logo");
-    generatePDF(false);
-  };
+  // ✅ FOOTER
+  addFooter(doc, brand, finalY);
 
-  function generatePDF(withLogo) {
-
-    if (withLogo) {
-      doc.addImage(img, "PNG", 90, 10, 30, 30);
-    }
-
-    // =========================
-    // HEADER
-    // =========================
-
-    doc.setFontSize(18);
-    doc.setFont("helvetica", "bold");
-    doc.text(brand.brand_name.toUpperCase(), 105, 50, { align: "center" });
-
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "normal");
-    doc.text("Sales Report", 105, 58, { align: "center" });
-
-    doc.setFontSize(11);
-    doc.text(`Location: ${location}`, 105, 68, { align: "center" });
-    doc.text(`Date Range: ${rangeText}`, 105, 75, { align: "center" });
-
-    // =========================
-    // SUMMARY SECTION
-    // =========================
-
-    doc.setFontSize(12);
-    doc.text("Summary", 14, 90);
-
-    const summaryRows = [
-      ["Total Orders", summary.total_orders || 0],
-      ["Total Sales", "₹" + Number(summary.total_sales || 0).toFixed(2)],
-      ["Cash", "₹" + Number(summary.cash_total || 0).toFixed(2)],
-      ["UPI", "₹" + Number(summary.upi_total || 0).toFixed(2)],
-      ["Loyalty Used", summary.loyalty_used || 0],
-      ["Loyalty Discount Total", "₹" + Number(summary.total_loyalty_discount || 0).toFixed(2)],
-      ["Promo Used", summary.promo_used || 0],
-      ["Promo Discount Total", "₹" + Number(summary.total_promo_discount || 0).toFixed(2)],
-      ["Total Food Cost", "₹" + Number(summary.total_food_cost || 0).toFixed(2)],
-      ["Gross Profit", "₹" + Number(summary.gross_profit || 0).toFixed(2)],
-      ["Overheads", "₹" + Number(summary.total_overheads || 0).toFixed(2)],
-      ["Wastage", "₹" + Number(summary.total_wastage || 0).toFixed(2)],
-      ["Net Profit", "₹" + Number(summary.net_profit || 0).toFixed(2)],
-      ["Food Cost %", (summary.food_cost_percent || 0) + "%"],
-      ["Gross Margin %", (summary.gross_margin_percent || 0) + "%"]
-    ];
-
-    doc.autoTable({
-      startY: 95,
-      head: [["Metric", "Value"]],
-      body: summaryRows,
-      theme: "grid",
-      styles: { fontSize: 10 },
-      headStyles: { fillColor: [30,30,30] }
-    });
-
-    // =========================
-    // ORDERS TABLE
-    // =========================
-
-    doc.autoTable({
-      startY: doc.lastAutoTable.finalY + 10,
-      head: [["Bill #","KOT #","Amount","Payment","Loyalty","Promo","Time"]],
-      body: rows,
-      theme: "grid",
-      styles: { fontSize: 10 },
-      headStyles: { fillColor: [30,30,30] }
-    });
-
-    const finalY = doc.lastAutoTable.finalY + 10;
-
-    doc.setFontSize(10);
-    doc.text(`Total Orders: ${orders.length}`, 14, finalY);
-
-    doc.text(
-      `Generated by ${brand.brand_name}`,
-      200,
-      finalY,
-      { align: "right" }
-    );
-
-    doc.save(`${brand.brand_name}-sales-report-${from}-${to}.pdf`);
-  }
+  doc.save(`${brand.brand_name}-sales-report-${from}-${to}.pdf`);
 }
+  
 </script>
 
 <script type="module">
