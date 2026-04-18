@@ -406,7 +406,17 @@ html {
 
 button {
   -webkit-tap-highlight-color: transparent;
-}  
+} 
+
+.insta-btn, .map-btn {
+  text-decoration: none;
+  color: white;
+  font-size: 14px;
+}
+
+.insta-btn:hover { color: #E1306C; }
+.map-btn:hover { color: #EA4335; }
+  
 </style>
 </head>
   
@@ -1168,14 +1178,19 @@ async function loadLocation(code){
 
 function renderPage(items){
 
-const c=document.getElementById("mainContainer")
+const c = document.getElementById("mainContainer");
 
 // ✅ variables
 const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
 const target = window.loyaltyConfig?.visit_target || 10;
 const type = window.loyaltyConfig?.type || "visit_based";
 
-c.innerHTML=`
+// ✅ NEW: brand info
+const instagramHandle = window.brandConfig?.instagram_handle || "";
+const mapURL = window.brandConfig?.map_url || "";
+const reviewURL = window.brandConfig?.review_url || "";
+
+c.innerHTML = `
 
 <div class="panel">
 
@@ -1191,7 +1206,6 @@ c.innerHTML=`
   ${
     window.loyaltyConfig?.enabled
     ? `
-      <!-- ✅ LOYALTY DESCRIPTION -->
       <p>
         ${
           type === "points_based"
@@ -1226,7 +1240,6 @@ c.innerHTML=`
   ${
     !customer
     ? `
-      <!-- ✅ ONLY SHOW IF NOT LOGGED IN -->
       <p style="font-size:13px;color:#bbb">
         ${lang==="mr"
           ? "ऑर्डर करण्यासाठी लॉगिन करा"
@@ -1236,7 +1249,6 @@ c.innerHTML=`
     : ""
   }
 
-  <!-- 🔥 ALWAYS PRESENT (CONTROLLED BY JS) -->
   <div id="loyaltyBox"></div>
 
 </div>
@@ -1245,43 +1257,81 @@ c.innerHTML=`
 <div class="panel menu-panel">
 
   <div class="menu-scroll">
-
     <div id="categoryBar" class="category-bar"></div>
-
     <div id="menuGrid" class="menu-grid"></div>
-
   </div>
 
 </div>
 
 <div class="panel">
-<h2>${t("cart")}</h2>
-<div id="cartList"></div>
-<h3 id="cartTotal">₹0</h3>
+  <h2>${t("cart")}</h2>
+  <div id="cartList"></div>
+  <h3 id="cartTotal">₹0</h3>
 </div>
 
 <div id="ordersContainer"></div>
 
 <div class="panel">
-<h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
-${t("previousOrders")} ▶
-</h2>
-
-<div id="historyOrders" style="display:none"></div>
+  <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
+    ${t("previousOrders")} ▶
+  </h2>
+  <div id="historyOrders" style="display:none"></div>
 </div>
 
-</div>
 
+<!-- 🔥 NEW: SOCIAL + MAP PANEL -->
 <div class="panel">
-<h3>${t("reviewTitle")}</h3>
-<p>${t("reviewExplain")}</p>
-${(reviewURL || true) ? `<a class="review-btn" href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}" target="_blank">${t("reviewBtn")}</a>` : ""}
-${mapURL ? `<a class="map-btn" href="${mapURL}" target="_blank">📍 ${t("mapBtn")}</a>` : ""}
+
+  <h3>${t("reviewTitle")}</h3>
+  <p>${t("reviewExplain")}</p>
+
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+
+    ${
+      reviewURL
+      ? `<a class="review-btn" href="${reviewURL}" target="_blank">${t("reviewBtn")}</a>`
+      : ""
+    }
+
+    ${
+      mapURL
+      ? `
+      <a class="map-btn" href="${mapURL}" target="_blank" style="display:flex;align-items:center;gap:8px">
+        <!-- Google Maps Icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z" fill="#EA4335"/>
+          <circle cx="12" cy="9" r="3" fill="white"/>
+        </svg>
+        ${t("mapBtn")}
+      </a>`
+      : ""
+    }
+
+    ${
+      instagramHandle
+      ? `
+      <a class="insta-btn" href="https://instagram.com/${instagramHandle.replace("@","")}" target="_blank"
+         style="display:flex;align-items:center;gap:8px">
+        
+        <!-- Instagram Icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="#E1306C"/>
+          <circle cx="12" cy="12" r="4" fill="white"/>
+          <circle cx="17.5" cy="6.5" r="1.5" fill="white"/>
+        </svg>
+
+        ${instagramHandle}
+      </a>`
+      : ""
+    }
+
+  </div>
+
 </div>
-`
 
-loadMenu(items)
+`;
 
+loadMenu(items);
 }
 
 function loadMenu(items){
