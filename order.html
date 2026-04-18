@@ -2960,9 +2960,6 @@ async function loadCustomerOrders(){
 
   const seenKots = new Set();
 
-  // =====================
-  // 🔄 PROCESS API DATA
-  // =====================
   for (const o of data.orders) {
 
     const kot = Number(o.kot_number);
@@ -2972,55 +2969,48 @@ async function loadCustomerOrders(){
 
     const prevStatus = orderState.get(kot);
 
-    // =====================
-    // 🧠 FIND EXISTING
-    // =====================
     let existing = activeOrders.find(x => x.kot === kot);
 
     if(!existing){
       existing = {
         kot,
         status: o.status,
-        order_id: o.order_id
+        order_id: o.order_id,
+        parent_kot: o.parent_kot || null
       };
       activeOrders.push(existing);
     } else {
-      // ✅ CRITICAL FIX: update object
       existing.status = o.status;
       existing.order_id = o.order_id;
+      existing.parent_kot = o.parent_kot || null;
     }
 
     // =====================
-    // 🚫 NO CHANGE
+    // 🔥 FIX: ensure new KOT renders
     // =====================
-    if(prevStatus === o.status){
+    const cardExists = document.getElementById("order-" + kot);
+
+    if(prevStatus === o.status && cardExists){
       continue;
     }
 
     console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
 
-    // =====================
-    // 💰 PAID → REMOVE FAST
-    // =====================
     if(o.status === "paid"){
-
       moveToHistory(kot);
-
       orderState.set(kot, o.status);
-
       continue;
     }
 
-    // =====================
-    // 🔥 UPDATE UI
-    // =====================
-    await createOrderCard(kot, o.status, o.order_id);
+    await createOrderCard(
+      kot,
+      o.status,
+      o.order_id,
+      o.parent_kot || null
+    );
 
     orderState.set(kot, o.status);
 
-    // =====================
-    // 🍽 READY FLOW
-    // =====================
     if(o.status === "ready"){
 
       const key = "ready_" + kot;
@@ -3063,37 +3053,11 @@ async function loadCustomerOrders(){
     return true;
   });
 
-  // =====================
-  // 🔥 🔥 KDS GROUPING FIX (MOST IMPORTANT)
-  // =====================
-
-  // group by order_id
-  const grouped = {};
-
-  for (const o of activeOrders){
-    if(!grouped[o.order_id]){
-      grouped[o.order_id] = [];
-    }
-    grouped[o.order_id].push(o);
-  }
-
-  // sort KOT inside each order
-  Object.values(grouped).forEach(group => {
-    group.sort((a,b) => a.kot - b.kot);
-  });
-
-  // flatten back (maintain grouping order)
-  activeOrders = Object.values(grouped).flat();
-
-  // =====================
-  // 🔁 START POLLING
-  // =====================
   if(!polling && activeOrders.length > 0){
     startPolling();
   }
 }
-  
-  
+    
 async function loadOrderHistory(){
 
 if(!customer) return
@@ -3256,7 +3220,7 @@ async function renderKOTBlocks(order){
   return html
 }
   
-async function createOrderCard(kot, status = "pending", order_id = null){
+async function createOrderCard(kot, status = "pending", order_id = null, parent_kot = null){
 
   const safeKot = Number(kot);
 
@@ -3269,9 +3233,7 @@ async function createOrderCard(kot, status = "pending", order_id = null){
   if(!container) return null;
 
   let card = document.getElementById("order-" + safeKot);
-
   const displayNo = formatOrderNo(safeKot);
-
   const isNew = !card;
 
   // =====================
@@ -3282,13 +3244,37 @@ async function createOrderCard(kot, status = "pending", order_id = null){
     card.id = "order-" + safeKot;
   }
 
-  const prevStatus = card.dataset.status;
+  // =====================
+  // 🔥 SAFETY: ALWAYS IN DOM
+  // =====================
+  if(!card.parentElement){
+    container.appendChild(card);
+  }
 
+  // =====================
+  // 🔥 DATASET
+  // =====================
   card.dataset.status = status;
   card.dataset.kot = safeKot;
   card.dataset.orderId = order_id;
+  card.dataset.parentKot = parent_kot || "";
 
   card.className = "status-card " + status;
+
+  // =====================
+  // 🔥 ADD-ON LABEL
+  // =====================
+  const addonLabel = parent_kot
+    ? `<span style="
+        font-size:11px;
+        background:#ffaa00;
+        color:black;
+        padding:3px 6px;
+        border-radius:6px;
+      ">
+        ADD-ON #${parent_kot}
+      </span>`
+    : "";
 
   // =====================
   // 🔥 FETCH ITEMS
@@ -3332,8 +3318,14 @@ async function createOrderCard(kot, status = "pending", order_id = null){
       </div>
     `).join("");
 
+  // =====================
+  // 🔥 RENDER
+  // =====================
   const newHTML = `
-    <h2>${displayNo}</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2>${displayNo}</h2>
+      ${addonLabel}
+    </div>
 
     <div style="
       margin-top:14px;
@@ -3354,28 +3346,25 @@ async function createOrderCard(kot, status = "pending", order_id = null){
     </div>
   `;
 
-  if(card.innerHTML !== newHTML){
+  // 🔥 FORCE UPDATE if addon present
+  if(card.innerHTML !== newHTML || parent_kot){
     card.innerHTML = newHTML;
   }
 
   // =====================
-  // 🔥 🔥 KDS POSITION FIX (IMPORTANT)
+  // 🔥 KDS POSITION FIX
   // =====================
   if(isNew){
 
-    // find all cards of same order
     const sameOrderCards = Array.from(container.children)
       .filter(el => el.dataset.orderId == order_id);
 
     if(sameOrderCards.length === 0){
-      // first KOT → append
       container.appendChild(card);
     }else{
-      // insert after last KOT of same order
       const last = sameOrderCards[sameOrderCards.length - 1];
       last.after(card);
     }
-
   }
 
   return card;
