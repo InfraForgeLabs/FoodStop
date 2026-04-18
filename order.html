@@ -2958,26 +2958,36 @@ async function loadCustomerOrders(){
 
   console.log("📦 API:", data.orders);
 
-  const newMap = new Map();
+  // =====================
+  // 🧠 TRACK WHAT EXISTS NOW
+  // =====================
+  const seenKots = new Set();
 
   for (const o of data.orders) {
 
     const kot = Number(o.kot_number);
     if(!kot || kot <= 0) continue;
 
-    const orderNo = o.order_no || formatOrderNo(kot);
-
-    newMap.set(kot, {
-      kot,
-      status: o.status,
-      orderNo,
-      order_id: o.order_id
-    });
+    seenKots.add(kot);
 
     const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🚫 SKIP IF NO CHANGE (CRITICAL)
+    // 🆕 ADD TO STATE IF NEW
+    // =====================
+    let existing = activeOrders.find(x => x.kot === kot);
+
+    if(!existing){
+      existing = {
+        kot,
+        status: o.status,
+        order_id: o.order_id
+      };
+      activeOrders.push(existing);
+    }
+
+    // =====================
+    // 🚫 NO CHANGE → SKIP
     // =====================
     if(prevStatus === o.status){
       continue;
@@ -2986,11 +2996,14 @@ async function loadCustomerOrders(){
     console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
 
     // =====================
-    // 💰 PAID → MOVE IMMEDIATELY
+    // 💰 PAID → REMOVE FAST
     // =====================
     if(o.status === "paid"){
+
       moveToHistory(kot);
+
       orderState.set(kot, o.status);
+
       continue;
     }
 
@@ -3026,9 +3039,27 @@ async function loadCustomerOrders(){
   }
 
   // =====================
-  // 🔥 SYNC STATE
+  // 🧹 REMOVE VANISHED KOTs
   // =====================
-  activeOrders = Array.from(newMap.values());
+  activeOrders = activeOrders.filter(o => {
+
+    if(!seenKots.has(o.kot)){
+
+      console.log("❌ Removing vanished KOT:", o.kot);
+
+      // remove UI
+      const el = document.getElementById("order-" + o.kot);
+      if(el) el.remove();
+
+      // cleanup
+      orderState.delete(o.kot);
+      kotItemsCache.delete(o.kot);
+
+      return false;
+    }
+
+    return true;
+  });
 
   // =====================
   // 🔁 START POLLING
@@ -3217,18 +3248,16 @@ async function createOrderCard(kot, status = "pending"){
 
   const displayNo = formatOrderNo(safeKot);
 
+  // =====================
   // 🆕 CREATE
+  // =====================
   if(!card){
     card = document.createElement("div");
     card.id = "order-" + safeKot;
     container.appendChild(card);
   }
 
-  // ✅ PREVENT UNNECESSARY RE-RENDER
   const prevStatus = card.dataset.status;
-  if(prevStatus === status){
-    return card;
-  }
 
   card.dataset.status = status;
   card.dataset.kot = safeKot;
@@ -3236,22 +3265,25 @@ async function createOrderCard(kot, status = "pending"){
   card.className = "status-card " + status;
 
   // =====================
-  // 🔥 FETCH ONLY ONCE PER KOT
+  // 🔥 ALWAYS REFRESH ITEMS (CRITICAL FIX)
   // =====================
-  if(!kotItemsCache.has(safeKot)){
+  let items = [];
 
-    try{
-      const res = await fetch(API_BASE + "/public/order-items/" + safeKot);
-      const data = await res.json();
+  try{
+    const res = await fetch(API_BASE + "/public/order-items/" + safeKot);
+    const data = await res.json();
 
-      kotItemsCache.set(safeKot, data.success ? (data.items || []) : []);
-    }catch(e){
-      console.error("❌ item fetch failed", e);
-      kotItemsCache.set(safeKot, []);
+    if(data.success){
+      items = data.items || [];
+      kotItemsCache.set(safeKot, items);
+    }else{
+      items = kotItemsCache.get(safeKot) || [];
     }
-  }
 
-  const items = kotItemsCache.get(safeKot);
+  }catch(e){
+    console.error("❌ item fetch failed", e);
+    items = kotItemsCache.get(safeKot) || [];
+  }
 
   // =====================
   // 🔥 MESSAGE
@@ -3275,9 +3307,9 @@ async function createOrderCard(kot, status = "pending"){
     `).join("");
 
   // =====================
-  // 🔥 RENDER
+  // 🔥 RENDER ONLY IF NEEDED
   // =====================
-  card.innerHTML = `
+  const newHTML = `
     <h2>${displayNo}</h2>
 
     <div style="
@@ -3298,6 +3330,11 @@ async function createOrderCard(kot, status = "pending"){
       ${t("keepOpen")}
     </div>
   `;
+
+  // 🔥 Prevent unnecessary DOM replace
+  if(card.innerHTML !== newHTML){
+    card.innerHTML = newHTML;
+  }
 
   return card;
 }
@@ -3539,59 +3576,82 @@ function startPolling(){
 
       console.log("🔄 POLL:", data.orders);
 
+      const seenKots = new Set();
+
       for (const o of data.orders) {
 
         const kot = Number(o.kot_number);
         if(!kot || kot <= 0) continue;
 
+        seenKots.add(kot);
+
         const prevStatus = orderState.get(kot);
 
         // =====================
-        // 🚫 SKIP IF NO CHANGE (CRITICAL)
-        // =====================
-        if(prevStatus === o.status){
-          continue;
-        }
-
-        console.log(`⚡ ${kot}: ${prevStatus} → ${o.status}`);
-
-        // =====================
-        // 💰 PAID → MOVE IMMEDIATELY
+        // 💰 PAID → REMOVE FAST
         // =====================
         if(o.status === "paid"){
+
           moveToHistory(kot);
           orderState.set(kot, o.status);
           continue;
         }
 
         // =====================
-        // 🔥 UPDATE ONLY THIS KOT
+        // 🔥 ALWAYS UPDATE CARD (IMPORTANT)
         // =====================
         await createOrderCard(kot, o.status);
 
-        orderState.set(kot, o.status);
-
         // =====================
-        // 🍽 READY FLOW
+        // 🔄 STATUS CHANGE LOGIC ONLY
         // =====================
-        if(o.status === "ready"){
+        if(prevStatus !== o.status){
 
-          const key = "ready_" + kot;
+          console.log(`⚡ ${kot}: ${prevStatus} → ${o.status}`);
 
-          if(!localStorage.getItem(key)){
+          orderState.set(kot, o.status);
 
-            localStorage.setItem(key,"1");
+          // READY FLOW
+          if(o.status === "ready"){
 
-            document.getElementById("readySound")?.play();
+            const key = "ready_" + kot;
 
-            autoCheckIn(kot);
+            if(!localStorage.getItem(key)){
 
-            setTimeout(()=>{
-              showReviewPrompt();
-            },10000);
+              localStorage.setItem(key,"1");
+
+              document.getElementById("readySound")?.play();
+
+              autoCheckIn(kot);
+
+              setTimeout(()=>{
+                showReviewPrompt();
+              },10000);
+            }
           }
         }
       }
+
+      // =====================
+      // 🧹 REMOVE VANISHED KOTs
+      // =====================
+      activeOrders = activeOrders.filter(o => {
+
+        if(!seenKots.has(o.kot)){
+
+          console.log("❌ Removing vanished KOT:", o.kot);
+
+          const el = document.getElementById("order-" + o.kot);
+          if(el) el.remove();
+
+          orderState.delete(o.kot);
+          kotItemsCache.delete(o.kot);
+
+          return false;
+        }
+
+        return true;
+      });
 
     }catch(e){
       console.error("polling error", e);
@@ -3599,7 +3659,6 @@ function startPolling(){
 
   },2000);
 }
-  
   
 function resetOrderButton(){
 
