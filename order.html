@@ -1915,14 +1915,68 @@ document.getElementById("cancelBtn").innerText =
 lang==="mr" ? "रद्द करा" : "Cancel"
 
 }
+
+async function validateCustomerOrLogout(){
+
+  if(!customer) return false;
+
+  try{
+
+    const res = await fetch(
+      API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode,
+      { cache: "no-store" }
+    );
+
+    const data = await res.json();
+
+    // =====================
+    // ❌ USER NOT IN DB
+    // =====================
+    if(!data.exists){
+
+      console.warn("❌ Customer not found in DB. Logging out...");
+
+      logout(); // 🔥 your existing logout()
+
+      showMessage(
+        getBrandTitle(),
+        lang==="mr"
+          ? "तुमचा डेटा सापडला नाही. कृपया पुन्हा लॉगिन करा."
+          : "Session expired. Please login again."
+      );
+
+      return false;
+    }
+
+    return true;
+
+  }catch(e){
+    console.warn("Customer validation failed", e);
+    return false;
+  }
+}
   
 /* loyalty */
-
 async function initLoyalty(){
 
 const box = document.getElementById("loyaltyBox");
 if (!box) return;
-
+  
+// =====================
+// 🔥 VALIDATE USER FIRST
+// =====================
+if(customer){
+  const valid = await validateCustomerOrLogout();
+  if(!valid){
+    box.innerHTML = `
+    <button onclick="openModal()">
+      ${t("loginToOrder")}
+    </button>
+    `;
+    return;
+  }
+}
+  
 // =====================
 // NOT LOGGED IN
 // =====================
@@ -2974,74 +3028,121 @@ async function loadCustomerOrders(){
 
   const seenKots = new Set();
 
-  for (const o of data.orders) {
+  // =====================
+  // 🔥 GROUP BY ORDER_ID (MAIN FIX)
+  // =====================
+  const orderGroups = {};
 
-    const kot = Number(o.kot_number);
-    if(!kot || kot <= 0) continue;
+  data.orders.forEach(o => {
 
-    seenKots.add(kot);
+    if(!o.order_id) return;
 
-    const prevStatus = orderState.get(kot);
+    if(!orderGroups[o.order_id]){
+      orderGroups[o.order_id] = [];
+    }
 
-    let existing = activeOrders.find(x => x.kot === kot);
+    orderGroups[o.order_id].push(o);
+  });
 
-    if(!existing){
-      existing = {
+  // =====================
+  // 🔥 PROCESS EACH ORDER
+  // =====================
+  for(const orderId in orderGroups){
+
+    const group = orderGroups[orderId];
+
+    // =====================
+    // 🔥 CHECK FINAL STATUS
+    // =====================
+    const allPaid = group.every(g => g.status === "paid");
+
+    // =====================
+    // 🔥 IF FULL ORDER PAID
+    // =====================
+    if(allPaid){
+
+      console.log("💰 FULL ORDER PAID:", orderId);
+
+      group.forEach(g => {
+
+        const kot = Number(g.kot_number);
+        if(!kot) return;
+
+        seenKots.add(kot);
+
+        moveToHistory(kot);
+        orderState.set(kot, "paid");
+      });
+
+      continue;
+    }
+
+    // =====================
+    // 🔥 ACTIVE KOTS
+    // =====================
+    for(const o of group){
+
+      const kot = Number(o.kot_number);
+      if(!kot || kot <= 0) continue;
+
+      seenKots.add(kot);
+
+      const prevStatus = orderState.get(kot);
+
+      let existing = activeOrders.find(x => x.kot === kot);
+
+      if(!existing){
+        existing = {
+          kot,
+          status: o.status,
+          order_id: o.order_id,
+          parent_kot: o.parent_kot || null
+        };
+        activeOrders.push(existing);
+      } else {
+        existing.status = o.status;
+        existing.order_id = o.order_id;
+        existing.parent_kot = o.parent_kot || null;
+      }
+
+      const cardExists = document.getElementById("order-" + kot);
+
+      if(prevStatus === o.status && cardExists){
+        continue;
+      }
+
+      console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
+
+      await createOrderCard(
         kot,
-        status: o.status,
-        order_id: o.order_id,
-        parent_kot: o.parent_kot || null
-      };
-      activeOrders.push(existing);
-    } else {
-      existing.status = o.status;
-      existing.order_id = o.order_id;
-      existing.parent_kot = o.parent_kot || null;
-    }
+        o.status,
+        o.order_id,
+        o.parent_kot || null
+      );
 
-    // =====================
-    // 🔥 FIX: ensure new KOT renders
-    // =====================
-    const cardExists = document.getElementById("order-" + kot);
-
-    if(prevStatus === o.status && cardExists){
-      continue;
-    }
-
-    console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
-
-    if(o.status === "paid"){
-      moveToHistory(kot);
       orderState.set(kot, o.status);
-      continue;
-    }
 
-    await createOrderCard(
-      kot,
-      o.status,
-      o.order_id,
-      o.parent_kot || null
-    );
+      // =====================
+      // 🔔 READY EVENT
+      // =====================
+      if(o.status === "ready"){
 
-    orderState.set(kot, o.status);
+        const key = "ready_" + kot;
 
-    if(o.status === "ready"){
+        if(!localStorage.getItem(key)){
+          localStorage.setItem(key,"1");
 
-      const key = "ready_" + kot;
+          autoCheckIn(kot);
 
-      if(!localStorage.getItem(key)){
-        localStorage.setItem(key,"1");
-
-        autoCheckIn(kot);
-
-        setTimeout(()=>{
-          if(
-            !localStorage.getItem("review_done_global") &&
-            !localStorage.getItem("reviewLater")
-          ){
-            showReviewPrompt();
-          }
-        },10000);
+          setTimeout(()=>{
+            if(
+              !localStorage.getItem("review_done_global") &&
+              !localStorage.getItem("reviewLater")
+            ){
+              showReviewPrompt();
+            }
+          },10000);
+        }
       }
     }
   }
@@ -3079,7 +3180,6 @@ async function loadOrderHistory(){
   let res
 
   try{
-    // ✅ USE NEW CLEAN ENDPOINT
     res = await fetch(
       API_BASE + "/public/customer-order-history/" + customer.mobile + "/" + locationCode
     )
@@ -3126,12 +3226,23 @@ async function loadOrderHistory(){
   // =====================
   data.orders.forEach(order => {
 
+    // ❌ HARD FILTER (MOST IMPORTANT FIX)
+    if(!order.items || order.items.length === 0){
+      return
+    }
+
     let itemsHTML = ""
+    let validItems = []
 
     order.items.forEach(i => {
 
-      // 👉 Optional combo indentation (nice UX)
-      const isSubItem = i.item_name.startsWith("↳") || i.item_name.startsWith("└")
+      if(!i || !i.item_name) return
+
+      validItems.push(i)
+
+      const isSubItem =
+        i.item_name.startsWith("↳") ||
+        i.item_name.startsWith("└")
 
       itemsHTML += `
       <div style="margin-bottom:6px; ${isSubItem ? 'padding-left:12px;color:#aaa' : ''}">
@@ -3140,10 +3251,17 @@ async function loadOrderHistory(){
       `
     })
 
+    // ❌ SECOND FILTER (DOUBLE SAFETY)
+    if(validItems.length === 0){
+      return
+    }
+
+    const safeItems = encodeURIComponent(JSON.stringify(validItems))
+
     container.innerHTML += `
     <div class="panel">
 
-      <!-- 🔥 ORDER NUMBER (using kot or order_id fallback) -->
+      <!-- 🔥 ORDER NUMBER -->
       <h3>${formatOrderNo(order.kot_number || order.order_id)}</h3>
 
       <!-- ✅ STATUS -->
@@ -3163,13 +3281,29 @@ async function loadOrderHistory(){
 
       <!-- 🔁 REORDER -->
       <button class="small-btn"
-        onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
+        onclick="reorder(decodeURIComponent('${safeItems}'))">
         ${t("reorder")}
       </button>
 
     </div>
     `
   })
+
+  // =====================
+  // ❌ ALL FILTERED OUT
+  // =====================
+  if(container.innerHTML.trim() === ""){
+    container.innerHTML = `
+    <div class="panel" style="text-align:center;color:#aaa">
+      <div style="font-size:40px;margin-bottom:10px">📭</div>
+      <div style="font-size:15px">
+        ${lang==="mr"
+          ? "ऑर्डर तपशील उपलब्ध नाही"
+          : "No valid order history available"}
+      </div>
+    </div>
+    `
+  }
 
 }
   
