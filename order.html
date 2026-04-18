@@ -2790,6 +2790,16 @@ async function placeOrder(){
 
   const discount = appliedPointsDiscount || 0;
 
+  // =====================
+  // 🔥 FIND ACTIVE ORDER
+  // =====================
+  const activeOrder = activeOrders.find(o =>
+    ["pending","confirmed","ready"].includes(o.status)
+  )
+
+  // =====================
+  // 🔥 BUILD PAYLOAD
+  // =====================
   const payload = {
     location_code: locationCode,
     mobile: customer?.mobile || null,
@@ -2820,15 +2830,38 @@ async function placeOrder(){
 
   try{
 
-    const res = await fetch(API_BASE+"/public/order",{
+    let url = API_BASE + "/public/order"
+    let body = payload
+
+    // =====================
+    // ➕ ADD-ON FLOW
+    // =====================
+    if(activeOrder && activeOrder.order_id){
+
+      url = API_BASE + "/public/add-items"
+
+      body = {
+        ...payload,
+        order_id: activeOrder.order_id
+      }
+
+      console.log("➕ ADD-ON ORDER", body)
+
+    } else {
+
+      console.log("🆕 NEW ORDER", payload)
+
+    }
+
+    const res = await fetch(url,{
       method:"POST",
       headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(body)
     })
 
     const data = await res.json()
 
-    console.log("🧾 ORDER API RESPONSE:", data) // 🔥 DEBUG
+    console.log("🧾 ORDER RESPONSE:", data)
 
     // =====================
     // ❌ ERROR
@@ -2861,30 +2894,63 @@ async function placeOrder(){
     }
 
     // =====================
-    // ✅ SAFE KOT HANDLING (🔥 FIX)
+    // ✅ KOT VALIDATION
     // =====================
     const kot = Number(data.kot_number)
 
     if(isNaN(kot) || kot <= 0){
-      console.error("❌ INVALID KOT FROM API:", data)
+      console.error("❌ INVALID KOT:", data)
 
       showMessage(
         getBrandTitle(),
-        "Order placed but tracking failed. Please contact counter."
+        "Order placed but tracking failed."
       )
 
       resetOrderButton()
       return
     }
 
-    const orderNo = data.order_no || formatOrderNo(kot)
+    // =====================
+    // 🆕 NEW ORDER FLOW
+    // =====================
+    if(!activeOrder){
 
-    const card = createOrderCard(orderNo, kot)
+      const newOrder = {
+        order_id: data.order_id || null,
+        kot: kot,
+        status: "pending",
+        allKOTs: [kot]
+      }
 
-    orderState.set(kot, "pending");
+      activeOrders.push(newOrder)
+
+      // 🔥 CREATE UI
+      await createOrderCard(kot, "pending")
+
+      orderState.set(kot, "pending")
+    }
 
     // =====================
-    // 🔥 CLEAR CART
+    // ➕ ADD-ON FLOW
+    // =====================
+    else{
+
+      if(!activeOrder.allKOTs){
+        activeOrder.allKOTs = [activeOrder.kot]
+      }
+
+      if(!activeOrder.allKOTs.includes(kot)){
+        activeOrder.allKOTs.push(kot)
+      }
+
+      console.log("➕ Attached KOT:", kot)
+
+      // 🔥 FORCE UI UPDATE
+      await createOrderCard(activeOrder.kot, activeOrder.status)
+    }
+
+    // =====================
+    // 🧹 CLEAR CART
     // =====================
     cart = []
     appliedPointsDiscount = 0
@@ -2895,7 +2961,9 @@ async function placeOrder(){
 
     showMessage(
       getBrandTitle(),
-      t("orderReceived") + "\n\n" + t("keepOpen")
+      activeOrder
+        ? "Item added to your order!"
+        : t("orderReceived")
     )
 
     if(!polling) startPolling()
@@ -2920,8 +2988,8 @@ async function placeOrder(){
     showMessage(
       getBrandTitle(),
       lang==="mr"
-      ? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे. इंटरनेट आल्यावर ती आपोआप पाठवली जाईल."
-      : "Network issue. Your order was saved and will send automatically when connection returns."
+      ? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे."
+      : "Network issue. Order saved."
     )
 
   }
@@ -3175,37 +3243,196 @@ function toggleHistory(){
   }
 
 }
+
+async function fetchOrderItems(kot){
+
+  try{
+    const res = await fetch(API_BASE + "/public/order-items/" + kot)
+    const data = await res.json()
+
+    if(data.success){
+      return data.items || []
+    }
+
+  }catch(e){
+    console.error("fetchOrderItems error", e)
+  }
+
+  return []
+}
+
+async function renderKOTBlocks(order){
+
+  let html = `<h2>${order.orderNo}</h2>`
+
+  const sortedKOTs = order.allKOTs.sort((a,b)=>a-b)
+
+  for(let i=0; i<sortedKOTs.length; i++){
+
+    const kot = sortedKOTs[i]
+
+    const res = await fetch(API_BASE + "/public/order-items/" + kot)
+    const data = await res.json()
+
+    if(!data.success) continue
+
+    const isParent = i === 0
+
+    html += `
+      <div style="
+        margin-top:14px;
+        padding:14px;
+        border-radius:12px;
+        text-align:left;
+        background:${isParent ? "#002b1a" : "#2a1f00"};
+        border:2px solid ${isParent ? "#00ff88" : "#ffaa00"};
+      ">
+
+        <div style="
+          font-weight:bold;
+          margin-bottom:8px;
+          color:${isParent ? "#00ff88" : "#ffaa00"};
+        ">
+          ${isParent ? "🍽️ Order" : "➕ Add-on"} (KOT ${kot})
+        </div>
+
+        ${
+          data.items.map(item => `
+            <div style="margin:6px 0">
+              ${item.item_name} x${item.quantity}
+              <span style="font-size:12px;color:#aaa">
+                (${item.status})
+              </span>
+            </div>
+          `).join("")
+        }
+
+      </div>
+    `
+  }
+
+  return html
+}
   
-function createOrderCard(orderNo, kot, status = "pending"){
+async function createOrderCard(kot, status = "pending"){
 
   const safeKot = Number(kot)
 
-  // 🚫 HARD BLOCK INVALID KOT
   if(isNaN(safeKot) || safeKot <= 0){
     console.warn("🚫 BLOCKED invalid KOT:", kot)
     return null
   }
 
-  // 🧹 PREVENT DUPLICATE DOM CARDS
-  const existing = document.getElementById("order-" + safeKot)
-  if(existing){
-    return existing
+  let card = document.getElementById("order-" + safeKot)
+
+  if(!card){
+    card = document.createElement("div")
+    card.id = "order-" + safeKot
+
+    const container = document.getElementById("ordersContainer")
+    if(container) container.appendChild(card)
   }
 
-  let message = ""
+  card.className = "status-card " + status
 
+  const displayNo = formatOrderNo(safeKot)
+
+  // =====================
+  // 🔥 MESSAGE
+  // =====================
+  let message = ""
   if(status === "pending") message = t("pendingMsg")
   if(status === "confirmed") message = t("preparingMsg")
   if(status === "ready") message = t("readyMsg")
   if(status === "paid") message = t("paymentMsg")
 
-  const card = document.createElement("div")
-  card.className = "status-card " + status
-  card.id = "order-" + safeKot
+  // =====================
+  // 🔥 FIND ORDER
+  // =====================
+  const order = activeOrders.find(o => o.kot === safeKot)
 
+  let kotHTML = ""
+
+  if(order && order.allKOTs){
+
+    // ✅ DO NOT MUTATE ORIGINAL
+    const sortedKOTs = [...order.allKOTs].sort((a,b)=>a-b)
+
+    for(let i=0; i<sortedKOTs.length; i++){
+
+      const k = sortedKOTs[i]
+
+      const isParent = i === 0
+
+      // =====================
+      // 🔥 CACHE FIRST
+      // =====================
+      let items = window.__kotCache?.[k]
+
+      if(!items){
+        try{
+          const res = await fetch(API_BASE + "/public/order-items/" + k)
+          const data = await res.json()
+
+          if(data.success){
+            items = data.items || []
+
+            // store cache
+            window.__kotCache = window.__kotCache || {}
+            window.__kotCache[k] = items
+          }else{
+            items = []
+          }
+
+        }catch(e){
+          console.error("❌ item fetch failed", e)
+          items = []
+        }
+      }
+
+      kotHTML += `
+        <div style="
+          margin-top:14px;
+          padding:14px;
+          border-radius:12px;
+          text-align:left;
+          background:${isParent ? "#002b1a" : "#2a1f00"};
+          border:2px solid ${isParent ? "#00ff88" : "#ffaa00"};
+        ">
+
+          <div style="
+            font-weight:bold;
+            margin-bottom:8px;
+            color:${isParent ? "#00ff88" : "#ffaa00"};
+          ">
+            ${isParent ? "🍽️ Order" : "➕ Add-on"} (KOT ${k})
+          </div>
+
+          ${
+            items.length === 0
+            ? `<div style="color:#777">No items</div>`
+            : items.map(item => `
+                <div style="margin:6px 0">
+                  ${item.item_name} x${item.quantity}
+                  <span style="font-size:12px;color:#aaa">
+                    (${item.status})
+                  </span>
+                </div>
+              `).join("")
+          }
+
+        </div>
+      `
+    }
+  }
+
+  // =====================
+  // 🔥 FINAL UI
+  // =====================
   card.innerHTML = `
-    <h2>${orderNo || formatOrderNo(safeKot)}</h2>
-    <h3>${t(status)}</h3>
+    <h2>${displayNo}</h2>
+
+    ${kotHTML}
 
     <div style="margin-top:12px;color:#ffaa00;">
       ${message}
@@ -3215,11 +3442,6 @@ function createOrderCard(orderNo, kot, status = "pending"){
       ${t("keepOpen")}
     </div>
   `
-
-  const container = document.getElementById("ordersContainer")
-  if(container){
-    container.appendChild(card)
-  }
 
   return card
 }
