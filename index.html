@@ -1,55 +1,87 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>FoodStop</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FoodStop POS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<style>
+  <style>
+    body{
+      margin:0;
+      background:#0f0f0f;
+      color:white;
+      font-family:"Segoe UI",Arial,sans-serif;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+      text-align:center;
+    }
 
-body{
-margin:0;
-background:#0f0f0f;
-color:white;
-font-family:"Segoe UI",Arial,sans-serif;
-display:flex;
-align-items:center;
-justify-content:center;
-height:100vh;
-text-align:center;
-}
+    .card{
+      background:#141414;
+      border:1px solid #333;
+      padding:30px;
+      border-radius:16px;
+      max-width:420px;
+      width:90%;
+      box-shadow:0 0 20px rgba(0,0,0,0.5);
+    }
 
-.card{
-background:#141414;
-border:1px solid #333;
-padding:30px;
-border-radius:16px;
-max-width:420px;
-width:90%;
-}
+    .logo{
+      height:70px;
+      margin-bottom:10px;
+    }
 
-.logo{
-height:70px;
-margin-bottom:10px;
-}
+    h2{
+      margin:10px 0;
+    }
 
-button{
-background:#e50914;
-color:white;
-border:none;
-padding:14px 20px;
-font-size:16px;
-border-radius:10px;
-cursor:pointer;
-margin-top:15px;
-}
+    .subtitle{
+      color:#aaa;
+      font-size:14px;
+      margin-bottom:20px;
+    }
 
-#reader{
-margin-top:20px;
-}
+    button{
+      background:#e50914;
+      color:white;
+      border:none;
+      padding:12px;
+      font-size:15px;
+      border-radius:10px;
+      cursor:pointer;
+      margin-top:10px;
+      width:100%;
+      transition:0.2s;
+    }
 
-</style>
+    button:hover{
+      opacity:0.9;
+    }
 
-<script src="https://unpkg.com/html5-qrcode"></script>
+    .secondary{
+      background:#222;
+    }
+
+    .highlight{
+      background:#ff8800;
+      color:black;
+      font-weight:bold;
+    }
+
+    .small{
+      font-size:13px;
+      color:#aaa;
+      margin-top:10px;
+    }
+
+    .badge{
+      margin-top:10px;
+      font-size:13px;
+      color:#00ffcc;
+    }
+
+  </style>
 
 </head>
 
@@ -57,40 +89,75 @@ margin-top:20px;
 
 <div class="card">
 
-<img src="/logo.png" class="logo">
+  <img src="/logo.png" class="logo">
 
-<h2>FoodStop</h2>
+  <h2>FoodStop POS</h2>
 
-<p>Scan the QR at the outlet to open the menu</p>
+  <div class="subtitle">
+    Smart Billing System for Street Food & Restaurants
+  </div>
 
-<button onclick="startScanner()">📷 Scan QR</button>
+  <div id="dynamicMessage" class="badge"></div>
 
-<div id="reader"></div>
+  <!-- 🔥 ACTION BUTTONS -->
+
+  <button onclick="contactSales()">💬 Contact Sales</button>
+
+  <button class="highlight" onclick="renewLicense()">🔄 Renew License</button>
+
+  <button class="secondary" onclick="openDemo()">🚀 View Demo</button>
+
+  <div class="small">
+    Get started with FoodStop POS today
+  </div>
 
 </div>
 
 <script>
 
-function startScanner(){
+const params = new URLSearchParams(window.location.search);
+const loc = params.get("loc");
+const action = params.get("action");
 
-const scanner = new Html5Qrcode("reader")
-
-scanner.start(
-{ facingMode:"environment" },
-{ fps:10, qrbox:250 },
-
-(decodedText)=>{
-
-scanner.stop()
-
-/* redirect to scanned URL */
-
-window.location.href = decodedText
-
+// =====================
+// 🔥 DYNAMIC MESSAGE
+// =====================
+if (loc) {
+  document.getElementById("dynamicMessage").innerText =
+    `Outlet: ${loc}`;
 }
 
-)
+if (action === "renew") {
+  document.getElementById("dynamicMessage").innerText =
+    `⚠ Renew license for ${loc || "your outlet"}`;
+}
 
+// =====================
+// 💬 CONTACT SALES
+// =====================
+function contactSales(){
+  window.open(
+    "https://wa.me/91XXXXXXXXXX?text=Hi%20I%20want%20FoodStop%20POS",
+    "_blank"
+  );
+}
+
+// =====================
+// 🔄 RENEW LICENSE
+// =====================
+function renewLicense(){
+
+  window.open(
+    `https://wa.me/919082705835?text=Hi%20my%20FoodStop%20license%20for%20${loc || "my outlet"}%20is%20expiring.%20I%20want%20to%20renew.`,
+    "_blank"
+  );
+}
+
+// =====================
+// 🚀 DEMO BUTTON
+// =====================
+function openDemo(){
+  window.open("https://foodstop.infraforgelabs.in/admin-login.html", "_blank");
 }
 
 </script>
