@@ -3162,10 +3162,10 @@ async function loadOrderHistory(){
     }
 
     // =====================
-    // 🔥 BUILD ITEMS (ROBUST)
+    // 🔥 BUILD ITEMS
     // =====================
 
-    // Case 1: structured items array
+    // Case 1: structured items
     if(order.items && order.items.length){
       order.items.forEach(i => {
 
@@ -3182,7 +3182,7 @@ async function loadOrderHistory(){
       })
     }
 
-    // Case 2: flat row fallback
+    // Case 2: flat fallback
     else if(order.item_name){
       const key = order.item_name
 
@@ -3199,29 +3199,14 @@ async function loadOrderHistory(){
   })
 
   // =====================
-  // 🔥 STEP 3: FINALIZE + FILTER + SORT
+  // 🔥 STEP 3: FINALIZE + SORT
   // =====================
   const ordersList = Object.values(grouped)
     .map(o => ({
       ...o,
       items: Object.values(o.itemsMap)
     }))
-    .filter(o => o.items.length > 0) // ❌ remove empty
     .sort((a,b) => b.order_id - a.order_id)
-
-  if(ordersList.length === 0){
-    container.innerHTML = `
-    <div class="panel" style="text-align:center;color:#aaa">
-      <div style="font-size:40px;margin-bottom:10px">📭</div>
-      <div style="font-size:15px">
-        ${lang==="mr"
-          ? "ऑर्डर तपशील उपलब्ध नाही"
-          : "Order details not available"}
-      </div>
-    </div>
-    `
-    return
-  }
 
   // =====================
   // 🔥 STEP 4: RENDER
@@ -3230,13 +3215,27 @@ async function loadOrderHistory(){
 
     let itemsHTML = ""
 
-    order.items.forEach(i=>{
-      itemsHTML += `
-      <div style="margin-bottom:6px">
-        • ${i.item_name} x ${i.quantity}
-      </div>
+    if(order.items.length > 0){
+
+      order.items.forEach(i=>{
+        itemsHTML += `
+        <div style="margin-bottom:6px">
+          • ${i.item_name} x ${i.quantity}
+        </div>
+        `
+      })
+
+    } else {
+
+      // ⚠️ SHOW WHEN ITEMS NOT AVAILABLE
+      itemsHTML = `
+        <div style="color:#ff9800;font-size:13px">
+          ⚠️ ${lang==="mr"
+            ? "ही आयटम्स सध्या उपलब्ध नाहीत"
+            : "Items from this order are not available now"}
+        </div>
       `
-    })
+    }
 
     container.innerHTML += `
     <div class="panel">
@@ -3251,10 +3250,16 @@ async function loadOrderHistory(){
         ${itemsHTML}
       </div>
 
-      <button class="small-btn"
-        onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
-        ${t("reorder")}
-      </button>
+      ${
+        order.items.length > 0
+        ? `
+        <button class="small-btn"
+          onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
+          ${t("reorder")}
+        </button>
+        `
+        : ""
+      }
 
     </div>
     `
@@ -3540,10 +3545,30 @@ function reorder(items){
     cart = []
     let missingItems = []
 
+    // =====================
+    // 🔥 STEP 1: DETECT COMBOS IN ORDER
+    // =====================
+    const comboNames = new Set()
+
+    items.forEach(i => {
+      const name = (i.item_name || "").toLowerCase().trim()
+
+      const match = lastMenu.find(m =>
+        m.type === "combo" &&
+        m.item_name.toLowerCase().trim() === name
+      )
+
+      if(match){
+        comboNames.add(name)
+      }
+    })
+
+    // =====================
+    // 🔥 STEP 2: PROCESS ITEMS
+    // =====================
     items.forEach(i => {
 
       const rawId = i.item_id ?? i.id
-
       const quantity = parseInt(i.quantity) || 1
 
       let menuItem = null
@@ -3557,7 +3582,7 @@ function reorder(items){
       }
 
       // =====================
-      // ✅ 2. FALLBACK NAME MATCH (🔥 MAIN FIX)
+      // ✅ 2. NAME MATCH
       // =====================
       if(!menuItem && i.item_name){
 
@@ -3578,7 +3603,7 @@ function reorder(items){
       }
 
       // =====================
-      // ❌ STILL NOT FOUND
+      // ❌ NOT FOUND
       // =====================
       if(!menuItem){
         console.warn("Item not found in menu:", i)
@@ -3587,7 +3612,34 @@ function reorder(items){
       }
 
       // =====================
-      // ✅ COMBO
+      // 🔥 SKIP CHILD ITEMS IF COMBO EXISTS
+      // =====================
+      if(menuItem.type !== "combo"){
+
+        const itemName = menuItem.item_name.toLowerCase().trim()
+
+        const isChildOfCombo = Array.from(comboNames).some(comboName => {
+
+          const combo = lastMenu.find(m =>
+            m.type === "combo" &&
+            m.item_name.toLowerCase().trim() === comboName
+          )
+
+          if(!combo || !combo.combo_items) return false
+
+          return combo.combo_items.some(c =>
+            c.item_name.toLowerCase().trim() === itemName
+          )
+
+        })
+
+        if(isChildOfCombo){
+          return // ❌ skip child items
+        }
+      }
+
+      // =====================
+      // ✅ ADD COMBO
       // =====================
       if(menuItem.type === "combo" && menuItem.combo_items){
 
@@ -3606,7 +3658,7 @@ function reorder(items){
       }
 
       // =====================
-      // ✅ NORMAL
+      // ✅ ADD NORMAL ITEM
       // =====================
       else {
 
@@ -3635,7 +3687,7 @@ function reorder(items){
     }
 
     // =====================
-    // ⚠️ PARTIAL MISSING (GOOD UX)
+    // ⚠️ PARTIAL MISSING
     // =====================
     if(missingItems.length > 0){
 
@@ -3649,6 +3701,9 @@ function reorder(items){
 
     }
 
+    // =====================
+    // ✅ RENDER CART
+    // =====================
     renderCart()
 
     const el = document.getElementById("cartList")
