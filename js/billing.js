@@ -35,7 +35,7 @@ async function checkLicenseStatus() {
 
     const res = await api("/api/license/validate");
 
-    if (!res || !res.valid) return;
+    if (!res) return;
 
     // skip lifetime
     if (res.plan === "lifetime") return;
