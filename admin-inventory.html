@@ -982,6 +982,17 @@ loadMovements();
 document.getElementById("overheadDate").value =
   new Date().toISOString().split("T")[0];
 
+window.downloadExpensesPDF = downloadExpensesPDF;
+window.downloadOverheadPDF = downloadOverheadPDF;
+window.downloadMovementsPDF = downloadMovementsPDF;
+
+window.loadExpenses = loadExpenses;
+window.loadMovements = loadMovements;
+window.createItem = createItem;
+window.addPurchase = addPurchase;
+window.addOverhead = addOverhead;
+window.logout = logout;  
+
 </script>
 
 <script type="module">
@@ -993,17 +1004,6 @@ window.getBrand = getBrand; // make accessible globally
 document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Inventory");
 });
-
-window.downloadExpensesPDF = downloadExpensesPDF;
-window.downloadOverheadPDF = downloadOverheadPDF;
-window.downloadMovementsPDF = downloadMovementsPDF;
-
-window.loadExpenses = loadExpenses;
-window.loadMovements = loadMovements;
-window.createItem = createItem;
-window.addPurchase = addPurchase;
-window.addOverhead = addOverhead;
-window.logout = logout;
   
 </script>
   
