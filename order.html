@@ -2979,10 +2979,18 @@ async function loadCustomerOrders(){
 
   const newMap = new Map();
 
+  // =====================
+  // 🔥 NEW: CLEAR + REBUILD UI
+  // =====================
+  const container = document.getElementById("ordersContainer");
+  if(container){
+    container.innerHTML = "";   // ✅ FIX: prevents vanish issues
+  }
+
   data.orders.forEach(o => {
 
     const kot = Number(o.kot_number);
-    if(!kot) return;
+    if(!kot || kot <= 0) return;
 
     const orderNo = o.order_no || formatOrderNo(kot);
 
@@ -2997,7 +3005,7 @@ async function loadCustomerOrders(){
     const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🔥 CREATE / UPDATE CARD
+    // 🔥 ALWAYS CREATE CARD (fresh)
     // =====================
     createOrderCard(kot, o.status);
 
@@ -3039,7 +3047,7 @@ async function loadCustomerOrders(){
   });
 
   // =====================
-  // 🔥 FIX VANISH BUG
+  // 🔥 FIX VANISH BUG (KEEP STATE)
   // =====================
   activeOrders = Array.from(newMap.values());
 
@@ -3240,17 +3248,13 @@ async function createOrderCard(kot, status = "pending"){
   }
 
   // =====================
-  // 🚫 PREVENT UNNECESSARY RE-RENDER
+  // 🔥 ALWAYS UPDATE (NO EARLY RETURN)
   // =====================
-  if(card.dataset.status === status){
-    return card;
-  }
-
   card.dataset.status = status;
   card.className = "status-card " + status;
 
   // =====================
-  // 🎨 STYLE
+  // 🎨 STYLE HELPER
   // =====================
   const getStatusStyle = (s) => {
 
@@ -3270,28 +3274,20 @@ async function createOrderCard(kot, status = "pending"){
   };
 
   // =====================
-  // 🔥 FETCH ITEMS
+  // 🔥 ALWAYS FETCH LATEST ITEMS (NO STALE CACHE)
   // =====================
-  let items = window.__kotCache?.[safeKot];
+  let items = [];
 
-  if(!items){
-    try{
-      const res = await fetch(API_BASE + "/public/order-items/" + safeKot);
-      const data = await res.json();
+  try{
+    const res = await fetch(API_BASE + "/public/order-items/" + safeKot);
+    const data = await res.json();
 
-      if(data.success){
-        items = data.items || [];
-
-        window.__kotCache = window.__kotCache || {};
-        window.__kotCache[safeKot] = items;
-      }else{
-        items = [];
-      }
-
-    }catch(e){
-      console.error("❌ item fetch failed", e);
-      items = [];
+    if(data.success){
+      items = data.items || [];
     }
+
+  }catch(e){
+    console.error("❌ item fetch failed", e);
   }
 
   // =====================
