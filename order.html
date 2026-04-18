@@ -751,116 +751,100 @@ return TEXT[lang][k] || k
 
 function toggleLang(){
 
-  lang = lang==="en" ? "mr" : "en"
-  localStorage.setItem("foodstop_lang", lang)
+lang = lang==="en" ? "mr" : "en"
+localStorage.setItem("foodstop_lang", lang)
 
-  updateLangButton()
+updateLangButton()
 
-  document.getElementById("headerTitle").innerHTML = `
-  ${currentBrandName}
-  <br>
-  <span style="font-size:14px;font-weight:normal">
-  ${currentLocationName}
-  </span>
+document.getElementById("headerTitle").innerHTML = `   ${currentBrandName}   <br>   <span style="font-size:14px;font-weight:normal">
+  ${currentLocationName}   </span>
   `
 
-  updateLoginModal()
+updateLoginModal()
 
-  // 🔥 renderPage will PRESERVE orders automatically
-  renderPage(lastMenu)
+// 🔥 renderPage rebuilds DOM
+renderPage(lastMenu)
 
-  initLoyalty()
-  loadOrderHistory()
+initLoyalty()
+loadOrderHistory()
 
-  const container = document.getElementById("ordersContainer")
-  if(!container) return
+const container = document.getElementById("ordersContainer")
+if(!container) return
 
-  // ❌ DO NOT CLEAR CONTAINER
-  // container.innerHTML = ""
+// =====================
+// 🔥 SAFE REBUILD (FIXED)
+// =====================
+setTimeout(() => {
+
+const freshContainer = document.getElementById("ordersContainer")
+if(!freshContainer) return
+
+freshContainer.innerHTML = ""
+
+activeOrders.forEach(o => {
+
+  const status = (o.status || "pending").toLowerCase()
 
   // =====================
-  // 🔥 RECREATE ACTIVE ORDERS (SAFE)
+  // 💰 HANDLE PAID (UI ONLY, NO STATE MUTATION)
   // =====================
-  container.innerHTML = ""  // ✅ SAFE NOW (after renderPage)
+  if (status === "paid") {
 
-  activeOrders.forEach(o => {
+    const historyContainer = document.getElementById("historyOrders")
 
-    const el = createOrderCard(
-      o.orderNo || formatOrderNo(o.kot),
-      o.kot,
-      o.items || [],
-      o.is_addon || false,
-      o.parent_kot || null,
-      o.status || "pending"
-    )
+    if (historyContainer) {
 
-    if(!el) return
+      let itemsHTML = ""
 
-    const status = o.status || "pending"
+      ;(o.items || []).forEach(i => {
+        itemsHTML += `
+          <div style="margin-bottom:6px">
+            ${i.item_name} x ${i.quantity}
+          </div>
+        `
+      })
 
-    // =====================
-    // 💰 HANDLE PAID
-    // =====================
-    if (status === "paid") {
+      const html = `
+        <div class="panel">
+          <h3>${o.orderNo || formatOrderNo(o.kot)}</h3>
+          <b>${t("paid")}</b><br><br>
+          ${itemsHTML}
+          <button class="small-btn"
+            onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(o.items || []))}'))">
+            ${t("reorder")}
+          </button>
+        </div>
+      `
 
-      if (!el.dataset.paidHandled) {
-
-        el.dataset.paidHandled = "1"
-
-        const existingOrder = activeOrders.find(x => x.kot === o.kot)
-
-        if (existingOrder) {
-
-          const historyContainer = document.getElementById("historyOrders")
-
-          if (historyContainer) {
-
-            let itemsHTML = ""
-
-            ;(existingOrder.items || []).forEach(i => {
-              itemsHTML += `
-                <div style="margin-bottom:6px">
-                  ${i.item_name} x ${i.quantity}
-                </div>
-              `
-            })
-
-            const html = `
-              <div class="panel">
-                <h3>${existingOrder.orderNo || formatOrderNo(existingOrder.kot)}</h3>
-                <b>${t("paid")}</b><br><br>
-                ${itemsHTML}
-                <button class="small-btn"
-                  onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(existingOrder.items || []))}'))">
-                  ${t("reorder")}
-                </button>
-              </div>
-            `
-
-            historyContainer.insertAdjacentHTML("afterbegin", html)
-          }
-        }
-
-        activeOrders = activeOrders.filter(x => x.kot !== o.kot)
-
-        setTimeout(() => {
-
-          el.style.transition = "opacity 0.5s ease"
-          el.style.opacity = "0"
-
-          setTimeout(() => {
-            el.remove()
-          }, 500)
-
-        }, 8000)
-      }
-
-      return
+      historyContainer.insertAdjacentHTML("afterbegin", html)
     }
 
-  })
+    // ❌ DO NOT MODIFY activeOrders HERE
+    return
+  }
+
+  // =====================
+  // 🆕 ACTIVE ORDER
+  // =====================
+  const el = createOrderCard(
+    o.orderNo || formatOrderNo(o.kot),
+    o.kot,
+    o.items || [],
+    o.is_addon || false,
+    o.parent_kot || null,
+    status
+  )
+
+  if(el) freshContainer.appendChild(el)
+
+})
+
+console.log("🌐 Orders restored safely after language switch")
+
+}, 0)
 
 }
+
 
 function showLanguagePrompt(){
 
@@ -1295,27 +1279,24 @@ async function loadLocation(code){
 
 function renderPage(items){
 
-  const c = document.getElementById("mainContainer")
+const c = document.getElementById("mainContainer")
 
-  // ✅ variables
-  const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
-  const target = window.loyaltyConfig?.visit_target || 10;
-  const type = window.loyaltyConfig?.type || "visit_based";
+const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
+const target = window.loyaltyConfig?.visit_target || 10;
+const type = window.loyaltyConfig?.type || "visit_based";
 
-  // ✅ Instagram URL builder
-  let instagramURL = null;
+let instagramURL = null;
 
-  if (instagramHandle && instagramHandle.trim()) {
-    const username = instagramHandle.replace("@", "").trim();
-    if (username.length > 0) {
-      instagramURL = "https://instagram.com/" + username;
-    }
-  }
+if (instagramHandle && instagramHandle.trim()) {
+const username = instagramHandle.replace("@", "").trim();
+if (username.length > 0) {
+instagramURL = "https://instagram.com/" + username;
+}
+}
 
-  c.innerHTML = `
+c.innerHTML = `
 
   <div class="panel">
-
     <h2>
       ${
         window.loyaltyConfig?.enabled
@@ -1324,56 +1305,55 @@ function renderPage(items){
       }
     </h2>
 
-    ${
-      window.loyaltyConfig?.enabled
-      ? `
-        <p>
-          ${
-            type === "points_based"
-              ? (lang==="mr"
-                  ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
-                  : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
-                )
-              : (
-                  rewardItem && rewardItem !== "Reward"
-                    ? (lang==="mr"
-                        ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
-                        : `🎁 Get FREE ${rewardItem} after ${target} visits`
-                      )
-                    : (lang==="mr"
-                        ? `🎁 ${target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा`
-                        : `🎁 Unlock a FREE reward after ${target} visits`
-                      )
-                )
-          }
-        </p>
+${
+  window.loyaltyConfig?.enabled
+  ? `
+    <p>
+      ${
+        type === "points_based"
+          ? (lang==="mr"
+              ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
+              : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
+            )
+          : (
+              rewardItem && rewardItem !== "Reward"
+                ? (lang==="mr"
+                    ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
+                    : `🎁 Get FREE ${rewardItem} after ${target} visits`
+                  )
+                : (lang==="mr"
+                    ? `🎁 ${target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा`
+                    : `🎁 Unlock a FREE reward after ${target} visits`
+                  )
+            )
+      }
+    </p>
 
-        <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
-          📍 ${lang==="mr"
-            ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा.<br><br>तुमचा ऑर्डर तयार झाल्यावर तुमची भेट आपोआप नोंदवली जाते."
-            : "Order using this QR to earn loyalty rewards.<br><br>Your visit is automatically recorded when your order is ready."
-          }
-        </p>
-      `
-      : ""
-    }
+    <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
+      📍 ${lang==="mr"
+        ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा.<br><br>तुमचा ऑर्डर तयार झाल्यावर तुमची भेट आपोआप नोंदवली जाते."
+        : "Order using this QR to earn loyalty rewards.<br><br>Your visit is automatically recorded when your order is ready."
+      }
+    </p>
+  `
+  : ""
+}
 
-    ${
-      !customer
-      ? `
-        <p style="font-size:13px;color:#bbb">
-          ${lang==="mr"
-            ? "ऑर्डर करण्यासाठी लॉगिन करा"
-            : "Login to place your order"}
-        </p>
-      `
-      : ""
-    }
+${
+  !customer
+  ? `
+    <p style="font-size:13px;color:#bbb">
+      ${lang==="mr"
+        ? "ऑर्डर करण्यासाठी लॉगिन करा"
+        : "Login to place your order"}
+    </p>
+  `
+  : ""
+}
 
-    <div id="loyaltyBox"></div>
+<div id="loyaltyBox"></div>
 
   </div>
-
 
   <div class="panel menu-panel">
     <div class="menu-scroll">
@@ -1388,7 +1368,8 @@ function renderPage(items){
     <h3 id="cartTotal">₹0</h3>
   </div>
 
-  <!-- 🔥 PRESERVED ORDERS -->
+  <!-- 🔥 ORDERS -->
+
   <div id="ordersContainer"></div>
 
   <div class="panel">
@@ -1398,40 +1379,66 @@ function renderPage(items){
     <div id="historyOrders" style="display:none"></div>
   </div>
 
-  <!-- ===================== -->
-  <!-- 🔥 SOCIAL BUTTONS -->
-  <!-- ===================== -->
-
   <div class="panel">
     <h3>${t("reviewTitle")}</h3>
     <p>${t("reviewExplain")}</p>
 
-    <div class="social-row">
+<div class="social-row">
 
-      ${reviewURL ? `
-        <a class="review-btn" href="${reviewURL}" target="_blank">
-          ⭐ ${t("reviewBtn")}
-        </a>
-      ` : ""}
+  ${reviewURL ? `
+    <a class="review-btn" href="${reviewURL}" target="_blank">
+      ⭐ ${t("reviewBtn")}
+    </a>
+  ` : ""}
 
-      ${mapURL ? `
-        <a class="map-btn" href="${mapURL}" target="_blank">
-          ${t("mapBtn")}
-        </a>
-      ` : ""}
+  ${mapURL ? `
+    <a class="map-btn" href="${mapURL}" target="_blank">
+      ${t("mapBtn")}
+    </a>
+  ` : ""}
 
-      ${instagramURL ? `
-        <a class="instagram-btn" href="${instagramURL}" target="_blank">
-          Instagram
-        </a>
-      ` : ""}
+  ${instagramURL ? `
+    <a class="instagram-btn" href="${instagramURL}" target="_blank">
+      Instagram
+    </a>
+  ` : ""}
 
-    </div>
+</div>
+
   </div>
   `;
 
-  loadMenu(items);
+// 🔥 LOAD MENU
+loadMenu(items);
+
+// 🔥 CRITICAL FIX: RESTORE ORDERS AFTER DOM RESET
+setTimeout(() => {
+
+const container = document.getElementById("ordersContainer");
+if(!container) return;
+
+container.innerHTML = "";
+
+activeOrders.forEach(o => {
+
+  const el = createOrderCard(
+    o.orderNo || formatOrderNo(o.kot),
+    o.kot,
+    o.items || [],
+    o.is_addon || false,
+    o.parent_kot || null,
+    o.status || "pending"
+  );
+
+  if(el) container.appendChild(el);
+});
+
+console.log("♻️ Orders restored after renderPage");
+
+
+}, 0);
 }
+
 
 function loadMenu(items){
 
