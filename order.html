@@ -2784,6 +2784,8 @@ async function placeOrder(){
     let url = API_BASE + "/public/order"
     let body = payload
 
+    let isAddon = false
+
     // =====================
     // ➕ ADD-ON FLOW
     // =====================
@@ -2795,6 +2797,8 @@ async function placeOrder(){
         ...payload,
         order_id: activeOrder.order_id
       }
+
+      isAddon = true
 
       console.log("➕ ADD-ON ORDER", body)
 
@@ -2814,9 +2818,6 @@ async function placeOrder(){
 
     console.log("🧾 ORDER RESPONSE:", data)
 
-    // =====================
-    // ❌ ERROR
-    // =====================
     if(!data.success){
 
       placingOrder = false
@@ -2851,54 +2852,28 @@ async function placeOrder(){
 
     if(isNaN(kot) || kot <= 0){
       console.error("❌ INVALID KOT:", data)
-
-      showMessage(
-        getBrandTitle(),
-        "Order placed but tracking failed."
-      )
-
       resetOrderButton()
       return
     }
 
+    console.log("🆕 CREATE KOT CARD:", kot)
+
     // =====================
-    // 🆕 NEW ORDER FLOW
+    // 🔥 UPDATE STATE FIRST (CRITICAL FIX)
     // =====================
-    if(!activeOrder){
-
-      const newOrder = {
-        order_id: data.order_id || null,
-        kot: kot,
-        status: "pending",
-        allKOTs: [kot]
-      }
-
-      activeOrders.push(newOrder)
-
-      // 🔥 CREATE UI
-      await createOrderCard(kot, "pending")
-
-      orderState.set(kot, "pending")
+    const newOrderObj = {
+      kot: kot,
+      status: "pending",
+      order_id: data.order_id || activeOrder?.order_id || null
     }
 
+    activeOrders.push(newOrderObj)
+    orderState.set(kot, "pending")
+
     // =====================
-    // ➕ ADD-ON FLOW
+    // 🔥 CREATE UI
     // =====================
-    else{
-
-      if(!activeOrder.allKOTs){
-        activeOrder.allKOTs = [activeOrder.kot]
-      }
-
-      if(!activeOrder.allKOTs.includes(kot)){
-        activeOrder.allKOTs.push(kot)
-      }
-
-      console.log("➕ Attached KOT:", kot)
-
-      // 🔥 FORCE UI UPDATE
-      await createOrderCard(activeOrder.kot, activeOrder.status)
-    }
+    await createOrderCard(kot, "pending")
 
     // =====================
     // 🧹 CLEAR CART
@@ -2912,10 +2887,17 @@ async function placeOrder(){
 
     showMessage(
       getBrandTitle(),
-      activeOrder
+      isAddon
         ? "Item added to your order!"
         : t("orderReceived")
     )
+
+    // =====================
+    // 🔥 SYNC WITH BACKEND
+    // =====================
+    setTimeout(()=>{
+      loadCustomerOrders()
+    }, 500)
 
     if(!polling) startPolling()
 
@@ -2928,8 +2910,6 @@ async function placeOrder(){
     console.error("💥 ORDER ERROR:", err)
 
     resetOrderButton()
-
-    pendingOrder = payload
 
     localStorage.setItem(
       "foodstop_pending_order",
@@ -2955,7 +2935,7 @@ async function loadCustomerOrders(){
 
   try{
     res = await fetch(
-      API_BASE + "/public/customer-active-orders/" + customer.mobile + "/" + locationCode
+      API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
     );
   }catch(e){
     console.warn("Orders API failed");
@@ -2973,19 +2953,11 @@ async function loadCustomerOrders(){
     return;
   }
 
-  if(!data.success || !data.orders) return;
+  if(!data.orders) return;
 
   console.log("📦 API:", data.orders);
 
   const newMap = new Map();
-
-  // =====================
-  // 🔥 NEW: CLEAR + REBUILD UI
-  // =====================
-  const container = document.getElementById("ordersContainer");
-  if(container){
-    container.innerHTML = "";   // ✅ FIX: prevents vanish issues
-  }
 
   data.orders.forEach(o => {
 
@@ -2998,16 +2970,15 @@ async function loadCustomerOrders(){
       kot,
       status: o.status,
       orderNo,
-      order_id: o.order_id,
-      is_addon: o.is_addon
+      order_id: o.order_id
     });
 
     const prevStatus = orderState.get(kot);
 
     // =====================
-    // 🔥 ALWAYS CREATE CARD (fresh)
+    // 🔥 CREATE / UPDATE CARD (NO CLEAR)
     // =====================
-    createOrderCard(kot, o.status);
+    await createOrderCard(kot, o.status)
 
     if(prevStatus !== o.status){
 
@@ -3047,7 +3018,7 @@ async function loadCustomerOrders(){
   });
 
   // =====================
-  // 🔥 FIX VANISH BUG (KEEP STATE)
+  // 🔥 SYNC STATE (NO VANISH)
   // =====================
   activeOrders = Array.from(newMap.values());
 
@@ -3550,100 +3521,86 @@ function moveToHistory(orderId){
   
 function startPolling(){
 
-  if(polling) return
+  if(polling) return;
 
   polling = setInterval(async()=>{
 
-    if(!customer) return
+    if(!customer) return;
 
     try{
 
       const res = await fetch(
-        `${API_BASE}/public/customer-active-orders/${customer.mobile}/${locationCode}`
-      )
+        `${API_BASE}/public/customer-orders/${customer.mobile}/${locationCode}`
+      );
 
-      const data = await res.json()
+      if(!res.ok) return;
 
-      if(!data.success) return
+      const data = await res.json();
 
-      const grouped = {}
+      if(!data.orders) return;
 
-      // =====================
-      // 🔥 GROUP BY ORDER
-      // =====================
+      console.log("🔄 POLL:", data.orders);
+
       data.orders.forEach(o => {
 
-        if(!grouped[o.order_id]){
-          grouped[o.order_id] = {
-            order_id: o.order_id,
-            kot: o.kot_number,
-            status: o.status,
-            allKOTs: []
+        const kot = Number(o.kot_number);
+        if(!kot) return;
+
+        const prevStatus = orderState.get(kot);
+
+        // =====================
+        // 🔥 CREATE / UPDATE CARD
+        // =====================
+        await createOrderCard(kot, o.status)
+
+        // =====================
+        // 🔄 STATUS CHANGE DETECT
+        // =====================
+        if(prevStatus !== o.status){
+
+          console.log(`⚡ ${kot}: ${prevStatus} → ${o.status}`);
+
+          orderState.set(kot, o.status);
+
+          // =====================
+          // READY FLOW
+          // =====================
+          if(o.status === "ready"){
+
+            const key = "ready_" + kot;
+
+            if(!localStorage.getItem(key)){
+
+              localStorage.setItem(key,"1");
+
+              document.getElementById("readySound")?.play();
+
+              autoCheckIn(kot);
+
+              setTimeout(()=>{
+                showReviewPrompt();
+              },10000);
+            }
           }
-        }
 
-        grouped[o.order_id].allKOTs.push(o.kot_number)
-
-        // latest status
-        grouped[o.order_id].status = o.status
-      })
-
-      const orders = Object.values(grouped)
-
-      // =====================
-      // 🔥 UPDATE UI
-      // =====================
-      orders.forEach(order => {
-
-        let existing = activeOrders.find(o => o.order_id === order.order_id)
-
-        if(!existing){
-          activeOrders.push(order)
-        }else{
-          existing.status = order.status
-          existing.allKOTs = order.allKOTs
-        }
-
-        createOrderCard(order.kot, order.status)
-
-        // =====================
-        // READY FLOW
-        // =====================
-        if(order.status === "ready"){
-
-          const key = "ready_" + order.kot
-
-          if(!localStorage.getItem(key)){
-
-            localStorage.setItem(key,"1")
-
-            document.getElementById("readySound")?.play()
-
-            autoCheckIn(order.kot)
+          // =====================
+          // PAID FLOW
+          // =====================
+          if(o.status === "paid"){
 
             setTimeout(()=>{
-              showReviewPrompt()
-            },10000)
+              moveToHistory(kot);
+            },10000);
           }
         }
 
-        // =====================
-        // PAID FLOW
-        // =====================
-        if(order.status === "paid"){
-
-          setTimeout(()=>{
-            moveToHistory(order.order_id)
-          },10000)
-        }
-
-      })
+      });
 
     }catch(e){
-      console.error("polling error", e)
+      console.error("polling error", e);
     }
 
-  },2000)
+  },2000);
 }
   
   
