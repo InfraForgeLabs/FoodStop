@@ -3079,8 +3079,9 @@ async function loadOrderHistory(){
   let res
 
   try{
+    // ✅ USE NEW CLEAN ENDPOINT
     res = await fetch(
-      API_BASE + "/public/customer-orders/" + customer.mobile + "/" + locationCode
+      API_BASE + "/public/customer-order-history/" + customer.mobile + "/" + locationCode
     )
   }catch(e){
     console.warn("History API failed")
@@ -3101,10 +3102,12 @@ async function loadOrderHistory(){
   const container = document.getElementById("historyOrders")
   if(!container) return
 
-  container.innerHTML=""
+  container.innerHTML = ""
 
+  // =====================
+  // ❌ EMPTY STATE
+  // =====================
   if(!data.orders || data.orders.length === 0){
-
     container.innerHTML = `
     <div class="panel" style="text-align:center;color:#aaa">
       <div style="font-size:40px;margin-bottom:10px">🍽️</div>
@@ -3119,157 +3122,50 @@ async function loadOrderHistory(){
   }
 
   // =====================
-  // 🔥 1. FILTER ONLY PAID
+  // 🔥 RENDER CLEAN ORDERS
   // =====================
-  const paidOrders = data.orders.filter(o =>
-    String(o.status).toLowerCase() === "paid"
-  )
-
-  if(paidOrders.length === 0){
-    container.innerHTML = `
-    <div class="panel" style="text-align:center;color:#aaa">
-      <div style="font-size:40px;margin-bottom:10px">📦</div>
-      <div style="font-size:15px">
-        ${lang==="mr"
-          ? "अजून पूर्ण ऑर्डर नाहीत"
-          : "No completed orders yet"}
-      </div>
-    </div>
-    `
-    return
-  }
-
-  // =====================
-  // 🔥 2. GROUP + TOTAL
-  // =====================
-  const grouped = {}
-
-  paidOrders.forEach(order => {
-
-    const oid = order.order_id
-
-    if(!grouped[oid]){
-      grouped[oid] = {
-        order_id: oid,
-        order_no: order.order_no,
-        kot: order.kot_number,
-        itemsMap: {},
-        total: 0 // 🔥 NEW
-      }
-    }
-
-    // smallest KOT
-    if(order.kot_number < grouped[oid].kot){
-      grouped[oid].kot = order.kot_number
-    }
-
-    // =====================
-    // 🔥 BUILD ITEMS + TOTAL
-    // =====================
-    if(order.items && order.items.length){
-
-      order.items.forEach(i => {
-
-        const key = i.item_name
-        const qty = Number(i.quantity || 1)
-        const price = Number(i.price || 0)
-
-        if(!grouped[oid].itemsMap[key]){
-          grouped[oid].itemsMap[key] = {
-            item_name: i.item_name,
-            quantity: 0
-          }
-        }
-
-        grouped[oid].itemsMap[key].quantity += qty
-
-        // 🔥 ADD TO TOTAL
-        grouped[oid].total += price * qty
-      })
-
-    } else if(order.item_name){
-
-      const key = order.item_name
-      const qty = Number(order.quantity || 1)
-      const price = Number(order.price || 0)
-
-      if(!grouped[oid].itemsMap[key]){
-        grouped[oid].itemsMap[key] = {
-          item_name: order.item_name,
-          quantity: 0
-        }
-      }
-
-      grouped[oid].itemsMap[key].quantity += qty
-
-      // 🔥 ADD TO TOTAL
-      grouped[oid].total += price * qty
-    }
-
-  })
-
-  // =====================
-  // 🔥 3. FINALIZE + SORT
-  // =====================
-  const ordersList = Object.values(grouped)
-    .map(o => ({
-      ...o,
-      items: Object.values(o.itemsMap)
-    }))
-    .sort((a,b) => b.order_id - a.order_id)
-
-  // =====================
-  // 🔥 4. RENDER
-  // =====================
-  ordersList.forEach(order=>{
+  data.orders.forEach(order => {
 
     let itemsHTML = ""
 
-    if(order.items.length > 0){
+    order.items.forEach(i => {
 
-      order.items.forEach(i=>{
-        itemsHTML += `
-        <div style="margin-bottom:6px">
-          ${i.item_name} x ${i.quantity}
-        </div>
-        `
-      })
+      // 👉 Optional combo indentation (nice UX)
+      const isSubItem = i.item_name.startsWith("↳") || i.item_name.startsWith("└")
 
-    } else {
-
-      itemsHTML = `
-      <div style="color:#ff9800;font-size:13px">
-        ⚠️ ${lang==="mr"
-          ? "ही आयटम्स सध्या उपलब्ध नाहीत"
-          : "Items from this order are not available now"}
+      itemsHTML += `
+      <div style="margin-bottom:6px; ${isSubItem ? 'padding-left:12px;color:#aaa' : ''}">
+        ${i.item_name} x ${i.quantity}
       </div>
       `
-    }
+    })
 
     container.innerHTML += `
     <div class="panel">
 
-      <h3>${order.order_no || formatOrderNo(order.kot)}</h3>
+      <!-- 🔥 ORDER NUMBER (using kot or order_id fallback) -->
+      <h3>${formatOrderNo(order.kot_number || order.order_id)}</h3>
 
-      <b style="color:#00ff88">✅ ${t("paid")}</b><br><br>
-
-      ${itemsHTML}
-
-      <!-- 🔥 TOTAL -->
-      <div style="margin-top:10px;font-weight:bold;color:#fff">
-        ₹${order.total}
+      <!-- ✅ STATUS -->
+      <div style="color:#00ff88;font-weight:bold;margin-bottom:8px">
+        ✅ ${t("paid")}
       </div>
 
-      ${
-        order.items.length > 0
-        ? `
-        <button class="small-btn"
-          onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
-          ${t("reorder")}
-        </button>
-        `
-        : ""
-      }
+      <!-- 📦 ITEMS -->
+      <div style="margin-top:8px;text-align:left">
+        ${itemsHTML}
+      </div>
+
+      <!-- 💰 TOTAL -->
+      <div style="margin-top:10px;font-weight:bold;color:#fff">
+        ₹${Number(order.total || 0)}
+      </div>
+
+      <!-- 🔁 REORDER -->
+      <button class="small-btn"
+        onclick="reorder(decodeURIComponent('${encodeURIComponent(JSON.stringify(order.items))}'))">
+        ${t("reorder")}
+      </button>
 
     </div>
     `
