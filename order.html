@@ -3104,6 +3104,7 @@ async function loadOrderHistory(){
   container.innerHTML=""
 
   if(!data.orders || data.orders.length === 0){
+
     container.innerHTML = `
     <div class="panel" style="text-align:center;color:#aaa">
       <div style="font-size:40px;margin-bottom:10px">🍽️</div>
@@ -3118,9 +3119,9 @@ async function loadOrderHistory(){
   }
 
   // =====================
-  // 🔥 STEP 1: FILTER ONLY PAID
+  // 🔥 1. FILTER ONLY PAID
   // =====================
-  const paidOrders = data.orders.filter(o => 
+  const paidOrders = data.orders.filter(o =>
     String(o.status).toLowerCase() === "paid"
   )
 
@@ -3139,7 +3140,7 @@ async function loadOrderHistory(){
   }
 
   // =====================
-  // 🔥 STEP 2: GROUP + BUILD ITEMS
+  // 🔥 2. GROUP BY order_id
   // =====================
   const grouped = {}
 
@@ -3150,13 +3151,13 @@ async function loadOrderHistory(){
     if(!grouped[oid]){
       grouped[oid] = {
         order_id: oid,
-        kot: order.kot_number,
         order_no: order.order_no,
+        kot: order.kot_number,
         itemsMap: {}
       }
     }
 
-    // ✅ smallest KOT
+    // smallest KOT
     if(order.kot_number < grouped[oid].kot){
       grouped[oid].kot = order.kot_number
     }
@@ -3164,9 +3165,8 @@ async function loadOrderHistory(){
     // =====================
     // 🔥 BUILD ITEMS
     // =====================
-
-    // Case 1: structured items
     if(order.items && order.items.length){
+
       order.items.forEach(i => {
 
         const key = i.item_name
@@ -3180,10 +3180,9 @@ async function loadOrderHistory(){
 
         grouped[oid].itemsMap[key].quantity += Number(i.quantity || 1)
       })
-    }
 
-    // Case 2: flat fallback
-    else if(order.item_name){
+    } else if(order.item_name){
+
       const key = order.item_name
 
       if(!grouped[oid].itemsMap[key]){
@@ -3199,7 +3198,7 @@ async function loadOrderHistory(){
   })
 
   // =====================
-  // 🔥 STEP 3: FINALIZE + SORT
+  // 🔥 3. CONVERT + SORT
   // =====================
   const ordersList = Object.values(grouped)
     .map(o => ({
@@ -3209,7 +3208,7 @@ async function loadOrderHistory(){
     .sort((a,b) => b.order_id - a.order_id)
 
   // =====================
-  // 🔥 STEP 4: RENDER
+  // 🔥 4. RENDER (same style)
   // =====================
   ordersList.forEach(order=>{
 
@@ -3220,35 +3219,29 @@ async function loadOrderHistory(){
       order.items.forEach(i=>{
         itemsHTML += `
         <div style="margin-bottom:6px">
-          • ${i.item_name} x ${i.quantity}
+          ${i.item_name} x ${i.quantity}
         </div>
         `
       })
 
     } else {
 
-      // ⚠️ SHOW WHEN ITEMS NOT AVAILABLE
       itemsHTML = `
-        <div style="color:#ff9800;font-size:13px">
-          ⚠️ ${lang==="mr"
-            ? "ही आयटम्स सध्या उपलब्ध नाहीत"
-            : "Items from this order are not available now"}
-        </div>
+      <div style="color:#ff9800;font-size:13px">
+        ⚠️ ${lang==="mr"
+          ? "ही आयटम्स सध्या उपलब्ध नाहीत"
+          : "Items from this order are not available now"}
+      </div>
       `
     }
 
     container.innerHTML += `
     <div class="panel">
-
       <h3>${order.order_no || formatOrderNo(order.kot)}</h3>
 
-      <div style="color:#00ff88;font-weight:bold;margin-bottom:8px">
-        ✅ ${t("paid")}
-      </div>
+      <b style="color:#00ff88">✅ ${t("paid")}</b><br><br>
 
-      <div style="margin-top:8px;text-align:left">
-        ${itemsHTML}
-      </div>
+      ${itemsHTML}
 
       ${
         order.items.length > 0
@@ -3260,7 +3253,6 @@ async function loadOrderHistory(){
         `
         : ""
       }
-
     </div>
     `
   })
