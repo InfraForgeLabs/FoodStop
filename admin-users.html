@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop Users</title>
+  <link rel="stylesheet" href="/css/styles.css">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    body {
+      background:#0f0f0f;
+      color:#fff;
+      font-family:"Segoe UI", Arial;
+      margin:0;
+    }
+
+    .top-bar {
+      background:#e50914;
+      padding:14px 24px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+
+    .title {
+      font-weight:bold;
+      font-size:18px;
+    }
+
+    .back-btn {
+      background:#111;
+      color:#fff;
+      border:none;
+      padding:8px 14px;
+      border-radius:6px;
+      cursor:pointer;
+    }
+
+    .container {
+      padding:20px;
+    }
+
+    .card {
+      background:#1a1a1a;
+      border:1px solid #333;
+      border-radius:12px;
+      padding:20px;
+      margin-bottom:20px;
+    }
+
+    input, select {
+      width:100%;
+      padding:10px;
+      margin-top:10px;
+      border-radius:6px;
+      border:1px solid #444;
+      background:#111;
+      color:#fff;
+    }
+
+    button {
+      padding:10px;
+      margin-top:10px;
+      border:none;
+      border-radius:6px;
+      cursor:pointer;
+      font-weight:bold;
+    }
+
+    .btn-primary {
+      background:#e50914;
+      color:#fff;
+    }
+
+    .user-card {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      background:#141414;
+      border:1px solid #333;
+      border-radius:10px;
+      padding:12px;
+      margin-top:10px;
+    }
+
+    .delete-btn {
+      background:#b30000;
+      color:#fff;
+      padding:6px 10px;
+      border:none;
+      border-radius:6px;
+      cursor:pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- HEADER -->
+<div class="top-bar">
+  <div class="title">👥 User Management</div>
+  <button class="back-btn" onclick="window.location.href='/billing.html'">
+    🔙 Back to Billing
+  </button>
+</div>
+
+<div class="container">
+
+  <!-- ADD USER -->
+  <div class="card">
+    <h3>Add User</h3>
+
+    <input id="name" placeholder="User Name">
+
+    <select id="role">
+      <option value="waiter">Waiter</option>
+      <option value="captain">Captain</option>
+      <option value="admin">Admin</option>
+    </select>
+
+    <input id="pin" placeholder="4-digit PIN" maxlength="4">
+
+    <button class="btn-primary" onclick="createUser()">
+      ➕ Create User
+    </button>
+  </div>
+
+  <!-- USER LIST -->
+  <div class="card">
+    <h3>Users</h3>
+    <div id="userList"></div>
+  </div>
+
+</div>
+
+<script src="/js/api.js"></script>
+
+<script>
+// =====================
+// LOAD USERS
+// =====================
+async function loadUsers() {
+
+  const res = await api("/api/admin/users/list");
+
+  if (!res || !res.users) return;
+
+  const container = document.getElementById("userList");
+  container.innerHTML = "";
+
+  res.users.forEach(u => {
+
+    const div = document.createElement("div");
+    div.className = "user-card";
+
+    div.innerHTML = `
+      <div>
+        <strong>${u.name}</strong><br>
+        <small>${u.role}</small>
+      </div>
+
+      <button class="delete-btn" onclick="deleteUser(${u.id})">
+        ❌ Delete
+      </button>
+    `;
+
+    container.appendChild(div);
+  });
+}
+
+// =====================
+// CREATE USER
+// =====================
+async function createUser() {
+
+  const name = document.getElementById("name").value.trim();
+  const role = document.getElementById("role").value;
+  const pin = document.getElementById("pin").value.trim();
+
+  if (!name || !pin) {
+    alert("Enter name and PIN");
+    return;
+  }
+
+  const res = await api("/api/admin/users/create", "POST", {
+    name,
+    role,
+    pin
+  });
+
+  if (res.success) {
+    alert("User created");
+    loadUsers();
+  } else {
+    alert(res.error || "Failed");
+  }
+}
+
+// =====================
+// DELETE USER
+// =====================
+async function deleteUser(id) {
+
+  if (!confirm("Delete user?")) return;
+
+  const res = await api("/api/admin/users/delete", "POST", {
+    id
+  });
+
+  if (res.success) {
+    loadUsers();
+  } else {
+    alert("Failed");
+  }
+}
+
+// INIT
+loadUsers();
+</script>
+
+</body>
+</html>
