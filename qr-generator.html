@@ -2,144 +2,151 @@
 <html>
 <head>
   <title>FoodStop QR Generator</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <!-- ✅ SAME CSS -->
+  <link rel="stylesheet" href="/css/styles.css">
 
   <style>
-    body{
-      margin:0;
-      background:#0f0f0f;
-      color:white;
-      font-family:"Segoe UI",Arial,sans-serif;
-      padding:20px;
-      text-align:center;
-    }
-
-    .card{
-      max-width:500px;
-      margin:auto;
-      background:#141414;
-      padding:20px;
-      border-radius:12px;
-      border:1px solid #333;
-    }
-
-    input{
-      width:100%;
-      padding:10px;
-      margin-top:10px;
-      border-radius:8px;
-      border:none;
-      background:#222;
-      color:white;
-    }
-
-    button{
-      width:100%;
-      padding:12px;
-      margin-top:10px;
-      border:none;
-      border-radius:8px;
-      background:#e50914;
-      color:white;
-      font-weight:bold;
-      cursor:pointer;
-    }
-
-    .secondary{
-      background:#333;
-    }
-
-    #qrContainer{
-      margin-top:20px;
-      display:flex;
-      flex-wrap:wrap;
+    .qr-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
       gap:15px;
-      justify-content:center;
+      margin-top:15px;
     }
 
     .qr-box{
-      background:#1a1a1a;
-      padding:10px;
-      border-radius:10px;
-      width:160px;
+      background:#141414;
+      border:1px solid #2c2c2c;
+      border-radius:12px;
+      padding:15px;
+      text-align:center;
     }
 
     canvas{
       margin-top:10px;
-      background:white;
-      padding:5px;
+      background:#fff;
+      padding:6px;
       border-radius:8px;
+      cursor:pointer;
     }
 
-    .label{
-      font-size:13px;
-      margin-top:5px;
-      color:#ccc;
+    .qr-title{
+      font-size:14px;
+      font-weight:bold;
     }
-
   </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
 </head>
 
 <body>
 
-<div class="card">
+<div class="container">
 
-  <h2>📱 FoodStop QR Generator</h2>
+  <!-- ✅ NAV BAR (same structure) -->
+  <div class="nav-bar">
+    <div class="nav-buttons">
+      <button id="btnMenu">Menu</button>
+      <button id="btnInventory">Inventory</button>
+      <button id="btnRecipes">Recipes</button>
+      <button id="btnKOT">KOT</button>
+      <button id="btnReports">Reports</button>
+      <button id="btnLoyalty">Loyalty & Promo</button>
+      <button id="btnSettings">Settings</button>
+      <button id="btnQR" style="background:#e50914;">QR</button>
+      <button id="btnLogout" style="background:#b30000;">Logout</button>
+    </div>
+  </div>
 
-  <input id="loc" placeholder="Enter Location Code (e.g. STR-CHI)">
-  <input id="tables" placeholder="Number of Tables (e.g. 5)">
+  <!-- ✅ CARD -->
+  <div class="card">
 
-  <button onclick="generateQuick()">⚡ Generate Quick Order QR</button>
-  <button onclick="generateTables()">🪑 Generate Table QRs</button>
-  <button class="secondary" onclick="clearQR()">🧹 Clear</button>
+    <h3>📱 QR Generator</h3>
+
+    <input id="loc" placeholder="Location Code"
+      style="width:100%;padding:10px;margin-bottom:10px;
+      border-radius:8px;border:1px solid #333;background:#111;color:#fff;">
+
+    <input id="tables" placeholder="Number of Tables"
+      style="width:100%;padding:10px;margin-bottom:10px;
+      border-radius:8px;border:1px solid #333;background:#111;color:#fff;">
+
+    <button class="btn-primary" onclick="generateQuick()">
+      ⚡ Generate Quick QR
+    </button>
+
+    <button onclick="generateTables()"
+      style="margin-top:10px;background:#333;color:#fff;padding:10px;border:none;border-radius:8px;">
+      🪑 Generate Table QRs
+    </button>
+
+  </div>
+
+  <!-- ✅ QR OUTPUT -->
+  <div id="qrContainer" class="qr-grid"></div>
 
 </div>
 
-<div id="qrContainer"></div>
+<!-- ✅ SAME SYSTEM SCRIPTS -->
+<script src="/js/api.js"></script>
+<script src="/js/navigation.js"></script>
+
+<script type="module">
+import { renderHeader } from "/js/header.js";
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await renderHeader("QR Setup");
+});
+</script>
 
 <script>
 
-function generateQuick(){
-  const loc = document.getElementById("loc").value.trim();
-  if(!loc) return alert("Enter location code");
+// ✅ AUTO LOCATION FROM URL
+const params = new URLSearchParams(window.location.search);
+const locParam = params.get("loc");
 
-  const url = `https://foodstop.infraforgelabs.in/order?loc=${loc}&scan=1`;
-
-  createQR("Quick Order", url);
+if (locParam) {
+  document.getElementById("loc").value = locParam;
 }
 
-function generateTables(){
-  const loc = document.getElementById("loc").value.trim();
-  const count = parseInt(document.getElementById("tables").value);
+// =====================
+function generateQuick(){
+  const loc = document.getElementById("loc").value;
 
-  if(!loc) return alert("Enter location code");
-  if(!count || count <= 0) return alert("Enter valid table count");
+  const url = `/order?loc=${loc}&scan=1`;
+
+  createQR("Quick", url);
+}
+
+// =====================
+function generateTables(){
+  const loc = document.getElementById("loc").value;
+  const count = parseInt(document.getElementById("tables").value);
 
   for(let i=1;i<=count;i++){
     const table = "T"+i;
 
-    const url = `https://foodstop.infraforgelabs.in/order?loc=${loc}&table=${table}&scan=1`;
+    const url = `/order?loc=${loc}&table=${table}&scan=1`;
 
-    createQR("Table " + table, url);
+    createQR(table, url);
   }
 }
 
+// =====================
 function createQR(title, url){
 
   const box = document.createElement("div");
   box.className = "qr-box";
 
   const label = document.createElement("div");
-  label.className = "label";
+  label.className = "qr-title";
   label.innerText = title;
 
   const canvas = document.createElement("canvas");
 
-  QRCode.toCanvas(canvas, url, { width: 140 });
+  QRCode.toCanvas(canvas, window.location.origin + url, { width: 140 });
 
-  // 🔥 download on click
+  // download
   canvas.onclick = () => {
     const link = document.createElement("a");
     link.download = `${title}.png`;
@@ -151,10 +158,6 @@ function createQR(title, url){
   box.appendChild(canvas);
 
   document.getElementById("qrContainer").appendChild(box);
-}
-
-function clearQR(){
-  document.getElementById("qrContainer").innerHTML = "";
 }
 
 </script>
