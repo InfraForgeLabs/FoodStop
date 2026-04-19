@@ -554,17 +554,43 @@ input, select {
   <div class="order-modal">
 
     <!-- LEFT: MENU -->
-  <div class="order-left">
+    <div class="order-left">
 
-    <h3>Take Order</h3>
+      <h3>Take Order</h3>
 
-    <!-- CATEGORY BAR -->
-    <div id="modalCategoryBar" class="category-bar"></div>
+      <!-- 🔥 ORDER MODE TOGGLE -->
+      <div style="display:flex; gap:10px; margin-bottom:10px;">
 
-    <!-- SCROLLABLE MENU -->
-    <div id="modalMenuGrid" class="menu-grid"></div>
+        <button id="quickBtn"
+          onclick="setOrderMode('QUICK')"
+          style="flex:1;padding:10px;background:#00aa44;color:#fff;border:none;border-radius:8px;font-weight:bold;">
+          ⚡ Quick
+        </button>
 
-  </div>
+        <button id="tableBtn"
+          onclick="setOrderMode('TABLE')"
+          style="flex:1;padding:10px;background:#333;color:#fff;border:none;border-radius:8px;font-weight:bold;">
+          🪑 Table
+        </button>
+
+      </div>
+
+      <!-- 🔥 TABLE INPUT -->
+      <div id="tableSection" style="display:none; margin-bottom:10px;">
+        <input
+          placeholder="Enter Table / TAKEAWAY"
+          oninput="selectedTable = this.value.toUpperCase()"
+          style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#111;color:#fff;"
+        >
+      </div>
+
+      <!-- CATEGORY BAR -->
+      <div id="modalCategoryBar" class="category-bar"></div>
+
+      <!-- SCROLLABLE MENU -->
+      <div id="modalMenuGrid" class="menu-grid"></div>
+
+    </div>
     
     <!-- RIGHT: CART -->
     <div class="order-right">
