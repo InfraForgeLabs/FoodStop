@@ -514,8 +514,10 @@ function injectBillingButton(){
 // ================= INIT =================
 document.addEventListener("DOMContentLoaded", async () => {
 
+  await renderHeader("Loyalty");
+
   injectBillingButton();
-  
+
   await loadMenuItems();
   await loadLoyalty();
   loadPromos();
