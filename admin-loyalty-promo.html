@@ -431,7 +431,7 @@ async function loadCustomers(){
   const params = new URLSearchParams(window.location.search);
   const loc = params.get("loc");
 
-  const d = await api(`/api/admin/loyalty-customers?loc=${loc}`);
+  const d = await api("/api/admin/loyalty-customers");
 
   if (!d || !d.customers?.length) {
     customerList.innerHTML = "<p>No customers yet</p>";
