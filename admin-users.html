@@ -13,6 +13,8 @@
       margin:0;
     }
 
+    /* ================= HEADER ================= */
+
     .top-bar {
       background:#e50914;
       padding:14px 24px;
@@ -21,9 +23,19 @@
       align-items:center;
     }
 
-    .title {
-      font-weight:bold;
+    .top-center {
+      display:flex;
+      align-items:center;
+      gap:12px;
+    }
+
+    .top-center img {
+      height:40px;
+    }
+
+    .top-title {
       font-size:18px;
+      font-weight:bold;
     }
 
     .back-btn {
@@ -95,12 +107,18 @@
 
 <body>
 
-<!-- HEADER -->
+<!-- ================= HEADER ================= -->
 <div class="top-bar">
-  <div class="title">👥 User Management</div>
-  <button class="back-btn" onclick="window.location.href='/billing.html'">
+
+  <div class="top-center">
+    <img id="brandLogo" src="" style="display:none;">
+    <div id="headerTitle" class="top-title">Loading...</div>
+  </div>
+
+  <button class="back-btn" onclick="goBack()">
     🔙 Back to Billing
   </button>
+
 </div>
 
 <div class="container">
@@ -111,7 +129,6 @@
 
     <input id="name" placeholder="User Name">
 
-    <!-- 🔥 ONLY CAPTAIN + WAITER -->
     <select id="role">
       <option value="waiter">Waiter</option>
       <option value="captain">Captain</option>
@@ -135,6 +152,44 @@
 <script src="/js/api.js"></script>
 
 <script>
+
+// =====================
+// 🔥 LOAD HEADER (LOGO + NAME)
+// =====================
+async function loadHeader() {
+
+  const res = await api("/api/location/get");
+
+  if (!res || !res.success) return;
+
+  document.getElementById("headerTitle").innerText =
+    `${res.brand_name} - ${res.location_name} (Users)`;
+
+  if (res.logo_url) {
+    const logo = document.getElementById("brandLogo");
+    logo.src = res.logo_url;
+    logo.style.display = "block";
+  }
+}
+
+// =====================
+// 🔙 BACK TO BILLING
+// =====================
+function goBack() {
+
+  const token = localStorage.getItem("token");
+
+  if (!token) {
+    window.location.href = "/admin-login.html";
+    return;
+  }
+
+  const payload = JSON.parse(atob(token.split('.')[1]));
+
+  const loc = payload.location_code;
+
+  window.location.href = `/admin-billing.html?loc=${loc}`;
+}
 
 // =====================
 // LOAD USERS
@@ -182,9 +237,6 @@ async function createUser() {
   const role = document.getElementById("role").value;
   const pin = document.getElementById("pin").value.trim();
 
-  // =====================
-  // VALIDATION
-  // =====================
   if (!name || !pin) {
     alert("Enter name and PIN");
     return;
@@ -208,15 +260,12 @@ async function createUser() {
   btn.innerText = "➕ Create User";
 
   if (res.success) {
-
     alert("✅ User created");
 
-    // 🔥 CLEAR INPUTS
     document.getElementById("name").value = "";
     document.getElementById("pin").value = "";
 
     loadUsers();
-
   } else {
     alert(res.error || "Failed");
   }
@@ -240,7 +289,10 @@ async function deleteUser(id) {
   }
 }
 
+// =====================
 // INIT
+// =====================
+loadHeader();
 loadUsers();
 
 </script>
