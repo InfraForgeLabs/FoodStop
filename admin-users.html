@@ -3,7 +3,6 @@
 <head>
   <title>FoodStop Users</title>
   <link rel="stylesheet" href="/css/styles.css">
-
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <style>
@@ -112,15 +111,15 @@
 
     <input id="name" placeholder="User Name">
 
+    <!-- 🔥 ONLY CAPTAIN + WAITER -->
     <select id="role">
       <option value="waiter">Waiter</option>
       <option value="captain">Captain</option>
-      <option value="admin">Admin</option>
     </select>
 
-    <input id="pin" placeholder="4-digit PIN" maxlength="4">
+    <input id="pin" placeholder="4-digit PIN" maxlength="4" inputmode="numeric">
 
-    <button class="btn-primary" onclick="createUser()">
+    <button id="createBtn" class="btn-primary" onclick="createUser()">
       ➕ Create User
     </button>
   </div>
@@ -136,6 +135,7 @@
 <script src="/js/api.js"></script>
 
 <script>
+
 // =====================
 // LOAD USERS
 // =====================
@@ -150,13 +150,16 @@ async function loadUsers() {
 
   res.users.forEach(u => {
 
+    const roleLabel =
+      u.role === "captain" ? "🧑‍💼 Captain" : "💰 Waiter";
+
     const div = document.createElement("div");
     div.className = "user-card";
 
     div.innerHTML = `
       <div>
         <strong>${u.name}</strong><br>
-        <small>${u.role}</small>
+        <small>${roleLabel}</small>
       </div>
 
       <button class="delete-btn" onclick="deleteUser(${u.id})">
@@ -173,14 +176,27 @@ async function loadUsers() {
 // =====================
 async function createUser() {
 
+  const btn = document.getElementById("createBtn");
+
   const name = document.getElementById("name").value.trim();
   const role = document.getElementById("role").value;
   const pin = document.getElementById("pin").value.trim();
 
+  // =====================
+  // VALIDATION
+  // =====================
   if (!name || !pin) {
     alert("Enter name and PIN");
     return;
   }
+
+  if (!/^\d{4}$/.test(pin)) {
+    alert("PIN must be exactly 4 digits");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerText = "Creating...";
 
   const res = await api("/api/admin/users/create", "POST", {
     name,
@@ -188,9 +204,19 @@ async function createUser() {
     pin
   });
 
+  btn.disabled = false;
+  btn.innerText = "➕ Create User";
+
   if (res.success) {
-    alert("User created");
+
+    alert("✅ User created");
+
+    // 🔥 CLEAR INPUTS
+    document.getElementById("name").value = "";
+    document.getElementById("pin").value = "";
+
     loadUsers();
+
   } else {
     alert(res.error || "Failed");
   }
@@ -216,6 +242,7 @@ async function deleteUser(id) {
 
 // INIT
 loadUsers();
+
 </script>
 
 </body>
