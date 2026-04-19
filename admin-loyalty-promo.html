@@ -439,7 +439,12 @@ async function loadCustomers(page = 1){
   // 🔥 PAGINATED API CALL
   const d = await api(`/api/admin/loyalty-customers?page=${page}&limit=${pageSize}`);
 
-  if (!d || !d.customers?.length) {
+  const customers = d?.customers || [];
+  const total = d?.total || 0;
+
+  const totalPages = Math.ceil(total / pageSize);
+
+  if (!customers.length) {
 
     customerList.innerHTML = `
       <p>No customers yet</p>
@@ -484,7 +489,7 @@ async function loadCustomers(page = 1){
         </thead>
 
         <tbody>
-          ${d.customers.map(c => {
+          ${customers.map(c => {
 
             const isReady = c.reward_status === "available";
 
@@ -566,11 +571,11 @@ async function loadCustomers(page = 1){
       </button>
 
       <span style="font-weight:bold;">
-        Page ${page}
+        Page ${page} of ${totalPages}
       </span>
 
       <button onclick="loadCustomers(${page + 1})"
-        ${d.customers.length < pageSize ? "disabled" : ""}>
+        ${page >= totalPages ? "disabled" : ""}>
         Next ➡
       </button>
 
