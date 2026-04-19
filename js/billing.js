@@ -1140,6 +1140,9 @@ async function previewDiscount(orderId) {
 // =====================
 // GENERATE KOT (FINAL - NEW ITEMS ONLY + COMBO SAFE)
 // =====================
+// =====================
+// GENERATE KOT (FINAL FIXED - ADMIN SAFE)
+// =====================
 async function generateKOT() {
 
   if (creatingOrder) {
@@ -1164,15 +1167,6 @@ async function generateKOT() {
     let res;
 
     // =====================
-    // 🔥 CURRENT USER
-    // =====================
-    const user = window.currentUser || {
-      id: 1,
-      name: "Admin",
-      role: "admin"
-    };
-
-    // =====================
     // 🔥 ADD ITEMS FLOW
     // =====================
     if (editingOrderId) {
@@ -1181,28 +1175,31 @@ async function generateKOT() {
         .filter(i => !i.isExisting)
         .map(item => {
 
+          // ✅ COMBO
           if (item.combo_id) {
             return {
               combo_id: item.combo_id,
               item_name: item.item_name,
-              price: item.price,
-              quantity: item.quantity,
+              price: Number(item.price || 0),
+              quantity: Number(item.quantity || 1),
               section: item.section,
               items: item.items || []
             };
           }
 
+          // ✅ NORMAL ITEM
           return {
             id: item.id,
             item_name: item.item_name,
-            price: item.price,
-            quantity: item.quantity,
+            price: Number(item.price || 0),
+            quantity: Number(item.quantity || 1),
             section: item.section
           };
         });
 
       if (newItems.length === 0) {
         alert("No new items added");
+        creatingOrder = false;
         return;
       }
 
@@ -1214,6 +1211,7 @@ async function generateKOT() {
       if (!res || !res.success) {
         alert(res?.error || "Failed to add items");
         console.log("ADD ITEMS ERROR:", res);
+        creatingOrder = false;
         return;
       }
 
@@ -1230,25 +1228,23 @@ async function generateKOT() {
       // =====================
       if (orderMode === "TABLE" && !selectedTable) {
         alert("Please enter table or TAKEAWAY");
+        creatingOrder = false;
         return;
       }
 
       // =====================
-      // 🆕 NEW ORDER FLOW (UPDATED)
+      // 🆕 NEW ORDER FLOW (FIXED)
       // =====================
       res = await api("/api/orders/create", "POST", {
         items: cart,
         order_mode: orderMode,
-        table_no: orderMode === "TABLE" ? selectedTable : null,
-
-        // 🔥 NEW: USER TRACKING
-        user_id: user.id,
-        user_name: user.name
+        table_no: orderMode === "TABLE" ? selectedTable : null
       });
 
       if (!res || !res.success) {
         alert(res?.error || "Failed to generate KOT");
         console.log("KOT ERROR RESPONSE:", res);
+        creatingOrder = false;
         return;
       }
 
@@ -1258,7 +1254,7 @@ async function generateKOT() {
     }
 
     // =====================
-    // ✅ COMMON SUCCESS FLOW
+    // ✅ SUCCESS FLOW
     // =====================
     cart = [];
     renderCart();
@@ -1276,6 +1272,7 @@ async function generateKOT() {
     creatingOrder = false;
   }
 }
+
 
 // =====================
 // LOAD PAYMENT QUEUE (MULTI-KOT SAFE)
