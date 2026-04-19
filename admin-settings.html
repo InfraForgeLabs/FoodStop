@@ -98,14 +98,21 @@
   <div class="card" style="border:1px solid #b30000;">
     <h3 style="color:#b30000;">⚠ Danger Zone</h3>
 
-    <p>This will permanently delete this branch and all data.</p>
+    <p>This will permanently delete this brand and all data.</p>
 
+    <!-- DELETE CONFIRM -->
     <input id="deleteConfirmText"
-           placeholder="Type DELETE to confirm">
+          placeholder="Type DELETE to confirm">
 
+    <!-- PASSWORD VERIFY -->
+    <input id="deletePassword"
+           type="password"
+           placeholder="Enter your password to confirm">
+
+    <!-- DELETE BUTTON -->
     <button id="btnDeleteAccount"
             style="background:#b30000;color:white;">
-      Delete Account
+       Delete Account
     </button>
   </div>
 
@@ -515,8 +522,16 @@ async function deleteAccount() {
   const confirmText =
     document.getElementById("deleteConfirmText").value;
 
+  const password =
+    document.getElementById("deletePassword").value;
+
   if (confirmText !== "DELETE") {
     alert("Type DELETE to confirm.");
+    return;
+  }
+
+  if (!password) {
+    alert("Enter your password.");
     return;
   }
 
@@ -526,13 +541,16 @@ async function deleteAccount() {
 
   const res = await api(
     "/api/account/delete",
-    "POST"
+    "POST",
+    { password }   // ✅ SEND PASSWORD
   );
 
   if (res && res.success) {
     alert("Account deleted permanently.");
     localStorage.removeItem("token");
     window.location.href = "/admin-login.html";
+  } else {
+    alert(res?.error || "Wrong password");
   }
 }
 
