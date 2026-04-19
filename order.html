@@ -2448,6 +2448,24 @@ async function checkInLoyalty(){
   return
 }
 
+// =====================
+// CLEANUP OLD KOT KEYS
+// =====================
+function cleanupOldCheckins(currentKot){
+  Object.keys(localStorage).forEach(key => {
+    if(key.startsWith("checkin_done_")){
+      const oldKot = Number(key.replace("checkin_done_", ""))
+      if(oldKot !== currentKot){
+        localStorage.removeItem(key)
+      }
+    }
+  })
+}
+
+
+// =====================
+// AUTO CHECK-IN (FINAL)
+// =====================
 async function autoCheckIn(kot){
 
   kot = Number(kot)
@@ -2460,14 +2478,15 @@ async function autoCheckIn(kot){
     return false
   }
 
-  const checkinKey = "checkin_done_" + kot;
+  const checkinKey = "checkin_done_" + kot
 
-  // 🔒 HARD LOCK (PREVENT SPAM)
-  const status = localStorage.getItem(checkinKey);
+  // 🔥 CLEAN OLD KOTS (ONLY KEEP CURRENT)
+  cleanupOldCheckins(kot)
 
-  if(status === "success"){
-    console.log("✅ Already checked-in:", kot);
-    return false;
+  // 🔒 BLOCK ONLY IF SUCCESS
+  if(localStorage.getItem(checkinKey) === "success"){
+    console.log("✅ Already checked-in:", kot)
+    return false
   }
 
   try{
@@ -2486,11 +2505,12 @@ async function autoCheckIn(kot){
     })
 
     // =====================
-    // ❌ HARD FAIL
+    // ❌ NETWORK / SERVER FAIL
     // =====================
     if(!res.ok){
       console.warn("❌ API ERROR:", res.status)
-      localStorage.setItem(checkinKey, "error")
+
+      // ❗ DO NOT STORE ERROR → allow retry
       return false
     }
 
@@ -2504,18 +2524,19 @@ async function autoCheckIn(kot){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
 
+      // ⛔ COOLDOWN HANDLING
       if(
         data.error_code === "COOLDOWN_ACTIVE" ||
         data.error === "COOLDOWN_ACTIVE"
       ){
 
-        let formattedTime = "";
+        let formattedTime = ""
 
         if(data.message){
-          const match = data.message.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
+          const match = data.message.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/)
 
           if(match){
-            const date = new Date(match[0]);
+            const date = new Date(match[0])
 
             formattedTime = date.toLocaleString("en-IN", {
               day: "2-digit",
@@ -2523,20 +2544,18 @@ async function autoCheckIn(kot){
               hour: "2-digit",
               minute: "2-digit",
               hour12: true
-            });
+            })
           }
         }
 
         const msg = formattedTime
           ? `🎁 You can earn reward points after\n\n⏱️ ${formattedTime}`
-          : (data.message || "⏱️ Come back later to record next visit");
+          : (data.message || "⏱️ Come back later to record next visit")
 
-        showMessage(getBrandTitle(), msg);
+        showMessage(getBrandTitle(), msg)
       }
 
-      // mark as error so we don’t loop spam
-      localStorage.setItem(checkinKey, "error")
-
+      // ❗ DO NOT STORE ERROR → allow retry
       return false
     }
 
@@ -2544,20 +2563,18 @@ async function autoCheckIn(kot){
     // ✅ SUCCESS
     // =====================
 
-    // 🔥 FIX: consistent key value
+    // 🔒 LOCK THIS KOT ONLY
     localStorage.setItem(checkinKey, "success")
 
-    // 🔥 PREVENT MULTIPLE POPUPS
     const popupKey = "visit_popup_" + kot
 
+    // 🔥 SHOW POPUP ONLY ONCE PER SESSION
     if (!sessionStorage.getItem(popupKey)) {
 
       sessionStorage.setItem(popupKey, "1")
 
-      // 🎉 SHOW MESSAGE
       showMessage(getBrandTitle(), t("checkinSuccess"))
 
-      // 🔊 SOUND
       document.getElementById("readySound")?.play()
 
       console.log("🎉 Visit recorded UI shown")
@@ -2574,8 +2591,7 @@ async function autoCheckIn(kot){
 
     console.error("💥 AUTO CHECK-IN CRASH:", e)
 
-    localStorage.setItem(checkinKey, "error")
-
+    // ❗ DO NOT STORE ERROR → allow retry
     return false
   }
 }
