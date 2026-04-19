@@ -1194,15 +1194,26 @@ async function loadPaymentQueue() {
     }
 
     // =====================
-    // 🔥 UPDATED HEADER (TABLE + KOT)
+    // 🔥 HEADER (FINAL FIX)
     // =====================
     const headerTitle = order.order_mode === "TABLE"
-      ? `🪑 ${order.table_no || "N/A"} • ${formatKOT(order.kot_number)}`
-      : `${formatKOT(order.kot_number)}`;
+      ? (order.table_no === "TAKEAWAY"
+          ? `🛍️ Takeaway`
+          : `🪑 Table: ${order.table_no || "N/A"}`)
+      : `⚡ Quick Order`;
 
     card.innerHTML = `
       <h3>
-        ${headerTitle}
+
+        <!-- 🔥 MODE / TABLE -->
+        <div style="font-size:16px;font-weight:bold;">
+          ${headerTitle}
+        </div>
+
+        <!-- 🔥 KOT NUMBER (MAIN ID) -->
+        <div style="font-size:14px;color:#ccc;">
+          ${formatKOT(order.kot_number)}
+        </div>
 
         ${
           order.money_collected == 0
@@ -1217,6 +1228,7 @@ async function loadPaymentQueue() {
         };">
           ${order.all_items_ready ? "READY" : order.status.toUpperCase()}
         </small>
+
       </h3>
 
       ${kotStatusHTML}
@@ -1252,7 +1264,6 @@ async function loadPaymentQueue() {
         ${
           order.money_collected == 0
             ? `
-
               <button onclick="addMoreItems(${order.id})"
                 style="background:#1e90ff;border:none;padding:8px;border-radius:6px;color:white;font-weight:bold;">
                 ➕ Add Items
