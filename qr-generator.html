@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FoodStop QR Generator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+
+  <style>
+    body{
+      margin:0;
+      background:#0f0f0f;
+      color:white;
+      font-family:"Segoe UI",Arial,sans-serif;
+      padding:20px;
+      text-align:center;
+    }
+
+    .card{
+      max-width:500px;
+      margin:auto;
+      background:#141414;
+      padding:20px;
+      border-radius:12px;
+      border:1px solid #333;
+    }
+
+    input{
+      width:100%;
+      padding:10px;
+      margin-top:10px;
+      border-radius:8px;
+      border:none;
+      background:#222;
+      color:white;
+    }
+
+    button{
+      width:100%;
+      padding:12px;
+      margin-top:10px;
+      border:none;
+      border-radius:8px;
+      background:#e50914;
+      color:white;
+      font-weight:bold;
+      cursor:pointer;
+    }
+
+    .secondary{
+      background:#333;
+    }
+
+    #qrContainer{
+      margin-top:20px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:15px;
+      justify-content:center;
+    }
+
+    .qr-box{
+      background:#1a1a1a;
+      padding:10px;
+      border-radius:10px;
+      width:160px;
+    }
+
+    canvas{
+      margin-top:10px;
+      background:white;
+      padding:5px;
+      border-radius:8px;
+    }
+
+    .label{
+      font-size:13px;
+      margin-top:5px;
+      color:#ccc;
+    }
+
+  </style>
+</head>
+
+<body>
+
+<div class="card">
+
+  <h2>📱 FoodStop QR Generator</h2>
+
+  <input id="loc" placeholder="Enter Location Code (e.g. STR-CHI)">
+  <input id="tables" placeholder="Number of Tables (e.g. 5)">
+
+  <button onclick="generateQuick()">⚡ Generate Quick Order QR</button>
+  <button onclick="generateTables()">🪑 Generate Table QRs</button>
+  <button class="secondary" onclick="clearQR()">🧹 Clear</button>
+
+</div>
+
+<div id="qrContainer"></div>
+
+<script>
+
+function generateQuick(){
+  const loc = document.getElementById("loc").value.trim();
+  if(!loc) return alert("Enter location code");
+
+  const url = `https://foodstop.infraforgelabs.in/order?loc=${loc}&scan=1`;
+
+  createQR("Quick Order", url);
+}
+
+function generateTables(){
+  const loc = document.getElementById("loc").value.trim();
+  const count = parseInt(document.getElementById("tables").value);
+
+  if(!loc) return alert("Enter location code");
+  if(!count || count <= 0) return alert("Enter valid table count");
+
+  for(let i=1;i<=count;i++){
+    const table = "T"+i;
+
+    const url = `https://foodstop.infraforgelabs.in/order?loc=${loc}&table=${table}&scan=1`;
+
+    createQR("Table " + table, url);
+  }
+}
+
+function createQR(title, url){
+
+  const box = document.createElement("div");
+  box.className = "qr-box";
+
+  const label = document.createElement("div");
+  label.className = "label";
+  label.innerText = title;
+
+  const canvas = document.createElement("canvas");
+
+  QRCode.toCanvas(canvas, url, { width: 140 });
+
+  // 🔥 download on click
+  canvas.onclick = () => {
+    const link = document.createElement("a");
+    link.download = `${title}.png`;
+    link.href = canvas.toDataURL();
+    link.click();
+  };
+
+  box.appendChild(label);
+  box.appendChild(canvas);
+
+  document.getElementById("qrContainer").appendChild(box);
+}
+
+function clearQR(){
+  document.getElementById("qrContainer").innerHTML = "";
+}
+
+</script>
+
+</body>
+</html>
