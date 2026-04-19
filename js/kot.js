@@ -152,6 +152,14 @@ async function loadKOT() {
         ? `<span style="background:#00bcd4;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">ONLINE</span>`
         : `<span style="background:#ff5252;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">POS</span>`;
 
+      // 🔥 NEW: MODE LABEL
+      const modeLabel =
+        order.order_mode === "TABLE"
+          ? (order.table_no === "TAKEAWAY"
+              ? "🛍️ Takeaway"
+              : `🪑 Table: ${order.table_no || "N/A"}`)
+          : "⚡ Quick Order";
+
       kotNumbers.sort((a, b) => a - b).forEach(kotNum => {
 
         const items = kotGroups[kotNum];
@@ -163,7 +171,6 @@ async function loadKOT() {
 
         const isAddon = kotNum !== baseKot;
 
-        /* 🔥 FILTER FIX */
         if (isPaid && currentFilter !== "today") return;
         if (!isPaid) {
           if (currentFilter === "ready" && !allReady) return;
@@ -191,7 +198,6 @@ async function loadKOT() {
              </span>`
           : "";
 
-        /* ACTION BUTTON */
         let actionButton = "";
 
         if (isPaid) {
@@ -241,10 +247,21 @@ async function loadKOT() {
 
         card.innerHTML = `
           <h3>
+
             ${orderLabel}
-            KOT #${kotNum}
-            ${addonLabel}
-            <small>${orderTime}</small>
+
+            <!-- 🔥 TABLE / QUICK -->
+            <div style="font-size:13px;font-weight:bold;margin-bottom:2px;">
+              ${modeLabel}
+            </div>
+
+            <!-- 🔥 KOT -->
+            <div>
+              KOT #${kotNum}
+              ${addonLabel}
+              <small style="margin-left:6px;">${orderTime}</small>
+            </div>
+
           </h3>
 
           ${itemsHtml}
@@ -261,7 +278,6 @@ async function loadKOT() {
     });
 
 }
-
 async function confirmKOT(orderId, kotNumber) {
 
   try {
