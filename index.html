@@ -25,7 +25,7 @@
       border-radius:16px;
       max-width:420px;
       width:90%;
-      box-shadow:0 0 20px rgba(0,0,0,0.5);
+      box-shadow:0 0 25px rgba(0,0,0,0.6);
     }
 
     .logo{
@@ -35,12 +35,37 @@
 
     h2{
       margin:10px 0;
+      font-size:24px;
     }
 
     .subtitle{
       color:#aaa;
       font-size:14px;
-      margin-bottom:20px;
+      margin-bottom:10px;
+    }
+
+    .highlight-box{
+      background:#1a1a1a;
+      padding:10px;
+      border-radius:8px;
+      font-size:13px;
+      color:#ffcc00;
+      margin-top:10px;
+    }
+
+    .desc{
+      font-size:14px;
+      color:#ccc;
+      margin-top:15px;
+      line-height:1.5;
+    }
+
+    .features{
+      text-align:left;
+      margin-top:15px;
+      font-size:14px;
+      color:#aaa;
+      line-height:1.6;
     }
 
     button{
@@ -51,9 +76,10 @@
       font-size:15px;
       border-radius:10px;
       cursor:pointer;
-      margin-top:10px;
+      margin-top:12px;
       width:100%;
       transition:0.2s;
+      font-weight:500;
     }
 
     button:hover{
@@ -73,7 +99,7 @@
     .small{
       font-size:13px;
       color:#aaa;
-      margin-top:10px;
+      margin-top:12px;
     }
 
     .badge{
@@ -95,21 +121,43 @@
   <h2>FoodStop POS</h2>
 
   <div class="subtitle">
-    Smart Billing System for Street Food & Restaurants
+    Fast Billing Software for Street Food, Cafes & Restaurants
   </div>
 
   <div id="dynamicMessage" class="badge"></div>
 
+  <!-- 🔥 CORE USP -->
+  <div class="highlight-box">
+    ⚡ No printer required • No complex setup • Start in minutes
+  </div>
+
+  <!-- 💡 DESCRIPTION -->
+  <div class="desc">
+    Simple and powerful billing system designed for fast-moving food businesses.
+    Handle table orders, takeaway, and quick billing — all from one screen.
+  </div>
+
+  <!-- 🚀 FEATURES -->
+  <div class="features">
+    ✔ Table-wise order management<br>
+    ✔ Takeaway & quick billing mode<br>
+    ✔ Clean and simple interface<br>
+    ✔ Works on any laptop or tablet<br>
+    ✔ No KOT print required<br>
+    ✔ No bill printing required
+  </div>
+
   <!-- 🔥 ACTION BUTTONS -->
 
-  <button onclick="contactSales()">💬 Contact Sales</button>
+  <button onclick="contactSales()">💬 Get Pricing</button>
 
   <button class="highlight" onclick="renewLicense()">🔄 Renew License</button>
 
-  <button class="secondary" onclick="openDemo()">🚀 View Demo</button>
+  <button class="secondary" onclick="openDemo()">🚀 Try Demo</button>
 
+  <!-- 💡 FOOTER -->
   <div class="small">
-    Get started with FoodStop POS today
+    Lightweight • Fast • Built for real-world food businesses
   </div>
 
 </div>
@@ -120,8 +168,6 @@ const params = new URLSearchParams(window.location.search);
 const loc = params.get("loc");
 const action = params.get("action");
 
-// =====================
-// 🔥 DYNAMIC MESSAGE
 // =====================
 if (loc) {
   document.getElementById("dynamicMessage").innerText =
@@ -134,28 +180,21 @@ if (action === "renew") {
 }
 
 // =====================
-// 💬 CONTACT SALES
-// =====================
 function contactSales(){
   window.open(
-    "https://wa.me/919082705835?text=Hi%20I%20want%20to%20buy%20FoodStop%20POS%20for%20my%20outlet.%20Please%20share%20plans%20and%20pricing.",
+    "https://wa.me/919082705835?text=Hi%20I%20want%20FoodStop%20billing%20system%20for%20my%20outlet.%20Please%20share%20pricing.",
     "_blank"
   );
 }
 
-// =====================
-// 🔄 RENEW LICENSE
 // =====================
 function renewLicense(){
-
   window.open(
-    `https://wa.me/919082705835?text=Hi%20my%20FoodStop%20license%20for%20${loc || "my outlet"}%20is%20expiring.%20I%20want%20to%20renew.`,
+    `https://wa.me/919082705835?text=Hi%20I%20want%20to%20renew%20FoodStop%20license%20for%20${loc || "my outlet"}.`,
     "_blank"
   );
 }
 
-// =====================
-// 🚀 DEMO BUTTON
 // =====================
 function openDemo(){
   window.open("https://foodstop.infraforgelabs.in/admin-login.html", "_blank");
