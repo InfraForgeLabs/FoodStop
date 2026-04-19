@@ -19,8 +19,9 @@
       background:#e50914;
       padding:14px 24px;
       display:flex;
-      justify-content:space-between;
       align-items:center;
+      justify-content:center;
+      position:relative;
     }
 
     .top-center {
@@ -34,11 +35,16 @@
     }
 
     .top-title {
-      font-size:18px;
+      font-size:20px;
       font-weight:bold;
+      color:#fff;
     }
 
     .back-btn {
+      position:absolute;
+      right:20px;
+      top:50%;
+      transform:translateY(-50%);
       background:#111;
       color:#fff;
       border:none;
@@ -116,7 +122,7 @@
   </div>
 
   <button class="back-btn" onclick="goBack()">
-    🔙 Back to Billing
+    🔙 Back
   </button>
 
 </div>
@@ -154,7 +160,7 @@
 <script>
 
 // =====================
-// 🔥 LOAD HEADER (LOGO + NAME)
+// 🔥 LOAD HEADER (CENTERED LIKE BILLING)
 // =====================
 async function loadHeader() {
 
@@ -162,8 +168,9 @@ async function loadHeader() {
 
   if (!res || !res.success) return;
 
+  // 👉 FORMAT LIKE BILLING
   document.getElementById("headerTitle").innerText =
-    `${res.brand_name} - ${res.location_name} (Users)`;
+    `${res.brand_name} (${res.location_name}) - Users`;
 
   if (res.logo_url) {
     const logo = document.getElementById("brandLogo");
@@ -185,7 +192,6 @@ function goBack() {
   }
 
   const payload = JSON.parse(atob(token.split('.')[1]));
-
   const loc = payload.location_code;
 
   window.location.href = `/admin-billing.html?loc=${loc}`;
