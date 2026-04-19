@@ -27,7 +27,7 @@ function getBrandCode(brand_name) {
 
 
 // =====================
-// CREATE ORDER (UPDATED WITH kot_number)
+// CREATE ORDER (FINAL PATCH - TABLE + QUICK SAFE)
 // =====================
 app.post("/orders/create", async (c) => {
 
@@ -77,17 +77,36 @@ app.post("/orders/create", async (c) => {
     }
 
     const body = await c.req.json();
+
     const items = Array.isArray(body?.items) ? body.items : [];
+
+    // =====================
+    // ✅ NEW FIELDS
+    // =====================
+    const orderMode = body?.order_mode === "TABLE" ? "TABLE" : "QUICK";
+
+    let tableNo = null;
+
+    if (orderMode === "TABLE") {
+      tableNo = (body?.table_no || "").toString().trim().toUpperCase();
+
+      // fallback → TAKEAWAY
+      if (!tableNo) tableNo = "TAKEAWAY";
+    }
 
     if (items.length === 0) {
       return c.json({ error: "Cart is empty" }, 400);
     }
 
     const total = items.reduce(
-      (sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)),
+      (sum, item) =>
+        sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
 
+    // =====================
+    // 🔥 KOT GENERATION (UNCHANGED)
+    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -103,26 +122,39 @@ app.post("/orders/create", async (c) => {
 
     const nextKot = Number(kotUpdate.kot_counter);
 
-    let orderId;
-
+    // =====================
+    // 🔥 INSERT ORDER (UPDATED)
+    // =====================
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
         location_id,
         shift_id,
         kot_number,
+        order_mode,     -- ✅ NEW
+        table_no,       -- ✅ NEW
         total_amount,
         status,
         created_at
       )
-      VALUES (?, ?, ?, ?, 'pending',
+      VALUES (?, ?, ?, ?, ?, ?, 'pending',
         datetime('now', '+5 hours', '+30 minutes')
       )
     `)
-    .bind(locationId, shift.id, nextKot, total)
+    .bind(
+      locationId,
+      shift.id,
+      nextKot,
+      orderMode,
+      tableNo,
+      total
+    )
     .run();
 
-    orderId = Number(result.meta.last_row_id);
+    const orderId = Number(result.meta.last_row_id);
 
+    // =====================
+    // 🔥 INSERT ITEMS (UNCHANGED)
+    // =====================
     const queries = [];
 
     for (const item of items) {
@@ -137,7 +169,6 @@ app.post("/orders/create", async (c) => {
 
       if (item?.combo_id && Array.isArray(item?.items)) {
 
-        // main combo
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items (
@@ -152,9 +183,10 @@ app.post("/orders/create", async (c) => {
           `).bind(orderId, itemName, itemPrice, itemQty, nextKot)
         );
 
-        // sub items
         for (const sub of item.items) {
-          const subName = (typeof sub?.name === "string" ? sub.name : "Item");
+
+          const subName =
+            (typeof sub?.name === "string" ? sub.name : "Item");
 
           queries.push(
             c.env.DB.prepare(`
@@ -202,6 +234,8 @@ app.post("/orders/create", async (c) => {
       order_id: orderId,
       kot_number: nextKot,
       order_no: formattedOrderNo,
+      order_mode: orderMode,   // ✅ NEW
+      table_no: tableNo,       // ✅ NEW
       total
     });
 
@@ -217,7 +251,7 @@ app.post("/orders/create", async (c) => {
 });
 
 // =====================
-// ADD ITEMS (POS → DIRECT READY FLOW)
+// ADD ITEMS (FINAL PATCH - TABLE SAFE)
 // =====================
 app.post("/orders/add-items", async (c) => {
 
@@ -257,8 +291,11 @@ app.post("/orders/add-items", async (c) => {
       return c.json({ error: "Shift closed" }, 400);
     }
 
+    // =====================
+    // 🔥 FETCH ORDER (UPDATED)
+    // =====================
     const order = await c.env.DB.prepare(`
-      SELECT id, money_collected, status
+      SELECT id, money_collected, status, order_mode, table_no
       FROM orders
       WHERE id = ? AND location_id = ?
     `).bind(order_id, locationId).first();
@@ -271,12 +308,22 @@ app.post("/orders/add-items", async (c) => {
       return c.json({ error: "Payment already collected" }, 400);
     }
 
+    if (order.status === "wasted") {
+      return c.json({ error: "Cannot modify wasted order" }, 400);
+    }
+
+    // =====================
+    // 💰 TOTAL CALCULATION
+    // =====================
     const addTotal = items.reduce(
       (sum, item) =>
         sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
 
+    // =====================
+    // 🔥 NEW KOT (UNCHANGED)
+    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -298,8 +345,7 @@ app.post("/orders/add-items", async (c) => {
       const itemPrice = Number(item?.price || 0);
       const itemQty = Number(item?.quantity || 1);
 
-      /* 🔥 KEY CHANGE HERE */
-      const status = "confirmed"; // ✅ POS = DIRECT READY
+      const status = "confirmed"; // POS direct ready
 
       if (item?.combo_id && Array.isArray(item?.items)) {
 
@@ -314,7 +360,8 @@ app.post("/orders/add-items", async (c) => {
 
         for (const sub of item.items) {
 
-          const subName = (typeof sub?.name === "string" ? sub.name : "Item");
+          const subName =
+            (typeof sub?.name === "string" ? sub.name : "Item");
 
           queries.push(
             c.env.DB.prepare(`
@@ -342,6 +389,9 @@ app.post("/orders/add-items", async (c) => {
 
     await c.env.DB.batch(queries);
 
+    // =====================
+    // 🔥 UPDATE TOTAL
+    // =====================
     await c.env.DB.prepare(`
       UPDATE orders
       SET total_amount = total_amount + ?
@@ -351,7 +401,11 @@ app.post("/orders/add-items", async (c) => {
     return c.json({
       success: true,
       kot_number: newKot,
-      added_amount: addTotal
+      added_amount: addTotal,
+
+      // ✅ OPTIONAL (for frontend clarity)
+      order_mode: order.order_mode,
+      table_no: order.table_no
     });
 
   } catch (err) {
@@ -473,7 +527,7 @@ app.get("/promotions/active", async (c) => {
 });
 
 // =====================
-// GET TODAY ORDERS (FINAL PRODUCTION FIX)
+// GET TODAY ORDERS (FINAL - TABLE FIXED)
 // =====================
 app.get("/orders/today", async (c) => {
 
@@ -497,7 +551,7 @@ app.get("/orders/today", async (c) => {
   .run();
 
   // =====================
-  // AUTO CANCEL OLD QR ORDERS (ITEMS SYNC) 🔥
+  // AUTO CANCEL OLD QR ORDERS (ITEMS SYNC)
   // =====================
   await c.env.DB.prepare(`
     UPDATE order_items
@@ -512,7 +566,7 @@ app.get("/orders/today", async (c) => {
   .run();
 
   // =====================
-  // FETCH ORDERS + ITEMS
+  // FETCH ORDERS + ITEMS (FIXED)
   // =====================
   const rows = await c.env.DB.prepare(`
     SELECT 
@@ -520,6 +574,10 @@ app.get("/orders/today", async (c) => {
       o.location_id,
       o.shift_id,
       o.kot_number as order_kot_number,
+
+      o.order_mode,     -- ✅ FIX ADDED
+      o.table_no,       -- ✅ FIX ADDED
+
       o.total_amount,
       o.status as order_status,
       o.created_at,
@@ -537,10 +595,8 @@ app.get("/orders/today", async (c) => {
 
     WHERE o.location_id = ?
     
-    -- ✅ STRICT ACTIVE FILTER (CANCELLED / WASTED)
     AND o.status IN ('pending','confirmed','ready','paid')
 
-    -- ✅ TODAY FILTER
     AND date(o.created_at) = date('now', '+5 hours', '+30 minutes')
 
     ORDER BY o.id DESC
@@ -562,6 +618,10 @@ app.get("/orders/today", async (c) => {
         location_id: row.location_id,
         shift_id: row.shift_id,
         kot_number: row.order_kot_number,
+
+        order_mode: row.order_mode,   // ✅ FIX ADDED
+        table_no: row.table_no,       // ✅ FIX ADDED
+
         total_amount: row.total_amount,
         status: row.order_status,
         created_at: row.created_at,
@@ -1381,7 +1441,7 @@ app.post("/orders/collect-money", async (c) => {
 });
 
 // =====================
-// GET FOR PAYMENT (FIXED - MULTI KOT SAFE)
+// GET FOR PAYMENT (FINAL - TABLE FIXED)
 // =====================
 app.get("/orders/for-payment", async (c) => {
 
@@ -1393,12 +1453,14 @@ app.get("/orders/for-payment", async (c) => {
   try {
 
     // =====================
-    // 1. GET ORDERS
+    // 1. GET ORDERS (FIXED)
     // =====================
     const ordersRes = await c.env.DB.prepare(`
       SELECT
         id,
         kot_number,
+        order_mode,      -- ✅ FIX ADDED
+        table_no,        -- ✅ FIX ADDED
         total_amount,
         final_amount,
         points_discount,
@@ -1423,7 +1485,7 @@ app.get("/orders/for-payment", async (c) => {
     }
 
     // =====================
-    // 2. GET ALL ITEMS (OPTIMIZED 🔥)
+    // 2. GET ALL ITEMS
     // =====================
     const orderIds = orders.map(o => o.id);
 
@@ -1445,7 +1507,7 @@ app.get("/orders/for-payment", async (c) => {
     const items = itemsRes.results || [];
 
     // =====================
-    // 3. GROUP ITEMS BY ORDER
+    // 3. GROUP ITEMS
     // =====================
     const itemsMap = {};
 
@@ -1457,18 +1519,18 @@ app.get("/orders/for-payment", async (c) => {
     });
 
     // =====================
-    // 4. BUILD FINAL RESPONSE
+    // 4. FINAL RESPONSE
     // =====================
     const finalOrders = orders.map(order => {
 
       const orderItems = itemsMap[order.id] || [];
 
-      // 🔥 CHECK: ALL ITEMS READY
+      // ✅ ALL ITEMS READY
       const allItemsReady =
         orderItems.length > 0 &&
         orderItems.every(i => i.status === "ready");
 
-      // 🔥 OPTIONAL: KOT STATUS BREAKDOWN
+      // ✅ KOT STATUS BREAKDOWN
       const kotStatus = {};
       orderItems.forEach(i => {
         if (!kotStatus[i.kot_number]) {
@@ -1487,7 +1549,7 @@ app.get("/orders/for-payment", async (c) => {
         ...order,
         items: orderItems,
         all_items_ready: allItemsReady,
-        kot_status: kotStatus // optional but powerful
+        kot_status: kotStatus
       };
     });
 

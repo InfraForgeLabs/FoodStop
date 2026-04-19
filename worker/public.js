@@ -297,7 +297,7 @@ app.post("/public/start-session/:code", async (c) => {
 });
 
 // =====================
-// PUBLIC ORDER (POS-STYLE COMBO)
+// PUBLIC ORDER (UPDATED WITH TABLE MODE)
 // =====================
 app.post("/public/order", async (c) => {
 
@@ -314,13 +314,27 @@ app.post("/public/order", async (c) => {
   const mobile = body?.mobile || "";
   const session_token = String(body?.session_token || "").trim();
 
+  // 🔥 NEW: ORDER MODE
+  const orderMode = body?.order_mode === "TABLE" ? "TABLE" : "QUICK";
+
+  let tableNo = null;
+
+  if (orderMode === "TABLE") {
+    tableNo = (body?.table_no || "").toString().trim().toUpperCase();
+
+    // fallback
+    if (!tableNo) tableNo = "TAKEAWAY";
+  }
+
   if (!location_code || items.length === 0) {
     return c.json({ success: false, error: "Invalid request" }, 400);
   }
 
   try {
 
+    // =====================
     // LOCATION
+    // =====================
     const location = await c.env.DB.prepare(`
       SELECT id, brand_name
       FROM locations
@@ -333,7 +347,9 @@ app.post("/public/order", async (c) => {
 
     const locationId = location.id;
 
+    // =====================
     // SESSION
+    // =====================
     const session = await c.env.DB.prepare(`
       SELECT id FROM public_sessions
       WHERE session_token = ?
@@ -347,7 +363,9 @@ app.post("/public/order", async (c) => {
       return c.json({ success: false, error: "INVALID_SESSION" }, 400);
     }
 
+    // =====================
     // SHIFT
+    // =====================
     const shift = await c.env.DB.prepare(`
       SELECT id
       FROM shifts
@@ -364,14 +382,18 @@ app.post("/public/order", async (c) => {
 
     const shiftId = shift.id;
 
+    // =====================
     // TOTAL
+    // =====================
     const total = items.reduce(
       (sum, item) =>
         sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
 
-    // NEW KOT
+    // =====================
+    // NEW KOT (🔥 IMPORTANT — unchanged)
+    // =====================
     const kot = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -383,28 +405,44 @@ app.post("/public/order", async (c) => {
 
     const kotNumber = kot.kot_counter;
 
-    // CREATE ORDER
+    // =====================
+    // CREATE ORDER (🔥 UPDATED)
+    // =====================
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
         location_id,
         shift_id,
         kot_number,
+        order_mode,
+        table_no,
         total_amount,
         final_amount,
         customer_mobile,
         status,
         created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, 'pending',
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending',
         datetime('now','+5 hours','+30 minutes'))
     `)
-    .bind(locationId, shiftId, kotNumber, total, total, mobile)
+    .bind(
+      locationId,
+      shiftId,
+      kotNumber,
+      orderMode,     // ✅ NEW
+      tableNo,       // ✅ NEW
+      total,
+      total,
+      mobile
+    )
     .run();
 
     const orderId = result.meta.last_row_id;
 
     const queries = [];
 
+    // =====================
+    // INSERT ITEMS
+    // =====================
     for (const item of items) {
 
       const name = item.item_name || item.name || "Item";
@@ -414,7 +452,6 @@ app.post("/public/order", async (c) => {
       // 🔥 COMBO
       if (item.combo_id && Array.isArray(item.items)) {
 
-        // main combo
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items (
@@ -424,7 +461,6 @@ app.post("/public/order", async (c) => {
           `).bind(orderId, name, price, qty, kotNumber)
         );
 
-        // sub items
         for (const sub of item.items) {
           const subName = sub.name || sub.item_name || "Item";
 
@@ -440,7 +476,6 @@ app.post("/public/order", async (c) => {
 
       } else {
 
-        // normal item
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items (
@@ -454,6 +489,9 @@ app.post("/public/order", async (c) => {
 
     await c.env.DB.batch(queries);
 
+    // =====================
+    // ORDER NUMBER (UNCHANGED)
+    // =====================
     const brand = (location.brand_name || "FS")
       .replace(/[^a-zA-Z]/g, "")
       .substring(0,3)
@@ -462,9 +500,11 @@ app.post("/public/order", async (c) => {
     return c.json({
       success: true,
       order_id: orderId,
-      kot_number: kotNumber,
+      kot_number: kotNumber, // 🔥 MAIN
       order_no: `${brand}-${String(kotNumber).padStart(4,"0")}`,
-      total_amount: total
+      total_amount: total,
+      order_mode: orderMode,   // optional
+      table_no: tableNo        // optional
     });
 
   } catch (err) {
@@ -480,7 +520,7 @@ app.post("/public/order", async (c) => {
 });
 
 // =====================
-// PUBLIC ADD ITEMS (POS-STYLE COMBO)
+// PUBLIC ADD ITEMS (UPDATED)
 // =====================
 app.post("/public/add-items", async (c) => {
 
@@ -502,8 +542,11 @@ app.post("/public/add-items", async (c) => {
 
   try {
 
+    // =====================
+    // GET ORDER (🔥 include table)
+    // =====================
     const order = await c.env.DB.prepare(`
-      SELECT id, location_id, shift_id, status
+      SELECT id, location_id, shift_id, status, order_mode, table_no
       FROM orders
       WHERE id = ?
     `).bind(order_id).first();
@@ -516,6 +559,9 @@ app.post("/public/add-items", async (c) => {
       return c.json({ success: false, error: "Order already paid" }, 400);
     }
 
+    // =====================
+    // SESSION VALIDATION
+    // =====================
     const session = await c.env.DB.prepare(`
       SELECT id FROM public_sessions
       WHERE session_token = ?
@@ -529,12 +575,18 @@ app.post("/public/add-items", async (c) => {
       return c.json({ success: false, error: "INVALID_SESSION" }, 400);
     }
 
+    // =====================
+    // CALCULATE TOTAL
+    // =====================
     const total = items.reduce(
       (sum, item) =>
         sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
 
+    // =====================
+    // NEW KOT
+    // =====================
     const kot = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -548,6 +600,9 @@ app.post("/public/add-items", async (c) => {
 
     const queries = [];
 
+    // =====================
+    // INSERT ITEMS
+    // =====================
     for (const item of items) {
 
       const name = item.item_name || item.name || "Item";
@@ -556,6 +611,7 @@ app.post("/public/add-items", async (c) => {
 
       if (item.combo_id && Array.isArray(item.items)) {
 
+        // main combo
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items (
@@ -565,9 +621,10 @@ app.post("/public/add-items", async (c) => {
           `).bind(order_id, name, price, qty, kotNumber)
         );
 
+        // sub items
         for (const sub of item.items) {
 
-          const subName = sub.name || "Item";
+          const subName = sub.name || sub.item_name || "Item";
 
           queries.push(
             c.env.DB.prepare(`
@@ -594,6 +651,9 @@ app.post("/public/add-items", async (c) => {
 
     await c.env.DB.batch(queries);
 
+    // =====================
+    // UPDATE TOTAL
+    // =====================
     await c.env.DB.prepare(`
       UPDATE orders
       SET total_amount = total_amount + ?,
@@ -605,32 +665,83 @@ app.post("/public/add-items", async (c) => {
       success: true,
       order_id,
       kot_number: kotNumber,
-      added_total: total
+      added_total: total,
+
+      // 🔥 OPTIONAL CONTEXT (useful for UI)
+      order_mode: order.order_mode,
+      table_no: order.table_no
     });
 
   } catch (err) {
+
     console.error("PUBLIC ADD ITEMS ERROR:", err);
-    return c.json({ success: false, error: "SERVER_ERROR" }, 500);
+
+    return c.json({
+      success: false,
+      error: "SERVER_ERROR"
+    }, 500);
   }
 });
 
 
+// =====================
+// GET ITEMS BY KOT (UPDATED WITH TABLE INFO)
+// =====================
 app.get("/public/order-items/:kot", async (c) => {
 
-  const kot = Number(c.req.param("kot"))
+  const kot = Number(c.req.param("kot"));
 
-  const items = await c.env.DB.prepare(`
-    SELECT item_name, quantity, status, kot_number
-    FROM order_items
-    WHERE kot_number = ?
-    ORDER BY id ASC
-  `).bind(kot).all()
+  if (!kot) {
+    return c.json({ success: false, error: "Invalid KOT" }, 400);
+  }
 
-  return c.json({
-    success: true,
-    items: items.results || []
-  })
-})
+  try {
+
+    // =====================
+    // 🔥 GET ORDER CONTEXT
+    // =====================
+    const order = await c.env.DB.prepare(`
+      SELECT id, order_mode, table_no
+      FROM orders
+      WHERE kot_number = ?
+      LIMIT 1
+    `)
+    .bind(kot)
+    .first();
+
+    // =====================
+    // 🔥 GET ITEMS
+    // =====================
+    const items = await c.env.DB.prepare(`
+      SELECT item_name, quantity, status, kot_number
+      FROM order_items
+      WHERE kot_number = ?
+      ORDER BY id ASC
+    `)
+    .bind(kot)
+    .all();
+
+    return c.json({
+      success: true,
+      kot_number: kot,
+
+      // 🔥 IMPORTANT FIX
+      order_mode: order?.order_mode || "QUICK",
+      table_no: order?.table_no || null,
+
+      items: items.results || []
+    });
+
+  } catch (err) {
+
+    console.error("ORDER ITEMS ERROR:", err);
+
+    return c.json({
+      success: false,
+      error: "SERVER_ERROR"
+    }, 500);
+  }
+});
 
 // =====================
 // LOCATION ACTIVE ORDERS

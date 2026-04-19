@@ -1,20 +1,34 @@
-export function generateRewardCode(brand_name) {
+export async function generateRewardCode(brand_name, DB) {
+
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-  const brandCode = brand_name
+  let brandCode = brand_name
     .replace(/[^a-zA-Z]/g, "")
     .substring(0, 3)
     .toUpperCase();
 
-  let code = brandCode + "-";
-
-  for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+  if (brandCode.length < 3) {
+    brandCode = (brandCode + "XXX").substring(0, 3);
   }
 
-  return code;
-}
+  while (true) {
 
+    let code = brandCode + "-";
+
+    for (let i = 0; i < 6; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+
+    // ✅ CHECK YOUR TABLE
+    const existing = await DB.prepare(`
+      SELECT id FROM loyalty_rewards WHERE reward_code = ?
+    `).bind(code).first();
+
+    if (!existing) {
+      return code; // unique
+    }
+  }
+}
 
 // =====================
 // MESSAGES (GENERIC)

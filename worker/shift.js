@@ -39,9 +39,6 @@ app.get("/shift/status", async (c) => {
 });
 
 
-// =====================
-// OPEN SHIFT (LICENSE PROTECTED)
-// =====================
 app.post("/shift/open", async (c) => {
 
   const payload = await authenticate(c);
@@ -54,7 +51,7 @@ app.post("/shift/open", async (c) => {
   try {
 
     // =====================
-    // 🔥 CHECK LICENSE
+    // 🔥 GET LOCATION
     // =====================
     const location = await c.env.DB.prepare(`
       SELECT license_key FROM locations WHERE id = ?
@@ -62,33 +59,40 @@ app.post("/shift/open", async (c) => {
     .bind(locationId)
     .first();
 
+    // =====================
+    // 🟢 DEMO MODE (NO LICENSE)
+    // =====================
     if (!location || !location.license_key) {
-      return c.json({ error: "No license found" }, 403);
-    }
+      console.log("🧪 Demo account → skipping license check");
+    } else {
 
-    const license = await c.env.DB.prepare(`
-      SELECT * FROM licenses WHERE license_key = ?
-    `)
-    .bind(location.license_key)
-    .first();
+      // =====================
+      // 🔥 VALIDATE LICENSE
+      // =====================
+      const license = await c.env.DB.prepare(`
+        SELECT * FROM licenses WHERE license_key = ?
+      `)
+      .bind(location.license_key)
+      .first();
 
-    if (!license) {
-      return c.json({ error: "Invalid license" }, 403);
-    }
+      if (!license) {
+        return c.json({ error: "Invalid license" }, 403);
+      }
 
-    const now = new Date();
+      const now = new Date();
 
-    const isLifetime =
-      license.plan_type &&
-      license.plan_type.toLowerCase() === "lifetime";
+      const isLifetime =
+        license.plan_type &&
+        license.plan_type.toLowerCase() === "lifetime";
 
-    if (
-      license.status !== "active" ||
-      (!isLifetime && new Date(license.expiry_date) < now)
-    ) {
-      return c.json({
-        error: "License expired. Please renew."
-      }, 403);
+      if (
+        license.status !== "active" ||
+        (!isLifetime && new Date(license.expiry_date) < now)
+      ) {
+        return c.json({
+          error: "License expired. Please renew."
+        }, 403);
+      }
     }
 
     // =====================
