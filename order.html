@@ -2478,7 +2478,7 @@ async function autoCheckIn(kot){
 
     console.log("🚀 AUTO CHECK-IN:", kot)
 
-    const res = await fetch(API_BASE + "/api/public/loyalty-checkin", {
+    const res = await fetch(API_BASE + "/public/loyalty-checkin", {
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify({
