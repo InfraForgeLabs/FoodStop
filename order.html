@@ -2859,42 +2859,98 @@ document.getElementById("messageModal").style.display = "none"
   
 async function submitLoyalty(){
 
-const name=document.getElementById("loyaltyName").value.trim()
-const mobile=document.getElementById("loyaltyMobile").value.trim()
+  const name = document.getElementById("loyaltyName").value.trim();
+  const mobile = document.getElementById("loyaltyMobile").value.trim();
 
-if(!name || !mobile){
-showMessage(getBrandTitle(), t("enterDetails"))
-return
-}
+  // =====================
+  // ❌ EMPTY CHECK
+  // =====================
+  if(!name || !mobile){
+    showMessage(getBrandTitle(), t("enterDetails"));
+    return;
+  }
 
-await fetch(API_BASE+"/public/loyalty-register",{
-  method:"POST",
-  headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({
-    name,
-    mobile,
-    location_code: locationCode   // ✅ FIX
-  })
-})
-  
-customer={name,mobile}
+  // =====================
+  // 📱 MOBILE FORMAT CHECK
+  // =====================
+  if(!/^[6-9]\d{9}$/.test(mobile)){
+    showMessage(getBrandTitle(), "Enter valid mobile number");
+    return;
+  }
 
-localStorage.setItem("loyaltyUser",JSON.stringify(customer))
+  // =====================
+  // 🚫 FAKE NUMBER BLOCK
+  // =====================
+  const invalidPatterns = [
+    /^(\d)\1{9}$/,       // 9999999999
+    /^1234567890$/,
+    /^9876543210$/,
+  ];
 
-closeModal()
+  if(invalidPatterns.some(p => p.test(mobile))){
+    showMessage(getBrandTitle(), "Enter real mobile number");
+    return;
+  }
 
-renderPage(lastMenu)
-renderCart()
+  // =====================
+  // 🚀 API CALL
+  // =====================
+  try{
 
-initLoyalty()
+    const res = await fetch(API_BASE + "/public/loyalty-register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        mobile,
+        location_code: locationCode
+      })
+    });
 
-/* NEW: load active orders immediately */
-await loadCustomerOrders()
-await loadOrderHistory()
+    // ❌ API FAIL
+    if(!res.ok){
+      throw new Error("API failed");
+    }
 
-if(activeOrders.length>0 && !polling){
-startPolling()
-}
+  }catch(e){
+
+    console.error("❌ Loyalty register error:", e);
+
+    showMessage(
+      getBrandTitle(),
+      "Network error. Please try again."
+    );
+
+    return;
+  }
+
+  // =====================
+  // ✅ SAVE CUSTOMER
+  // =====================
+  customer = { name, mobile };
+
+  localStorage.setItem("loyaltyUser", JSON.stringify(customer));
+  localStorage.setItem("lastMobile", mobile); // 🔥 autofill support
+
+  // =====================
+  // 🔄 UI UPDATE
+  // =====================
+  closeModal();
+
+  renderPage(lastMenu);
+  renderCart();
+
+  initLoyalty();
+
+  // =====================
+  // 📦 LOAD ORDERS
+  // =====================
+  await loadCustomerOrders();
+  await loadOrderHistory();
+
+  if(activeOrders.length > 0 && !polling){
+    startPolling();
+  }
 
 }
 
@@ -4181,11 +4237,28 @@ startPolling()
 import { applyBrand } from "/js/branding.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
+
   try {
     await applyBrand("Order");
   } catch(e) {
     console.warn("Branding failed:", e);
   }
+
+  // =====================
+  // 📱 MOBILE INPUT SANITIZE
+  // =====================
+  const mobileInput = document.getElementById("loyaltyMobile");
+
+  if(mobileInput){
+    mobileInput.addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0,10);
+    });
+
+    // 🔥 Optional UX improvements
+    mobileInput.setAttribute("inputmode", "numeric");
+    mobileInput.setAttribute("autocomplete", "tel");
+  }
+
 });
 </script>
   
