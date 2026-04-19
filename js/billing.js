@@ -13,7 +13,11 @@ let availablePromos = [];
 let paymentOrders = [];
 let searching = false;
 
+let orderMode = "QUICK";   // QUICK or TABLE
+let selectedTable = null;
+
 let editingOrderId = null;
+
 async function loadLocationData() {
   const res = await api("/api/location/get");
 
@@ -336,13 +340,35 @@ function applyLicenseRestrictions() {
 
 }
 
+function setOrderMode(mode){
+  orderMode = mode;
+
+  const tableSection = document.getElementById("tableSection");
+  if (tableSection) {
+    tableSection.style.display = mode === "TABLE" ? "block" : "none";
+  }
+
+  if (mode === "QUICK") {
+    selectedTable = null;
+  }
+}
+
 function startOrder(){
 
   cart = [];
   renderCart();
 
+  // ✅ NEW: reset mode + table
+  orderMode = "QUICK";
+  selectedTable = null;
+
   const modal = document.getElementById("cartModal");
   if (modal) modal.style.display = "flex";
+
+  // ✅ NEW: default UI state
+  if(typeof setOrderMode === "function"){
+    setOrderMode("QUICK");
+  }
 
   document.getElementById("modalMenuGrid")?.scrollTo(0,0);
 
@@ -966,12 +992,10 @@ async function generateKOT() {
     // =====================
     if (editingOrderId) {
 
-      // ✅ FILTER + NORMALIZE NEW ITEMS ONLY
       const newItems = cart
         .filter(i => !i.isExisting)
         .map(item => {
 
-          // 🔥 COMBO ITEM
           if (item.combo_id) {
             return {
               combo_id: item.combo_id,
@@ -983,7 +1007,6 @@ async function generateKOT() {
             };
           }
 
-          // 🔥 NORMAL ITEM
           return {
             id: item.id,
             item_name: item.item_name,
@@ -993,15 +1016,11 @@ async function generateKOT() {
           };
         });
 
-      // ❌ NO NEW ITEMS
       if (newItems.length === 0) {
         alert("No new items added");
         return;
       }
 
-      // =====================
-      // 🔥 API CALL
-      // =====================
       res = await api("/api/orders/add-items", "POST", {
         order_id: editingOrderId,
         items: newItems
@@ -1013,23 +1032,29 @@ async function generateKOT() {
         return;
       }
 
-      // =====================
-      // 🖨️ PRINT ADD-ON KOT
-      // =====================
       if (localStorage.getItem("autoPrint") === "true") {
         await printKOT(res.kot_number, newItems, true);
       }
 
-      // ✅ RESET EDIT MODE
       editingOrderId = null;
 
     } else {
 
       // =====================
+      // ✅ NEW VALIDATION (TABLE MODE)
+      // =====================
+      if (orderMode === "TABLE" && !selectedTable) {
+        alert("Please enter table or TAKEAWAY");
+        return;
+      }
+
+      // =====================
       // 🆕 NEW ORDER FLOW
       // =====================
       res = await api("/api/orders/create", "POST", {
-        items: cart
+        items: cart,
+        order_mode: orderMode, // ✅ NEW
+        table_no: orderMode === "TABLE" ? selectedTable : null // ✅ NEW
       });
 
       if (!res || !res.success) {
@@ -1105,13 +1130,13 @@ async function loadPaymentQueue() {
     card.dataset.kot = formatKOT(order.kot_number);
 
     // =====================
-    // 🔥 STATUS FIX (USE all_items_ready)
+    // 🔥 STATUS
     // =====================
     if (order.status === "wasted") {
       card.classList.add("kot-wasted");
     }
     else if (order.all_items_ready) {
-      card.classList.add("kot-ready"); // ✅ FIXED
+      card.classList.add("kot-ready");
     }
     else if (order.money_collected == 0) {
       card.classList.add("kot-payment");
@@ -1145,7 +1170,7 @@ async function loadPaymentQueue() {
       (promoValue && promoValue.length > 0);
 
     // =====================
-    // 🔥 KOT STATUS UI (OPTIONAL PRO FEATURE)
+    // 🔥 KOT STATUS UI
     // =====================
     let kotStatusHTML = "";
     if (order.kot_status) {
@@ -1159,9 +1184,16 @@ async function loadPaymentQueue() {
       }).join("");
     }
 
+    // =====================
+    // 🔥 UPDATED HEADER (TABLE + KOT)
+    // =====================
+    const headerTitle = order.order_mode === "TABLE"
+      ? `🪑 ${order.table_no || "N/A"} • ${formatKOT(order.kot_number)}`
+      : `${formatKOT(order.kot_number)}`;
+
     card.innerHTML = `
       <h3>
-        ${order.order_no || formatKOT(order.kot_number)}
+        ${headerTitle}
 
         ${
           order.money_collected == 0
