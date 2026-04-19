@@ -2466,7 +2466,6 @@ function cleanupOldCheckins(currentKot){
       const oldKot = Number(key.replace("checkin_done_", ""))
       if(oldKot !== currentKot){
         localStorage.removeItem(key)
-        processedKOT.delete(oldKot)   // ✅ FIX
       }
     }
   })
@@ -2490,7 +2489,6 @@ async function autoCheckIn(kot){
 
   // 🔥 STOP REPEATED EXECUTION
   if(processedKOT.has(kot)){
-    console.log("⏭️ Skip duplicate (same session):", kot)
     return false
   }
 
@@ -2510,9 +2508,10 @@ async function autoCheckIn(kot){
   const status = localStorage.getItem(checkinKey);
 
   if(status === "success"){
-    console.log("Already checked-in:", kot)
+    processedKOT.add(kot);
     sessionStorage.removeItem(inflightKey);
-    return false;   // ✅ DO NOT add to processedKOT
+    console.log("✅ Already checked-in:", kot);
+    return false;
   }
 
   try{
@@ -2534,7 +2533,7 @@ async function autoCheckIn(kot){
     if(!res.ok){
       console.warn("❌ API ERROR:", res.status)
       localStorage.setItem(checkinKey, "error")
-      
+      processedKOT.add(kot) // 🔥 stop retry spam
       sessionStorage.removeItem(inflightKey);
       return false
     }
@@ -2593,7 +2592,8 @@ async function autoCheckIn(kot){
         )
       }
 
-      
+      // 🔒 STOP FUTURE CALLS
+      processedKOT.add(kot)
       localStorage.setItem(checkinKey, "error")
       sessionStorage.removeItem(inflightKey);
 
@@ -2606,12 +2606,6 @@ async function autoCheckIn(kot){
 
     localStorage.setItem(checkinKey, "success")
     processedKOT.add(kot)
-
-    // ⏳ auto-reset after 10 sec (ANTI-LOCK FIX)
-    setTimeout(() => {
-      processedKOT.delete(kot)
-      console.log("♻️ Reset processedKOT:", kot)
-    }, 10000)
 
     const popupKey = "visit_popup_" + kot
 
@@ -2636,12 +2630,13 @@ async function autoCheckIn(kot){
     console.error("💥 AUTO CHECK-IN CRASH:", e)
 
     localStorage.setItem(checkinKey, "error")
-    
+    processedKOT.add(kot)
     sessionStorage.removeItem(inflightKey);
 
     return false
   }
 }
+
   
 function showReviewPrompt(){
 
