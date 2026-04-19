@@ -1,10 +1,14 @@
 import { Hono } from "hono";
 import { authenticate } from "./auth.js";
+import { verifyPassword } from "./hash.js";
 
 const app = new Hono();
 
 app.post("/account/delete", async (c) => {
 
+  // ======================
+  // 🔐 AUTH CHECK
+  // ======================
   const payload = await authenticate(c);
   if (!payload) {
     return c.json({ error: "Unauthorized" }, 401);
@@ -12,20 +16,52 @@ app.post("/account/delete", async (c) => {
 
   const locationId = payload.location_id;
 
+  // ======================
+  // 🔑 GET PASSWORD
+  // ======================
+  const body = await c.req.json();
+  const password = body.password?.trim();
+
+  if (!password) {
+    return c.json({ error: "Password required" }, 400);
+  }
+
   try {
 
     // ======================
-    // GET LOGO BEFORE DELETE
+    // 🔐 VERIFY PASSWORD
     // ======================
+    const user = await c.env.DB.prepare(`
+      SELECT password_hash 
+      FROM locations 
+      WHERE id = ?
+    `).bind(locationId).first();
 
+    if (!user) {
+      return c.json({ error: "Account not found" }, 404);
+    }
+
+    const isValid = await verifyPassword(
+      password,
+      user.password_hash
+    );
+
+    if (!isValid) {
+      return c.json({ error: "Invalid password" }, 401);
+    }
+
+    // ======================
+    // 🖼 FETCH LOGO
+    // ======================
     const location = await c.env.DB.prepare(`
-      SELECT logo_url FROM locations WHERE id = ?
+      SELECT logo_url 
+      FROM locations 
+      WHERE id = ?
     `).bind(locationId).first();
 
     // ======================
-    // DELETE LOGO FROM R2
+    // ☁️ DELETE LOGO (R2)
     // ======================
-
     if (location?.logo_url) {
       try {
         const key = location.logo_url.split(".r2.dev/")[1];
@@ -38,9 +74,8 @@ app.post("/account/delete", async (c) => {
     }
 
     // ======================
-    // ORDERS
+    // 🧾 ORDERS
     // ======================
-
     await c.env.DB.prepare(`
       DELETE FROM order_items
       WHERE order_id IN (
@@ -49,15 +84,13 @@ app.post("/account/delete", async (c) => {
     `).bind(locationId).run();
 
     await c.env.DB.prepare(`
-      DELETE FROM orders
+      DELETE FROM orders 
       WHERE location_id = ?
     `).bind(locationId).run();
 
-
     // ======================
-    // LOYALTY SYSTEM (ADDED)
+    // 🎁 LOYALTY
     // ======================
-
     await c.env.DB.prepare(`
       DELETE FROM loyalty_rewards
       WHERE customer_id IN (
@@ -66,110 +99,105 @@ app.post("/account/delete", async (c) => {
     `).bind(locationId).run();
 
     await c.env.DB.prepare(`
-      DELETE FROM loyalty_customers
+      DELETE FROM loyalty_customers 
       WHERE location_id = ?
     `).bind(locationId).run();
 
     await c.env.DB.prepare(`
-      DELETE FROM loyalty_configs
-      WHERE location_id = ?
-    `).bind(locationId).run();
-
-
-    // ======================
-    // PROMOTIONS (MISSING)
-    // ======================
-
-    await c.env.DB.prepare(`
-      DELETE FROM promotions
+      DELETE FROM loyalty_configs 
       WHERE location_id = ?
     `).bind(locationId).run();
 
     // ======================
-    // SESSIONS (ADDED)
+    // 📢 PROMOTIONS
     // ======================
-
     await c.env.DB.prepare(`
-      DELETE FROM public_sessions
+      DELETE FROM promotions 
       WHERE location_id = ?
     `).bind(locationId).run();
 
-
     // ======================
-    // SHIFTS
+    // 🌐 SESSIONS
     // ======================
-
     await c.env.DB.prepare(`
-      DELETE FROM shifts
+      DELETE FROM public_sessions 
       WHERE location_id = ?
     `).bind(locationId).run();
 
-
     // ======================
-    // MENU
+    // 👨‍🍳 SHIFTS
     // ======================
-
     await c.env.DB.prepare(`
-      DELETE FROM menu_items
+      DELETE FROM shifts 
       WHERE location_id = ?
     `).bind(locationId).run();
 
-
     // ======================
-    // PRODUCTION SYSTEM
+    // 🍽 MENU
     // ======================
-
     await c.env.DB.prepare(`
-      DELETE FROM production_ingredients
+      DELETE FROM menu_items 
       WHERE location_id = ?
     `).bind(locationId).run();
 
-    await c.env.DB.prepare(`
-      DELETE FROM production_recipes
-      WHERE location_id = ?
-    `).bind(locationId).run();
-
-
     // ======================
-    // INVENTORY SYSTEM
+    // 🏭 PRODUCTION
     // ======================
-
     await c.env.DB.prepare(`
-      DELETE FROM inventory_movements
+      DELETE FROM production_ingredients 
       WHERE location_id = ?
     `).bind(locationId).run();
 
     await c.env.DB.prepare(`
-      DELETE FROM inventory_purchases
+      DELETE FROM production_recipes 
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+    // ======================
+    // 📦 INVENTORY
+    // ======================
+    await c.env.DB.prepare(`
+      DELETE FROM inventory_movements 
       WHERE location_id = ?
     `).bind(locationId).run();
 
     await c.env.DB.prepare(`
-      DELETE FROM inventory_items
+      DELETE FROM inventory_purchases 
       WHERE location_id = ?
     `).bind(locationId).run();
 
-
-    // ======================
-    // OVERHEAD EXPENSES
-    // ======================
-
     await c.env.DB.prepare(`
-      DELETE FROM overhead_expenses
+      DELETE FROM inventory_items 
       WHERE location_id = ?
     `).bind(locationId).run();
 
-
     // ======================
-    // LOCATION (LAST)
+    // 💸 EXPENSES
     // ======================
-
     await c.env.DB.prepare(`
-      DELETE FROM locations
+      DELETE FROM overhead_expenses 
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+    // ======================
+    // 🧾 AUDIT LOGS
+    // ======================
+    await c.env.DB.prepare(`
+      DELETE FROM audit_logs 
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+    // ======================
+    // 🧨 FINAL DELETE
+    // ======================
+    await c.env.DB.prepare(`
+      DELETE FROM locations 
       WHERE id = ?
     `).bind(locationId).run();
 
-
+    // ======================
+    // ✅ SUCCESS
+    // ======================
     return c.json({ success: true });
 
   } catch (err) {
@@ -180,7 +208,6 @@ app.post("/account/delete", async (c) => {
       error: err.message
     }, 500);
   }
-
 });
 
 export default app;

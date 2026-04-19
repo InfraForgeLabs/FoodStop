@@ -297,7 +297,7 @@ app.post("/public/start-session/:code", async (c) => {
 });
 
 // =====================
-// PUBLIC ORDER (UPDATED WITH TABLE MODE)
+// PUBLIC ORDER (FINAL - WITH LOYALTY LINK)
 // =====================
 app.post("/public/order", async (c) => {
 
@@ -314,15 +314,12 @@ app.post("/public/order", async (c) => {
   const mobile = body?.mobile || "";
   const session_token = String(body?.session_token || "").trim();
 
-  // 🔥 NEW: ORDER MODE
   const orderMode = body?.order_mode === "TABLE" ? "TABLE" : "QUICK";
 
   let tableNo = null;
 
   if (orderMode === "TABLE") {
     tableNo = (body?.table_no || "").toString().trim().toUpperCase();
-
-    // fallback
     if (!tableNo) tableNo = "TAKEAWAY";
   }
 
@@ -331,6 +328,8 @@ app.post("/public/order", async (c) => {
   }
 
   try {
+
+    console.log("🚀 PUBLIC ORDER START:", { mobile, location_code });
 
     // =====================
     // LOCATION
@@ -383,6 +382,44 @@ app.post("/public/order", async (c) => {
     const shiftId = shift.id;
 
     // =====================
+    // 🔥 LOYALTY LINK (NEW)
+    // =====================
+    let loyaltyCustomerId = null;
+
+    if (mobile) {
+      const customer = await c.env.DB.prepare(`
+        SELECT id FROM loyalty_customers
+        WHERE mobile = ?
+        AND location_id = ?
+      `)
+      .bind(mobile, locationId)
+      .first();
+
+      if (customer) {
+        loyaltyCustomerId = customer.id;
+        console.log("👤 EXISTING CUSTOMER:", loyaltyCustomerId);
+      } else {
+        // ✅ AUTO-CREATE CUSTOMER
+        const newCustomer = await c.env.DB.prepare(`
+          INSERT INTO loyalty_customers (
+            mobile,
+            location_id,
+            visits,
+            points,
+            reward_status
+          )
+          VALUES (?, ?, 0, 0, 'none')
+        `)
+        .bind(mobile, locationId)
+        .run();
+
+        loyaltyCustomerId = newCustomer.meta.last_row_id;
+
+        console.log("🆕 NEW CUSTOMER CREATED:", loyaltyCustomerId);
+      }
+    }
+
+    // =====================
     // TOTAL
     // =====================
     const total = items.reduce(
@@ -392,7 +429,7 @@ app.post("/public/order", async (c) => {
     );
 
     // =====================
-    // NEW KOT (🔥 IMPORTANT — unchanged)
+    // NEW KOT
     // =====================
     const kot = await c.env.DB.prepare(`
       UPDATE shifts
@@ -405,8 +442,10 @@ app.post("/public/order", async (c) => {
 
     const kotNumber = kot.kot_counter;
 
+    console.log("🍽️ NEW KOT:", kotNumber);
+
     // =====================
-    // CREATE ORDER (🔥 UPDATED)
+    // CREATE ORDER (UPDATED)
     // =====================
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
@@ -418,25 +457,29 @@ app.post("/public/order", async (c) => {
         total_amount,
         final_amount,
         customer_mobile,
+        loyalty_customer_id,
         status,
         created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending',
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending',
         datetime('now','+5 hours','+30 minutes'))
     `)
     .bind(
       locationId,
       shiftId,
       kotNumber,
-      orderMode,     // ✅ NEW
-      tableNo,       // ✅ NEW
+      orderMode,
+      tableNo,
       total,
       total,
-      mobile
+      mobile,
+      loyaltyCustomerId
     )
     .run();
 
     const orderId = result.meta.last_row_id;
+
+    console.log("📦 ORDER CREATED:", orderId);
 
     const queries = [];
 
@@ -449,7 +492,6 @@ app.post("/public/order", async (c) => {
       const price = Number(item.price || 0);
       const qty = Number(item.quantity || 1);
 
-      // 🔥 COMBO
       if (item.combo_id && Array.isArray(item.items)) {
 
         queries.push(
@@ -490,26 +532,27 @@ app.post("/public/order", async (c) => {
     await c.env.DB.batch(queries);
 
     // =====================
-    // ORDER NUMBER (UNCHANGED)
+    // RESPONSE
     // =====================
     const brand = (location.brand_name || "FS")
       .replace(/[^a-zA-Z]/g, "")
-      .substring(0,3)
+      .substring(0, 3)
       .toUpperCase();
 
     return c.json({
       success: true,
       order_id: orderId,
-      kot_number: kotNumber, // 🔥 MAIN
-      order_no: `${brand}-${String(kotNumber).padStart(4,"0")}`,
+      kot_number: kotNumber,
+      order_no: `${brand}-${String(kotNumber).padStart(4, "0")}`,
       total_amount: total,
-      order_mode: orderMode,   // optional
-      table_no: tableNo        // optional
+      order_mode: orderMode,
+      table_no: tableNo,
+      loyalty_customer_id: loyaltyCustomerId   // 🔥 debug useful
     });
 
   } catch (err) {
 
-    console.error("PUBLIC ORDER ERROR:", err);
+    console.error("💥 PUBLIC ORDER ERROR:", err);
 
     return c.json({
       success: false,
@@ -1284,7 +1327,7 @@ app.post("/public/redeem-points", async (c) => {
 });
 
 // =====================
-// LOYALTY CHECK-IN (PURE IST - FINAL FIXED)
+// LOYALTY CHECK-IN (FINAL PRODUCTION PATCH)
 // =====================
 
 app.post("/public/loyalty-checkin", async (c) => {
@@ -1345,12 +1388,8 @@ app.post("/public/loyalty-checkin", async (c) => {
       return c.json({ success:false, error_code:"ORDER_NOT_READY" });
     }
 
-    if (order.loyalty_given === 1){
-      return c.json({ success:false, error_code:"ALREADY_REWARDED" });
-    }
-
     // =====================
-    // ⏱️ 12 HOUR COOLDOWN (PURE IST)
+    // ⏱️ COOLDOWN CHECK (KEEP BEFORE IDMP)
     // =====================
     const cooldown = await c.env.DB.prepare(`
       SELECT 
@@ -1361,7 +1400,6 @@ app.post("/public/loyalty-checkin", async (c) => {
         END as blocked,
 
         datetime(last_visit_at, '+5 hours', '+30 minutes', '+12 hours') as next_time_ist,
-
         datetime(last_visit_at, '+5 hours', '+30 minutes') as last_visit_ist,
         datetime('now','+5 hours','+30 minutes') as now_ist
 
@@ -1373,11 +1411,6 @@ app.post("/public/loyalty-checkin", async (c) => {
     .bind(mobile, location.id)
     .first();
 
-    console.log("⏱️ COOLDOWN CHECK:", cooldown);
-
-    // =====================
-    // ❌ COOLDOWN ACTIVE → RETURN STATE
-    // =====================
     if (cooldown?.blocked){
 
       const customer = await c.env.DB.prepare(`
@@ -1390,23 +1423,40 @@ app.post("/public/loyalty-checkin", async (c) => {
         success: false,
         error_code: "COOLDOWN_ACTIVE",
         message: `Check-in already done\n\n⏱️ Come back after ${cooldown.next_time_ist}`,
-
-        // 🔥 IMPORTANT: SEND CURRENT STATE
         visits: customer?.visits || 0,
         points: customer?.points || 0,
         reward_status: customer?.reward_status || "none",
         reward_code: customer?.reward_code || null,
-        last_redeemed_at: customer?.last_redeemed_at || null,
-
-        debug: {
-          last_visit_ist: cooldown.last_visit_ist,
-          now_ist: cooldown.now_ist
-        }
+        last_redeemed_at: customer?.last_redeemed_at || null
       });
     }
 
     // =====================
-    // 🔥 CALL LOYALTY ENGINE
+    // ✅ IDEMPOTENT FIX (CRITICAL)
+    // =====================
+    if (order.loyalty_given === 1){
+
+      console.log("♻️ Already rewarded (idempotent):", kot);
+
+      const existing = await c.env.DB.prepare(`
+        SELECT visits, points, reward_status, reward_code, last_redeemed_at
+        FROM loyalty_customers
+        WHERE mobile = ? AND location_id = ?
+      `).bind(mobile, location.id).first();
+
+      return c.json({
+        success: true,
+        already_checked_in: true,
+        visits: existing?.visits || 0,
+        points: existing?.points || 0,
+        reward_status: existing?.reward_status || "none",
+        reward_code: existing?.reward_code || null,
+        last_redeemed_at: existing?.last_redeemed_at || null
+      });
+    }
+
+    // =====================
+    // 🔥 PROCESS LOYALTY
     // =====================
     const result = await processLoyalty(
       c,
@@ -1420,21 +1470,44 @@ app.post("/public/loyalty-checkin", async (c) => {
     }
 
     // =====================
-    // MARK ORDER AS REWARDED
+    // 🔒 SAFE UPDATE (RACE CONDITION FIX)
     // =====================
-    await c.env.DB.prepare(`
+    const updateResult = await c.env.DB.prepare(`
       UPDATE orders
       SET loyalty_given = 1
       WHERE kot_number = ?
       AND location_id = ?
+      AND loyalty_given = 0
     `)
     .bind(kot, location.id)
     .run();
 
+    // 🔥 If no rows updated → already processed by another request
+    if (updateResult.meta.changes === 0){
+
+      console.log("⚠️ Race condition handled:", kot);
+
+      const existing = await c.env.DB.prepare(`
+        SELECT visits, points, reward_status, reward_code, last_redeemed_at
+        FROM loyalty_customers
+        WHERE mobile = ? AND location_id = ?
+      `).bind(mobile, location.id).first();
+
+      return c.json({
+        success: true,
+        already_checked_in: true,
+        visits: existing?.visits || 0,
+        points: existing?.points || 0,
+        reward_status: existing?.reward_status || "none",
+        reward_code: existing?.reward_code || null,
+        last_redeemed_at: existing?.last_redeemed_at || null
+      });
+    }
+
     console.log("✅ CHECK-IN SUCCESS:", kot);
 
     // =====================
-    // 🔥 FETCH UPDATED STATE
+    // FINAL STATE
     // =====================
     const updated = await c.env.DB.prepare(`
       SELECT visits, points, reward_status, reward_code, last_redeemed_at
@@ -1442,13 +1515,8 @@ app.post("/public/loyalty-checkin", async (c) => {
       WHERE mobile = ? AND location_id = ?
     `).bind(mobile, location.id).first();
 
-    // =====================
-    // ✅ FINAL RESPONSE
-    // =====================
     return c.json({
       success: true,
-
-      // 🔥 ALWAYS RETURN FULL STATE
       visits: updated?.visits || 0,
       points: updated?.points || 0,
       reward_status: updated?.reward_status || "none",

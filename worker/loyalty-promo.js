@@ -492,4 +492,41 @@ app.get("/admin/menu-items", async (c) => {
   }
 });
 
+// =====================
+// 🔥 ADMIN: GET LOYALTY CUSTOMERS (UPDATED)
+// =====================
+app.get("/admin/loyalty-customers", async (c) => {
+  const payload = await authenticate(c);
+
+  try {
+
+    const customers = await c.env.DB.prepare(`
+      SELECT 
+        id,
+        name,
+        mobile,
+        visits,
+        points,
+        reward_status,
+        reward_code,
+        rewards_redeemed,     -- ✅ NEW
+        reward_claimed_at,    -- ✅ NEW
+        last_visit_at
+      FROM loyalty_customers
+      WHERE location_id = ?
+      ORDER BY last_visit_at DESC
+    `)
+    .bind(payload.location_id)
+    .all();
+
+    return c.json({
+      customers: customers.results || []
+    });
+
+  } catch (err) {
+    console.error("GET CUSTOMERS ERROR:", err);
+    return c.json({ customers: [] });
+  }
+});
+
 export default app;

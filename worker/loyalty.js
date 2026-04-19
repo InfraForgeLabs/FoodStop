@@ -179,7 +179,10 @@ export async function processLoyalty(
         .bind(locationId)
         .first();
 
-        const code = generateRewardCode(location?.brand_name || "FS");
+        const code = await generateRewardCode(
+          location?.brand_name || "FS",
+          DB
+        );
 
         console.log("🎁 GENERATED CODE:", code);
 

@@ -1567,7 +1567,7 @@ app.get("/orders/for-payment", async (c) => {
 });
 
 // =====================
-// PAYMENT FINALIZE (FINAL - CLEAN)
+// PAYMENT FINALIZE (FINAL - FIXED + DEBUG)
 // =====================
 app.post("/orders/pay", async (c) => {
   try {
@@ -1582,6 +1582,8 @@ app.post("/orders/pay", async (c) => {
       return c.json({ error: "order_id required" }, 400);
     }
 
+    console.log("🚀 PAY START:", { order_id, location: payload.location_id });
+
     // =====================
     // FETCH ORDER
     // =====================
@@ -1594,6 +1596,8 @@ app.post("/orders/pay", async (c) => {
     `)
     .bind(order_id, payload.location_id)
     .first();
+
+    console.log("📦 ORDER:", order);
 
     if (!order)
       return c.json({ error: "Order not found" }, 404);
@@ -1608,32 +1612,24 @@ app.post("/orders/pay", async (c) => {
     // CALCULATIONS
     // =====================
     const totalFoodCost = Number(order.food_cost || 0);
-
-    const saleAmount = Number(
-      order.final_amount ?? order.total_amount ?? 0
-    );
+    const saleAmount = Number(order.final_amount ?? order.total_amount ?? 0);
 
     const margin = Number((saleAmount - totalFoodCost).toFixed(2));
-
     const marginPerc = saleAmount > 0
       ? Number(((margin / saleAmount) * 100).toFixed(2))
       : 0;
 
+    console.log("💰 CALC:", { saleAmount, totalFoodCost, margin, marginPerc });
+
     // =====================
     // BILL NUMBER
     // =====================
-    const location = await c.env.DB.prepare(`
-      SELECT code
-      FROM locations
-      WHERE id = ?
-    `)
-    .bind(payload.location_id)
-    .first();
-
     const brandCode = getBrandCode(payload.brand_name);
 
     const billNumber =
       `${brandCode}-${String(order.kot_number).padStart(4, "0")}`;
+
+    console.log("🧾 BILL:", billNumber);
 
     // =====================
     // UPDATE ORDER → PAID
@@ -1657,8 +1653,10 @@ app.post("/orders/pay", async (c) => {
     )
     .run();
 
+    console.log("✅ ORDER MARKED PAID");
+
     // =====================
-    // ✅ UPDATE ORDER ITEMS → PAID
+    // UPDATE ORDER ITEMS → PAID
     // =====================
     await c.env.DB.prepare(`
       UPDATE order_items
@@ -1668,31 +1666,99 @@ app.post("/orders/pay", async (c) => {
     .bind(order_id)
     .run();
 
-    // =====================
-    // LOYALTY RESET
-    // =====================
-    if (order.loyalty_customer_id) {
+    console.log("✅ ORDER ITEMS UPDATED");
 
-      await c.env.DB.prepare(`
+    // =====================
+    // 🔥 LOYALTY RESET + TRACKING
+    // =====================
+    let customerId = order.loyalty_customer_id;
+
+    console.log("🧪 INITIAL CUSTOMER ID:", customerId);
+
+    // 🔄 fallback using mobile
+    if (!customerId && order.customer_mobile) {
+      console.log("🔍 FALLBACK USING MOBILE:", order.mobile);
+
+      const customer = await c.env.DB.prepare(`
+        SELECT id FROM loyalty_customers
+        WHERE mobile = ?
+        AND location_id = ?
+      `)
+      .bind(order.customer_mobile, payload.location_id)
+      .first();
+
+      customerId = customer?.id;
+
+      console.log("🔄 FALLBACK RESULT CUSTOMER ID:", customerId);
+    }
+
+    // =====================
+    // APPLY LOYALTY UPDATE
+    // =====================
+    if (customerId) {
+
+      const customer = await c.env.DB.prepare(`
+        SELECT reward_status, rewards_redeemed
+        FROM loyalty_customers
+        WHERE id = ?
+      `)
+      .bind(customerId)
+      .first();
+
+      console.log("👤 CUSTOMER BEFORE UPDATE:", customer);
+
+      // 🔥 FIX: allow increment if reward was used OR available
+      const shouldIncrement =
+        customer?.reward_status === "available" ||
+        customer?.reward_status === "used";
+
+      console.log("⚙️ SHOULD INCREMENT:", shouldIncrement);
+
+      const updateResult = await c.env.DB.prepare(`
         UPDATE loyalty_customers
         SET visits = 0,
             reward_status = 'none',
             reward_code = NULL,
+
+            rewards_redeemed = CASE 
+              WHEN ? THEN COALESCE(rewards_redeemed, 0) + 1
+              ELSE COALESCE(rewards_redeemed, 0)
+            END,
+
+            reward_claimed_at = CASE 
+              WHEN ? THEN datetime('now', '+5 hours', '+30 minutes')
+              ELSE reward_claimed_at
+            END,
+
             last_visit_at = datetime('now', '+5 hours', '+30 minutes')
         WHERE id = ?
       `)
-      .bind(order.loyalty_customer_id)
+      .bind(
+        shouldIncrement ? 1 : 0,
+        shouldIncrement ? 1 : 0,
+        customerId
+      )
       .run();
 
-      await c.env.DB.prepare(`
+      console.log("✅ CUSTOMER UPDATED:", updateResult);
+
+      // =====================
+      // UPDATE REWARD HISTORY
+      // =====================
+      const rewardUpdate = await c.env.DB.prepare(`
         UPDATE loyalty_rewards
         SET status = 'redeemed',
             redeemed_at = datetime('now', '+5 hours', '+30 minutes')
         WHERE customer_id = ?
         AND status = 'active'
       `)
-      .bind(order.loyalty_customer_id)
+      .bind(customerId)
       .run();
+
+      console.log("🧾 REWARD HISTORY UPDATED:", rewardUpdate);
+
+    } else {
+      console.log("⚠️ NO CUSTOMER FOUND → SKIPPING LOYALTY UPDATE");
     }
 
     // =====================
@@ -1709,7 +1775,7 @@ app.post("/orders/pay", async (c) => {
 
   } catch (err) {
 
-    console.error("FINALIZE ERROR:", err);
+    console.error("💥 FINALIZE ERROR:", err);
 
     return c.json({
       error: err.message || "Internal Server Error"
