@@ -477,46 +477,11 @@ promoType.addEventListener("change", () => {
 
 });
 
-function injectBillingButton(){
-
-  const header = document.querySelector("body > div"); // header is first div
-
-  if(!header) return;
-
-  // prevent duplicate
-  if(document.getElementById("billingBtn")) return;
-
-  const btn = document.createElement("button");
-  btn.id = "billingBtn";
-  btn.innerText = "← Back to Billing";
-
-  btn.style.background = "#000";
-  btn.style.color = "#fff";
-  btn.style.border = "none";
-  btn.style.padding = "8px 14px";
-  btn.style.borderRadius = "6px";
-  btn.style.cursor = "pointer";
-  btn.style.marginLeft = "auto"; // push right
-
-  btn.onclick = () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const loc = urlParams.get("loc") || "STR-CHI";
-    window.location.href = `/admin-billing?loc=${loc}`;
-  };
-
-  // 🔥 make header flex if not already
-  header.style.display = "flex";
-  header.style.alignItems = "center";
-
-  header.appendChild(btn);
-}
   
 // ================= INIT =================
 document.addEventListener("DOMContentLoaded", async () => {
 
   await renderHeader("Loyalty");
-
-  injectBillingButton();
 
   await loadMenuItems();
   await loadLoyalty();
