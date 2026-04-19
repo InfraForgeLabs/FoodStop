@@ -427,12 +427,18 @@ async function loadPromos(){
 
 async function loadCustomers(){
 
+  // 🔥 get loyalty config
+  const configRes = await api("/api/admin/loyalty-config");
+  const loyaltyType = configRes?.config?.type || "visit_based";
+
   const d = await api("/api/admin/loyalty-customers");
 
   if (!d || !d.customers?.length) {
     customerList.innerHTML = "<p>No customers yet</p>";
     return;
   }
+
+  const isPoints = loyaltyType === "points_based";
 
   customerList.innerHTML = `
     <div style="overflow:auto;">
@@ -450,8 +456,11 @@ async function loadCustomers(){
           ">
             <th style="padding:12px;">Name</th>
             <th style="padding:12px;">Mobile</th>
-            <th style="padding:12px; text-align:center;">Visits</th>
-            <th style="padding:12px; text-align:center;">Points</th>
+
+            <th style="padding:12px; text-align:center;">
+              ${isPoints ? "Points" : "Visits"}
+            </th>
+
             <th style="padding:12px; text-align:center;">Rewards</th>
             <th style="padding:12px; text-align:center;">Last Claimed</th>
             <th style="padding:12px; text-align:center;">Status</th>
@@ -490,11 +499,9 @@ async function loadCustomers(){
                 </td>
 
                 <td style="padding:12px; text-align:center;">
-                  ${c.visits ?? 0}
-                </td>
-
-                <td style="padding:12px; text-align:center;">
-                  ${c.points ?? 0}
+                  ${isPoints 
+                    ? (c.points ?? 0) 
+                    : (c.visits ?? 0)}
                 </td>
 
                 <td style="padding:12px; text-align:center; font-weight:600;">
