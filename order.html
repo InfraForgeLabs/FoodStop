@@ -2475,6 +2475,11 @@ function cleanupOldCheckins(currentKot){
 // =====================
 // AUTO CHECK-IN (FINAL)
 // =====================
+// =====================
+// AUTO CHECK-IN (FINAL PATCH)
+// =====================
+const retryTracker = {};   // 🔥 track retries per KOT
+
 async function autoCheckIn(kot){
 
   kot = Number(kot)
@@ -2533,7 +2538,7 @@ async function autoCheckIn(kot){
     if(!res.ok){
       console.warn("❌ API ERROR:", res.status)
       localStorage.setItem(checkinKey, "error")
-      processedKOT.add(kot) // 🔥 stop retry spam
+      processedKOT.add(kot)
       sessionStorage.removeItem(inflightKey);
       return false
     }
@@ -2547,6 +2552,32 @@ async function autoCheckIn(kot){
     if(!data.success){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
+
+      // 🔥🔥🔥 CRITICAL FIX → HANDLE ORDER_NOT_READY
+      if(data.error_code === "ORDER_NOT_READY"){
+
+        retryTracker[kot] = (retryTracker[kot] || 0) + 1
+
+        if(retryTracker[kot] <= 3){
+          console.log(`⏳ Retry ${retryTracker[kot]} for KOT ${kot}`)
+
+          sessionStorage.removeItem(inflightKey)
+
+          setTimeout(() => {
+            autoCheckIn(kot)
+          }, 1200)
+
+          return false
+        }
+
+        console.warn("❌ Max retries reached:", kot)
+
+        processedKOT.add(kot)
+        localStorage.setItem(checkinKey, "error")
+        sessionStorage.removeItem(inflightKey)
+
+        return false
+      }
 
       // ⏱️ COOLDOWN
       if(data.error_code === "COOLDOWN_ACTIVE"){
@@ -2576,7 +2607,7 @@ async function autoCheckIn(kot){
         showMessage(getBrandTitle(), msg)
       }
 
-      // ✅ IMPORTANT FIX → SHOW MESSAGE
+      // ✅ already rewarded
       else if(data.error_code === "ALREADY_REWARDED"){
 
         showMessage(
@@ -2592,7 +2623,6 @@ async function autoCheckIn(kot){
         )
       }
 
-      // 🔒 STOP FUTURE CALLS
       processedKOT.add(kot)
       localStorage.setItem(checkinKey, "error")
       sessionStorage.removeItem(inflightKey);
@@ -2603,6 +2633,8 @@ async function autoCheckIn(kot){
     // =====================
     // ✅ SUCCESS
     // =====================
+
+    retryTracker[kot] = 0   // 🔥 reset retries
 
     localStorage.setItem(checkinKey, "success")
     processedKOT.add(kot)
