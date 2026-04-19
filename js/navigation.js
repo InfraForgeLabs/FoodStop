@@ -54,14 +54,15 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  const payload = decodeJWT(token);
+  const storedUser = localStorage.getItem("currentUser");
 
-  if (!payload) {
+  if (!storedUser) {
     logout();
     return;
   }
 
-  const role = payload.role;
+  const user = JSON.parse(storedUser);
+  const role = user.role;
   const path = window.location.pathname;
 
   function blockAccess() {
@@ -150,10 +151,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // =====================
   const header = document.getElementById("headerTitle");
 
-  if (header && payload.location_name) {
+  if (header) {
+    const locationName = localStorage.getItem("brand_name") || "FoodStop";
     const pageName = getPageName();
-    header.innerText =
-      `FoodStop ${pageName} - ${payload.location_name}`;
+
+    header.innerText = `FoodStop ${pageName} - ${locationName}`;
   }
 
   // =====================
