@@ -75,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const permissions = {
     admin: [
       "menu", "kot", "reports", "inventory",
-      "recipes", "settings", "loyalty", "users"
+      "recipes", "settings", "loyalty", "users", "qr"
     ],
     captain: [
       "menu", "kot"
@@ -96,7 +96,8 @@ document.addEventListener("DOMContentLoaded", () => {
     recipes: "btnRecipes",
     settings: "btnSettings",
     loyalty: "btnLoyalty",
-    users: "btnUsers"
+    users: "btnUsers",
+    qr: "btnQR"
   };
 
   // =====================
@@ -112,10 +113,10 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.style.display = "none";
 
       // extra safety: block click
-      btn.onclick = (e) => {
+      btn.addEventListener("click", (e) => {
         e.preventDefault();
         alert("❌ Access denied");
-      };
+      });
     }
   });
 
