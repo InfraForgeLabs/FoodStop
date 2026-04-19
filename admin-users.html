@@ -231,12 +231,27 @@ async function loadUsers() {
       </div>
 
       ${u.role !== "admin" ? `
-        <button class="delete-btn" onclick="deleteUser(${u.id})">
-          ❌ Delete
-        </button>
-       ` : `
-       <span style="color:#888; font-size:12px;">🔒 Protected</span>
-`     }
+        <div style="display:flex; gap:8px;">
+          
+          <button onclick="resetPin(${u.id})" style="
+            background:#444;
+            color:#fff;
+            padding:6px 10px;
+            border:none;
+            border-radius:6px;
+            cursor:pointer;
+          ">
+            🔑 Reset PIN
+          </button>
+
+          <button class="delete-btn" onclick="deleteUser(${u.id})">
+            ❌ Delete
+          </button>
+
+        </div>
+      ` : `
+        <span style="color:#888; font-size:12px;">🔒 Protected</span>
+      `}
     `;
 
     container.appendChild(div);
@@ -306,6 +321,28 @@ async function deleteUser(id) {
   }
 }
 
+async function resetPin(id) {
+
+  const pin = prompt("Enter new 4-digit PIN");
+
+  if (!pin) return;
+
+  if (!/^\d{4}$/.test(pin)) {
+    alert("PIN must be exactly 4 digits");
+    return;
+  }
+
+  const res = await api("/api/admin/users/update-pin", "POST", {
+    id,
+    pin
+  });
+
+  if (res.success) {
+    alert("✅ PIN updated");
+  } else {
+    alert(res.error || "Failed to update PIN");
+  }
+}  
 // =====================
 // INIT
 // =====================
