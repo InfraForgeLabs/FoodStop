@@ -68,7 +68,7 @@ async function checkLicenseStatus() {
       // =====================
       // 🔴 DEMO EXPIRED (FULL BLOCK)
       // =====================
-      if (daysLeft === 0) {
+      if (daysLeft === 0 && !window.licenseLocked) {
 
         const message = "❌ Demo expired. Please activate license to continue.";
 
@@ -103,6 +103,9 @@ async function checkLicenseStatus() {
         message = `⚠ Demo ending in ${daysLeft} day(s)! Activate license soon.`;
         color = "#ff8800";
       }
+
+      window.licenseExpired = false;
+      window.systemLocked = false;
 
       showLicenseBanner(message, color);
 
@@ -1716,12 +1719,24 @@ function updateShiftButton() {
 
 async function toggleShift() {
 
-  // 🔥 BLOCK OPEN SHIFT IF LICENSE EXPIRED
-  if (!shiftOpen && window.licenseExpired) {
-    alert("⚠ License expired. Cannot open shift. Please renew.");
+  const isDemo = localStorage.getItem("is_demo") === "1";
+
+  // =====================
+  // 🔒 BLOCK IF SYSTEM LOCKED
+  // =====================
+  if (!shiftOpen && (window.licenseExpired || window.systemLocked)) {
+
+    const msg = isDemo
+      ? "⚠ Demo expired. Please activate license to continue."
+      : "⚠ License expired. Please renew to continue.";
+
+    alert(msg);
     return;
   }
 
+  // =====================
+  // 🔴 CLOSE SHIFT
+  // =====================
   if (shiftOpen) {
 
     if (!confirm(
@@ -1736,7 +1751,7 @@ Unpaid orders will be handled as:
     const res = await api("/api/shift/close", "POST");
 
     if (!res?.success) {
-      alert("Failed to close shift");
+      alert(res?.error || "Failed to close shift");
       return;
     }
 
@@ -1747,7 +1762,6 @@ Unpaid orders will be handled as:
     renderCart();
 
     document.getElementById("paymentQueue").innerHTML = "";
-
     seenPaymentOrders.clear();
 
     const s = res.summary || {};
@@ -1764,12 +1778,17 @@ UPI: ₹${s.upi_total || 0}
 Discounts: ₹${s.total_discounts || 0}`
     );
 
-  } else {
+  }
+
+  // =====================
+  // 🟢 OPEN SHIFT
+  // =====================
+  else {
 
     const res = await api("/api/shift/open", "POST");
 
     if (!res?.success) {
-      alert("Failed to open shift");
+      alert(res?.error || "Failed to open shift"); // 🔥 FIXED
       return;
     }
 
