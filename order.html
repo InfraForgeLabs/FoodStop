@@ -2901,7 +2901,7 @@ async function placeOrder(){
   )
 
   // =====================
-  // 🔥 BUILD PAYLOAD
+  // 🔥 BUILD PAYLOAD (UPDATED)
   // =====================
   const payload = {
     location_code: locationCode,
@@ -2909,6 +2909,11 @@ async function placeOrder(){
     session_token: sessionToken,
     lang: lang,
     discount: discount,
+
+    // 🔥 NEW (CRITICAL)
+    order_mode: orderMode,
+    table_no: orderMode === "TABLE" ? selectedTable : null,
+
     items: cart.map(i => {
 
       if(i.isCombo){
@@ -3011,12 +3016,16 @@ async function placeOrder(){
     console.log("🆕 CREATE KOT CARD:", kot)
 
     // =====================
-    // 🔥 UPDATE STATE FIRST (CRITICAL FIX)
+    // 🔥 UPDATE STATE FIRST
     // =====================
     const newOrderObj = {
       kot: kot,
       status: "pending",
-      order_id: data.order_id || activeOrder?.order_id || null
+      order_id: data.order_id || activeOrder?.order_id || null,
+
+      // 🔥 ADD THIS (for UI usage)
+      order_mode: payload.order_mode,
+      table_no: payload.table_no
     }
 
     activeOrders.push(newOrderObj)
