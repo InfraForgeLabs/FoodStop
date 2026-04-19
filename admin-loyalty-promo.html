@@ -425,16 +425,32 @@ async function loadPromos(){
   }).join("");
 }
 
-async function loadCustomers(){
+let currentPage = 1;
+const pageSize = 20;
+  
+async function loadCustomers(page = 1){
+
+  currentPage = page;
 
   // 🔥 get loyalty config
   const configRes = await api("/api/admin/loyalty-config");
   const loyaltyType = configRes?.config?.type || "visit_based";
 
-  const d = await api("/api/admin/loyalty-customers");
+  // 🔥 PAGINATED API CALL
+  const d = await api(`/api/admin/loyalty-customers?page=${page}&limit=${pageSize}`);
 
   if (!d || !d.customers?.length) {
-    customerList.innerHTML = "<p>No customers yet</p>";
+
+    customerList.innerHTML = `
+      <p>No customers yet</p>
+
+      <div style="text-align:center;margin-top:10px;">
+        <button onclick="loadCustomers(${page - 1})"
+          ${page === 1 ? "disabled" : ""}>
+          ⬅ Prev
+        </button>
+      </div>
+    `;
     return;
   }
 
@@ -533,6 +549,31 @@ async function loadCustomers(){
         </tbody>
 
       </table>
+    </div>
+
+    <!-- 🔥 PAGINATION CONTROLS -->
+    <div style="
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      gap:12px;
+      margin-top:15px;
+    ">
+
+      <button onclick="loadCustomers(${page - 1})"
+        ${page === 1 ? "disabled" : ""}>
+        ⬅ Prev
+      </button>
+
+      <span style="font-weight:bold;">
+        Page ${page}
+      </span>
+
+      <button onclick="loadCustomers(${page + 1})"
+        ${d.customers.length < pageSize ? "disabled" : ""}>
+        Next ➡
+      </button>
+
     </div>
   `;
 }
