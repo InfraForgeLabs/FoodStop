@@ -452,6 +452,8 @@ async function loadCustomers(){
             <th style="padding:12px;">Mobile</th>
             <th style="padding:12px; text-align:center;">Visits</th>
             <th style="padding:12px; text-align:center;">Points</th>
+            <th style="padding:12px; text-align:center;">Rewards</th>
+            <th style="padding:12px; text-align:center;">Last Claimed</th>
             <th style="padding:12px; text-align:center;">Status</th>
           </tr>
         </thead>
@@ -460,6 +462,15 @@ async function loadCustomers(){
           ${d.customers.map(c => {
 
             const isReady = c.reward_status === "available";
+
+            const claimedDate = c.reward_claimed_at
+              ? new Date(c.reward_claimed_at).toLocaleString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit"
+                })
+              : "-";
 
             return `
               <tr style="
@@ -484,6 +495,18 @@ async function loadCustomers(){
 
                 <td style="padding:12px; text-align:center;">
                   ${c.points ?? 0}
+                </td>
+
+                <td style="padding:12px; text-align:center; font-weight:600;">
+                  ${c.rewards_redeemed ?? 0}
+                </td>
+
+                <td style="
+                  padding:12px;
+                  text-align:center;
+                  color:${c.reward_claimed_at ? '#00ff88' : '#666'};
+                ">
+                  ${claimedDate}
                 </td>
 
                 <td style="
