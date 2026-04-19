@@ -113,8 +113,20 @@
 
 <body>
 
+  
 <div class="container">
-
+<button onclick="goBack()" style="
+  margin-bottom:12px;
+  background:#111;
+  color:#fff;
+  border:none;
+  padding:8px 14px;
+  border-radius:6px;
+  cursor:pointer;
+">
+  🔙 Back to Billing
+</button>
+  
   <!-- ADD USER -->
   <div class="card">
     <h3>Add User</h3>
@@ -174,7 +186,6 @@ async function loadHeader() {
 // 🔙 BACK TO BILLING
 // =====================
 function goBack() {
-
   const token = localStorage.getItem("token");
 
   if (!token) {
@@ -187,7 +198,7 @@ function goBack() {
 
   window.location.href = `/admin-billing.html?loc=${loc}`;
 }
-
+  
 // =====================
 // LOAD USERS
 // =====================
