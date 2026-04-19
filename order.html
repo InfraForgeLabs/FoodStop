@@ -2480,7 +2480,7 @@ async function autoCheckIn(kot){
     return false
   }
 
-  // 🔥 CRITICAL FIX → STOP REPEATED EXECUTION
+  // 🔥 STOP REPEATED EXECUTION (CRITICAL)
   if(processedKOT.has(kot)){
     return false
   }
@@ -2488,18 +2488,20 @@ async function autoCheckIn(kot){
   const checkinKey = "checkin_done_" + kot;
   const inflightKey = "checkin_inflight_" + kot;
 
+  // 🔒 prevent parallel calls
   if(sessionStorage.getItem(inflightKey)){
     return false;
   }
 
   sessionStorage.setItem(inflightKey, "1");
 
+  // 🧹 cleanup old KOT entries
   cleanupOldCheckins(kot);
 
   const status = localStorage.getItem(checkinKey);
 
   if(status === "success"){
-    processedKOT.add(kot); // 🔥 mark processed
+    processedKOT.add(kot);
     sessionStorage.removeItem(inflightKey);
     console.log("✅ Already checked-in:", kot);
     return false;
@@ -2520,6 +2522,7 @@ async function autoCheckIn(kot){
       })
     })
 
+    // ❌ HTTP FAIL
     if(!res.ok){
       console.warn("❌ API ERROR:", res.status)
       localStorage.setItem(checkinKey, "error")
@@ -2530,22 +2533,60 @@ async function autoCheckIn(kot){
     const data = await res.json()
     console.log("📦 CHECK-IN RESPONSE:", data)
 
+    // =====================
+    // ❌ BUSINESS FAIL
+    // =====================
     if(!data.success){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
 
-      // 🔥 ALSO BLOCK FUTURE RETRIES FOR SAME KOT
+      // ⏱️ COOLDOWN MESSAGE
+      if(data.error_code === "COOLDOWN_ACTIVE"){
+
+        let formattedTime = "";
+
+        if(data.message){
+          const match = data.message.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
+
+          if(match){
+            const date = new Date(match[0]);
+
+            formattedTime = date.toLocaleString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true
+            });
+          }
+        }
+
+        const msg = formattedTime
+          ? `🎁 You can earn reward points after\n\n⏱️ ${formattedTime}`
+          : (data.message || "⏱️ Come back later");
+
+        showMessage(getBrandTitle(), msg)
+      }
+
+      // 🔕 OPTIONAL: ignore already rewarded silently
+      else if(data.error_code === "ALREADY_REWARDED"){
+        console.log("ℹ️ Already rewarded")
+      }
+
+      // 🔒 STOP FUTURE CALLS
       processedKOT.add(kot)
 
       localStorage.setItem(checkinKey, "error")
       sessionStorage.removeItem(inflightKey);
+
       return false
     }
 
+    // =====================
     // ✅ SUCCESS
-    localStorage.setItem(checkinKey, "success")
+    // =====================
 
-    // 🔥 FINAL FIX
+    localStorage.setItem(checkinKey, "success")
     processedKOT.add(kot)
 
     const popupKey = "visit_popup_" + kot
@@ -2558,6 +2599,7 @@ async function autoCheckIn(kot){
       document.getElementById("readySound")?.play()
     }
 
+    // 🔄 refresh loyalty UI
     setTimeout(() => {
       initLoyalty()
     }, 300)
