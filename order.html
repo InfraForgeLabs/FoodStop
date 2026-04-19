@@ -2480,7 +2480,7 @@ async function autoCheckIn(kot){
     return false
   }
 
-  // 🔥 STOP REPEATED EXECUTION (CRITICAL)
+  // 🔥 STOP REPEATED EXECUTION
   if(processedKOT.has(kot)){
     return false
   }
@@ -2495,7 +2495,7 @@ async function autoCheckIn(kot){
 
   sessionStorage.setItem(inflightKey, "1");
 
-  // 🧹 cleanup old KOT entries
+  // 🧹 cleanup old KOTs
   cleanupOldCheckins(kot);
 
   const status = localStorage.getItem(checkinKey);
@@ -2526,6 +2526,7 @@ async function autoCheckIn(kot){
     if(!res.ok){
       console.warn("❌ API ERROR:", res.status)
       localStorage.setItem(checkinKey, "error")
+      processedKOT.add(kot) // 🔥 stop retry spam
       sessionStorage.removeItem(inflightKey);
       return false
     }
@@ -2540,7 +2541,7 @@ async function autoCheckIn(kot){
 
       console.warn("❌ CHECK-IN FAILED:", data.error_code)
 
-      // ⏱️ COOLDOWN MESSAGE
+      // ⏱️ COOLDOWN
       if(data.error_code === "COOLDOWN_ACTIVE"){
 
         let formattedTime = "";
@@ -2568,14 +2569,24 @@ async function autoCheckIn(kot){
         showMessage(getBrandTitle(), msg)
       }
 
-      // 🔕 OPTIONAL: ignore already rewarded silently
+      // ✅ IMPORTANT FIX → SHOW MESSAGE
       else if(data.error_code === "ALREADY_REWARDED"){
-        console.log("ℹ️ Already rewarded")
+
+        showMessage(
+          getBrandTitle(),
+          "✅ Visit already recorded for this order"
+        )
+      }
+
+      else {
+        showMessage(
+          getBrandTitle(),
+          data.message || "Something went wrong"
+        )
       }
 
       // 🔒 STOP FUTURE CALLS
       processedKOT.add(kot)
-
       localStorage.setItem(checkinKey, "error")
       sessionStorage.removeItem(inflightKey);
 
@@ -2612,6 +2623,7 @@ async function autoCheckIn(kot){
     console.error("💥 AUTO CHECK-IN CRASH:", e)
 
     localStorage.setItem(checkinKey, "error")
+    processedKOT.add(kot)
     sessionStorage.removeItem(inflightKey);
 
     return false
