@@ -37,6 +37,82 @@ async function checkLicenseStatus() {
 
   try {
 
+    const isDemo = localStorage.getItem("is_demo") === "1";
+
+    // =====================
+    // 🔥 DEMO MODE LOGIC
+    // =====================
+    if (isDemo) {
+
+      let start = localStorage.getItem("demo_start");
+
+      // first time set
+      if (!start) {
+        start = Date.now();
+        localStorage.setItem("demo_start", start);
+      }
+
+      start = Number(start);
+      const now = Date.now();
+
+      let daysPassed = Math.floor(
+        (now - start) / (1000 * 60 * 60 * 24)
+      );
+
+      let daysLeft = 7 - daysPassed;
+
+      if (daysLeft < 0) daysLeft = 0;
+
+      console.log("Demo Days Left:", daysLeft);
+
+      // =====================
+      // 🔴 DEMO EXPIRED (FULL BLOCK)
+      // =====================
+      if (daysLeft === 0) {
+
+        const message = "❌ Demo expired. Please activate license to continue.";
+
+        window.licenseExpired = true;
+
+        if (!window.licenseLocked) {
+          applyLicenseRestrictions();   // 🔥 FULL BLOCK
+          window.licenseLocked = true;
+        }
+
+        showLicenseBanner(message, "#ff4444");
+
+        // popup once per day
+        const todayKey = new Date().toDateString();
+        const lastShown = localStorage.getItem("demoPopup");
+
+        if (lastShown !== todayKey) {
+          alert(message);
+          localStorage.setItem("demoPopup", todayKey);
+        }
+
+        return; // ⛔ stop here
+      }
+
+      // =====================
+      // 🟠 DEMO RUNNING
+      // =====================
+      let message = `🚀 Demo Mode • ${daysLeft} day(s) left`;
+      let color = "#ffaa00";
+
+      if (daysLeft <= 2) {
+        message = `⚠ Demo ending in ${daysLeft} day(s)! Activate license soon.`;
+        color = "#ff8800";
+      }
+
+      showLicenseBanner(message, color);
+
+      return; // ⛔ skip license API
+    }
+
+    // =====================
+    // 🔥 NORMAL LICENSE FLOW
+    // =====================
+
     const res = await api("/api/license/validate");
 
     if (!res) return;
@@ -56,9 +132,6 @@ async function checkLicenseStatus() {
 
     console.log("License Days Left:", daysLeft);
 
-    // =====================
-    // 🔥 FIX NEGATIVE DISPLAY
-    // =====================
     if (daysLeft < 0) daysLeft = 0;
 
     let message = "";
@@ -72,16 +145,16 @@ async function checkLicenseStatus() {
       message = "❌ Your license has expired. Limited access. Please renew immediately.";
       color = "#ff4444";
 
-      window.licenseExpired = true;   // 🔥 ADD THIS
+      window.licenseExpired = true;
 
       if (!window.licenseLocked) {
-        applyLicenseRestrictions();
+        applyLicenseRestrictions();   // 🔥 SAME BLOCK SYSTEM
         window.licenseLocked = true;
-      } 
+      }
     }
 
     // =====================
-    // 🟠 URGENT (1–7 days)
+    // 🟠 URGENT
     // =====================
     else if (daysLeft <= 7) {
 
@@ -91,7 +164,7 @@ async function checkLicenseStatus() {
     }
 
     // =====================
-    // 🟡 WARNING (8–15 days)
+    // 🟡 WARNING
     // =====================
     else if (daysLeft <= 15) {
 
@@ -100,11 +173,8 @@ async function checkLicenseStatus() {
 
     }
 
-    // =====================
-    // 🟢 SAFE (>15 days)
-    // =====================
     else {
-      return; // no banner
+      return;
     }
 
     // =====================
@@ -212,17 +282,23 @@ function showLicenseBanner(message, color="#ffaa00") {
     banner.style.flexWrap = "wrap";
     banner.style.gap = "10px";
 
-    document.body.appendChild(banner);
+    banner.style.boxShadow = "0 2px 10px rgba(0,0,0,0.4)";
   }
+
+  const isDemo = localStorage.getItem("is_demo") === "1";
+  const locationCode = localStorage.getItem("location_code") || "unknown";
 
   banner.style.background = color;
   banner.style.color = "#000";
 
-  const locationCode = localStorage.getItem("location_code") || "unknown";
-
   banner.innerHTML = `
-    <span style="flex:1; min-width:200px;">
+    <span style="flex:1; min-width:220px; line-height:1.4;">
       ${message}
+      ${
+        isDemo
+          ? `<br><span style="font-size:12px;">Demo account • Upgrade to continue</span>`
+          : ``
+      }
     </span>
 
     <div style="display:flex; gap:10px;">
@@ -236,7 +312,7 @@ function showLicenseBanner(message, color="#ffaa00") {
         cursor:pointer;
         font-weight:bold;
       ">
-        Renew Now
+        ${isDemo ? "Activate License" : "Renew Now"}
       </button>
 
       <button id="contactBtn" style="
@@ -254,25 +330,35 @@ function showLicenseBanner(message, color="#ffaa00") {
     </div>
   `;
 
-  // =====================
-  // 🔥 RENEW BUTTON
-  // =====================
-  document.getElementById("renewBtn").onclick = () => {
-    window.open(
-      `https://foodstop.infraforgelabs.in/?action=renew&loc=${locationCode}`,
-      "_blank"
-    );
-  };
+  // ensure banner is attached
+  if (!document.body.contains(banner)) {
+    document.body.appendChild(banner);
+  }
 
   // =====================
-  // 🔥 CONTACT BUTTON
+  // 🔥 BUTTON ACTIONS
   // =====================
-  document.getElementById("contactBtn").onclick = () => {
-    window.open(
-      `https://foodstop.infraforgelabs.in/?action=contact&loc=${locationCode}`,
-      "_blank"
-    );
-  };
+
+  const renewBtn = document.getElementById("renewBtn");
+  const contactBtn = document.getElementById("contactBtn");
+
+  if (renewBtn) {
+    renewBtn.onclick = () => {
+      window.open(
+        `https://foodstop.infraforgelabs.in/?action=renew&loc=${locationCode}`,
+        "_blank"
+      );
+    };
+  }
+
+  if (contactBtn) {
+    contactBtn.onclick = () => {
+      window.open(
+        `https://foodstop.infraforgelabs.in/?action=contact&loc=${locationCode}`,
+        "_blank"
+      );
+    };
+  }
 }
 
 // =====================
@@ -280,7 +366,18 @@ function showLicenseBanner(message, color="#ffaa00") {
 // =====================
 function applyLicenseRestrictions() {
 
-  console.log("🚫 License expired → applying restrictions");
+  const isDemo = localStorage.getItem("is_demo") === "1";
+
+  const msg = isDemo
+    ? "⚠ Demo expired. Please activate license."
+    : "⚠ License expired. Please renew.";
+
+  console.log("🚫 System locked → applying restrictions");
+
+  // =====================
+  // 🔒 GLOBAL LOCK FLAG
+  // =====================
+  window.systemLocked = true;
 
   // =====================
   // ❌ BLOCK TAKE ORDER BUTTON
@@ -289,7 +386,7 @@ function applyLicenseRestrictions() {
 
   if (takeOrderBtn) {
     takeOrderBtn.disabled = true;
-    takeOrderBtn.innerText = "License Expired";
+    takeOrderBtn.innerText = "Access Locked";
     takeOrderBtn.style.background = "#555";
     takeOrderBtn.style.cursor = "not-allowed";
   }
@@ -297,32 +394,59 @@ function applyLicenseRestrictions() {
   // =====================
   // ❌ BLOCK START ORDER
   // =====================
-  const originalStartOrder = window.startOrder;
-
   window.startOrder = function () {
-    alert("⚠ License expired. Cannot take new orders.");
+    alert(msg);
   };
 
   // =====================
   // ❌ BLOCK KOT
   // =====================
-  const originalGenerateKOT = window.generateKOT;
-
   window.generateKOT = async function () {
-    alert("⚠ License expired. Cannot generate KOT.");
+    alert(msg);
   };
 
   // =====================
   // ❌ BLOCK ADD ITEMS
   // =====================
-  const originalAddMoreItems = window.addMoreItems;
-
   window.addMoreItems = function () {
-    alert("⚠ License expired. Cannot modify orders.");
+    alert(msg);
   };
 
   // =====================
-  // ❌ BLOCK SHIFT OPEN (VERY IMPORTANT)
+  // ❌ BLOCK PAYMENT
+  // =====================
+  window.collectMoney = async function () {
+    alert(msg);
+  };
+
+  // =====================
+  // ❌ BLOCK FINALIZE ORDER
+  // =====================
+  window.finalizeOrder = async function () {
+    alert(msg);
+  };
+
+  // =====================
+  // ❌ BLOCK CART ACTIONS
+  // =====================
+  window.addToCart = function () {
+    alert(msg);
+  };
+
+  window.increaseItem = function () {
+    alert(msg);
+  };
+
+  window.decreaseItem = function () {
+    alert(msg);
+  };
+
+  window.removeItem = function () {
+    alert(msg);
+  };
+
+  // =====================
+  // ❌ BLOCK SHIFT OPEN (ALLOW CLOSE)
   // =====================
   const originalToggleShift = window.toggleShift;
 
@@ -333,8 +457,7 @@ function applyLicenseRestrictions() {
       return originalToggleShift.apply(this, arguments);
     }
 
-    // block opening shift
-    alert("⚠ License expired. Cannot open shift.");
+    alert(msg);
     return;
   };
 
