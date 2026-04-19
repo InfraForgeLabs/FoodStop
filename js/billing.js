@@ -1123,6 +1123,15 @@ async function generateKOT() {
     let res;
 
     // =====================
+    // 🔥 CURRENT USER
+    // =====================
+    const user = window.currentUser || {
+      id: 1,
+      name: "Admin",
+      role: "admin"
+    };
+
+    // =====================
     // 🔥 ADD ITEMS FLOW
     // =====================
     if (editingOrderId) {
@@ -1176,7 +1185,7 @@ async function generateKOT() {
     } else {
 
       // =====================
-      // ✅ NEW VALIDATION (TABLE MODE)
+      // ✅ TABLE VALIDATION
       // =====================
       if (orderMode === "TABLE" && !selectedTable) {
         alert("Please enter table or TAKEAWAY");
@@ -1184,12 +1193,16 @@ async function generateKOT() {
       }
 
       // =====================
-      // 🆕 NEW ORDER FLOW
+      // 🆕 NEW ORDER FLOW (UPDATED)
       // =====================
       res = await api("/api/orders/create", "POST", {
         items: cart,
-        order_mode: orderMode, // ✅ NEW
-        table_no: orderMode === "TABLE" ? selectedTable : null // ✅ NEW
+        order_mode: orderMode,
+        table_no: orderMode === "TABLE" ? selectedTable : null,
+
+        // 🔥 NEW: USER TRACKING
+        user_id: user.id,
+        user_name: user.name
       });
 
       if (!res || !res.success) {
@@ -1305,6 +1318,17 @@ async function loadPaymentQueue() {
       (promoValue && promoValue.length > 0);
 
     // =====================
+    // 🔥 USER / QR LABEL
+    // =====================
+    let userLabel = "";
+
+    if (order.customer_mobile) {
+      userLabel = "📱 QR Order";
+    } else {
+      userLabel = `👤 ${order.user_name || "Admin"}`;
+    }
+
+    // =====================
     // 🔥 KOT STATUS UI
     // =====================
     let kotStatusHTML = "";
@@ -1320,7 +1344,7 @@ async function loadPaymentQueue() {
     }
 
     // =====================
-    // 🔥 HEADER (FINAL FIX)
+    // 🔥 HEADER
     // =====================
     const headerTitle = order.order_mode === "TABLE"
       ? (order.table_no === "TAKEAWAY"
@@ -1336,9 +1360,14 @@ async function loadPaymentQueue() {
           ${headerTitle}
         </div>
 
-        <!-- 🔥 KOT NUMBER (MAIN ID) -->
+        <!-- 🔥 KOT -->
         <div style="font-size:14px;color:#ccc;">
           ${formatKOT(order.kot_number)}
+        </div>
+
+        <!-- 🔥 USER / QR -->
+        <div style="font-size:12px;color:#aaa;">
+          ${userLabel}
         </div>
 
         ${
@@ -1465,6 +1494,31 @@ function addMoreItems(orderId) {
   const order = paymentOrders.find(o => o.id === orderId);
   if (!order) return;
 
+  // =====================
+  // 🔥 CURRENT USER
+  // =====================
+  const user = window.currentUser || {
+    id: 1,
+    role: "admin"
+  };
+
+  // =====================
+  // 🔥 ROLE PERMISSION CHECK
+  // =====================
+  const isQROrder = !!order.customer_mobile;
+
+  if (
+    user.role === "waiter" &&
+    !isQROrder &&
+    order.user_id !== user.id
+  ) {
+    alert("❌ Cannot edit others order");
+    return;
+  }
+
+  // =====================
+  // 🔒 PAYMENT LOCK
+  // =====================
   if (order.money_collected == 1) {
     alert("❌ Cannot add items after payment");
     return;
@@ -1481,7 +1535,9 @@ function addMoreItems(orderId) {
 
     order.items.forEach(item => {
 
+      // =====================
       // ✅ NORMAL ITEM
+      // =====================
       if (!item.combo_items) {
 
         cart.push({
@@ -1495,7 +1551,9 @@ function addMoreItems(orderId) {
 
       } 
       
+      // =====================
       // ✅ COMBO ITEM
+      // =====================
       else {
 
         cart.push({
@@ -1521,7 +1579,7 @@ function addMoreItems(orderId) {
   renderCart();
 
   // =====================
-  // 🔥 RESET DISCOUNT (IMPORTANT)
+  // 🔥 RESET DISCOUNT
   // =====================
   const orderObj = paymentOrders.find(o => o.id === orderId);
   if (orderObj) {
@@ -1532,6 +1590,7 @@ function addMoreItems(orderId) {
 
   openCart();
 }
+
 
 function filterPaymentQueue(){
 
