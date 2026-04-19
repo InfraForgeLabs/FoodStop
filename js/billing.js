@@ -1332,7 +1332,7 @@ async function loadPaymentQueue() {
     }
 
     // =====================
-    // NEW ORDER ANIMATION
+    // ✨ NEW ORDER ANIMATION
     // =====================
     if (!seenPaymentOrders.has(order.id)) {
       card.classList.add("payment-new");
@@ -1356,18 +1356,14 @@ async function loadPaymentQueue() {
       (promoValue && promoValue.length > 0);
 
     // =====================
-    // 🔥 USER / QR LABEL
+    // 🔥 USER LABEL
     // =====================
-    let userLabel = "";
-
-    if (order.customer_mobile) {
-      userLabel = "📱 QR Order";
-    } else {
-      userLabel = `👤 ${order.user_name || "Admin"}`;
-    }
+    let userLabel = order.customer_mobile
+      ? "📱 QR Order"
+      : `👤 ${order.user_name || "Admin"}`;
 
     // =====================
-    // 🔥 KOT STATUS UI
+    // 🔥 KOT STATUS
     // =====================
     let kotStatusHTML = "";
     if (order.kot_status) {
@@ -1390,20 +1386,24 @@ async function loadPaymentQueue() {
           : `🪑 Table: ${order.table_no || "N/A"}`)
       : `⚡ Quick Order`;
 
+    // =====================
+    // 💣 FIX: ALWAYS USE CORRECT TOTAL
+    // =====================
+    const displayTotal =
+      order.final_amount != null
+        ? order.final_amount
+        : order.total_amount;
+
     card.innerHTML = `
       <h3>
-
-        <!-- 🔥 MODE / TABLE -->
         <div style="font-size:16px;font-weight:bold;">
           ${headerTitle}
         </div>
 
-        <!-- 🔥 KOT -->
         <div style="font-size:14px;color:#ccc;">
           ${formatKOT(order.kot_number)}
         </div>
 
-        <!-- 🔥 USER / QR -->
         <div style="font-size:12px;color:#aaa;">
           ${userLabel}
         </div>
@@ -1421,7 +1421,6 @@ async function loadPaymentQueue() {
         };">
           ${order.all_items_ready ? "READY" : order.status.toUpperCase()}
         </small>
-
       </h3>
 
       ${kotStatusHTML}
@@ -1430,8 +1429,8 @@ async function loadPaymentQueue() {
         <strong>
           Total: ₹
           <span id="total-${order.id}"
-                data-original="${order.total_amount}">
-            ${order.final_amount ?? order.total_amount}
+                data-original="${displayTotal}">
+            ${displayTotal}
           </span>
         </strong>
 
@@ -1526,6 +1525,7 @@ async function loadPaymentQueue() {
     }, 50);
   });
 }
+
 
 function addMoreItems(orderId) {
 
