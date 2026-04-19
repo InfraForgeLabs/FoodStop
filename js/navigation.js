@@ -104,11 +104,23 @@ document.addEventListener("DOMContentLoaded", () => {
       window.location.href = "/admin-settings.html";
     });
 
-  // ✅ NEW NAV BUTTON
+  // ✅ LOYALTY
   document.getElementById("btnLoyalty")
     ?.addEventListener("click", () => {
       window.location.href = "/admin-loyalty-promo.html";
     });
+
+  // ✅ QR GENERATOR NAV
+  document.getElementById("btnQR")
+    ?.addEventListener("click", () => {
+
+      const payload = decodeJWT(localStorage.getItem("token"));
+
+      const loc = payload?.location_code || "";
+
+      window.location.href = `/qr-generator.html?loc=${loc}`;
+  });
+     
 
   document.getElementById("btnLogout")
     ?.addEventListener("click", logout);
