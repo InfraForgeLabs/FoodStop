@@ -64,16 +64,18 @@
     </button>
   </div>
   <!-- ========================= -->
-  <!-- CHANGE PASSWORD -->
+  <!-- ACCOUNT -->
   <!-- ========================= -->
   <div class="card">
-    <h3>🔐 Change Password</h3>
+    <h3>🔐 Update Account</h3>
 
-    <input id="newPassword" type="password" placeholder="New Password">
-    <input id="confirmPassword" type="password" placeholder="Confirm New Password">
+    <input id="newEmail" type="email" placeholder="New Email (optional)">
 
-    <button id="btnChangePassword">
-      Update Password
+    <input id="newPassword" type="password" placeholder="New Password (optional)">
+    <input id="confirmPassword" type="password" placeholder="Confirm Password">
+
+    <button id="btnUpdateAccount">
+       Update Account
     </button>
   </div>
 
@@ -153,8 +155,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnSaveLocation")
     ?.addEventListener("click", updateLocation);
 
-  document.getElementById("btnChangePassword")
-    ?.addEventListener("click", changePassword);
+  document.getElementById("btnUpdateAccount")
+    ?.addEventListener("click", updateAccount);
 
   document.getElementById("btnDeleteAccount")
     ?.addEventListener("click", deleteAccount);
@@ -410,9 +412,12 @@ async function updateLocation() {
 }
   
 // =====================
-// CHANGE PASSWORD
+// UPDATE ACCOUNT
 // =====================
-async function changePassword() {
+async function updateAccount() {
+
+  const email =
+    document.getElementById("newEmail")?.value.trim();
 
   const newPassword =
     document.getElementById("newPassword").value;
@@ -420,29 +425,63 @@ async function changePassword() {
   const confirmPassword =
     document.getElementById("confirmPassword").value;
 
-  if (!newPassword || !confirmPassword) {
-    alert("Please fill both password fields.");
+  // =====================
+  // NOTHING ENTERED
+  // =====================
+  if (!email && !newPassword) {
+    alert("Nothing to update.");
     return;
   }
 
-  if (newPassword !== confirmPassword) {
-    alert("Passwords do not match.");
+  // =====================
+  // EMAIL VALIDATION
+  // =====================
+  if (email && !email.includes("@")) {
+    alert("Invalid email.");
     return;
   }
 
+  // =====================
+  // PASSWORD VALIDATION (ONLY IF USED)
+  // =====================
+  if (newPassword || confirmPassword) {
+
+    if (newPassword !== confirmPassword) {
+      alert("Passwords do not match.");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      alert("Password must be at least 6 characters.");
+      return;
+    }
+  }
+
+  // =====================
+  // BUILD PAYLOAD (PARTIAL)
+  // =====================
+  const payload = {};
+
+  if (email) payload.email = email;
+  if (newPassword) payload.newPassword = newPassword;
+
+  // =====================
+  // API CALL
+  // =====================
   const res = await api(
-    "/api/change-password",
+    "/api/account/update",
     "POST",
-    { newPassword }
+    payload
   );
 
   if (res && res.success) {
-    alert("Password updated successfully. Please login again.");
+    alert("Account updated successfully. Please login again.");
     localStorage.removeItem("token");
     window.location.href = "/admin-login.html";
+  } else {
+    alert(res?.error || "Update failed");
   }
 }
-
 // =====================
 // UPDATE LICENSE
 // =====================
