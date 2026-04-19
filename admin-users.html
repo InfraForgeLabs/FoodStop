@@ -312,10 +312,17 @@ async function deleteUser(id) {
 // =====================
 // INIT
 // =====================
-loadHeader();
 loadUsers();
 
 </script>
 
+<script type="module">
+import { renderHeader } from "/js/header.js";
+
+document.addEventListener("DOMContentLoaded", async () => {
+  await renderHeader("Users");
+});
+</script>
+  
 </body>
 </html>
