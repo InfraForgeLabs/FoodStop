@@ -51,6 +51,10 @@
       <input id="email" type="email" placeholder="Email">
       <input id="licenseKey" placeholder="Enter License Key">
 
+      <div style="font-size:12px; color:#aaa; margin-top:5px;">
+        Leave license key blank to try demo
+      </div>
+
       <input id="reviewURL" placeholder="Google Review URL">
       <input id="mapURL" placeholder="Google Maps URL">
 
@@ -122,22 +126,10 @@ async function login(username, password) {
   });
 
   // =====================
-  // ❌ HANDLE LOGIN ERROR
+  // ❌ HANDLE LOGIN ERROR (CLEAN)
   // =====================
   if (!res || !res.token) {
-
-    if (res?.error) {
-      alert(res.error);
-
-      // 🔥 Special license message
-      if (res.error.toLowerCase().includes("license")) {
-        alert("Your license is expired or invalid. Please renew.");
-      }
-
-    } else {
-      alert("Login failed");
-    }
-
+    alert(res?.error || "Login failed");
     return;
   }
 
@@ -147,21 +139,29 @@ async function login(username, password) {
   localStorage.setItem("token", res.token);
 
   // =====================
-  // 🔥 OPTIONAL: LICENSE INFO (UX UPGRADE)
+  // 🔥 STORE DEMO FLAG
   // =====================
-  try {
-    const license = await api("/api/license/validate", "GET");
+  const isDemo = res.is_demo === true;
+  localStorage.setItem("is_demo", isDemo ? "1" : "0");
 
-    if (license && !license.valid) {
-      alert("Your license has expired. Limited access.");
-      // You can still allow login (backend will block restricted APIs)
+  // =====================
+  // 🔐 LICENSE CHECK (ONLY FOR PAID USERS)
+  // =====================
+  if (!isDemo) {
+    try {
+      const license = await api("/api/license/validate", "GET");
+
+      if (license && !license.valid) {
+        alert("Your license has expired. Limited access.");
+      }
+
+    } catch (e) {
+      console.log("License check skipped");
     }
-  } catch (e) {
-    console.log("License check skipped");
   }
 
   // =====================
-  // GET LOCATION
+  // 📍 GET LOCATION
   // =====================
   const locRes = await api("/api/location/get", "GET");
 
@@ -179,13 +179,13 @@ async function login(username, password) {
   const locationCode = locRes.location_code;
 
   // =====================
-  // SAVE LOCATION
+  // 💾 SAVE LOCATION
   // =====================
   localStorage.setItem("location_id", locationId);
   localStorage.setItem("admin_location_code", locationCode);
 
   // =====================
-  // REDIRECT
+  // 🚀 REDIRECT
   // =====================
   window.location.href = "admin-billing.html?loc=" + locationCode;
 }
@@ -335,10 +335,12 @@ async function register(username, password) {
   // =====================
   // VALIDATION
   // =====================
-  if (!email || !location_name || !google_map_url || !brand_name || !license_key) {
-    alert("All fields including license key required");
+  if (!email || !location_name || !google_map_url || !brand_name) {
+    alert("All fields required (license optional for demo)");
     return;
   }
+
+  const is_demo = !license_key;
 
   const coords = extractCoordinatesFromMap(google_map_url);
 
@@ -365,7 +367,8 @@ async function register(username, password) {
     google_map_url,
     logo_url,
     instagram_handle,
-    license_key   // 🔥 NEW FIELD
+    license_key,
+    is_demo
   });
 
   if (!res || !res.token) {
@@ -377,6 +380,9 @@ async function register(username, password) {
   // SAVE TOKEN
   // =====================
   localStorage.setItem("token", res.token);
+
+  // 🔥 STORE DEMO FLAG AFTER REGISTER ALSO
+  localStorage.setItem("is_demo", is_demo ? "1" : "0");
 
   // =====================
   // GET LOCATION
