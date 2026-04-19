@@ -228,9 +228,13 @@ async function loadUsers() {
         <small>${roleLabel}</small>
       </div>
 
-      <button class="delete-btn" onclick="deleteUser(${u.id})">
-        ❌ Delete
-      </button>
+      ${u.role !== "admin" ? `
+        <button class="delete-btn" onclick="deleteUser(${u.id})">
+          ❌ Delete
+        </button>
+       ` : `
+       <span style="color:#888; font-size:12px;">🔒 Protected</span>
+`     }
     `;
 
     container.appendChild(div);
