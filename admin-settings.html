@@ -77,19 +77,21 @@
     </button>
   </div>
 
-
   <div class="card">
-     <h3>Update License</h3>
+    <h3 id="licenseTitle">License</h3>
 
-     <input id="newLicenseKey" placeholder="Enter New License Key">
+    <input 
+      id="newLicenseKey" 
+      placeholder="Enter License Key"
+    >
 
-     <button id="btnUpdateLicense">
-       Update License
-     </button>
+    <button id="btnUpdateLicense">
+      Update License
+    </button>
 
-     <!-- 🔥 ADD THIS -->
-     <p id="licenseInfo" style="margin-top:10px;color:#888;"></p>
+    <p id="licenseInfo" style="margin-top:10px;color:#888;"></p>
   </div>
+  
   <!-- ========================= -->
   <!-- DELETE ACCOUNT (ADDED) -->
   <!-- ========================= -->
@@ -176,28 +178,68 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadLocation();
 
   // =====================
-  // LICENSE INFO (SAFE)
+  // 🔥 DEMO / LICENSE UI SETUP
+  // =====================
+  const isDemo = localStorage.getItem("is_demo") === "1";
+
+  const title = document.getElementById("licenseTitle");
+  const input = document.getElementById("newLicenseKey");
+  const btn = document.getElementById("btnUpdateLicense");
+  const el = document.getElementById("licenseInfo");
+
+  // =====================
+  // 🎨 DYNAMIC UI TEXT
+  // =====================
+  if (isDemo) {
+    if (title) title.innerText = "Activate License";
+    if (input) input.placeholder = "Enter license key to activate";
+    if (btn) btn.innerText = "Activate License";
+  } else {
+    if (title) title.innerText = "Renew License";
+    if (input) input.placeholder = "Enter license key to renew";
+    if (btn) btn.innerText = "Renew License";
+  }
+
+  // =====================
+  // 🔥 LICENSE / DEMO INFO
   // =====================
   try {
-    const license = await api("/api/license/validate");
 
-    const el = document.getElementById("licenseInfo");
-
-    // 🔒 prevent crash if element missing
     if (!el) return;
 
-    if (license) {
+    // =====================
+    // 🧪 DEMO MODE
+    // =====================
+    if (isDemo) {
 
-      if (license.valid) {
+      const daysLeft = localStorage.getItem("demo_days_left");
+
+      el.innerText = daysLeft
+        ? `🚀 Demo Mode • ${daysLeft} day(s) left`
+        : "🚀 Demo Mode (7-day trial)";
+
+      el.style.color = "#ffaa00";
+
+    }
+
+    // =====================
+    // 🔥 LICENSE MODE
+    // =====================
+    else {
+
+      const license = await api("/api/license/validate");
+
+      if (license && license.valid) {
 
         const expiry = new Date(license.expiry).toLocaleDateString();
 
         el.innerText = `Plan: ${license.plan} | Expiry: ${expiry}`;
+        el.style.color = "#00ff88";
 
       } else {
 
         el.innerText = "⚠ License expired. Please renew.";
-        el.style.color = "#b30000";
+        el.style.color = "#ff4444";
       }
     }
 
@@ -206,8 +248,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 });
-
-
+  
 // =====================
 // LOAD CURRENT LOCATION
 // =====================
@@ -403,29 +444,65 @@ async function updateLicense() {
   const license_key =
     document.getElementById("newLicenseKey").value.trim();
 
+  const isDemo = localStorage.getItem("is_demo") === "1";
+
+  // =====================
+  // VALIDATION
+  // =====================
   if (!license_key) {
-    alert("Enter a license key");
+    alert(isDemo
+      ? "Enter license key to activate"
+      : "Enter license key to renew"
+    );
     return;
   }
 
-  if (!confirm("Are you sure you want to update your license?")) {
+  // =====================
+  // CONFIRMATION
+  // =====================
+  const confirmMsg = isDemo
+    ? "Activate license for this demo account?"
+    : "Renew your license with this key?";
+
+  if (!confirm(confirmMsg)) {
     return;
   }
 
+  // =====================
+  // API CALL
+  // =====================
   const res = await api(
     "/api/license/update",
     "POST",
     { license_key }
   );
 
+  // =====================
+  // ERROR
+  // =====================
   if (!res || !res.success) {
     alert(res?.error || "License update failed");
     return;
   }
 
-  alert("License updated successfully. Please login again.");
+  // =====================
+  // SUCCESS MESSAGE
+  // =====================
+  alert(isDemo
+    ? "🎉 License activated successfully!"
+    : "✅ License renewed successfully!"
+  );
 
-  // force logout
+  // =====================
+  // RESET DEMO STATE (IMPORTANT)
+  // =====================
+  localStorage.removeItem("is_demo");
+  localStorage.removeItem("demo_days_left");
+  localStorage.removeItem("demo_start");
+
+  // =====================
+  // FORCE RELOGIN
+  // =====================
   localStorage.removeItem("token");
   window.location.href = "/admin-login.html";
 }
