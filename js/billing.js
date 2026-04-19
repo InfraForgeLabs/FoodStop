@@ -344,8 +344,17 @@ function setOrderMode(mode){
   orderMode = mode;
 
   const tableSection = document.getElementById("tableSection");
+  const quickBtn = document.getElementById("quickBtn");
+  const tableBtn = document.getElementById("tableBtn");
+
   if (tableSection) {
     tableSection.style.display = mode === "TABLE" ? "block" : "none";
+  }
+
+  // 🔥 highlight active
+  if (quickBtn && tableBtn) {
+    quickBtn.style.background = mode === "QUICK" ? "#00aa44" : "#333";
+    tableBtn.style.background = mode === "TABLE" ? "#00aa44" : "#333";
   }
 
   if (mode === "QUICK") {
