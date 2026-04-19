@@ -36,7 +36,8 @@ function getPageName() {
   if (path.includes("admin-settings")) return "Settings";
   if (path.includes("admin-inventory")) return "Inventory";
   if (path.includes("admin-recipes")) return "Recipes";
-  if (path.includes("admin-loyalty-promo")) return "Loyalty & Promo"; // ✅ NEW
+  if (path.includes("admin-loyalty-promo")) return "Loyalty & Promo";
+  if (path.includes("admin-users")) return "Users";
 
   return "Billing";
 }
@@ -58,6 +59,89 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!payload) {
     logout();
     return;
+  }
+
+  const role = payload.role;
+  const path = window.location.pathname;
+
+  function blockAccess() {
+    alert("❌ Access denied");
+    window.location.href = "/billing.html";
+  }
+
+  // =====================
+  // 🔥 ROLE PERMISSIONS MAP
+  // =====================
+  const permissions = {
+    admin: [
+      "menu", "kot", "reports", "inventory",
+      "recipes", "settings", "loyalty", "users"
+    ],
+    captain: [
+      "menu", "kot"
+    ],
+    waiter: []
+  };
+
+  const allowed = permissions[role] || [];
+
+  // =====================
+  // 🔥 BUTTON CONFIG
+  // =====================
+  const buttons = {
+    menu: "btnMenu",
+    kot: "btnKOT",
+    reports: "btnReports",
+    inventory: "btnInventory",
+    recipes: "btnRecipes",
+    settings: "btnSettings",
+    loyalty: "btnLoyalty",
+    users: "btnUsers"
+  };
+
+  // =====================
+  // 🔥 APPLY UI + CLICK BLOCK
+  // =====================
+  Object.entries(buttons).forEach(([key, id]) => {
+
+    const btn = document.getElementById(id);
+    if (!btn) return;
+
+    if (!allowed.includes(key)) {
+      // hide button
+      btn.style.display = "none";
+
+      // extra safety: block click
+      btn.onclick = (e) => {
+        e.preventDefault();
+        alert("❌ Access denied");
+      };
+    }
+  });
+
+  // =====================
+  // 🔒 PAGE ACCESS CONTROL
+  // =====================
+  const pageMap = {
+    "admin-menu": "menu",
+    "admin-kot": "kot",
+    "admin-reports": "reports",
+    "admin-inventory": "inventory",
+    "admin-recipes": "recipes",
+    "admin-settings": "settings",
+    "admin-loyalty-promo": "loyalty",
+    "admin-users": "users"
+  };
+
+  for (const key in pageMap) {
+    if (path.includes(key)) {
+      const required = pageMap[key];
+
+      if (!allowed.includes(required)) {
+        blockAccess();
+        return;
+      }
+    }
   }
 
   // =====================
@@ -104,23 +188,21 @@ document.addEventListener("DOMContentLoaded", () => {
       window.location.href = "/admin-settings.html";
     });
 
-  // ✅ LOYALTY
   document.getElementById("btnLoyalty")
     ?.addEventListener("click", () => {
       window.location.href = "/admin-loyalty-promo.html";
     });
 
-  // ✅ QR GENERATOR NAV
   document.getElementById("btnQR")
     ?.addEventListener("click", () => {
-
-      const payload = decodeJWT(localStorage.getItem("token"));
-
       const loc = payload?.location_code || "";
-
       window.location.href = `/qr-generator.html?loc=${loc}`;
-  });
-     
+    });
+
+  document.getElementById("btnUsers")
+    ?.addEventListener("click", () => {
+      window.location.href = "/admin-users.html";
+    });
 
   document.getElementById("btnLogout")
     ?.addEventListener("click", logout);
