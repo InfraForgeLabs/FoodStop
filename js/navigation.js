@@ -198,10 +198,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btnQR")
     ?.addEventListener("click", () => {
-      const loc = payload?.location_code || "";
+
+      const loc = new URLSearchParams(window.location.search).get("loc") || "";
+
       window.location.href = `/qr-generator.html?loc=${loc}`;
     });
-
+  
   document.getElementById("btnUsers")
     ?.addEventListener("click", () => {
       window.location.href = "/admin-users.html";
