@@ -38,7 +38,8 @@
 
 <div class="container">
   <div class="card">
-
+  <div id="demoHint" style="font-size:13px; color:#ffaa00; margin-bottom:10px;"></div>
+    
     <div class="mode-buttons">
       <button id="btnLoginMode">Login</button>
       <button id="btnRegisterMode">Register</button>
@@ -72,7 +73,7 @@
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
 
-    <button id="btnSubmit">Continue</button>
+    <button id="btnSubmit">Login / Create Account</button>
 
   </div>
 </div>
@@ -80,23 +81,64 @@
 <script src="/js/api.js"></script>
 
 <script>
+ 
 let mode = "login";
 
 const registerFields = document.getElementById("registerFields");
+const btnLogin = document.getElementById("btnLoginMode");
+const btnRegister = document.getElementById("btnRegisterMode");
+const btnSubmit = document.getElementById("btnSubmit");
 
-document.getElementById("btnLoginMode").addEventListener("click", () => {
-  mode = "login";
-  registerFields.style.display = "none";
-});
+// =====================
+// 🎨 MODE SWITCH UI
+// =====================
+function setMode(newMode) {
+  mode = newMode;
 
-document.getElementById("btnRegisterMode").addEventListener("click", () => {
-  mode = "register";
-  registerFields.style.display = "block";
-});
+  if (mode === "login") {
+    if (registerFields) registerFields.style.display = "none";
 
+    if (btnLogin) btnLogin.style.background = "#e50914";
+    if (btnRegister) btnRegister.style.background = "#222";
 
-document.getElementById("btnSubmit")
-  .addEventListener("click", handleSubmit);
+  } else {
+    if (registerFields) registerFields.style.display = "block";
+
+    if (btnRegister) btnRegister.style.background = "#ff8800";
+    if (btnLogin) btnLogin.style.background = "#222";
+  }
+}
+
+// =====================
+// 🔘 BUTTON EVENTS
+// =====================
+btnLogin?.addEventListener("click", () => setMode("login"));
+btnRegister?.addEventListener("click", () => setMode("register"));
+
+// =====================
+// 🚀 SUBMIT
+// =====================
+btnSubmit?.addEventListener("click", handleSubmit);
+
+// =====================
+// 🔥 DEFAULT STATE
+// =====================
+setMode("login");
+
+const params = new URLSearchParams(window.location.search);
+
+if (params.get("demo") === "1") {
+
+  // 🔥 switch to register mode
+  setMode("register");
+
+  // 🔥 show message
+  const hint = document.getElementById("demoHint");
+  if (hint) {
+    hint.innerText =
+      "🚀 Create account and leave license key blank to start demo";
+  }
+}  
 
 async function handleSubmit() {
 
