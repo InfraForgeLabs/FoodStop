@@ -188,6 +188,14 @@ app.post("/account/delete", async (c) => {
     `).bind(locationId).run();
 
     // ======================
+    // 👥 USERS
+    // ======================
+    await c.env.DB.prepare(`
+      DELETE FROM users 
+      WHERE location_id = ?
+    `).bind(locationId).run();
+
+    // ======================
     // 🧨 FINAL DELETE
     // ======================
     await c.env.DB.prepare(`

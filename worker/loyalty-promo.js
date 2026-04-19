@@ -495,11 +495,23 @@ app.get("/admin/menu-items", async (c) => {
 // =====================
 // 🔥 ADMIN: GET LOYALTY CUSTOMERS (UPDATED)
 // =====================
+
 app.get("/admin/loyalty-customers", async (c) => {
+
   const payload = await authenticate(c);
 
   try {
 
+    // =====================
+    // 🔥 QUERY PARAMS
+    // =====================
+    const page = Number(c.req.query("page") || 1);
+    const limit = Number(c.req.query("limit") || 20);
+    const offset = (page - 1) * limit;
+
+    // =====================
+    // 🔥 MAIN DATA QUERY
+    // =====================
     const customers = await c.env.DB.prepare(`
       SELECT 
         id,
@@ -509,24 +521,50 @@ app.get("/admin/loyalty-customers", async (c) => {
         points,
         reward_status,
         reward_code,
-        rewards_redeemed,     -- ✅ NEW
-        reward_claimed_at,    -- ✅ NEW
+        rewards_redeemed,
+        reward_claimed_at,
         last_visit_at
       FROM loyalty_customers
       WHERE location_id = ?
       ORDER BY last_visit_at DESC
+      LIMIT ? OFFSET ?
     `)
-    .bind(payload.location_id)
+    .bind(payload.location_id, limit, offset)
     .all();
 
+    // =====================
+    // 🔥 TOTAL COUNT QUERY
+    // =====================
+    const totalRes = await c.env.DB.prepare(`
+      SELECT COUNT(*) as total
+      FROM loyalty_customers
+      WHERE location_id = ?
+    `)
+    .bind(payload.location_id)
+    .first();
+
+    // =====================
+    // ✅ RESPONSE
+    // =====================
     return c.json({
-      customers: customers.results || []
+      customers: customers.results || [],
+      page,
+      limit,
+      total: totalRes?.total || 0
     });
 
   } catch (err) {
+
     console.error("GET CUSTOMERS ERROR:", err);
-    return c.json({ customers: [] });
+
+    return c.json({
+      customers: [],
+      page: 1,
+      limit: 20,
+      total: 0
+    });
   }
+
 });
 
 export default app;

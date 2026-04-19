@@ -5,7 +5,7 @@ import { verifyPassword, hashPassword } from "./hash.js";
 const app = new Hono();
 
 // =====================
-// SIGNUP (LICENSE + DEMO SUPPORT)
+// SIGNUP (FINAL - ADMIN FIXED)
 // =====================
 app.post("/signup", async (c) => {
 
@@ -43,36 +43,23 @@ app.post("/signup", async (c) => {
   const hashed = await hashPassword(password);
 
   // =========================
-  // 🔥 LICENSE VALIDATION (ONLY IF NOT DEMO)
+  // 🔥 LICENSE VALIDATION
   // =========================
-
   let license = null;
 
   if (!isDemo) {
 
     license = await c.env.DB.prepare(`
-      SELECT *
-      FROM licenses
-      WHERE license_key = ?
-      LIMIT 1
+      SELECT * FROM licenses WHERE license_key = ? LIMIT 1
     `)
     .bind(license_key)
     .first();
 
-    if (!license) {
-      return c.json({ error: "Invalid license key" }, 400);
-    }
+    if (!license) return c.json({ error: "Invalid license key" }, 400);
+    if (license.is_used) return c.json({ error: "License already used" }, 400);
+    if (license.status !== "active") return c.json({ error: "License inactive" }, 400);
 
-    if (license.is_used) {
-      return c.json({ error: "License already used" }, 400);
-    }
-
-    if (license.status !== "active") {
-      return c.json({ error: "License inactive" }, 400);
-    }
-
-    const now = new Date();
-    if (new Date(license.expiry_date) < now) {
+    if (new Date(license.expiry_date) < new Date()) {
       return c.json({ error: "License expired" }, 400);
     }
   }
@@ -80,7 +67,6 @@ app.post("/signup", async (c) => {
   // =========================
   // 🔥 GENERATE LOCATION CODE
   // =========================
-
   let brandCode = brand_name.replace(/[^a-zA-Z]/g, "").substring(0, 3).toUpperCase();
   let locationCode = location_name.replace(/[^a-zA-Z]/g, "").substring(0, 3).toUpperCase();
 
@@ -91,9 +77,7 @@ app.post("/signup", async (c) => {
   let finalCode = baseCode;
   let counter = 1;
 
-  // ✅ Only same brand + same location will increment
   while (true) {
-
     const existing = await c.env.DB.prepare(`
       SELECT id FROM locations WHERE code = ?
     `)
@@ -102,14 +86,12 @@ app.post("/signup", async (c) => {
 
     if (!existing) break;
 
-    finalCode = `${baseCode}${counter}`;
-    counter++;
+    finalCode = `${baseCode}${counter++}`;
   }
 
   // =========================
   // FORMAT INSTAGRAM
   // =========================
-
   let formattedInstagram = null;
 
   if (instagram_handle) {
@@ -120,10 +102,9 @@ app.post("/signup", async (c) => {
   }
 
   // =========================
-  // INSERT LOCATION
+  // 🏢 INSERT LOCATION
   // =========================
-
-  const result = await c.env.DB.prepare(`
+  const locationRes = await c.env.DB.prepare(`
     INSERT INTO locations (
       brand_name,
       location_name,
@@ -158,12 +139,33 @@ app.post("/signup", async (c) => {
   )
   .run();
 
-  const locationId = result.meta.last_row_id;
+  const locationId = locationRes.meta.last_row_id;
+
+  // =========================
+  // 🔥 CREATE ADMIN USER (CRITICAL FIX)
+  // =========================
+  const userRes = await c.env.DB.prepare(`
+    INSERT INTO users (
+      name,
+      role,
+      pin,
+      location_id,
+      is_active
+    )
+    VALUES (?, 'admin', ?, ?, 1)
+  `)
+  .bind(
+    username,
+    hashed,       // reuse password as PIN/login
+    locationId
+  )
+  .run();
+
+  const adminUserId = userRes.meta.last_row_id;
 
   // =========================
   // 🔥 MARK LICENSE USED
   // =========================
-
   if (!isDemo && license) {
     await c.env.DB.prepare(`
       UPDATE licenses
@@ -176,18 +178,25 @@ app.post("/signup", async (c) => {
   }
 
   // =========================
-  // 🔐 TOKEN
+  // 🔐 TOKEN (FIXED)
   // =========================
-
   const token = await sign(
     {
+      role: "admin",
+
+      // ✅ FIXED
+      user_id: adminUserId,
+      user_name: username,
+
       location_id: locationId,
       brand_name,
       location_name,
       location_code: finalCode,
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
+
       is_demo: isDemo,
+
       exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60)
     },
     c.env.JWT_SECRET
@@ -196,16 +205,21 @@ app.post("/signup", async (c) => {
   // =========================
   // ✅ RESPONSE
   // =========================
-
   return c.json({
+    success: true,
     token,
+    user: {
+      id: adminUserId,
+      name: username,
+      role: "admin"
+    },
     is_demo: isDemo
   });
 
 });
 
 // =====================
-// LOGIN (WITH DEMO SUPPORT)
+// LOGIN (FINAL - ADMIN FIXED)
 // =====================
 app.post("/login", async (c) => {
 
@@ -215,39 +229,71 @@ app.post("/login", async (c) => {
     return c.json({ error: "Username and password required" }, 400);
   }
 
-  const user = await c.env.DB.prepare(
-    "SELECT * FROM locations WHERE admin_username = ?"
-  ).bind(username).first();
+  // =========================
+  // 🔥 FIND LOCATION (ADMIN LOGIN)
+  // =========================
+  const location = await c.env.DB.prepare(`
+    SELECT * FROM locations WHERE admin_username = ?
+  `)
+  .bind(username)
+  .first();
 
-  if (!user) {
+  if (!location) {
     return c.json({ error: "Invalid credentials" }, 401);
   }
 
-  const valid = await verifyPassword(password, user.password_hash);
+  const valid = await verifyPassword(password, location.password_hash);
 
   if (!valid) {
     return c.json({ error: "Invalid credentials" }, 401);
   }
 
   // =========================
+  // 🔥 FIND ADMIN USER (CRITICAL FIX)
+  // =========================
+  let adminUser = await c.env.DB.prepare(`
+    SELECT * FROM users
+    WHERE location_id = ? AND role = 'admin'
+    LIMIT 1
+  `)
+  .bind(location.id)
+  .first();
+
+  // 🔥 fallback (for old data)
+  if (!adminUser) {
+
+    const insert = await c.env.DB.prepare(`
+      INSERT INTO users (name, role, pin, location_id, is_active)
+      VALUES (?, 'admin', ?, ?, 1)
+    `)
+    .bind(
+      location.admin_username,
+      location.password_hash,
+      location.id
+    )
+    .run();
+
+    adminUser = {
+      id: insert.meta.last_row_id,
+      name: location.admin_username,
+      role: "admin"
+    };
+  }
+
+  // =========================
   // 🔥 DEMO CHECK
   // =========================
-
-  let isDemo = !user.license_key;
+  let isDemo = !location.license_key;
 
   // =========================
-  // 🔥 LICENSE VALIDATION (ONLY FOR PAID USERS)
+  // 🔥 LICENSE VALIDATION
   // =========================
-
   if (!isDemo) {
 
     const license = await c.env.DB.prepare(`
-      SELECT *
-      FROM licenses
-      WHERE license_key = ?
-      LIMIT 1
+      SELECT * FROM licenses WHERE license_key = ? LIMIT 1
     `)
-    .bind(user.license_key)
+    .bind(location.license_key)
     .first();
 
     if (!license) {
@@ -256,12 +302,9 @@ app.post("/login", async (c) => {
 
     const now = new Date();
 
-    // auto-expire if needed
     if (new Date(license.expiry_date) < now && license.status === "active") {
       await c.env.DB.prepare(`
-        UPDATE licenses
-        SET status = 'expired'
-        WHERE id = ?
+        UPDATE licenses SET status = 'expired' WHERE id = ?
       `).bind(license.id).run();
     }
 
@@ -276,33 +319,46 @@ app.post("/login", async (c) => {
   }
 
   // =========================
-  // 🔥 TOKEN
+  // 🔐 TOKEN (FIXED)
   // =========================
-
   const token = await sign(
     {
-      location_id: user.id,
-      brand_name: user.brand_name,
-      location_name: user.location_name,
-      logo_url: user.logo_url,
-      location_code: user.code,
-      latitude: user.latitude,
-      longitude: user.longitude,
-      is_demo: isDemo, // 🔥 include in token
+      role: "admin",
+
+      // ✅ FIXED (MOST IMPORTANT)
+      user_id: adminUser.id,
+      user_name: adminUser.name,
+
+      location_id: location.id,
+      brand_name: location.brand_name,
+      location_name: location.location_name,
+      logo_url: location.logo_url,
+      location_code: location.code,
+      latitude: location.latitude,
+      longitude: location.longitude,
+
+      is_demo: isDemo,
+
       exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60)
     },
     c.env.JWT_SECRET
   );
 
   // =========================
-  // 🔥 RESPONSE
+  // ✅ RESPONSE
   // =========================
-
   return c.json({
+    success: true,
     token,
-    is_demo: isDemo   // 🔥 REQUIRED for frontend
+    user: {
+      id: adminUser.id,
+      name: adminUser.name,
+      role: "admin"
+    },
+    is_demo: isDemo
   });
 });
+
 
 // =====================
 // AUTHENTICATE (DEBUG VERSION)
@@ -478,27 +534,83 @@ app.post("/location/update", async (c) => {
 });
 
 // =====================
-// CHANGE PASSWORD
+// UPDATE ACCOUNT (EMAIL / PASSWORD PARTIAL)
 // =====================
-app.post("/change-password", async (c) => {
+app.post("/account/update", async (c) => {
 
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const { newPassword } = await c.req.json();
+  const { email, newPassword } = await c.req.json();
 
-  if (!newPassword) {
-    return c.json({ error: "New password required" }, 400);
+  // =====================
+  // NOTHING TO UPDATE
+  // =====================
+  if (!email && !newPassword) {
+    return c.json({ error: "Nothing to update" }, 400);
   }
 
-  const newHash = await hashPassword(newPassword);
+  let updates = [];
+  let values = [];
 
-  await c.env.DB.prepare(`
+  // =====================
+  // EMAIL UPDATE
+  // =====================
+  if (email) {
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    // basic validation
+    if (!cleanEmail.includes("@")) {
+      return c.json({ error: "Invalid email" }, 400);
+    }
+
+    // =====================
+    // 🔥 CHECK DUPLICATE EMAIL
+    // =====================
+    const exists = await c.env.DB.prepare(`
+      SELECT id FROM locations 
+      WHERE admin_email = ? AND id != ?
+    `)
+      .bind(cleanEmail, payload.location_id)
+      .first();
+
+    if (exists) {
+      return c.json({ error: "Email already in use" }, 400);
+    }
+
+    updates.push("admin_email = ?");
+    values.push(cleanEmail);
+  }
+
+  // =====================
+  // PASSWORD UPDATE
+  // =====================
+  if (newPassword) {
+
+    if (newPassword.length < 6) {
+      return c.json({ error: "Password must be at least 6 characters" }, 400);
+    }
+
+    const newHash = await hashPassword(newPassword);
+
+    updates.push("password_hash = ?");
+    values.push(newHash);
+  }
+
+  // =====================
+  // FINAL QUERY
+  // =====================
+  const query = `
     UPDATE locations
-    SET password_hash = ?
+    SET ${updates.join(", ")}
     WHERE id = ?
-  `)
-    .bind(newHash, payload.location_id)
+  `;
+
+  values.push(payload.location_id);
+
+  await c.env.DB.prepare(query)
+    .bind(...values)
     .run();
 
   return c.json({ success: true });

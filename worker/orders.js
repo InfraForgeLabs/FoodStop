@@ -13,6 +13,12 @@ paid    → Completed
 */
 
 function getBrandCode(brand_name) {
+
+  // 🔥 SAFETY CHECK (CRITICAL)
+  if (!brand_name || typeof brand_name !== "string") {
+    return "FSX"; // fallback
+  }
+
   let code = brand_name
     .replace(/[^a-zA-Z]/g, "")
     .substring(0, 3)
@@ -22,12 +28,12 @@ function getBrandCode(brand_name) {
     code = (code + "XXX").substring(0, 3);
   }
 
-  return code;
+  return code || "FSX";
 }
 
 
 // =====================
-// CREATE ORDER (FINAL PATCH - TABLE + QUICK SAFE)
+// CREATE ORDER (FINAL - ADMIN FIXED + QR SAFE)
 // =====================
 app.post("/orders/create", async (c) => {
 
@@ -38,32 +44,35 @@ app.post("/orders/create", async (c) => {
 
   try {
 
-    const locationCode = payload?.location_code;
+    // =====================
+    // 🔥 LOCATION FIX (CRITICAL)
+    // =====================
+    let locationId = payload?.location_id;
 
-    if (!locationCode) {
-      return c.json({ error: "Missing location_code" }, 400);
+    // fallback (optional)
+    if (!locationId && payload?.location_code) {
+      const locationRow = await c.env.DB.prepare(`
+        SELECT id FROM locations WHERE code = ? LIMIT 1
+      `)
+      .bind(String(payload.location_code))
+      .first();
+
+      locationId = locationRow?.id;
     }
 
-    const locationRow = await c.env.DB.prepare(`
-      SELECT id, code
-      FROM locations
-      WHERE code = ?
-      LIMIT 1
-    `)
-    .bind(String(locationCode))
-    .first();
-
-    if (!locationRow) {
-      return c.json({ error: "Invalid location_code" }, 400);
+    if (!locationId) {
+      return c.json({
+        success: false,
+        error: "Invalid location (auth issue)"
+      }, 400);
     }
 
-    const locationId = Number(locationRow.id);
-
+    // =====================
+    // 🔥 CHECK SHIFT
+    // =====================
     const shift = await c.env.DB.prepare(`
-      SELECT id
-      FROM shifts
-      WHERE location_id = ?
-      AND is_open = 1
+      SELECT id FROM shifts
+      WHERE location_id = ? AND is_open = 1
       LIMIT 1
     `)
     .bind(locationId)
@@ -76,12 +85,18 @@ app.post("/orders/create", async (c) => {
       }, 400);
     }
 
+    // =====================
+    // 🔥 BODY
+    // =====================
     const body = await c.req.json();
-
     const items = Array.isArray(body?.items) ? body.items : [];
 
+    if (items.length === 0) {
+      return c.json({ error: "Cart is empty" }, 400);
+    }
+
     // =====================
-    // ✅ NEW FIELDS
+    // 🔥 ORDER MODE
     // =====================
     const orderMode = body?.order_mode === "TABLE" ? "TABLE" : "QUICK";
 
@@ -89,15 +104,12 @@ app.post("/orders/create", async (c) => {
 
     if (orderMode === "TABLE") {
       tableNo = (body?.table_no || "").toString().trim().toUpperCase();
-
-      // fallback → TAKEAWAY
       if (!tableNo) tableNo = "TAKEAWAY";
     }
 
-    if (items.length === 0) {
-      return c.json({ error: "Cart is empty" }, 400);
-    }
-
+    // =====================
+    // 🔥 TOTAL
+    // =====================
     const total = items.reduce(
       (sum, item) =>
         sum + (Number(item.price || 0) * Number(item.quantity || 1)),
@@ -105,7 +117,32 @@ app.post("/orders/create", async (c) => {
     );
 
     // =====================
-    // 🔥 KOT GENERATION (UNCHANGED)
+    // 🔥 QR DETECTION
+    // =====================
+    const customerMobile = body?.customer_mobile || null;
+    const isQROrder = !!customerMobile;
+
+    // =====================
+    // 🔥 USER TRACKING
+    // =====================
+    let userId = null;
+    let userName = null;
+
+    if (!isQROrder) {
+
+      if (!payload?.user_id || !payload?.user_name) {
+        return c.json({
+          success: false,
+          error: "Invalid user session"
+        }, 401);
+      }
+
+      userId = payload.user_id;
+      userName = payload.user_name;
+    }
+
+    // =====================
+    // 🔥 KOT GENERATION
     // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
@@ -123,20 +160,24 @@ app.post("/orders/create", async (c) => {
     const nextKot = Number(kotUpdate.kot_counter);
 
     // =====================
-    // 🔥 INSERT ORDER (UPDATED)
+    // 🔥 INSERT ORDER
     // =====================
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
         location_id,
         shift_id,
         kot_number,
-        order_mode,     -- ✅ NEW
-        table_no,       -- ✅ NEW
+        order_mode,
+        table_no,
         total_amount,
+        final_amount,
+        customer_mobile,
+        user_id,
+        user_name,
         status,
         created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, 'pending',
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending',
         datetime('now', '+5 hours', '+30 minutes')
       )
     `)
@@ -146,14 +187,18 @@ app.post("/orders/create", async (c) => {
       nextKot,
       orderMode,
       tableNo,
-      total
+      total,
+      total,
+      customerMobile,
+      userId,
+      userName
     )
     .run();
 
     const orderId = Number(result.meta.last_row_id);
 
     // =====================
-    // 🔥 INSERT ITEMS (UNCHANGED)
+    // 🔥 INSERT ITEMS
     // =====================
     const queries = [];
 
@@ -162,44 +207,31 @@ app.post("/orders/create", async (c) => {
       const itemName =
         (typeof item?.item_name === "string" && item.item_name.trim())
           ? item.item_name
-          : (typeof item?.name === "string" ? item.name : "Item");
+          : "Item";
 
       const itemPrice = Number(item?.price || 0);
       const itemQty = Number(item?.quantity || 1);
 
+      // 🔥 COMBO
       if (item?.combo_id && Array.isArray(item?.items)) {
 
         queries.push(
           c.env.DB.prepare(`
-            INSERT INTO order_items (
-              order_id,
-              item_name,
-              price,
-              quantity,
-              kot_number,
-              status
-            )
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status)
             VALUES (?, ?, ?, ?, ?, 'pending')
-          `).bind(orderId, itemName, itemPrice, itemQty, nextKot)
+          `)
+          .bind(orderId, itemName, itemPrice, itemQty, nextKot)
         );
 
         for (const sub of item.items) {
-
-          const subName =
-            (typeof sub?.name === "string" ? sub.name : "Item");
-
           queries.push(
             c.env.DB.prepare(`
-              INSERT INTO order_items (
-                order_id,
-                item_name,
-                price,
-                quantity,
-                kot_number,
-                status
-              )
+              INSERT INTO order_items
+              (order_id, item_name, price, quantity, kot_number, status)
               VALUES (?, ?, 0, ?, ?, 'pending')
-            `).bind(orderId, "  ↳ " + subName, itemQty, nextKot)
+            `)
+            .bind(orderId, "  ↳ " + (sub.name || "Item"), itemQty, nextKot)
           );
         }
 
@@ -207,16 +239,11 @@ app.post("/orders/create", async (c) => {
 
         queries.push(
           c.env.DB.prepare(`
-            INSERT INTO order_items (
-              order_id,
-              item_name,
-              price,
-              quantity,
-              kot_number,
-              status
-            )
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status)
             VALUES (?, ?, ?, ?, ?, 'pending')
-          `).bind(orderId, itemName, itemPrice, itemQty, nextKot)
+          `)
+          .bind(orderId, itemName, itemPrice, itemQty, nextKot)
         );
 
       }
@@ -224,19 +251,16 @@ app.post("/orders/create", async (c) => {
 
     await c.env.DB.batch(queries);
 
-    const brandCode = getBrandCode(payload.brand_name);
-
-    const formattedOrderNo =
-      `${brandCode}-${String(nextKot).padStart(4, "0")}`;
-
+    // =====================
+    // ✅ RESPONSE
+    // =====================
     return c.json({
       success: true,
       order_id: orderId,
       kot_number: nextKot,
-      order_no: formattedOrderNo,
-      order_mode: orderMode,   // ✅ NEW
-      table_no: tableNo,       // ✅ NEW
-      total
+      total,
+      order_mode: orderMode,
+      table_no: tableNo
     });
 
   } catch (err) {
@@ -245,13 +269,13 @@ app.post("/orders/create", async (c) => {
 
     return c.json({
       success: false,
-      error: err.message
-    }, 400);
+      error: err.message || "Internal Server Error"
+    }, 500);
   }
 });
 
 // =====================
-// ADD ITEMS (FINAL PATCH - TABLE SAFE)
+// ADD ITEMS (FINAL - SECURE + ROLE SAFE)
 // =====================
 app.post("/orders/add-items", async (c) => {
 
@@ -281,8 +305,7 @@ app.post("/orders/add-items", async (c) => {
     const locationId = Number(locationRow.id);
 
     const shift = await c.env.DB.prepare(`
-      SELECT id, kot_counter
-      FROM shifts
+      SELECT id FROM shifts
       WHERE location_id = ? AND is_open = 1
       LIMIT 1
     `).bind(locationId).first();
@@ -292,10 +315,17 @@ app.post("/orders/add-items", async (c) => {
     }
 
     // =====================
-    // 🔥 FETCH ORDER (UPDATED)
+    // 🔥 FETCH ORDER
     // =====================
     const order = await c.env.DB.prepare(`
-      SELECT id, money_collected, status, order_mode, table_no
+      SELECT 
+        id,
+        money_collected,
+        status,
+        order_mode,
+        table_no,
+        user_id,
+        customer_mobile
       FROM orders
       WHERE id = ? AND location_id = ?
     `).bind(order_id, locationId).first();
@@ -304,6 +334,25 @@ app.post("/orders/add-items", async (c) => {
       return c.json({ error: "Order not found" }, 404);
     }
 
+    // =====================
+    // 🔥 ROLE CHECK
+    // =====================
+    const isQROrder = !!order.customer_mobile;
+
+    if (
+      payload.role === "waiter" &&
+      !isQROrder &&
+      order.user_id !== payload.user_id
+    ) {
+      return c.json({
+        success: false,
+        error: "Cannot modify others order"
+      }, 403);
+    }
+
+    // =====================
+    // 🔒 VALIDATION
+    // =====================
     if (order.money_collected == 1) {
       return c.json({ error: "Payment already collected" }, 400);
     }
@@ -313,16 +362,7 @@ app.post("/orders/add-items", async (c) => {
     }
 
     // =====================
-    // 💰 TOTAL CALCULATION
-    // =====================
-    const addTotal = items.reduce(
-      (sum, item) =>
-        sum + (Number(item.price || 0) * Number(item.quantity || 1)),
-      0
-    );
-
-    // =====================
-    // 🔥 NEW KOT (UNCHANGED)
+    // 🔥 NEW KOT
     // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
@@ -331,10 +371,17 @@ app.post("/orders/add-items", async (c) => {
       RETURNING kot_counter
     `).bind(shift.id).first();
 
+    if (!kotUpdate) {
+      throw new Error("Failed to generate KOT");
+    }
+
     const newKot = Number(kotUpdate.kot_counter);
 
     const queries = [];
 
+    // =====================
+    // 🔥 INSERT ITEMS (SAFE)
+    // =====================
     for (const item of items) {
 
       const itemName =
@@ -345,31 +392,28 @@ app.post("/orders/add-items", async (c) => {
       const itemPrice = Number(item?.price || 0);
       const itemQty = Number(item?.quantity || 1);
 
-      const status = "confirmed"; // POS direct ready
+      const status = "confirmed";
 
+      // ✅ COMBO
       if (item?.combo_id && Array.isArray(item?.items)) {
 
+        // parent (priced)
         queries.push(
           c.env.DB.prepare(`
-            INSERT INTO order_items (
-              order_id, item_name, price, quantity, kot_number, status
-            )
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status)
             VALUES (?, ?, ?, ?, ?, ?)
           `).bind(order_id, itemName, itemPrice, itemQty, newKot, status)
         );
 
+        // sub-items (0 price)
         for (const sub of item.items) {
-
-          const subName =
-            (typeof sub?.name === "string" ? sub.name : "Item");
-
           queries.push(
             c.env.DB.prepare(`
-              INSERT INTO order_items (
-                order_id, item_name, price, quantity, kot_number, status
-              )
+              INSERT INTO order_items
+              (order_id, item_name, price, quantity, kot_number, status)
               VALUES (?, ?, 0, ?, ?, ?)
-            `).bind(order_id, "  ↳ " + subName, itemQty, newKot, status)
+            `).bind(order_id, "  ↳ " + sub.name, itemQty, newKot, status)
           );
         }
 
@@ -377,9 +421,8 @@ app.post("/orders/add-items", async (c) => {
 
         queries.push(
           c.env.DB.prepare(`
-            INSERT INTO order_items (
-              order_id, item_name, price, quantity, kot_number, status
-            )
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status)
             VALUES (?, ?, ?, ?, ?, ?)
           `).bind(order_id, itemName, itemPrice, itemQty, newKot, status)
         );
@@ -390,27 +433,36 @@ app.post("/orders/add-items", async (c) => {
     await c.env.DB.batch(queries);
 
     // =====================
-    // 🔥 UPDATE TOTAL
+    // 💣 FIX: RE-CALCULATE TOTAL FROM DB
     // =====================
+    const totalRow = await c.env.DB.prepare(`
+      SELECT SUM(price * quantity) as total
+      FROM order_items
+      WHERE order_id = ?
+    `).bind(order_id).first();
+
+    const newTotal = Number(totalRow?.total || 0);
+
     await c.env.DB.prepare(`
       UPDATE orders
-      SET total_amount = total_amount + ?
+      SET total_amount = ?
       WHERE id = ?
-    `).bind(addTotal, order_id).run();
+    `).bind(newTotal, order_id).run();
 
+    // =====================
+    // ✅ RESPONSE
+    // =====================
     return c.json({
       success: true,
       kot_number: newKot,
-      added_amount: addTotal,
-
-      // ✅ OPTIONAL (for frontend clarity)
+      new_total: newTotal,   // 🔥 updated
       order_mode: order.order_mode,
       table_no: order.table_no
     });
 
   } catch (err) {
 
-    console.error("ADD-ON KOT ERROR:", err);
+    console.error("ADD ITEMS ERROR:", err);
 
     return c.json({
       success: false,
@@ -1216,7 +1268,7 @@ app.post("/orders/preview-discount", async (c) => {
 
 
 // =====================
-// COLLECT PAYMENT (FINAL FIXED)
+// COLLECT PAYMENT (FINAL - ROLE SAFE + QR SAFE)
 // =====================
 app.post("/orders/collect-money", async (c) => {
 
@@ -1225,223 +1277,262 @@ app.post("/orders/collect-money", async (c) => {
 
   const { order_id, payment_type, loyalty_code, promo_code } = await c.req.json();
 
-  console.log("🚀 COLLECT PAYMENT START:", {
-    order_id,
-    payment_type,
-    loyalty_code,
-    promo_code
-  });
-
   const DB = c.env.DB;
 
-  const order = await DB.prepare(`
-    SELECT *
-    FROM orders
-    WHERE id = ?
-    AND location_id = ?
-  `)
-    .bind(order_id, payload.location_id)
-    .first();
+  try {
 
-  if (!order) {
-    return c.json({ error: "Order not found" });
-  }
-
-  const base = order.final_amount ?? order.total_amount;
-  const points = order.points_discount || 0;
-
-  let loyaltyDiscount = 0;
-  let promoDiscount = 0;
-
-  let loyaltyApplied = false;
-  let customerId = null;
-
-  // =====================
-  // 🎁 LOYALTY
-  // =====================
-  if (loyalty_code) {
-
-    const config = await DB.prepare(`
-      SELECT reward_item_name
-      FROM loyalty_configs
-      WHERE location_id = ?
-    `)
-      .bind(payload.location_id)
-      .first();
-
-    const customer = await DB.prepare(`
-      SELECT id
-      FROM loyalty_customers
-      WHERE reward_code = ?
-      AND reward_status = 'available'
-    `)
-      .bind(loyalty_code)
-      .first();
-
-    if (!customer) {
-      return c.json({ error: "Invalid loyalty code" });
-    }
-
-    customerId = customer.id;
-
-    const rewardItem = config?.reward_item_name?.trim();
-
-    if (!rewardItem) {
-      return c.json({ error: "Reward config missing" });
-    }
-
-    const items = await DB.prepare(`
-      SELECT item_name, price, quantity
-      FROM order_items
-      WHERE order_id = ?
-    `)
-      .bind(order_id)
-      .all();
-
-    const orderItems = items.results || [];
-
-    for (const item of orderItems) {
-
-      const dbName = item.item_name?.trim().toLowerCase();
-      const rewardName = rewardItem.toLowerCase();
-
-      if (dbName === rewardName && item.quantity > 0) {
-
-        loyaltyDiscount = Number(item.price);
-        loyaltyApplied = true;
-        break;
-      }
-    }
-
-    // ❌ ITEM NOT IN CART → STOP HERE
-    if (!loyaltyApplied) {
-      return c.json({
-        error: `Add ${rewardItem} to apply reward`
-      });
-    }
-
-    // ✅ MARK USED
-    await DB.prepare(`
-      UPDATE loyalty_customers
-      SET reward_status = 'used',
-          reward_code = NULL
-      WHERE id = ?
-    `)
-      .bind(customerId)
-      .run();
-
-    await DB.prepare(`
-      UPDATE loyalty_rewards
-      SET status = 'redeemed',
-          redeemed_at = datetime('now','+5 hours','+30 minutes')
-      WHERE reward_code = ?
-    `)
-      .bind(loyalty_code)
-      .run();
-  }
-
-  // =====================
-  // 🏷️ PROMO
-  // =====================
-  if (promo_code) {
-
-    const promo = await DB.prepare(`
+    // =====================
+    // 🔥 FETCH ORDER
+    // =====================
+    const order = await DB.prepare(`
       SELECT *
-      FROM promotions
-      WHERE code = ?
-      AND is_active = 1
-      AND (location_id = ? OR location_id IS NULL)
+      FROM orders
+      WHERE id = ?
+      AND location_id = ?
     `)
-      .bind(promo_code, payload.location_id)
+      .bind(order_id, payload.location_id)
       .first();
 
-    if (promo) {
+    if (!order) {
+      return c.json({ error: "Order not found" }, 404);
+    }
 
-      if (promo.discount_type === "flat") {
-        promoDiscount = Number(promo.discount_value || 0);
+    // =====================
+    // 🔥 ROLE PERMISSION (CRITICAL)
+    // =====================
+    const isQROrder = !!order.customer_mobile;
+
+    if (
+      payload.role === "waiter" &&
+      !isQROrder &&
+      order.user_id !== payload.user_id
+    ) {
+      return c.json({
+        success: false,
+        error: "Cannot collect payment for others order"
+      }, 403);
+    }
+
+    // =====================
+    // 🔒 VALIDATION
+    // =====================
+    if (order.money_collected == 1) {
+      return c.json({ error: "Payment already collected" }, 400);
+    }
+
+    if (order.status === "wasted") {
+      return c.json({ error: "Cannot collect for wasted order" }, 400);
+    }
+
+    if (!payment_type) {
+      return c.json({ error: "Payment type required" }, 400);
+    }
+
+    // =====================
+    // 💰 BASE
+    // =====================
+    const base = order.final_amount ?? order.total_amount;
+    const points = order.points_discount || 0;
+
+    let loyaltyDiscount = 0;
+    let promoDiscount = 0;
+
+    let loyaltyApplied = false;
+    let customerId = null;
+
+    // =====================
+    // 🎁 LOYALTY
+    // =====================
+    if (loyalty_code) {
+
+      const config = await DB.prepare(`
+        SELECT reward_item_name
+        FROM loyalty_configs
+        WHERE location_id = ?
+      `)
+        .bind(payload.location_id)
+        .first();
+
+      const customer = await DB.prepare(`
+        SELECT id
+        FROM loyalty_customers
+        WHERE reward_code = ?
+        AND reward_status = 'available'
+      `)
+        .bind(loyalty_code)
+        .first();
+
+      if (!customer) {
+        return c.json({ error: "Invalid loyalty code" }, 400);
       }
 
-      if (promo.discount_type === "percent") {
-        promoDiscount = Math.round(
-          base * Number(promo.discount_value || 0) / 100
-        );
+      customerId = customer.id;
+
+      const rewardItem = config?.reward_item_name?.trim();
+
+      if (!rewardItem) {
+        return c.json({ error: "Reward config missing" }, 400);
       }
 
-      if (promo.discount_type === "b2g1") {
+      const items = await DB.prepare(`
+        SELECT item_name, price, quantity
+        FROM order_items
+        WHERE order_id = ?
+      `)
+        .bind(order_id)
+        .all();
 
-        const items = await DB.prepare(`
-          SELECT item_name, price, quantity
-          FROM order_items
-          WHERE order_id = ?
-        `)
-          .bind(order_id)
-          .all();
+      const orderItems = items.results || [];
 
-        const orderItems = items.results || [];
+      for (const item of orderItems) {
+        const dbName = item.item_name?.trim().toLowerCase();
+        const rewardName = rewardItem.toLowerCase();
 
-        let expanded = [];
+        if (dbName === rewardName && item.quantity > 0) {
+          loyaltyDiscount = Number(item.price);
+          loyaltyApplied = true;
+          break;
+        }
+      }
 
-        for (const item of orderItems) {
-          for (let i = 0; i < Number(item.quantity || 0); i++) {
-            expanded.push(Number(item.price || 0));
+      if (!loyaltyApplied) {
+        return c.json({
+          error: `Add ${rewardItem} to apply reward`
+        }, 400);
+      }
+
+      // ✅ MARK USED
+      await DB.prepare(`
+        UPDATE loyalty_customers
+        SET reward_status = 'used',
+            reward_code = NULL
+        WHERE id = ?
+      `)
+        .bind(customerId)
+        .run();
+
+      await DB.prepare(`
+        UPDATE loyalty_rewards
+        SET status = 'redeemed',
+            redeemed_at = datetime('now','+5 hours','+30 minutes')
+        WHERE reward_code = ?
+      `)
+        .bind(loyalty_code)
+        .run();
+    }
+
+    // =====================
+    // 🏷️ PROMO
+    // =====================
+    if (promo_code) {
+
+      const promo = await DB.prepare(`
+        SELECT *
+        FROM promotions
+        WHERE code = ?
+        AND is_active = 1
+        AND (location_id = ? OR location_id IS NULL)
+      `)
+        .bind(promo_code, payload.location_id)
+        .first();
+
+      if (promo) {
+
+        if (promo.discount_type === "flat") {
+          promoDiscount = Number(promo.discount_value || 0);
+        }
+
+        if (promo.discount_type === "percent") {
+          promoDiscount = Math.round(
+            base * Number(promo.discount_value || 0) / 100
+          );
+        }
+
+        if (promo.discount_type === "b2g1") {
+
+          const items = await DB.prepare(`
+            SELECT item_name, price, quantity
+            FROM order_items
+            WHERE order_id = ?
+          `)
+            .bind(order_id)
+            .all();
+
+          const orderItems = items.results || [];
+
+          let expanded = [];
+
+          for (const item of orderItems) {
+            for (let i = 0; i < Number(item.quantity || 0); i++) {
+              expanded.push(Number(item.price || 0));
+            }
+          }
+
+          expanded.sort((a, b) => a - b);
+
+          const freeItems = Math.floor(expanded.length / 3);
+
+          for (let i = 0; i < freeItems; i++) {
+            promoDiscount += expanded[i];
           }
         }
-
-        expanded.sort((a, b) => a - b);
-
-        const freeItems = Math.floor(expanded.length / 3);
-
-        for (let i = 0; i < freeItems; i++) {
-          promoDiscount += expanded[i];
-        }
       }
     }
+
+    // =====================
+    // 💰 FINAL CALC
+    // =====================
+    const final = Math.max(
+      base - loyaltyDiscount - promoDiscount,
+      0
+    );
+
+    // =====================
+    // 💾 UPDATE ORDER
+    // =====================
+    await DB.prepare(`
+      UPDATE orders
+      SET money_collected = 1,
+          payment_type = ?,
+          final_amount = ?,
+          loyalty_discount = ?,
+          promo_discount = ?,
+          promo_code = ?
+      WHERE id = ?
+    `)
+      .bind(
+        payment_type,
+        final,
+        loyaltyDiscount,
+        promoDiscount,
+        promo_code || null,
+        order_id
+      )
+      .run();
+
+    return c.json({
+      success: true,
+      original_amount: base + points,
+      points_discount: points,
+      loyalty_discount: loyaltyDiscount,
+      promo_discount: promoDiscount,
+      final_amount: final,
+      loyalty_applied_item: loyaltyApplied ? "applied" : null
+    });
+
+  } catch (err) {
+
+    console.error("COLLECT PAYMENT ERROR:", err);
+
+    return c.json({
+      success: false,
+      error: err.message
+    }, 500);
   }
-
-  // =====================
-  // 💰 FINAL
-  // =====================
-  const final = Math.max(
-    base - loyaltyDiscount - promoDiscount,
-    0
-  );
-
-  // =====================
-  // 💾 UPDATE ORDER (FIXED)
-  // =====================
-  await DB.prepare(`
-    UPDATE orders
-    SET money_collected = 1,
-        payment_type = ?,
-        final_amount = ?,
-        loyalty_discount = ?,   -- ✅ FIXED
-        promo_discount = ?,
-        promo_code = ?
-    WHERE id = ?
-  `)
-    .bind(
-      payment_type,
-      final,
-      loyaltyDiscount,   // ✅ CORRECT ORDER
-      promoDiscount,
-      promo_code || null,
-      order_id
-    )
-    .run();
-
-  return c.json({
-    success: true,
-    original_amount: base + points,
-    points_discount: points,
-    loyalty_discount: loyaltyDiscount,
-    promo_discount: promoDiscount,
-    final_amount: final,
-    loyalty_applied_item: loyaltyApplied ? "applied" : null
-  });
 });
 
 // =====================
-// GET FOR PAYMENT (FINAL - TABLE FIXED)
+// GET FOR PAYMENT (FINAL - DEBUG + FORCE CORRECT TOTAL)
 // =====================
 app.get("/orders/for-payment", async (c) => {
 
@@ -1452,15 +1543,20 @@ app.get("/orders/for-payment", async (c) => {
 
   try {
 
+    console.log("\n====================");
+    console.log("🔥 FOR-PAYMENT API HIT");
+    console.log("Location:", payload.location_id);
+    console.log("====================\n");
+
     // =====================
-    // 1. GET ORDERS (FIXED)
+    // 1. GET ORDERS
     // =====================
     const ordersRes = await c.env.DB.prepare(`
       SELECT
         id,
         kot_number,
-        order_mode,      -- ✅ FIX ADDED
-        table_no,        -- ✅ FIX ADDED
+        order_mode,
+        table_no,
         total_amount,
         final_amount,
         points_discount,
@@ -1469,7 +1565,10 @@ app.get("/orders/for-payment", async (c) => {
         promo_code,
         status,
         money_collected,
-        payment_type
+        payment_type,
+        user_id,
+        user_name,
+        customer_mobile
       FROM orders
       WHERE location_id = ?
       AND status NOT IN ('paid', 'wasted', 'cancelled')
@@ -1479,6 +1578,8 @@ app.get("/orders/for-payment", async (c) => {
     .all();
 
     const orders = ordersRes.results || [];
+
+    console.log("📦 ORDERS FETCHED:", orders.length);
 
     if (orders.length === 0) {
       return c.json({ orders: [] });
@@ -1506,6 +1607,8 @@ app.get("/orders/for-payment", async (c) => {
 
     const items = itemsRes.results || [];
 
+    console.log("🧾 ITEMS FETCHED:", items.length);
+
     // =====================
     // 3. GROUP ITEMS
     // =====================
@@ -1519,25 +1622,40 @@ app.get("/orders/for-payment", async (c) => {
     });
 
     // =====================
-    // 4. FINAL RESPONSE
+    // 4. FINAL RESPONSE (FORCED CORRECT)
     // =====================
     const finalOrders = orders.map(order => {
 
       const orderItems = itemsMap[order.id] || [];
 
+      // 💣 FORCE CALCULATION (SOURCE OF TRUTH)
+      const calculatedTotal = orderItems.reduce(
+        (sum, i) => sum + (Number(i.price || 0) * Number(i.quantity || 1)),
+        0
+      );
+
+      console.log("🧮 ORDER:", order.id);
+      console.log("   DB total_amount:", order.total_amount);
+      console.log("   DB final_amount:", order.final_amount);
+      console.log("   CALCULATED:", calculatedTotal);
+
+      // 💣 FINAL FIX: ALWAYS TRUST CALCULATED
+      const finalAmount = calculatedTotal;
+
+      // =====================
       // ✅ ALL ITEMS READY
+      // =====================
       const allItemsReady =
         orderItems.length > 0 &&
         orderItems.every(i => i.status === "ready");
 
-      // ✅ KOT STATUS BREAKDOWN
+      // =====================
+      // ✅ KOT STATUS
+      // =====================
       const kotStatus = {};
       orderItems.forEach(i => {
         if (!kotStatus[i.kot_number]) {
-          kotStatus[i.kot_number] = {
-            total: 0,
-            ready: 0
-          };
+          kotStatus[i.kot_number] = { total: 0, ready: 0 };
         }
         kotStatus[i.kot_number].total++;
         if (i.status === "ready") {
@@ -1545,19 +1663,29 @@ app.get("/orders/for-payment", async (c) => {
         }
       });
 
+      const isQROrder = !!order.customer_mobile;
+
       return {
         ...order,
+
+        // 🔥 HARD OVERRIDE (NO MORE BUGS)
+        total_amount: calculatedTotal,
+        final_amount: finalAmount,
+
         items: orderItems,
         all_items_ready: allItemsReady,
-        kot_status: kotStatus
+        kot_status: kotStatus,
+        is_qr_order: isQROrder
       };
     });
+
+    console.log("✅ FINAL RESPONSE READY\n");
 
     return c.json({ orders: finalOrders });
 
   } catch (err) {
 
-    console.error("FOR-PAYMENT ERROR:", err);
+    console.error("❌ FOR-PAYMENT ERROR:", err);
 
     return c.json({
       error: "Internal Server Error",
@@ -1567,7 +1695,7 @@ app.get("/orders/for-payment", async (c) => {
 });
 
 // =====================
-// PAYMENT FINALIZE (FINAL - FIXED + DEBUG)
+// PAYMENT FINALIZE (FINAL - FIXED LOYALTY)
 // =====================
 app.post("/orders/pay", async (c) => {
   try {
@@ -1582,10 +1710,8 @@ app.post("/orders/pay", async (c) => {
       return c.json({ error: "order_id required" }, 400);
     }
 
-    console.log("🚀 PAY START:", { order_id, location: payload.location_id });
-
     // =====================
-    // FETCH ORDER
+    // 🔥 FETCH ORDER
     // =====================
     const order = await c.env.DB.prepare(`
       SELECT *
@@ -1597,11 +1723,28 @@ app.post("/orders/pay", async (c) => {
     .bind(order_id, payload.location_id)
     .first();
 
-    console.log("📦 ORDER:", order);
-
     if (!order)
       return c.json({ error: "Order not found" }, 404);
 
+    // =====================
+    // 🔥 ROLE PERMISSION
+    // =====================
+    const isQROrder = !!order.customer_mobile;
+
+    if (
+      payload.role === "waiter" &&
+      !isQROrder &&
+      order.user_id !== payload.user_id
+    ) {
+      return c.json({
+        success: false,
+        error: "Cannot finalize others order"
+      }, 403);
+    }
+
+    // =====================
+    // 🔒 VALIDATION
+    // =====================
     if (!order.money_collected)
       return c.json({ error: "Money not collected yet" }, 400);
 
@@ -1609,7 +1752,7 @@ app.post("/orders/pay", async (c) => {
       return c.json({ error: "Order not ready yet" }, 400);
 
     // =====================
-    // CALCULATIONS
+    // 💰 CALCULATIONS
     // =====================
     const totalFoodCost = Number(order.food_cost || 0);
     const saleAmount = Number(order.final_amount ?? order.total_amount ?? 0);
@@ -1619,20 +1762,29 @@ app.post("/orders/pay", async (c) => {
       ? Number(((margin / saleAmount) * 100).toFixed(2))
       : 0;
 
-    console.log("💰 CALC:", { saleAmount, totalFoodCost, margin, marginPerc });
+    // =====================
+    // 🧾 BILL NUMBER
+    // =====================
+    let brandName = payload?.brand_name;
 
-    // =====================
-    // BILL NUMBER
-    // =====================
-    const brandCode = getBrandCode(payload.brand_name);
+    if (!brandName) {
+      const loc = await c.env.DB.prepare(`
+        SELECT brand_name FROM locations
+        WHERE id = ?
+      `)
+      .bind(payload.location_id)
+      .first();
+
+      brandName = loc?.brand_name || "FS";
+    }
+
+    const brandCode = getBrandCode(brandName);
 
     const billNumber =
       `${brandCode}-${String(order.kot_number).padStart(4, "0")}`;
 
-    console.log("🧾 BILL:", billNumber);
-
     // =====================
-    // UPDATE ORDER → PAID
+    // 💾 UPDATE ORDER → PAID
     // =====================
     await c.env.DB.prepare(`
       UPDATE orders
@@ -1653,10 +1805,8 @@ app.post("/orders/pay", async (c) => {
     )
     .run();
 
-    console.log("✅ ORDER MARKED PAID");
-
     // =====================
-    // UPDATE ORDER ITEMS → PAID
+    // 💾 UPDATE ITEMS
     // =====================
     await c.env.DB.prepare(`
       UPDATE order_items
@@ -1666,19 +1816,13 @@ app.post("/orders/pay", async (c) => {
     .bind(order_id)
     .run();
 
-    console.log("✅ ORDER ITEMS UPDATED");
-
     // =====================
-    // 🔥 LOYALTY RESET + TRACKING
+    // 🔥 LOYALTY HANDLING (FIXED)
     // =====================
     let customerId = order.loyalty_customer_id;
 
-    console.log("🧪 INITIAL CUSTOMER ID:", customerId);
-
-    // 🔄 fallback using mobile
+    // fallback using mobile
     if (!customerId && order.customer_mobile) {
-      console.log("🔍 FALLBACK USING MOBILE:", order.mobile);
-
       const customer = await c.env.DB.prepare(`
         SELECT id FROM loyalty_customers
         WHERE mobile = ?
@@ -1688,13 +1832,8 @@ app.post("/orders/pay", async (c) => {
       .first();
 
       customerId = customer?.id;
-
-      console.log("🔄 FALLBACK RESULT CUSTOMER ID:", customerId);
     }
 
-    // =====================
-    // APPLY LOYALTY UPDATE
-    // =====================
     if (customerId) {
 
       const customer = await c.env.DB.prepare(`
@@ -1705,64 +1844,69 @@ app.post("/orders/pay", async (c) => {
       .bind(customerId)
       .first();
 
-      console.log("👤 CUSTOMER BEFORE UPDATE:", customer);
-
-      // 🔥 FIX: allow increment if reward was used OR available
-      const shouldIncrement =
+      // 🔥 Only reset if reward used
+      const shouldReset =
         customer?.reward_status === "available" ||
         customer?.reward_status === "used";
 
-      console.log("⚙️ SHOULD INCREMENT:", shouldIncrement);
-
-      const updateResult = await c.env.DB.prepare(`
+      await c.env.DB.prepare(`
         UPDATE loyalty_customers
-        SET visits = 0,
-            reward_status = 'none',
-            reward_code = NULL,
+        SET 
+          visits = CASE 
+            WHEN ? THEN 0
+            ELSE visits
+          END,
 
-            rewards_redeemed = CASE 
-              WHEN ? THEN COALESCE(rewards_redeemed, 0) + 1
-              ELSE COALESCE(rewards_redeemed, 0)
-            END,
+          reward_status = CASE
+            WHEN ? THEN 'none'
+            ELSE reward_status
+          END,
 
-            reward_claimed_at = CASE 
-              WHEN ? THEN datetime('now', '+5 hours', '+30 minutes')
-              ELSE reward_claimed_at
-            END,
+          reward_code = CASE
+            WHEN ? THEN NULL
+            ELSE reward_code
+          END,
 
-            last_visit_at = datetime('now', '+5 hours', '+30 minutes')
+          rewards_redeemed = CASE 
+            WHEN ? THEN COALESCE(rewards_redeemed, 0) + 1
+            ELSE COALESCE(rewards_redeemed, 0)
+          END,
+
+          reward_claimed_at = CASE 
+            WHEN ? THEN datetime('now', '+5 hours', '+30 minutes')
+            ELSE reward_claimed_at
+          END,
+
+          last_visit_at = datetime('now', '+5 hours', '+30 minutes')
+
         WHERE id = ?
       `)
       .bind(
-        shouldIncrement ? 1 : 0,
-        shouldIncrement ? 1 : 0,
+        shouldReset ? 1 : 0,
+        shouldReset ? 1 : 0,
+        shouldReset ? 1 : 0,
+        shouldReset ? 1 : 0,
+        shouldReset ? 1 : 0,
         customerId
       )
       .run();
 
-      console.log("✅ CUSTOMER UPDATED:", updateResult);
-
-      // =====================
-      // UPDATE REWARD HISTORY
-      // =====================
-      const rewardUpdate = await c.env.DB.prepare(`
-        UPDATE loyalty_rewards
-        SET status = 'redeemed',
-            redeemed_at = datetime('now', '+5 hours', '+30 minutes')
-        WHERE customer_id = ?
-        AND status = 'active'
-      `)
-      .bind(customerId)
-      .run();
-
-      console.log("🧾 REWARD HISTORY UPDATED:", rewardUpdate);
-
-    } else {
-      console.log("⚠️ NO CUSTOMER FOUND → SKIPPING LOYALTY UPDATE");
+      // 🔥 Only mark reward redeemed if used
+      if (shouldReset) {
+        await c.env.DB.prepare(`
+          UPDATE loyalty_rewards
+          SET status = 'redeemed',
+              redeemed_at = datetime('now', '+5 hours', '+30 minutes')
+          WHERE customer_id = ?
+          AND status = 'active'
+        `)
+        .bind(customerId)
+        .run();
+      }
     }
 
     // =====================
-    // RESPONSE
+    // ✅ RESPONSE
     // =====================
     return c.json({
       success: true,
@@ -1775,7 +1919,7 @@ app.post("/orders/pay", async (c) => {
 
   } catch (err) {
 
-    console.error("💥 FINALIZE ERROR:", err);
+    console.error("FINALIZE ERROR:", err);
 
     return c.json({
       error: err.message || "Internal Server Error"
