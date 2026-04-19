@@ -3,6 +3,19 @@ console.log("🔥 BILLING JS FILE LOADED");
 window.licenseExpired = false;
 window.licenseLocked = false;
 
+// =====================
+// 🔥 LOAD CURRENT USER
+// =====================
+const storedUser = localStorage.getItem("currentUser");
+
+if (storedUser) {
+  window.currentUser = JSON.parse(storedUser);
+} else {
+  alert("Session expired. Please login.");
+  window.location.href = "/admin-login.html";
+}
+
+
 let cart = [];
 let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
@@ -202,6 +215,34 @@ async function checkLicenseStatus() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+
+// =====================
+// 🔥 SHOW LOGGED USER
+// =====================
+const storedUser = localStorage.getItem("currentUser");
+const user = storedUser ? JSON.parse(storedUser) : null;
+
+if (user) {
+  const userBox = document.createElement("div");
+
+  userBox.style.position = "fixed";
+  userBox.style.top = "10px";
+  userBox.style.right = "10px";
+  userBox.style.background = "#111";
+  userBox.style.color = "#fff";
+  userBox.style.padding = "8px 12px";
+  userBox.style.borderRadius = "8px";
+  userBox.style.border = "1px solid #333";
+  userBox.style.fontSize = "13px";
+  userBox.style.zIndex = "9999";
+
+  userBox.innerHTML = `
+    👤 ${user.name}<br>
+    <span style="color:#00ffaa;">${user.role.toUpperCase()}</span>
+  `;
+
+  document.body.appendChild(userBox);
+}  
 
   await loadLocationData();
 
