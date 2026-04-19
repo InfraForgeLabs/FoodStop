@@ -1244,10 +1244,17 @@ ${!isExpired ? `
         }
       </p>
 
-      <p style="font-size:13px;color:#bbb;line-height:1.5;margin-top:10px">
-        📍 ${lang==="mr"
-           ? "लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा"
-           : "Order using this QR to earn loyalty rewards"}
+      <!-- ✅ UPDATED: QR + RULES -->
+      <p style="font-size:13px;color:#bbb;line-height:1.6;margin-top:10px">
+        ${
+          lang==="mr"
+          ? `📍 लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा<br>
+             🎯 ऑर्डर तयार झाल्यानंतरच व्हिजिट/पॉइंट्स मिळतात<br>
+             ⏱️ दररोज फक्त एकच व्हिजिट मोजली जाते`
+          : `📍 Order using this QR to earn loyalty rewards<br>
+             🎯 Visit/points are added after your order is READY<br>
+             ⏱️ Only one visit is counted per day`
+        }
       </p>
     `
     : ""
