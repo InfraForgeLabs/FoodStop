@@ -249,6 +249,13 @@ async function login(username, password) {
   // =====================
   localStorage.setItem("token", res.token);
 
+  // 🔥 SET ADMIN USER
+  localStorage.setItem("currentUser", JSON.stringify({
+    id: 0,
+    name: username,
+    role: "admin"
+  }));
+
   // =====================
   // 🔥 STORE DEMO FLAG
   // =====================
@@ -492,6 +499,12 @@ async function register(username, password) {
   // =====================
   localStorage.setItem("token", res.token);
 
+  localStorage.setItem("currentUser", JSON.stringify({
+    id: 0,
+    name: username,
+    role: "admin"
+  }));
+
   // 🔥 STORE DEMO FLAG AFTER REGISTER ALSO
   localStorage.setItem("is_demo", is_demo ? "1" : "0");
 
@@ -551,9 +564,25 @@ async function staffLogin() {
     return;
   }
 
+  // =====================
+  // SAVE SESSION
+  // =====================
   localStorage.setItem("token", res.token);
 
-  window.location.href = "/billing.html";
+  // 🔥 CRITICAL FIX (ADD THIS)
+  localStorage.setItem("currentUser", JSON.stringify({
+    id: res.user.id,
+    name: res.user.name,
+    role: res.user.role,
+    location_id: res.user.location_id
+  }));
+
+  // =====================
+  // REDIRECT
+  // =====================
+  const locationCode = localStorage.getItem("admin_location_code");
+
+  window.location.href = "admin-billing.html?loc=" + locationCode;
 }
   
 </script>
