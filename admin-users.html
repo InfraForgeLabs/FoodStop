@@ -211,8 +211,13 @@ async function loadUsers() {
 
   res.users.forEach(u => {
 
-    const roleLabel =
-      u.role === "captain" ? "🧑‍💼 Captain" : "💰 Waiter";
+    const roleMap = {
+      admin: "👑 Admin",
+      captain: "🧑‍💼 Captain",
+      waiter: "💰 Waiter"
+    };
+
+    const roleLabel = roleMap[u.role] || "👤 User";
 
     const div = document.createElement("div");
     div.className = "user-card";
