@@ -513,6 +513,18 @@ const API_BASE="https://foodstop-api.infraforgelabs.workers.dev/api"
 const urlParams = new URLSearchParams(window.location.search)
 
 const locationCode = urlParams.get("loc")
+
+// 🔥 NEW: TABLE FROM URL
+const tableParam = urlParams.get("table")
+
+let orderMode = "QUICK"
+let selectedTable = null
+
+if (tableParam) {
+  orderMode = "TABLE"
+  selectedTable = tableParam.toUpperCase()
+}
+  
 let scan = urlParams.get("scan")
 
 /* 🚫 Prevent QR reuse in same tab */
