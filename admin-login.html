@@ -69,10 +69,11 @@
 
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
-    <div id="staffLogin" style="display:none;">
-       <input id="staffPin" placeholder="Enter 4-digit PIN" maxlength="4" inputmode="numeric">
-    </div>
 
+    <div id="staffLogin" style="display:none;">
+      <input id="staffUsername" placeholder="Username">
+      <input id="staffPin" placeholder="4-digit PIN" maxlength="4" inputmode="numeric"> 
+    </div>
     <button id="btnSubmit">Login / Create Account</button>
 
   </div>
@@ -98,44 +99,73 @@ function setMode(newMode) {
   const staffBox = document.getElementById("staffLogin");
   const usernameInput = document.getElementById("username");
   const passwordInput = document.getElementById("password");
+  const staffUsername = document.getElementById("staffUsername");
+  const staffPin = document.getElementById("staffPin");
+
+  // 🔥 CLEAR ALL INPUTS (UX FIX)
+  if (usernameInput) usernameInput.value = "";
+  if (passwordInput) passwordInput.value = "";
+  if (staffUsername) staffUsername.value = "";
+  if (staffPin) staffPin.value = "";
 
   if (mode === "login") {
-    if (registerFields) registerFields.style.display = "none";
-    if (staffBox) staffBox.style.display = "none";
+    registerFields.style.display = "none";
+    staffBox.style.display = "none";
 
     // ✅ SHOW ADMIN FIELDS
-    if (usernameInput) usernameInput.style.display = "block";
-    if (passwordInput) passwordInput.style.display = "block";
+    usernameInput.style.display = "block";
+    passwordInput.style.display = "block";
+
+    // ❌ HIDE STAFF FIELDS
+    if (staffUsername) staffUsername.style.display = "none";
+    if (staffPin) staffPin.style.display = "none";
 
     btnLogin.style.background = "#e50914";
     btnRegister.style.background = "#222";
     btnStaff.style.background = "#222";
+
+    // 🎯 AUTO FOCUS
+    usernameInput.focus();
   }
 
   else if (mode === "register") {
-    if (registerFields) registerFields.style.display = "block";
-    if (staffBox) staffBox.style.display = "none";
+    registerFields.style.display = "block";
+    staffBox.style.display = "none";
 
     // ✅ SHOW ADMIN FIELDS
-    if (usernameInput) usernameInput.style.display = "block";
-    if (passwordInput) passwordInput.style.display = "block";
+    usernameInput.style.display = "block";
+    passwordInput.style.display = "block";
+
+    // ❌ HIDE STAFF FIELDS
+    if (staffUsername) staffUsername.style.display = "none";
+    if (staffPin) staffPin.style.display = "none";
 
     btnRegister.style.background = "#ff8800";
     btnLogin.style.background = "#222";
     btnStaff.style.background = "#222";
+
+    // 🎯 AUTO FOCUS
+    document.getElementById("brandNameInput")?.focus();
   }
 
   else if (mode === "staff") {
-    if (registerFields) registerFields.style.display = "none";
-    if (staffBox) staffBox.style.display = "block";
+    registerFields.style.display = "none";
+    staffBox.style.display = "block";
 
-    // 🔥 HIDE ADMIN FIELDS
-    if (usernameInput) usernameInput.style.display = "none";
-    if (passwordInput) passwordInput.style.display = "none";
+    // ❌ HIDE ADMIN FIELDS
+    usernameInput.style.display = "none";
+    passwordInput.style.display = "none";
+
+    // ✅ SHOW STAFF FIELDS
+    if (staffUsername) staffUsername.style.display = "block";
+    if (staffPin) staffPin.style.display = "block";
 
     btnStaff.style.background = "#00c853";
     btnLogin.style.background = "#222";
     btnRegister.style.background = "#222";
+
+    // 🎯 AUTO FOCUS
+    staffUsername?.focus();
   }
 }
   
@@ -494,10 +524,11 @@ async function register(username, password) {
 
 async function staffLogin() {
 
+  const username = document.getElementById("staffUsername").value.trim();
   const pin = document.getElementById("staffPin").value.trim();
 
-  if (!/^\d{4}$/.test(pin)) {
-    alert("Enter valid 4-digit PIN");
+  if (!username || !/^\d{4}$/.test(pin)) {
+    alert("Enter valid username and 4-digit PIN");
     return;
   }
 
@@ -510,12 +541,13 @@ async function staffLogin() {
   }
 
   const res = await api("/api/pin-login", "POST", {
+    username,
     pin,
     location_code
   });
 
   if (!res || !res.token) {
-    alert(res?.error || "Invalid PIN");
+    alert(res?.error || "Invalid credentials");
     return;
   }
 
