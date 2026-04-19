@@ -319,14 +319,11 @@ async function loadInventory() {
   const rawTable = document.getElementById("rawInventoryTable");
   const subTable = document.getElementById("subRecipeTable");
   const purchaseSelect = document.getElementById("purchaseItem");
-
-  // ✅ NEW: wastage dropdown
   const wasteSelect = document.getElementById("wasteItem");
 
   rawTable.innerHTML = "";
   subTable.innerHTML = "";
   purchaseSelect.innerHTML = "";
-
   if (wasteSelect) wasteSelect.innerHTML = "";
 
   let totalInventoryValue = 0;
@@ -354,30 +351,22 @@ async function loadInventory() {
           <td>₹${costPerUnit.toFixed(3)}</td>
           <td>₹${stockValue.toFixed(2)}</td>
           <td>
-            ${
-              stock > 0
-                ? `<button class="danger" disabled title="Stock exists">
-                    Delete
-                   </button>`
-                : `<button class="danger"
-                      onclick="deleteItem(${item.id}, '${item.name}')">
-                      Delete
-                   </button>`
-            }
+            <button class="danger"
+              onclick="deleteItem(${item.id}, '${item.name}', ${stock})">
+              Delete
+            </button>
           </td>
         </tr>
       `;
 
       rawTable.innerHTML += row;
 
-      // ✅ Purchase dropdown
       purchaseSelect.innerHTML += `
         <option value="${item.id}">
           ${item.name} (${item.unit})
         </option>
       `;
 
-      // ✅ Wastage dropdown (NEW)
       if (wasteSelect) {
         wasteSelect.innerHTML += `
           <option value="${item.id}">
@@ -406,7 +395,6 @@ async function loadInventory() {
 
   });
 
-  // ✅ TOTAL INVENTORY VALUE
   rawTable.innerHTML += `
     <tr style="font-weight:bold;background:#111;">
       <td colspan="5">Total Inventory Value</td>
@@ -469,9 +457,7 @@ async function deleteItem(id, name) {
 
   alert("Item archived");
   loadInventory();
-}
-
-  
+}  
 
 function showReplaceDropdown(oldItemId) {
 
