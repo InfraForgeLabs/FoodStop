@@ -41,8 +41,9 @@
   <div id="demoHint" style="font-size:13px; color:#ffaa00; margin-bottom:10px;"></div>
     
     <div class="mode-buttons">
-      <button id="btnLoginMode">Login</button>
       <button id="btnRegisterMode">Register</button>
+      <button id="btnLoginMode">Login</button>
+      <button id="btnStaffMode">Staff Login</button>
     </div>
 
     <div id="registerFields">
@@ -68,6 +69,9 @@
 
     <input id="username" placeholder="Admin Username">
     <input id="password" type="password" placeholder="Password">
+    <div id="staffLogin" style="display:none;">
+       <input id="staffPin" placeholder="Enter 4-digit PIN" maxlength="4" inputmode="numeric">
+    </div>
 
     <button id="btnSubmit">Login / Create Account</button>
 
@@ -91,25 +95,58 @@ const btnSubmit = document.getElementById("btnSubmit");
 function setMode(newMode) {
   mode = newMode;
 
+  const staffBox = document.getElementById("staffLogin");
+  const usernameInput = document.getElementById("username");
+  const passwordInput = document.getElementById("password");
+
   if (mode === "login") {
     if (registerFields) registerFields.style.display = "none";
+    if (staffBox) staffBox.style.display = "none";
 
-    if (btnLogin) btnLogin.style.background = "#e50914";
-    if (btnRegister) btnRegister.style.background = "#222";
+    // ✅ SHOW ADMIN FIELDS
+    if (usernameInput) usernameInput.style.display = "block";
+    if (passwordInput) passwordInput.style.display = "block";
 
-  } else {
+    btnLogin.style.background = "#e50914";
+    btnRegister.style.background = "#222";
+    btnStaff.style.background = "#222";
+  }
+
+  else if (mode === "register") {
     if (registerFields) registerFields.style.display = "block";
+    if (staffBox) staffBox.style.display = "none";
 
-    if (btnRegister) btnRegister.style.background = "#ff8800";
-    if (btnLogin) btnLogin.style.background = "#222";
+    // ✅ SHOW ADMIN FIELDS
+    if (usernameInput) usernameInput.style.display = "block";
+    if (passwordInput) passwordInput.style.display = "block";
+
+    btnRegister.style.background = "#ff8800";
+    btnLogin.style.background = "#222";
+    btnStaff.style.background = "#222";
+  }
+
+  else if (mode === "staff") {
+    if (registerFields) registerFields.style.display = "none";
+    if (staffBox) staffBox.style.display = "block";
+
+    // 🔥 HIDE ADMIN FIELDS
+    if (usernameInput) usernameInput.style.display = "none";
+    if (passwordInput) passwordInput.style.display = "none";
+
+    btnStaff.style.background = "#00c853";
+    btnLogin.style.background = "#222";
+    btnRegister.style.background = "#222";
   }
 }
-
+  
 // =====================
 // 🔘 BUTTON EVENTS
 // =====================
 btnLogin?.addEventListener("click", () => setMode("login"));
 btnRegister?.addEventListener("click", () => setMode("register"));
+const btnStaff = document.getElementById("btnStaffMode");
+
+btnStaff?.addEventListener("click", () => setMode("staff"));  
 
 // =====================
 // 🚀 SUBMIT
@@ -138,6 +175,11 @@ if (params.get("demo") === "1") {
 
 async function handleSubmit() {
 
+  if (mode === "staff") {
+    await staffLogin();
+    return;
+  }
+
   const username =
     document.getElementById("username").value.trim();
 
@@ -151,7 +193,8 @@ async function handleSubmit() {
 
   if (mode === "login") {
     await login(username, password);
-  } else {
+  } 
+  else if (mode === "register") {
     await register(username, password);
   }
 }
@@ -447,6 +490,38 @@ async function register(username, password) {
   // REDIRECT
   // =====================
   window.location.href = "admin-billing.html?loc=" + locationCode;
+}
+
+async function staffLogin() {
+
+  const pin = document.getElementById("staffPin").value.trim();
+
+  if (!/^\d{4}$/.test(pin)) {
+    alert("Enter valid 4-digit PIN");
+    return;
+  }
+
+  const location_code =
+    localStorage.getItem("admin_location_code");
+
+  if (!location_code) {
+    alert("Admin must login once on this device");
+    return;
+  }
+
+  const res = await api("/api/pin-login", "POST", {
+    pin,
+    location_code
+  });
+
+  if (!res || !res.token) {
+    alert(res?.error || "Invalid PIN");
+    return;
+  }
+
+  localStorage.setItem("token", res.token);
+
+  window.location.href = "/billing.html";
 }
   
 </script>
