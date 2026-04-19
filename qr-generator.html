@@ -86,7 +86,7 @@
       border-radius:8px;border:1px solid #333;background:#111;color:#fff;">
 
     <input id="tables" 
-      placeholder="Tables (e.g. 1,2,3 or 1-10)"
+      placeholder="Tables (e.g. 5 or 1,2,7 or 1-10)"
       style="width:100%;padding:10px;margin-bottom:10px;
       border-radius:8px;border:1px solid #333;background:#111;color:#fff;">
 
@@ -143,14 +143,84 @@ function generateQuick(){
 
 // =====================
 function generateTables(){
-  const loc = document.getElementById("loc").value;
-  const count = parseInt(document.getElementById("tables").value);
 
-  if(!count) return alert("Enter table count");
+  const loc = document.getElementById("loc").value.trim();
+  const input = document.getElementById("tables").value.trim();
 
-  for(let i=1;i<=count;i++){
-    createQR(`Table T${i}`, `/order?loc=${loc}&table=T${i}&scan=1`);
+  if (!loc) {
+    return alert("Enter location code");
   }
+
+  if (!input) {
+    return alert("Enter table values");
+  }
+
+  let tables = [];
+
+  // =====================
+  // CASE 1: RANGE (1-10)
+  // =====================
+  if (input.includes("-")) {
+
+    const [start, end] = input.split("-").map(x => parseInt(x.trim()));
+
+    if (!start || !end || start > end) {
+      return alert("Invalid range format");
+    }
+
+    for (let i = start; i <= end; i++) {
+      tables.push(i);
+    }
+  }
+
+  // =====================
+  // CASE 2: LIST (1,2,7)
+  // =====================
+  else if (input.includes(",")) {
+
+    tables = input.split(",")
+      .map(x => parseInt(x.trim()))
+      .filter(x => !isNaN(x));
+  }
+
+  // =====================
+  // CASE 3: SINGLE (5)
+  // =====================
+  else {
+
+    const num = parseInt(input);
+
+    if (!num) {
+      return alert("Invalid input");
+    }
+
+    tables.push(num);
+  }
+
+  // =====================
+  // REMOVE DUPLICATES + SORT
+  // =====================
+  tables = [...new Set(tables)].sort((a, b) => a - b);
+
+  if (tables.length === 0) {
+    return alert("No valid tables found");
+  }
+
+  if (tables.length > 100) {
+    return alert("Max 100 tables allowed");
+  }
+
+  // =====================
+  // CLEAR OLD QRs
+  // =====================
+  document.getElementById("qrContainer").innerHTML = "";
+
+  // =====================
+  // GENERATE QRs
+  // =====================
+  tables.forEach(i => {
+    createQR(`Table T${i}`, `/order?loc=${loc}&table=T${i}&scan=1`);
+  });
 }
 
 // =====================
