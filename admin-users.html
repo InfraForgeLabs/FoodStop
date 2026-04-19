@@ -169,9 +169,13 @@ async function loadHeader() {
 
   if (!res || !res.success) return;
 
-  // 👉 FORMAT LIKE BILLING
-  document.getElementById("headerTitle").innerText =
-    `${res.brand_name} (${res.location_name}) - Users`;
+  const title = `${res.brand_name} (${res.location_name}) - Users`;
+
+  // ✅ Header (UI)
+  document.getElementById("headerTitle").innerText = title;
+
+  // 🔥 FIX: Browser TAB title
+  document.title = title;
 
   if (res.logo_url) {
     const logo = document.getElementById("brandLogo");
