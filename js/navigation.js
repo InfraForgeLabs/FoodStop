@@ -42,7 +42,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const user = JSON.parse(storedUser);
 
-  // ✅ fallback permissions (IMPORTANT FIX)
   const allowed = user.permissions?.length
     ? user.permissions
     : ["menu","kot","reports","inventory_view","recipes","settings","loyalty","users","qr"];
@@ -106,9 +105,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =====================
-  // 🔥 PLACE BELOW HEADER
+  // 🔥 PLACE BELOW HEADER (FINAL FIX)
   // =====================
-  const header = document.querySelector(".top-bar");
+  const header =
+    document.querySelector(".top-bar") ||
+    document.querySelector("header");
 
   if (header) {
     header.insertAdjacentElement("afterend", navContainer);
@@ -137,8 +138,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = document.getElementById(id);
     if (!btn) return;
 
-    btn.style.display = allowed.includes(key) ? "inline-block" : "none";
+    btn.style.display = allowed.includes(key)
+      ? "inline-block"
+      : "none";
   });
+
+  // ✅ ALWAYS SHOW LOGOUT (IMPORTANT FIX)
+  const logoutBtn = document.getElementById("btnLogout");
+  if (logoutBtn) logoutBtn.style.display = "inline-block";
 
   // =====================
   // 🔒 PAGE PROTECTION
