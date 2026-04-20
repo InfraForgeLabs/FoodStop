@@ -1744,20 +1744,17 @@ async function collectMoney(orderId) {
   const paymentType =
     document.getElementById(`paytype-${orderId}`).value;
 
-  const loyaltyCode =
-    document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
+  // 🔥 GET STORED STATE (NOT INPUT)
+  let orderObj = paymentOrders.find(o => o.id === orderId);
 
-  const promoCode =
-    document.getElementById(`promo-${orderId}`)?.value.trim() || null;
-
-  const customerMobile =
-    document.getElementById(`mobile-${orderId}`)?.value.trim() || null;
+  const loyaltyCode = orderObj?.loyalty_code || null;
+  const promoCode = orderObj?.promo_code || null;
 
   const previewBox = document.getElementById(`preview-${orderId}`);
 
-  // 🔥 BLOCK if preview has error / invalid state
-  if (previewBox && previewBox.innerText.includes("❌")) {
-    alert("⚠️ Fix loyalty/promo error before collecting payment");
+  // 🔥 HARD VALIDATION (RELIABLE)
+  if (orderObj?.loyalty_error) {
+    alert("⚠️ Invalid loyalty code");
     return;
   }
 
@@ -1781,21 +1778,17 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // ✅ SAVE STATE (CRITICAL FIX)
+  // ✅ SAVE STATE
   // =====================
-  let orderObj = paymentOrders.find(o => o.id === orderId);
-
   if (orderObj) {
     orderObj.loyalty_code = loyaltyCode;
     orderObj.promo_code = promoCode;
     orderObj.payment_type = paymentType;
-
-    // 🔒 OPTIONAL: lock discount after payment
     orderObj.discount_locked = true;
   }
 
   // =====================
-  // UI LOCK (PREVENT EDIT)
+  // 🔒 UI LOCK
   // =====================
   const loyaltyInput = document.getElementById(`loyalty-${orderId}`);
   const promoSelect = document.getElementById(`promo-${orderId}`);
