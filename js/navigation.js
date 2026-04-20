@@ -76,7 +76,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const permissions = {
     admin: [
       "menu", "kot", "reports", "inventory",
-      "recipes", "settings", "loyalty", "users", "qr"
+      "recipes", "settings", "loyalty", "users", "qr"  
     ],
     captain: [
       "menu", "kot"
