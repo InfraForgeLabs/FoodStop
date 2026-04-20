@@ -238,24 +238,29 @@ async function checkLicenseStatus() {
 document.addEventListener("DOMContentLoaded", async () => {
 
   // =====================
-  // 🔥 SHOW LOGGED USER
+  // 🔥 LOAD USER
   // =====================
   const storedUser = localStorage.getItem("currentUser");
   const user = storedUser ? JSON.parse(storedUser) : null;
 
+  // =====================
+  // 🔥 SHOW USER BOX
+  // =====================
   if (user) {
     const userBox = document.createElement("div");
 
-    userBox.style.position = "fixed";
-    userBox.style.top = "10px";
-    userBox.style.right = "10px";
-    userBox.style.background = "#111";
-    userBox.style.color = "#fff";
-    userBox.style.padding = "8px 12px";
-    userBox.style.borderRadius = "8px";
-    userBox.style.border = "1px solid #333";
-    userBox.style.fontSize = "13px";
-    userBox.style.zIndex = "9999";
+    Object.assign(userBox.style, {
+      position: "fixed",
+      top: "10px",
+      right: "10px",
+      background: "#111",
+      color: "#fff",
+      padding: "8px 12px",
+      borderRadius: "8px",
+      border: "1px solid #333",
+      fontSize: "13px",
+      zIndex: "9999"
+    });
 
     userBox.innerHTML = `
       👤 ${user.name}<br>
@@ -283,7 +288,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (myOrdersToggle) {
 
-    // default ON for waiter
     if (user?.role === "waiter") {
       showMyOrdersOnly = true;
       myOrdersToggle.checked = true;
@@ -296,7 +300,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔥 MANAGE BILLS BUTTON
+  // 🔥 MANAGE MODE BUTTON
   // =====================
   const manageBtn = document.getElementById("btnManageBills");
 
@@ -313,19 +317,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       // disable my orders filter
       showMyOrdersOnly = false;
+      if (myOrdersToggle) myOrdersToggle.checked = false;
 
-      if (myOrdersToggle) {
-        myOrdersToggle.checked = false;
-      }
-
+      // UI update only (no alert spam)
       if (manageMode) {
-        alert("🛠 Manage Mode ON\nYou can edit ALL orders");
-        manageBtn.innerText = "Exit Manage Mode";
+        manageBtn.innerText = "Exit";
         manageBtn.style.background = "#ff4444";
+
+        document.querySelector(".card")?.classList.add("manage-mode");
       } else {
-        alert("✅ Back to normal mode");
-        manageBtn.innerText = "Manage Bills";
+        manageBtn.innerText = "Manage";
         manageBtn.style.background = "#ffaa00";
+
+        document.querySelector(".card")?.classList.remove("manage-mode");
       }
 
       loadPaymentQueue();
@@ -345,14 +349,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnGenerateKOT")
     ?.addEventListener("click", generateKOT);
 
-  const takeOrderBtn = document.getElementById("takeOrderBtn");
-
-  if (takeOrderBtn) {
-    takeOrderBtn.addEventListener("click", startOrder);
-  }
+  document.getElementById("takeOrderBtn")
+    ?.addEventListener("click", startOrder);
 
   // =====================
-  // 🔥 AUTO PRINT TOGGLE
+  // 🔥 AUTO PRINT
   // =====================
   const autoPrintToggle = document.getElementById("autoPrintToggle");
 
@@ -365,26 +366,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =====================
-  // 🔄 LIVE SALES UPDATE
+  // 🔄 LIVE SALES
   // =====================
   setInterval(liveSalesUpdater, 5000);
 
   // =====================
-  // 🔄 AUTO REFRESH PAYMENT QUEUE
+  // 🔄 AUTO REFRESH QUEUE
   // =====================
   setInterval(() => {
 
     if (searching) return;
 
-    let interacting = false;
-
-    document
-      .querySelectorAll("#paymentQueue input, #paymentQueue select")
-      .forEach(el => {
-        if (el === document.activeElement) {
-          interacting = true;
-        }
-      });
+    const interacting = [...document.querySelectorAll("#paymentQueue input, #paymentQueue select")]
+      .some(el => el === document.activeElement);
 
     if (!interacting) {
       loadPaymentQueue();
