@@ -52,15 +52,9 @@
 
 <body>
 
+<div id="nav-container"></div>  
+  
 <div class="container">
-
-  <div class="nav">
-    <button onclick="location.href='admin-billing.html'">Billing</button>
-    <button onclick="location.href='admin-menu.html'">Menu</button>
-    <button onclick="location.href='admin-inventory.html'">Inventory</button>
-    <button onclick="location.href='admin-reports.html'">Reports</button>
-    <button onclick="logout()">Logout</button>
-  </div>
 
   <!-- CREATE RECIPE -->
   <div class="card">
@@ -612,6 +606,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Production Recipes");
 });
 </script>
+<script type="module" src="/js/navigation.js"></script>
   
 </body>
 </html>
