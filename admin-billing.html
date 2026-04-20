@@ -701,8 +701,11 @@ import { renderHeader } from "/js/header.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Billing");
+
+  // 🔥 notify navigation.js that header is ready
+  document.dispatchEvent(new Event("headerReady"));
 });
-</script>  
+</script>
 
 
 </body>
