@@ -89,7 +89,7 @@
       border: 1px solid #2c2c2c;
       border-radius: 14px;
       padding: 20px;
-      margin-bottom: 25px;
+      margin-bottom: 12px;
     }
 
     /* ================= MENU GRID ================= */
@@ -495,44 +495,44 @@ input:checked + .slider:before { transform: translateX(20px); }
 
 <div id="nav-container"></div>  
 
-<!-- 🔥 TOP RIGHT CONTROLS (OUTSIDE CONTAINER) -->
-<div style="
-  display:flex;
-  justify-content:flex-end;
-  align-items:center;
-  gap:20px;
-  padding:10px 24px;
-  background:#0f0f0f;
-  border-bottom:1px solid #222;
-">
-
-  <label style="display:flex;align-items:center;gap:6px;">
-    <input type="checkbox" id="autoPrintToggle">
-    Auto Print
-  </label>
-
-  <div class="daily-sales">
-    Today's Sale: ₹<span id="todaySales">0</span>
-  </div>
-
-  <button id="shiftBtn"
-    style="
-      padding:8px 14px;
-      border:none;
-      border-radius:6px;
-      font-weight:bold;
-      cursor:pointer;
-      background:#333;
-      color:#fff;
-    ">
-  </button>
-
-</div>
-
 <!-- 🔥 MAIN CONTENT -->
 <div class="container">
 
-  <div class="card" style="text-align:center;">
+  <!-- ✅ TOP CONTROLS (MOVED INSIDE) -->
+  <div style="
+    display:flex;
+    justify-content:flex-end;
+    align-items:center;
+    gap:20px;
+    margin-bottom:10px;
+    flex-wrap:wrap;
+  ">
+
+    <label style="display:flex;align-items:center;gap:6px;">
+      <input type="checkbox" id="autoPrintToggle">
+      Auto Print
+    </label>
+
+    <div class="daily-sales">
+      Today's Sale: ₹<span id="todaySales">0</span>
+    </div>
+
+    <button id="shiftBtn"
+      style="
+        padding:6px 12px;
+        border:none;
+        border-radius:6px;
+        font-weight:bold;
+        cursor:pointer;
+        background:#333;
+        color:#fff;
+      ">
+    </button>
+
+  </div>
+
+  <!-- ✅ TAKE ORDER (REDUCED GAP) -->
+  <div class="card" style="text-align:center; margin-bottom:8px;">
     <button id="takeOrderBtn" class="btn-primary"
       style="font-size:18px;padding:14px 30px;">
       Take Order
@@ -540,7 +540,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   </div>
 
 </div>
-
+  
 <!-- PAYMENT QUEUE -->
 <div class="card">
 
@@ -702,8 +702,6 @@ import { renderHeader } from "/js/header.js";
 document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Billing");
 
-  // 🔥 notify navigation.js that header is ready
-  document.dispatchEvent(new Event("headerReady"));
 });
 </script>
 
