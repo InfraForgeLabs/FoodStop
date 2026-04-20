@@ -517,9 +517,14 @@ async function addPurchase() {
   if (!res || res.error)
     return alert(res?.error || "Failed");
 
+  // ✅ CLEAR FIELDS
   document.getElementById("purchaseQty").value = "";
   document.getElementById("purchaseCost").value = "";
 
+  // ✅ ADD THIS LINE (same as wastage)
+  alert("Stock added successfully ✅");
+
+  // ✅ REFRESH
   loadInventory();
   loadMovements();
 }
