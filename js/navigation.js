@@ -64,13 +64,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const user = JSON.parse(storedUser);
   const path = window.location.pathname;
 
+  // ✅ SAFE PERMISSIONS
+  const allowed = Array.isArray(user.permissions) ? user.permissions : [];
+
+  // =====================
+  // 🔥 SMART BLOCK ACCESS
+  // =====================
   function blockAccess() {
     alert("❌ Access denied");
-    window.location.href = "/admin-billing.html";
-  }
 
-  // ✅ USE BACKEND PERMISSIONS
-  const allowed = user.permissions || [];
+    if (user.role === "chef") {
+      window.location.href = "/admin-menu.html";
+    } else if (user.role === "accountant") {
+      window.location.href = "/admin-reports.html";
+    } else {
+      window.location.href = "/admin-billing.html";
+    }
+  }
 
   // =====================
   // 🔥 BUTTON CONFIG
@@ -88,18 +98,21 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   // =====================
-  // 🔥 APPLY UI + CLICK BLOCK
+  // 🔥 APPLY UI CONTROL
   // =====================
   Object.entries(buttons).forEach(([key, id]) => {
 
     const btn = document.getElementById(id);
     if (!btn) return;
 
-    if (!allowed.includes(key)) {
-      // hide button
+    if (allowed.includes(key)) {
+      // ✅ SHOW allowed buttons
+      btn.style.display = "inline-block"; // or "flex" if needed
+    } else {
+      // ❌ HIDE restricted
       btn.style.display = "none";
 
-      // extra safety: block click
+      // extra safety
       btn.addEventListener("click", (e) => {
         e.preventDefault();
         alert("❌ Access denied");
@@ -133,7 +146,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =====================
-  // Header Title
+  // 🧠 HEADER TITLE
   // =====================
   const header = document.getElementById("headerTitle");
 
@@ -145,7 +158,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =====================
-  // Navigation Buttons
+  // 🚀 NAVIGATION ACTIONS
   // =====================
   document.getElementById("btnMenu")
     ?.addEventListener("click", () => {
@@ -184,12 +197,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btnQR")
     ?.addEventListener("click", () => {
-
       const loc = new URLSearchParams(window.location.search).get("loc") || "";
-
       window.location.href = `/qr-generator.html?loc=${loc}`;
     });
-  
+
   document.getElementById("btnUsers")
     ?.addEventListener("click", () => {
       window.location.href = "/admin-users.html";
