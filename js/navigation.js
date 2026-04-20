@@ -20,25 +20,8 @@ function decodeJWT(token) {
 // =====================
 function logout() {
   localStorage.removeItem("token");
+  localStorage.removeItem("currentUser");
   window.location.href = "/admin-login.html";
-}
-
-// =====================
-// Detect Page Name
-// =====================
-function getPageName() {
-  const path = window.location.pathname;
-
-  if (path.includes("admin-menu")) return "Menu";
-  if (path.includes("admin-kot")) return "KOT";
-  if (path.includes("admin-reports")) return "Reports";
-  if (path.includes("admin-settings")) return "Settings";
-  if (path.includes("admin-inventory")) return "Inventory";
-  if (path.includes("admin-recipes")) return "Recipes";
-  if (path.includes("admin-loyalty-promo")) return "Loyalty & Promo";
-  if (path.includes("admin-users")) return "Users";
-
-  return "Billing";
 }
 
 // =====================
@@ -47,31 +30,32 @@ function getPageName() {
 document.addEventListener("DOMContentLoaded", () => {
 
   // =====================
-  // 🔐 AUTH CHECK FIRST
+  // 🔐 AUTH CHECK
   // =====================
   const token = localStorage.getItem("token");
   const storedUser = localStorage.getItem("currentUser");
 
   if (!token || !storedUser) {
-    localStorage.removeItem("token");
-    window.location.href = "/admin-login.html";
+    logout();
     return;
   }
 
   const user = JSON.parse(storedUser);
-  const allowed = Array.isArray(user.permissions) ? user.permissions : [];
+
+  // ✅ fallback permissions (IMPORTANT FIX)
+  const allowed = user.permissions?.length
+    ? user.permissions
+    : ["menu","kot","reports","inventory_view","recipes","settings","loyalty","users","qr"];
+
   const path = window.location.pathname;
 
   // =====================
-  // 💣 FORCE NAV OVERRIDE
+  // 💣 REMOVE OLD NAV
   // =====================
   document.querySelectorAll(".nav-bar, .nav-buttons").forEach(el => el.remove());
 
-  const oldHeader = document.querySelector("header");
-  if (oldHeader) oldHeader.remove();
-
   // =====================
-  // 🧱 NAVBAR UI (ONLY SOURCE)
+  // 🧱 NAVBAR UI
   // =====================
   const navHTML = `
     <div style="
@@ -97,7 +81,15 @@ document.addEventListener("DOMContentLoaded", () => {
         <button id="btnQR">QR</button>
       </div>
 
-      <button id="btnLogout" style="background:#b30000;color:#fff;">
+      <button id="btnLogout" style="
+        background:#b30000;
+        color:#fff;
+        border:none;
+        padding:8px 14px;
+        border-radius:6px;
+        font-weight:bold;
+        cursor:pointer;
+      ">
         Logout
       </button>
     </div>
@@ -111,14 +103,23 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!navContainer) {
     navContainer = document.createElement("div");
     navContainer.id = "nav-container";
+  }
+
+  // =====================
+  // 🔥 PLACE BELOW HEADER
+  // =====================
+  const header = document.querySelector(".top-bar");
+
+  if (header) {
+    header.insertAdjacentElement("afterend", navContainer);
+  } else {
     document.body.prepend(navContainer);
   }
 
-  // 🔥 FORCE INJECT
   navContainer.innerHTML = navHTML;
 
   // =====================
-  // 🔒 BUTTON PERMISSIONS
+  // 🔒 PERMISSION CONTROL
   // =====================
   const buttons = {
     menu: "btnMenu",
@@ -136,20 +137,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = document.getElementById(id);
     if (!btn) return;
 
-    if (allowed.includes(key)) {
-      btn.style.display = "inline-block";
-    } else {
-      btn.style.display = "none";
-
-      btn.addEventListener("click", (e) => {
-        e.preventDefault();
-        alert("❌ Access denied");
-      });
-    }
+    btn.style.display = allowed.includes(key) ? "inline-block" : "none";
   });
 
   // =====================
-  // 🔒 PAGE ACCESS CONTROL
+  // 🔒 PAGE PROTECTION
   // =====================
   const pageMap = {
     "admin-menu": "menu",
