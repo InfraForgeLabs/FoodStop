@@ -928,6 +928,11 @@ function renderCart() {
   let subtotal = 0;
 
   // =====================
+  // 🔥 GST FLAG (UI ONLY)
+  // =====================
+  const gstEnabled = localStorage.getItem("gst_enabled") === "1";
+
+  // =====================
   // 🔥 EMPTY CART
   // =====================
   if (cart.length === 0) {
@@ -986,16 +991,27 @@ function renderCart() {
   });
 
   // =====================
-  // 🔥 UI ONLY (NO GST CALCULATION)
+  // 🔥 GST NOTE (CONDITIONAL)
+  // =====================
+  let gstNote = "";
+
+  if (gstEnabled) {
+    gstNote = `
+      <div style="font-size:12px;color:#00c853;">
+        + GST will be added at billing
+      </div>
+    `;
+  }
+
+  // =====================
+  // 🔥 UI UPDATE
   // =====================
   if (totalBox) {
 
     totalBox.innerHTML = `
       <div>Subtotal: ₹${subtotal.toFixed(2)}</div>
 
-      <div style="font-size:12px;color:#888;">
-        GST will be applied at billing
-      </div>
+      ${gstNote}
 
       <div style="font-size:18px;font-weight:bold;margin-top:5px;">
         Estimated Total: ₹${subtotal.toFixed(2)}
