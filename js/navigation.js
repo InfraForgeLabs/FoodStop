@@ -27,8 +27,7 @@ function logout() {
 // =====================
 // Navigation Setup
 // =====================
-document.addEventListener("DOMContentLoaded", () => {
-
+document.addEventListener("headerReady", () => {
   // =====================
   // 🔐 AUTH CHECK
   // =====================
