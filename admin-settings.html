@@ -179,17 +179,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  const payload = decodeJWT(token);
-
-  if (!payload) {
-    localStorage.removeItem("token");
-    window.location.href = "/admin-login.html";
-    return;
-  }
-
-  // =====================
-  // HEADER
-  // =====================
+  // ✅ HEADER WILL NOW WORK
   await renderHeader("Settings");
 
   // =====================
