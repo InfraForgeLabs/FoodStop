@@ -1732,7 +1732,7 @@ function filterPaymentQueue(){
 }
   
 // =====================
-// COLLECT MONEY (UPDATED)
+// COLLECT MONEY (FINAL - NO CONFIRM)
 // =====================
 async function collectMoney(orderId) {
 
@@ -1741,18 +1741,17 @@ async function collectMoney(orderId) {
     return;
   }
 
+  let orderObj = paymentOrders.find(o => o.id === orderId);
+
   const paymentType =
     document.getElementById(`paytype-${orderId}`).value;
-
-  // 🔥 GET STORED STATE (NOT INPUT)
-  let orderObj = paymentOrders.find(o => o.id === orderId);
 
   const loyaltyCode = orderObj?.loyalty_code || null;
   const promoCode = orderObj?.promo_code || null;
 
   const previewBox = document.getElementById(`preview-${orderId}`);
 
-  // 🔥 HARD VALIDATION (RELIABLE)
+  // 🔥 VALIDATION
   if (orderObj?.loyalty_error) {
     alert("⚠️ Invalid loyalty code");
     return;
@@ -1763,8 +1762,7 @@ async function collectMoney(orderId) {
     return;
   }
 
-  if (!confirm("Confirm money collected?")) return;
-
+  // 🔥 API CALL (DIRECT)
   const res = await api("/api/orders/collect-money", "POST", {
     order_id: orderId,
     payment_type: paymentType,
@@ -1778,18 +1776,21 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // ✅ SAVE STATE
+  // ✅ SAVE FULL STATE
   // =====================
   if (orderObj) {
     orderObj.loyalty_code = loyaltyCode;
     orderObj.promo_code = promoCode;
     orderObj.payment_type = paymentType;
     orderObj.discount_locked = true;
+
+    orderObj.loyalty_discount = res.loyalty_discount || 0;
+    orderObj.promo_discount = res.promo_discount || 0;
+    orderObj.total_amount = res.original_amount || orderObj.total_amount;
+    orderObj.final_amount = res.final_amount;
   }
 
-  // =====================
-  // 🔒 UI LOCK
-  // =====================
+  // 🔒 LOCK UI
   const loyaltyInput = document.getElementById(`loyalty-${orderId}`);
   const promoSelect = document.getElementById(`promo-${orderId}`);
   const payTypeSelect = document.getElementById(`paytype-${orderId}`);
@@ -1798,20 +1799,22 @@ async function collectMoney(orderId) {
   if (promoSelect) promoSelect.disabled = true;
   if (payTypeSelect) payTypeSelect.disabled = true;
 
+  // 🔥 CLEAN RESULT MESSAGE
   alert(
 `Payment Done
 
-Points: ₹${res.points_discount || 0}
-Promo: ₹${res.promo_discount || 0}
+Subtotal: ₹${orderObj?.total_amount || res.original_amount || 0}
+Loyalty: -₹${res.loyalty_discount || 0}
+Promo: -₹${res.promo_discount || 0}
 
-Final: ₹${res.final_amount}`
+Final Paid: ₹${res.final_amount}`
   );
 
   await loadPaymentQueue();
 }
 
 // =====================
-// FINALIZE ORDER (FINAL FIXED)
+// FINALIZE ORDER (FINAL - NO CONFIRM)
 // =====================
 async function finalizeOrder(orderId, kotNumber) {
 
@@ -1822,7 +1825,7 @@ async function finalizeOrder(orderId, kotNumber) {
 
   const orderObj = paymentOrders.find(o => o.id === orderId);
 
-  // 🔥 SAFETY: prevent finalize without payment
+  // 🔥 SAFETY
   if (!orderObj?.discount_locked && !orderObj?.payment_type) {
     alert("⚠️ Collect payment first");
     return;
@@ -1831,8 +1834,7 @@ async function finalizeOrder(orderId, kotNumber) {
   const loyaltyCode = orderObj?.loyalty_code || null;
   const promoCode = orderObj?.promo_code || null;
 
-  if (!confirm("Finalize order?")) return;
-
+  // 🔥 DIRECT API CALL
   const res = await api("/api/orders/pay", "POST", {
     order_id: orderId,
     loyalty_code: loyaltyCode,
@@ -1851,7 +1853,33 @@ async function finalizeOrder(orderId, kotNumber) {
     await printBill(billNumber, kotNumber, finalAmount, "");
   }
 
-  alert(`Bill ${billNumber} | ₹${finalAmount} Finalized`);
+  const subtotal = orderObj?.total_amount || finalAmount;
+  const loyalty = orderObj?.loyalty_discount || 0;
+  const promo = orderObj?.promo_discount || 0;
+
+  // 🎁 REWARD CASE
+  if (finalAmount === 0 && loyalty > 0) {
+    alert(
+`🎁 Reward Redeemed!
+
+Bill ${billNumber}
+
+Subtotal: ₹${subtotal}
+Loyalty: -₹${loyalty}
+
+Final Paid: ₹0`
+    );
+  } else {
+    alert(
+`Bill ${billNumber} Finalized
+
+Subtotal: ₹${subtotal}
+Loyalty: -₹${loyalty}
+Promo: -₹${promo}
+
+Final Paid: ₹${finalAmount}`
+    );
+  }
 
   await loadTodaySales();
   await loadPaymentQueue();
