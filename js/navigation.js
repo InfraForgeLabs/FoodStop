@@ -62,41 +62,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const user = JSON.parse(storedUser);
-  const role = user.role;
   const path = window.location.pathname;
 
   function blockAccess() {
     alert("❌ Access denied");
-    window.location.href = "/billing.html";
+    window.location.href = "/admin-billing.html";
   }
 
-  // =====================
-  // 🔥 ROLE PERMISSIONS MAP
-  // =====================
-  const permissions = {
-    admin: [
-      "menu", "kot", "reports",
-      "inventory_view", "inventory_edit",
-      "recipes", "settings", "loyalty", "users", "qr"
-    ],
-
-    chef: [
-      "kot",
-      "recipes",
-      "inventory_view",
-      "inventory_edit"
-    ],
-
-    accountant: [
-      "reports",
-      "inventory_view"
-    ],
-
-    captain: ["menu", "kot"],
-    waiter: []
-  };
-
-  const allowed = permissions[role] || [];
+  // ✅ USE BACKEND PERMISSIONS
+  const allowed = user.permissions || [];
 
   // =====================
   // 🔥 BUTTON CONFIG
@@ -105,7 +79,7 @@ document.addEventListener("DOMContentLoaded", () => {
     menu: "btnMenu",
     kot: "btnKOT",
     reports: "btnReports",
-    inventory: "btnInventory",
+    inventory_view: "btnInventory",
     recipes: "btnRecipes",
     settings: "btnSettings",
     loyalty: "btnLoyalty",
@@ -140,7 +114,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "admin-menu": "menu",
     "admin-kot": "kot",
     "admin-reports": "reports",
-    "admin-inventory": "inventory",
+    "admin-inventory": "inventory_view",
     "admin-recipes": "recipes",
     "admin-settings": "settings",
     "admin-loyalty-promo": "loyalty",
