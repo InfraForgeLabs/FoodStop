@@ -258,6 +258,7 @@ async function login(username, password) {
     role: payload.role,
     permissions: payload.permissions || [],
     location_id: payload.location_id,
+    location_code: locRes.location_code,
     brand_name: payload.brand_name
   }));
   
@@ -512,6 +513,8 @@ async function register(username, password) {
     role: payload.role,
     permissions: payload.permissions || [],
     location_id: payload.location_id,
+    location_code: locRes.location_code,
+    location_name: locRes.location_name,
     brand_name: payload.brand_name
   }));
 
