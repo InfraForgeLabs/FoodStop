@@ -569,20 +569,37 @@ async function staffLogin() {
   // =====================
   localStorage.setItem("token", res.token);
 
-  // 🔥 CRITICAL FIX (ADD THIS)
+  // ✅ SAVE USER + PERMISSIONS
   localStorage.setItem("currentUser", JSON.stringify({
     id: res.user.id,
     name: res.user.name,
     role: res.user.role,
+    permissions: res.user.permissions || [], // 🔥 IMPORTANT
     location_id: res.user.location_id
   }));
 
   // =====================
-  // REDIRECT
+  // ROLE-BASED REDIRECT
   // =====================
   const locationCode = localStorage.getItem("admin_location_code");
+  const role = res.user.role;
 
-  window.location.href = "admin-billing.html?loc=" + locationCode;
+  switch (role) {
+
+    case "chef":
+      window.location.href = "admin-menu.html?loc=" + locationCode;
+      break;
+
+    case "accountant":
+      window.location.href = "admin-reports.html?loc=" + locationCode;
+      break;
+
+    case "captain":
+    case "waiter":
+    case "admin":
+    default:
+      window.location.href = "admin-billing.html?loc=" + locationCode;
+  }
 }
   
 </script>
