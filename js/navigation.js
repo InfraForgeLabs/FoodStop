@@ -31,6 +31,8 @@ async function logout() {
         }
       });
     }
+    console.log("Logout status:", res.status);
+    console.log(await res.text());
 
   } catch (e) {
     console.warn("Logout API failed:", e);
