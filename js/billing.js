@@ -31,6 +31,8 @@ let selectedTable = null;
 
 let editingOrderId = null;
 
+let showMyOrdersOnly = false;
+
 async function loadLocationData() {
   const res = await api("/api/location/get");
 
@@ -275,6 +277,18 @@ if (user) {
   await loadTodaySales();
   await loadPaymentQueue();
 
+  // =====================
+  // 🔥 MY ORDERS TOGGLE (ADD THIS)
+  // =====================
+  const myOrdersToggle = document.getElementById("myOrdersToggle");
+
+  if (myOrdersToggle) {
+    myOrdersToggle.addEventListener("change", () => {
+      showMyOrdersOnly = myOrdersToggle.checked;
+      loadPaymentQueue(); // 🔥 instant refresh
+    });
+  }
+
   lastSalesValue = parseInt(
     document.getElementById("todaySales")?.innerText
   ) || 0;
@@ -321,7 +335,6 @@ if (user) {
   }, 3000);
 
 });
-
 function showLicenseBanner(message, color="#ffaa00") {
 
   let banner = document.getElementById("licenseBanner");
@@ -1326,14 +1339,35 @@ async function generateKOT() {
 
 
 // =====================
-// LOAD PAYMENT QUEUE (FINAL FIXED)
+// LOAD PAYMENT QUEUE (UPDATED WITH USER FILTER)
 // =====================
 async function loadPaymentQueue() {
 
   const res = await api("/api/orders/for-payment");
   if (!res || !res.orders) return;
 
-  const newOrders = res.orders.sort((a,b) => b.id - a.id);
+  let newOrders = res.orders.sort((a,b) => b.id - a.id);
+
+  // =====================
+  // 🔥 CURRENT USER
+  // =====================
+  const user = window.currentUser;
+
+  // =====================
+  // 🔥 FILTER: MY ORDERS TOGGLE
+  // =====================
+  if (showMyOrdersOnly && user && user.role !== "admin") {
+
+    newOrders = newOrders.filter(order => {
+
+      // ✅ Always allow QR orders (optional)
+      if (order.customer_mobile) return true;
+
+      // ✅ Only own orders
+      return order.user_id === user.id;
+    });
+
+  }
 
   // =====================
   // 🔥 MERGE OLD STATE (CRITICAL FIX)
@@ -1348,7 +1382,6 @@ async function loadPaymentQueue() {
       o.discount_locked = existing.discount_locked || false;
       o.payment_type = existing.payment_type || null;
 
-      // ✅ NEW FIXES
       o.loyalty_discount = existing.loyalty_discount || 0;
       o.promo_discount = existing.promo_discount || 0;
       o.final_amount = existing.final_amount ?? o.final_amount;
@@ -1371,6 +1404,13 @@ async function loadPaymentQueue() {
     const card = document.createElement("div");
     card.classList.add("kot-card");
     card.dataset.kot = formatKOT(order.kot_number);
+
+    // =====================
+    // 🔥 HIGHLIGHT OWN ORDER
+    // =====================
+    if (user && order.user_id === user.id) {
+      card.style.border = "2px solid #00ffaa";
+    }
 
     // STATUS
     if (order.status === "wasted") {
@@ -1405,10 +1445,18 @@ async function loadPaymentQueue() {
       (orderObj.promo_discount > 0) ||
       (order.points_discount > 0);
 
-    // USER LABEL
-    let userLabel = order.customer_mobile
-      ? "📱 QR Order"
-      : `👤 ${order.user_name || "Admin"}`;
+    // =====================
+    // 🔥 USER LABEL (IMPROVED)
+    // =====================
+    let userLabel;
+
+    if (order.customer_mobile) {
+      userLabel = "📱 QR Order";
+    } else if (user && order.user_id === user.id) {
+      userLabel = "👤 You";
+    } else {
+      userLabel = `👤 ${order.user_name || "Admin"}`;
+    }
 
     // KOT STATUS
     let kotStatusHTML = "";
@@ -1429,9 +1477,6 @@ async function loadPaymentQueue() {
           : `🪑 Table: ${order.table_no || "N/A"}`)
       : `⚡ Quick Order`;
 
-    // =====================
-    // 🔥 FINAL TOTAL (FIXED)
-    // =====================
     const displayTotal =
       orderObj?.final_amount != null
         ? orderObj.final_amount
@@ -1439,7 +1484,6 @@ async function loadPaymentQueue() {
             ? order.final_amount
             : order.total_amount);
 
-    // GST BLOCK
     const gstBlock = order.gst_enabled
       ? `
         <div style="font-size:13px;color:#aaa;">
@@ -1468,9 +1512,6 @@ async function loadPaymentQueue() {
         </strong>
       `;
 
-    // =====================
-    // 🧾 CARD
-    // =====================
     card.innerHTML = `
       <h3>
         <div style="font-size:16px;font-weight:bold;">
