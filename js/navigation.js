@@ -28,6 +28,7 @@ function logout() {
 // Navigation Setup
 // =====================
 document.addEventListener("headerReady", () => {
+
   // =====================
   // 🔐 AUTH CHECK
   // =====================
@@ -41,16 +42,49 @@ document.addEventListener("headerReady", () => {
 
   const user = JSON.parse(storedUser);
 
-  const allowed = user.permissions?.length
-    ? user.permissions
-    : ["menu","kot","reports","inventory_view","recipes","settings","loyalty","users","qr"];
+  // ✅ Use backend permissions ONLY
+  const allowed = user.permissions || [];
 
   const path = window.location.pathname;
 
   // =====================
+  // 🧠 PAGE MAP
+  // =====================
+  const routes = {
+    menu: { id: "btnMenu", label: "Menu", path: "/admin-menu.html" },
+    kot: { id: "btnKOT", label: "KOT", path: "/admin-kot.html" },
+    reports: { id: "btnReports", label: "Reports", path: "/admin-reports.html" },
+    inventory_view: { id: "btnInventory", label: "Inventory", path: "/admin-inventory.html" },
+    recipes: { id: "btnRecipes", label: "Recipes", path: "/admin-recipes.html" },
+    settings: { id: "btnSettings", label: "Settings", path: "/admin-settings.html" },
+    loyalty: { id: "btnLoyalty", label: "Loyalty", path: "/admin-loyalty-promo.html" },
+    users: { id: "btnUsers", label: "Users", path: "/admin-users.html" },
+    qr: { id: "btnQR", label: "QR", path: "/qr-generator.html" }
+  };
+
+  // =====================
   // 💣 REMOVE OLD NAV
   // =====================
-  document.querySelectorAll(".nav-bar, .nav-buttons").forEach(el => el.remove());
+  document.querySelectorAll("#nav-container").forEach(el => el.innerHTML = "");
+
+  // =====================
+  // 🎯 BUILD BUTTONS DYNAMICALLY
+  // =====================
+  let buttonsHTML = "";
+
+  allowed.forEach(permission => {
+    const route = routes[permission];
+    if (!route) return;
+
+    // ❌ HIDE CURRENT PAGE BUTTON
+    if (path.includes(route.path.replace(".html", ""))) return;
+
+    buttonsHTML += `
+      <button id="${route.id}">
+        ${route.label}
+      </button>
+    `;
+  });
 
   // =====================
   // 🧱 NAVBAR UI
@@ -67,29 +101,54 @@ document.addEventListener("headerReady", () => {
       gap:10px;
     ">
       
+      <!-- LEFT -->
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button id="btnMenu">Menu</button>
-        <button id="btnKOT">KOT</button>
-        <button id="btnReports">Reports</button>
-        <button id="btnInventory">Inventory</button>
-        <button id="btnRecipes">Recipes</button>
-        <button id="btnSettings">Settings</button>
-        <button id="btnLoyalty">Loyalty</button>
-        <button id="btnUsers">Users</button>
-        <button id="btnQR">QR</button>
+        ${buttonsHTML}
       </div>
 
-      <button id="btnLogout" style="
-        background:#b30000;
-        color:#fff;
-        border:none;
-        padding:8px 14px;
-        border-radius:6px;
-        font-weight:bold;
-        cursor:pointer;
+      <!-- RIGHT -->
+      <div style="
+        display:flex;
+        align-items:center;
+        gap:12px;
+        flex-wrap:wrap;
       ">
-        Logout
-      </button>
+
+        <!-- 👤 USER BADGE -->
+        <div style="
+          background:#000;
+          border-radius:10px;
+          padding:6px 12px;
+          display:flex;
+          align-items:center;
+          gap:8px;
+          border:1px solid #222;
+        ">
+          <span>👤</span>
+          <div style="line-height:1.2;">
+            <div style="font-size:13px;">
+              ${user.username || "User"}
+            </div>
+            <div style="font-size:11px;color:#00ff88;font-weight:bold;">
+              ${(user.role || "").toUpperCase()}
+            </div>
+          </div>
+        </div>
+
+        <!-- LOGOUT -->
+        <button id="btnLogout" style="
+          background:#b30000;
+          color:#fff;
+          border:none;
+          padding:8px 14px;
+          border-radius:6px;
+          font-weight:bold;
+          cursor:pointer;
+        ">
+          Logout
+        </button>
+
+      </div>
     </div>
   `;
 
@@ -103,9 +162,6 @@ document.addEventListener("headerReady", () => {
     navContainer.id = "nav-container";
   }
 
-  // =====================
-  // 🔥 PLACE BELOW HEADER (FINAL FIX)
-  // =====================
   const header =
     document.querySelector(".top-bar") ||
     document.querySelector("header");
@@ -119,97 +175,22 @@ document.addEventListener("headerReady", () => {
   navContainer.innerHTML = navHTML;
 
   // =====================
-  // 🔒 PERMISSION CONTROL
-  // =====================
-  const buttons = {
-    menu: "btnMenu",
-    kot: "btnKOT",
-    reports: "btnReports",
-    inventory_view: "btnInventory",
-    recipes: "btnRecipes",
-    settings: "btnSettings",
-    loyalty: "btnLoyalty",
-    users: "btnUsers",
-    qr: "btnQR"
-  };
-
-  Object.entries(buttons).forEach(([key, id]) => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-
-    btn.style.display = allowed.includes(key)
-      ? "inline-block"
-      : "none";
-  });
-
-  // ✅ ALWAYS SHOW LOGOUT (IMPORTANT FIX)
-  const logoutBtn = document.getElementById("btnLogout");
-  if (logoutBtn) logoutBtn.style.display = "inline-block";
-
-  // =====================
-  // 🔒 PAGE PROTECTION
-  // =====================
-  const pageMap = {
-    "admin-menu": "menu",
-    "admin-kot": "kot",
-    "admin-reports": "reports",
-    "admin-inventory": "inventory_view",
-    "admin-recipes": "recipes",
-    "admin-settings": "settings",
-    "admin-loyalty-promo": "loyalty",
-    "admin-users": "users"
-  };
-
-  function blockAccess() {
-    alert("❌ Access denied");
-
-    if (user.role === "chef") {
-      window.location.href = "/admin-menu.html";
-    } else if (user.role === "accountant") {
-      window.location.href = "/admin-reports.html";
-    } else {
-      window.location.href = "/admin-billing.html";
-    }
-  }
-
-  for (const key in pageMap) {
-    if (path.includes(key)) {
-      const required = pageMap[key];
-
-      if (!allowed.includes(required)) {
-        blockAccess();
-        return;
-      }
-    }
-  }
-
-  // =====================
   // 🚀 NAVIGATION ACTIONS
   // =====================
-  const routes = {
-    btnMenu: "/admin-menu.html",
-    btnKOT: "/admin-kot.html",
-    btnReports: "/admin-reports.html",
-    btnInventory: "/admin-inventory.html",
-    btnRecipes: "/admin-recipes.html",
-    btnSettings: "/admin-settings.html",
-    btnLoyalty: "/admin-loyalty-promo.html",
-    btnUsers: "/admin-users.html"
-  };
+  allowed.forEach(permission => {
+    const route = routes[permission];
+    if (!route) return;
 
-  Object.entries(routes).forEach(([id, url]) => {
-    document.getElementById(id)?.addEventListener("click", () => {
-      window.location.href = url;
+    document.getElementById(route.id)?.addEventListener("click", () => {
+      if (permission === "qr") {
+        const loc = new URLSearchParams(window.location.search).get("loc") || "";
+        window.location.href = `/qr-generator.html?loc=${loc}`;
+      } else {
+        window.location.href = route.path;
+      }
     });
   });
 
-  document.getElementById("btnQR")
-    ?.addEventListener("click", () => {
-      const loc = new URLSearchParams(window.location.search).get("loc") || "";
-      window.location.href = `/qr-generator.html?loc=${loc}`;
-    });
-
-  document.getElementById("btnLogout")
-    ?.addEventListener("click", logout);
+  document.getElementById("btnLogout")?.addEventListener("click", logout);
 
 });
