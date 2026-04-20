@@ -58,24 +58,14 @@
       margin-top:8px;
     }
 
-    .back-btn{
-      margin-bottom:15px;
-      background:#333;
-      color:#fff;
-      border:none;
-      padding:8px 14px;
-      border-radius:6px;
-      cursor:pointer;
-    }
   </style>
 </head>
 
 <body>
 
+<div id="nav-container"></div>
+  
 <div class="container">
-
-  <!-- BACK -->
-  <button class="back-btn" onclick="goBack()">← Back to Billing</button>
 
   <div class="card">
 
@@ -110,8 +100,6 @@
 
 </div>
 
-<script src="/js/navigation.js"></script>
-
 <script type="module">
 import { renderHeader } from "/js/header.js";
 document.addEventListener("DOMContentLoaded", async () => {
@@ -129,11 +117,6 @@ if (locParam) {
   document.getElementById("loc").value = locParam;
 }
 
-// =====================
-function goBack(){
-  const loc = document.getElementById("loc").value;
-  window.location.href = `/admin-billing.html?loc=${loc}`;
-}
 
 // =====================
 function generateQuick(){
@@ -263,6 +246,7 @@ function createQR(title, path){
 }
 
 </script>
-
+<script type="module" src="/js/navigation.js"></script>
+  
 </body>
 </html>
