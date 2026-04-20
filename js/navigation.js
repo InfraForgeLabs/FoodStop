@@ -18,9 +18,27 @@ function decodeJWT(token) {
 // =====================
 // Logout
 // =====================
-function logout() {
+async function logout() {
+  try {
+
+    const token = localStorage.getItem("token");
+
+    if (token) {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + token
+        }
+      });
+    }
+
+  } catch (e) {
+    console.warn("Logout API failed:", e);
+  }
+
   localStorage.removeItem("token");
   localStorage.removeItem("currentUser");
+
   window.location.href = "/admin-login.html";
 }
 
