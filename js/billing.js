@@ -35,9 +35,27 @@ async function loadLocationData() {
   const res = await api("/api/location/get");
 
   if (res?.success) {
+
+    // =====================
+    // ✅ BASIC DATA
+    // =====================
     localStorage.setItem("brand_name", res.brand_name);
     localStorage.setItem("location_code", res.location_code);
-    console.log("✅ Brand loaded:", res.brand_name);
+
+    // =====================
+    // 🔥 GST CONFIG (CRITICAL)
+    // =====================
+    localStorage.setItem("gst_enabled", res.gst_enabled ? "1" : "0");
+    localStorage.setItem("gst_rate", res.gst_rate || "5");
+    localStorage.setItem("gst_type", res.gst_type || "inclusive");
+
+    console.log("✅ Brand + GST loaded:", {
+      brand: res.brand_name,
+      gst_enabled: res.gst_enabled,
+      gst_rate: res.gst_rate,
+      gst_type: res.gst_type
+    });
+
   } else {
     console.log("❌ Failed to load location");
   }
@@ -1434,13 +1452,47 @@ async function loadPaymentQueue() {
       : `⚡ Quick Order`;
 
     // =====================
-    // 💣 FIX: ALWAYS USE CORRECT TOTAL
+    // 💣 FINAL TOTAL
     // =====================
     const displayTotal =
       order.final_amount != null
         ? order.final_amount
         : order.total_amount;
 
+    // =====================
+    // 🔥 GST BLOCK UI
+    // =====================
+    const gstBlock = order.gst_enabled
+      ? `
+        <div style="font-size:13px;color:#aaa;">
+          Subtotal: ₹${Number(order.total_amount || 0).toFixed(2)}
+        </div>
+
+        <div style="font-size:13px;color:#ffaa00;">
+          GST (${order.gst_rate}%): ₹${Number(order.gst_amount || 0).toFixed(2)}
+        </div>
+
+        <div style="font-size:16px;font-weight:bold;margin-top:4px;">
+          Total: ₹
+          <span id="total-${order.id}"
+                data-original="${displayTotal}">
+            ${Number(displayTotal).toFixed(2)}
+          </span>
+        </div>
+      `
+      : `
+        <strong>
+          Total: ₹
+          <span id="total-${order.id}"
+                data-original="${displayTotal}">
+            ${Number(displayTotal).toFixed(2)}
+          </span>
+        </strong>
+      `;
+
+    // =====================
+    // 🧾 CARD HTML
+    // =====================
     card.innerHTML = `
       <h3>
         <div style="font-size:16px;font-weight:bold;">
@@ -1473,13 +1525,7 @@ async function loadPaymentQueue() {
       ${kotStatusHTML}
 
       <div style="margin:10px 0;">
-        <strong>
-          Total: ₹
-          <span id="total-${order.id}"
-                data-original="${displayTotal}">
-            ${displayTotal}
-          </span>
-        </strong>
+        ${gstBlock}
 
         ${
           error
@@ -1572,7 +1618,6 @@ async function loadPaymentQueue() {
     }, 50);
   });
 }
-
 
 function addMoreItems(orderId) {
 
