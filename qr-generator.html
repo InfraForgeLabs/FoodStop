@@ -117,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const locInput = document.getElementById("loc");
 
- locInput.value = user.location_code || "NO-LOC";
+ locInput.value = `${user.location_code} (${user.brand_name})`;
 });
   
 
