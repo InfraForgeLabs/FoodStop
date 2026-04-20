@@ -296,6 +296,12 @@
 
 <script type="module">
 
+const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
+const permissions = user.permissions || [];
+
+const canViewInventory = permissions.includes("inventory_view");
+const canEditInventory = permissions.includes("inventory_edit");  
+
 import { createPDF, addFooter } from "/js/pdf-core.js";
   
 // AUTH
@@ -1067,7 +1073,38 @@ import { getBrand } from "/js/branding.js";   // 🔥 ADD THIS
 window.getBrand = getBrand; // make accessible globally
 
 document.addEventListener("DOMContentLoaded", async () => {
+
+  // ✅ Keep your header
   await renderHeader("Inventory");
+
+  // ✅ Get user
+  const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
+  const permissions = user.permissions || [];
+
+  const canViewInventory = permissions.includes("inventory_view");
+  const canEditInventory = permissions.includes("inventory_edit");
+
+  // 🔥 Accountant view (ONLY reports)
+  if (canViewInventory && !canEditInventory) {
+
+    // ❌ Hide all cards
+    document.querySelectorAll(".card").forEach(card => {
+      card.style.display = "none";
+    });
+
+    // ✅ Show Expense Log
+    const expenseCard = document.getElementById("expenseSection")?.closest(".card");
+    if (expenseCard) expenseCard.style.display = "block";
+
+    // ✅ Show Movement Log
+    const movementCard = document.getElementById("movementSection")?.closest(".card");
+    if (movementCard) movementCard.style.display = "block";
+
+    // ✅ Auto open sections
+    document.getElementById("expenseSection").style.display = "block";
+    document.getElementById("movementSection").style.display = "block";
+  }
+
 });
   
 </script>
