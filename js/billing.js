@@ -1514,7 +1514,7 @@ async function loadPaymentQueue() {
       : `⚡ Quick Order`;
 
     const displayTotal =
-      orderObj?.final_amount ?? order.final_amount ?? order.total_amount;
+      Number(order.final_amount ?? order.total_amount ?? 0);
 
     // =====================
     // 🔥 MANAGE MODE BLOCK (NEW)
