@@ -2473,12 +2473,9 @@ function cleanupOldCheckins(currentKot){
 
 
 // =====================
-// AUTO CHECK-IN (FINAL)
-// =====================
-// =====================
 // AUTO CHECK-IN (FINAL PATCH)
 // =====================
-const retryTracker = {};   // 🔥 track retries per KOT
+const retryTracker = {};
 
 async function autoCheckIn(kot){
 
@@ -2486,37 +2483,31 @@ async function autoCheckIn(kot){
 
   if(!customer) return false
   if(!isSessionValid()) return false
+  if(isNaN(kot) || kot <= 0) return false
 
-  if(isNaN(kot) || kot <= 0){
-    console.warn("❌ Invalid KOT in autoCheckIn:", kot)
+  // 🔥 HARD STATUS CHECK (CRITICAL FIX)
+  const currentStatus = orderState.get(kot)
+  if(currentStatus !== "ready" && currentStatus !== "paid"){
+    console.log("⛔ Not ready yet, skipping:", kot)
     return false
   }
 
-  // 🔥 STOP REPEATED EXECUTION
-  if(processedKOT.has(kot)){
-    return false
-  }
+  // 🔥 prevent duplicate execution
+  if(processedKOT.has(kot)) return false
 
   const checkinKey = "checkin_done_" + kot;
   const inflightKey = "checkin_inflight_" + kot;
 
-  // 🔒 prevent parallel calls
-  if(sessionStorage.getItem(inflightKey)){
-    return false;
-  }
+  if(sessionStorage.getItem(inflightKey)) return false
 
-  sessionStorage.setItem(inflightKey, "1");
+  sessionStorage.setItem(inflightKey, "1")
 
-  // 🧹 cleanup old KOTs
-  cleanupOldCheckins(kot);
+  cleanupOldCheckins(kot)
 
-  const status = localStorage.getItem(checkinKey);
-
-  if(status === "success"){
-    processedKOT.add(kot);
-    sessionStorage.removeItem(inflightKey);
-    console.log("✅ Already checked-in:", kot);
-    return false;
+  if(localStorage.getItem(checkinKey) === "success"){
+    processedKOT.add(kot)
+    sessionStorage.removeItem(inflightKey)
+    return false
   }
 
   try{
@@ -2534,137 +2525,79 @@ async function autoCheckIn(kot){
       })
     })
 
-    // ❌ HTTP FAIL
     if(!res.ok){
-      console.warn("❌ API ERROR:", res.status)
-      localStorage.setItem(checkinKey, "error")
       processedKOT.add(kot)
-      sessionStorage.removeItem(inflightKey);
+      sessionStorage.removeItem(inflightKey)
       return false
     }
 
     const data = await res.json()
-    console.log("📦 CHECK-IN RESPONSE:", data)
 
     // =====================
-    // ❌ BUSINESS FAIL
+    // ❌ ORDER NOT READY (FIXED RETRY)
     // =====================
-    if(!data.success){
+    if(!data.success && data.error_code === "ORDER_NOT_READY"){
 
-      console.warn("❌ CHECK-IN FAILED:", data.error_code)
+      retryTracker[kot] = (retryTracker[kot] || 0) + 1
 
-      // 🔥🔥🔥 CRITICAL FIX → HANDLE ORDER_NOT_READY
-      if(data.error_code === "ORDER_NOT_READY"){
+      if(retryTracker[kot] <= 8){
 
-        retryTracker[kot] = (retryTracker[kot] || 0) + 1
+        console.log(`⏳ Retry ${retryTracker[kot]} for KOT ${kot}`)
 
-        if(retryTracker[kot] <= 3){
-          console.log(`⏳ Retry ${retryTracker[kot]} for KOT ${kot}`)
-
-          sessionStorage.removeItem(inflightKey)
-
-          setTimeout(() => {
-            autoCheckIn(kot)
-          }, 1200)
-
-          return false
-        }
-
-        console.warn("❌ Max retries reached:", kot)
-
-        processedKOT.add(kot)
-        localStorage.setItem(checkinKey, "error")
         sessionStorage.removeItem(inflightKey)
+
+        setTimeout(() => {
+          autoCheckIn(kot)
+        }, 2000)
 
         return false
       }
 
-      // ⏱️ COOLDOWN
+      console.warn("❌ Giving up after retries:", kot)
+
+      processedKOT.add(kot)
+      sessionStorage.removeItem(inflightKey)
+      return false
+    }
+
+    // =====================
+    // ❌ OTHER FAILS
+    // =====================
+    if(!data.success){
+
       if(data.error_code === "COOLDOWN_ACTIVE"){
-
-        let formattedTime = "";
-
-        if(data.message){
-          const match = data.message.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
-
-          if(match){
-            const date = new Date(match[0]);
-
-            formattedTime = date.toLocaleString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: true
-            });
-          }
-        }
-
-        const msg = formattedTime
-          ? `🎁 You can earn reward points after\n\n⏱️ ${formattedTime}`
-          : (data.message || "⏱️ Come back later");
-
-        showMessage(getBrandTitle(), msg)
-      }
-
-      // ✅ already rewarded
-      else if(data.error_code === "ALREADY_REWARDED"){
-
-        showMessage(
-          getBrandTitle(),
-          "✅ Visit already recorded for this order"
-        )
-      }
-
-      else {
-        showMessage(
-          getBrandTitle(),
-          data.message || "Something went wrong"
-        )
+        showMessage(getBrandTitle(), data.message)
       }
 
       processedKOT.add(kot)
-      localStorage.setItem(checkinKey, "error")
-      sessionStorage.removeItem(inflightKey);
-
+      sessionStorage.removeItem(inflightKey)
       return false
     }
 
     // =====================
     // ✅ SUCCESS
     // =====================
-
-    retryTracker[kot] = 0   // 🔥 reset retries
+    retryTracker[kot] = 0
 
     localStorage.setItem(checkinKey, "success")
     processedKOT.add(kot)
 
-    const popupKey = "visit_popup_" + kot
-
-    if (!sessionStorage.getItem(popupKey)) {
-
-      sessionStorage.setItem(popupKey, "1")
-
+    if (!sessionStorage.getItem("visit_popup_" + kot)) {
+      sessionStorage.setItem("visit_popup_" + kot, "1")
       showMessage(getBrandTitle(), t("checkinSuccess"))
       document.getElementById("readySound")?.play()
     }
 
-    // 🔄 refresh loyalty UI
-    setTimeout(() => {
-      initLoyalty()
-    }, 300)
+    setTimeout(() => initLoyalty(), 300)
 
-    sessionStorage.removeItem(inflightKey);
+    sessionStorage.removeItem(inflightKey)
     return true
 
   }catch(e){
 
-    console.error("💥 AUTO CHECK-IN CRASH:", e)
+    console.error("💥 CHECK-IN ERROR:", e)
 
-    localStorage.setItem(checkinKey, "error")
-    processedKOT.add(kot)
-    sessionStorage.removeItem(inflightKey);
-
+    sessionStorage.removeItem(inflightKey)
     return false
   }
 }
@@ -3264,9 +3197,11 @@ async function loadCustomerOrders(){
   console.log("📦 API:", data.orders);
 
   const seenKots = new Set();
-
   const orderGroups = {};
 
+  // =====================
+  // GROUP BY ORDER
+  // =====================
   data.orders.forEach(o => {
     if(!o.order_id) return;
 
@@ -3281,6 +3216,9 @@ async function loadCustomerOrders(){
 
     const group = orderGroups[orderId];
 
+    // =====================
+    // 💰 FULL ORDER PAID
+    // =====================
     const allPaid = group.every(g => g.status === "paid");
 
     if(allPaid){
@@ -3300,6 +3238,9 @@ async function loadCustomerOrders(){
       continue;
     }
 
+    // =====================
+    // PROCESS EACH KOT
+    // =====================
     for(const o of group){
 
       const kot = Number(o.kot_number);
@@ -3327,17 +3268,27 @@ async function loadCustomerOrders(){
 
       const cardExists = document.getElementById("order-" + kot);
 
-      if(prevStatus === o.status && cardExists){
+      // =====================
+      // 🔁 NO STATUS CHANGE
+      // =====================
+      if(prevStatus === o.status){
 
-        // 🔥 STILL HANDLE READY (IMPORTANT)
-        if(o.status === "ready"){
-          console.log("⚡ READY (no change) → forcing check-in:", kot);
-          autoCheckIn(kot);
+        // only ensure card exists
+        if(!cardExists){
+          await createOrderCard(
+            kot,
+            o.status,
+            o.order_id,
+            o.parent_kot || null
+          );
         }
 
         continue;
       }
 
+      // =====================
+      // 🔄 STATUS CHANGED
+      // =====================
       console.log(`🔄 ${kot}: ${prevStatus} → ${o.status}`);
 
       await createOrderCard(
@@ -3350,16 +3301,24 @@ async function loadCustomerOrders(){
       orderState.set(kot, o.status);
 
       // =====================
-      // 🔥 READY EVENT FIXED
+      // 🎯 READY EVENT (FIXED)
       // =====================
       if(o.status === "ready"){
 
         console.log("🚀 READY DETECTED:", kot);
 
-        // ❌ REMOVE localStorage BLOCK
-        // ✅ ALWAYS CALL (safe internally)
-        autoCheckIn(kot);
+        // 🔊 sound once
+        if(!sessionStorage.getItem("ready_sound_" + kot)){
+          sessionStorage.setItem("ready_sound_" + kot, "1");
+          document.getElementById("readySound")?.play();
+        }
 
+        // ⏳ DELAY → FIX RACE CONDITION
+        setTimeout(() => {
+          autoCheckIn(kot);
+        }, 2000);
+
+        // ⭐ review popup
         setTimeout(()=>{
           if(
             !localStorage.getItem("review_done_global") &&
@@ -3393,6 +3352,9 @@ async function loadCustomerOrders(){
     return true;
   });
 
+  // =====================
+  // ▶ START POLLING
+  // =====================
   if(!polling && activeOrders.length > 0){
     startPolling();
   }
@@ -4083,7 +4045,6 @@ function startPolling(){
       if(!res.ok) return;
 
       const data = await res.json();
-
       if(!data.orders || !Array.isArray(data.orders)) return;
 
       console.log("🔄 POLL:", data.orders);
@@ -4100,33 +4061,21 @@ function startPolling(){
         const prevStatus = orderState.get(kot);
 
         // =====================
-        // 💰 PAID → REMOVE FAST
+        // 💰 PAID → REMOVE
         // =====================
         if(o.status === "paid"){
-
           moveToHistory(kot);
           orderState.set(kot, o.status);
           continue;
         }
 
         // =====================
-        // 🔥 ALWAYS UPDATE CARD
+        // 🔥 UPDATE CARD
         // =====================
         await createOrderCard(kot, o.status);
 
         // =====================
-        // 🔥 IMPORTANT FIX
-        // Handle READY even after reload
-        // =====================
-        if(o.status === "ready"){
-
-          // always try check-in (safe)
-          autoCheckIn(kot);
-
-        }
-
-        // =====================
-        // 🔄 STATUS CHANGE LOGIC
+        // 🔄 STATUS CHANGE ONLY
         // =====================
         if(prevStatus !== o.status){
 
@@ -4135,20 +4084,22 @@ function startPolling(){
           orderState.set(kot, o.status);
 
           // =====================
-          // 🎉 READY FLOW
+          // 🎉 READY FLOW (FIXED)
           // =====================
           if(o.status === "ready"){
 
-            // 🔊 play sound only once per session
+            // 🔊 sound once
             if(!sessionStorage.getItem("ready_sound_" + kot)){
               sessionStorage.setItem("ready_sound_" + kot, "1");
               document.getElementById("readySound")?.play();
             }
 
-            // 🔁 auto check-in (safe, no duplicates)
-            autoCheckIn(kot);
+            // ⏳ DELAYED CHECK-IN (CRITICAL FIX)
+            setTimeout(() => {
+              autoCheckIn(kot);
+            }, 2000);
 
-            // ⭐ review popup (once)
+            // ⭐ review popup
             if(!sessionStorage.getItem("review_" + kot)){
               sessionStorage.setItem("review_" + kot, "1");
 
@@ -4161,7 +4112,7 @@ function startPolling(){
       }
 
       // =====================
-      // 🧹 REMOVE VANISHED KOTs
+      // 🧹 CLEANUP
       // =====================
       activeOrders = activeOrders.filter(o => {
 
