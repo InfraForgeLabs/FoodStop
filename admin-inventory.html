@@ -498,6 +498,31 @@ async function replaceItem(oldId, newId) {
 
   loadInventory();
 }  
+
+async function addPurchase() {
+
+  const itemId = document.getElementById("purchaseItem").value;
+  const qty = parseFloat(document.getElementById("purchaseQty").value);
+  const cost = parseFloat(document.getElementById("purchaseCost").value);
+
+  if (!itemId || qty <= 0 || cost <= 0)
+    return alert("Enter valid values");
+
+  const res = await api("/api/inventory/purchase", "POST", {
+    item_id: itemId,
+    quantity_added: qty,
+    total_purchase_cost: cost
+  });
+
+  if (!res || res.error)
+    return alert(res?.error || "Failed");
+
+  document.getElementById("purchaseQty").value = "";
+  document.getElementById("purchaseCost").value = "";
+
+  loadInventory();
+  loadMovements();
+}
   
 async function addWastage() {
 
