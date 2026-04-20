@@ -1401,32 +1401,24 @@ async function loadPaymentQueue() {
 
   let newOrders = res.orders.sort((a,b) => b.id - a.id);
 
-  // =====================
-  // 🔥 CURRENT USER
-  // =====================
   const user = window.currentUser;
 
   // =====================
-  // 🔥 FILTER: MY ORDERS TOGGLE (FIXED)
+  // 🔥 MY ORDERS FILTER
   // =====================
   if (showMyOrdersOnly && user && user.role !== "admin") {
 
     newOrders = newOrders.filter(order => {
 
-      // ✅ Always allow QR (optional)
       if (order.customer_mobile) return true;
 
-      // 🔥 FIX: safe comparison (number/string mismatch fix)
-      const orderUserId = Number(order.user_id);
-      const currentUserId = Number(user.id);
-
-      return orderUserId === currentUserId;
+      return Number(order.user_id) === Number(user.id);
     });
 
   }
 
   // =====================
-  // 🔥 MERGE OLD STATE
+  // 🔥 MERGE STATE
   // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
@@ -1453,7 +1445,7 @@ async function loadPaymentQueue() {
   container.innerHTML = "";
 
   // =====================
-  // ✅ RENDER
+  // 🔥 RENDER
   // =====================
   newOrders.forEach(order => {
 
@@ -1461,28 +1453,18 @@ async function loadPaymentQueue() {
     card.classList.add("kot-card");
     card.dataset.kot = formatKOT(order.kot_number);
 
-    // =====================
-    // 🔥 HIGHLIGHT OWN ORDER (FIXED)
-    // =====================
+    // highlight own
     if (user && Number(order.user_id) === Number(user.id)) {
       card.style.border = "2px solid #00ffaa";
     }
 
-    // STATUS
-    if (order.status === "wasted") {
-      card.classList.add("kot-wasted");
-    }
-    else if (order.all_items_ready) {
-      card.classList.add("kot-ready");
-    }
-    else if (order.money_collected == 0) {
-      card.classList.add("kot-payment");
-    }
-    else {
-      card.classList.add("kot-waiting");
-    }
+    // status
+    if (order.status === "wasted") card.classList.add("kot-wasted");
+    else if (order.all_items_ready) card.classList.add("kot-ready");
+    else if (order.money_collected == 0) card.classList.add("kot-payment");
+    else card.classList.add("kot-waiting");
 
-    // NEW ANIMATION
+    // animation
     if (!seenPaymentOrders.has(order.id)) {
       card.classList.add("payment-new");
       seenPaymentOrders.add(order.id);
@@ -1502,21 +1484,17 @@ async function loadPaymentQueue() {
       (order.points_discount > 0);
 
     // =====================
-    // 🔥 USER LABEL (FIXED)
+    // 🔥 USER LABEL
     // =====================
     let userLabel;
 
-    if (order.customer_mobile) {
-      userLabel = "📱 QR Order";
-    } 
-    else if (user && Number(order.user_id) === Number(user.id)) {
-      userLabel = "👤 You";
-    } 
-    else {
-      userLabel = `👤 ${order.user_name || "Admin"}`;
-    }
+    if (order.customer_mobile) userLabel = "📱 QR Order";
+    else if (user && Number(order.user_id) === Number(user.id)) userLabel = "👤 You";
+    else userLabel = `👤 ${order.user_name || "Admin"}`;
 
-    // KOT STATUS
+    // =====================
+    // 🔥 KOT STATUS
+    // =====================
     let kotStatusHTML = "";
     if (order.kot_status) {
       kotStatusHTML = Object.entries(order.kot_status).map(([kot, s]) => {
@@ -1536,145 +1514,77 @@ async function loadPaymentQueue() {
       : `⚡ Quick Order`;
 
     const displayTotal =
-      orderObj?.final_amount != null
-        ? orderObj.final_amount
-        : (order.final_amount != null
-            ? order.final_amount
-            : order.total_amount);
+      orderObj?.final_amount ?? order.final_amount ?? order.total_amount;
 
-    const gstBlock = order.gst_enabled
-      ? `
-        <div style="font-size:13px;color:#aaa;">
-          Subtotal: ₹${Number(order.total_amount || 0).toFixed(2)}
-        </div>
-
-        <div style="font-size:13px;color:#ffaa00;">
-          GST (${order.gst_rate}%): ₹${Number(order.gst_amount || 0).toFixed(2)}
-        </div>
-
-        <div style="font-size:16px;font-weight:bold;margin-top:4px;">
-          Total: ₹
-          <span id="total-${order.id}"
-                data-original="${displayTotal}">
-            ${Number(displayTotal).toFixed(2)}
-          </span>
-        </div>
-      `
-      : `
-        <strong>
-          Total: ₹
-          <span id="total-${order.id}"
-                data-original="${displayTotal}">
-            ${Number(displayTotal).toFixed(2)}
-          </span>
-        </strong>
-      `;
-
-    card.innerHTML = `
-      <h3>
-        <div style="font-size:16px;font-weight:bold;">
-          ${headerTitle}
-        </div>
-
-        <div style="font-size:14px;color:#ccc;">
-          ${formatKOT(order.kot_number)}
-        </div>
-
-        <div style="font-size:12px;color:#aaa;">
-          ${userLabel}
+    // =====================
+    // 🔥 MANAGE MODE BLOCK (NEW)
+    // =====================
+    const manageBlock = manageMode ? `
+      <div style="margin-top:10px;border-top:1px solid #333;padding-top:6px;">
+        <div style="font-size:12px;color:#ffaa00;margin-bottom:4px;">
+          🛠 Manage Mode
         </div>
 
         ${
-          order.money_collected == 0
-            ? `<div style="font-size:11px;color:#00ffaa;">🟢 RUNNING BILL</div>`
-            : ""
+          order.items?.map(item => `
+            <div style="display:flex;justify-content:space-between;padding:4px 0;">
+              <span>${item.item_name} x ${item.quantity}</span>
+              <button 
+                style="background:#ff4444;color:#fff;border:none;padding:2px 6px;border-radius:4px;"
+                onclick="removeOrderItem(${order.id}, ${item.id})"
+              >❌</button>
+            </div>
+          `).join("") || ""
         }
 
-        <small style="color:${
-          order.all_items_ready ? "#00ff88" :
-          order.status === "wasted" ? "#ff4444" :
-          "#ffaa00"
-        };">
-          ${order.all_items_ready ? "READY" : order.status.toUpperCase()}
-        </small>
+        <button 
+          style="margin-top:6px;background:#b30000;color:#fff;width:100%;"
+          onclick="deleteOrder(${order.id})"
+        >
+          🗑 Delete Order
+        </button>
+      </div>
+    ` : "";
+
+    // =====================
+    // 🔥 CARD UI
+    // =====================
+    card.innerHTML = `
+      <h3>
+        <div>${headerTitle}</div>
+        <div>${formatKOT(order.kot_number)}</div>
+        <div>${userLabel}</div>
       </h3>
 
       ${kotStatusHTML}
 
       <div style="margin:10px 0;">
-        ${gstBlock}
-
-        ${
-          hasDiscount
-            ? `<div style="margin-top:6px;padding:6px;background:#002b1a;border:1px solid #00ff88;border-radius:6px;color:#00ff88;font-size:12px;text-align:center;font-weight:bold;">
-                🎯 Discount Applied
-              </div>`
-            : ""
-        }
-
-        ${
-          error
-            ? `<div style="margin-top:6px;padding:6px;background:#2b0000;border:1px solid #ff4444;border-radius:6px;color:#ff4444;font-size:12px;text-align:center;font-weight:bold;">
-                ❌ ${error}
-              </div>`
-            : ""
-        }
+        <strong>
+          Total: ₹
+          <span id="total-${order.id}">
+            ${Number(displayTotal).toFixed(2)}
+          </span>
+        </strong>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:6px;">
+      ${manageBlock}
 
+      <div style="display:flex;flex-direction:column;gap:6px;">
         ${
           order.money_collected == 0
-            ? `
-              <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
-
-              <input 
-                id="loyalty-${order.id}" 
-                value="${loyaltyValue}"
-                placeholder="Loyalty Code"
-                maxlength="10"
-                onfocus="prefillPrefix(this)"
-                oninput="formatRewardCode(this); previewDiscount(${order.id})"
-              >
-
-              <div id="preview-${order.id}" style="margin-top:6px;font-size:13px;"></div>
-
-              <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
-                <option value="">Promo</option>
-                ${
-                  availablePromos.map(p => `
-                    <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
-                      ${p.title || p.code}
-                    </option>
-                  `).join("")
-                }
-              </select>
-
-              <select id="paytype-${order.id}">
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-              </select>
-
-              <button onclick="collectMoney(${order.id})">💰 Collect Payment</button>
-            `
-            : !order.all_items_ready
-            ? `<div style="color:#ffaa00;text-align:center;">👨‍🍳 Waiting for all KOTs</div>`
+            ? `<button onclick="addMoreItems(${order.id})">➕ Add Items</button>
+               <button onclick="collectMoney(${order.id})">💰 Collect</button>`
             : `<button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
-                ✅ Finalize Order
-              </button>`
+                 ✅ Finalize
+               </button>`
         }
       </div>
     `;
 
     container.appendChild(card);
-
-    setTimeout(() => {
-      if (!locked && (loyaltyValue || promoValue)) {
-        previewDiscount(order.id);
-      }
-    }, 50);
   });
 }
+
 
 function addMoreItems(orderId) {
 
@@ -1776,6 +1686,70 @@ function addMoreItems(orderId) {
   }
 
   openCart();
+}
+
+async function removeOrderItem(orderId, itemId) {
+
+  const confirmMsg = `
+Remove this item?
+
+• Ready item → WASTED
+• Not prepared → CANCELLED
+`;
+
+  if (!confirm(confirmMsg)) return;
+
+  try {
+
+    const res = await api("/api/orders/remove-item", "POST", {
+      order_id: orderId,
+      item_id: itemId
+    });
+
+    if (!res?.success) {
+      alert(res?.error || "Failed to remove item");
+      return;
+    }
+
+    // ✅ smooth refresh (no flicker)
+    await loadPaymentQueue();
+
+  } catch (err) {
+    console.error(err);
+    alert("Error removing item");
+  }
+}
+
+async function deleteOrder(orderId) {
+
+  const confirmMsg = `
+Delete entire order?
+
+⚠ Logic:
+• If ANY item is ready → WASTED
+• If all pending → CANCELLED
+`;
+
+  if (!confirm(confirmMsg)) return;
+
+  try {
+
+    const res = await api("/api/orders/delete", "POST", {
+      order_id: orderId
+    });
+
+    if (!res?.success) {
+      alert(res?.error || "Failed to delete order");
+      return;
+    }
+
+    // ✅ refresh UI
+    await loadPaymentQueue();
+
+  } catch (err) {
+    console.error(err);
+    alert("Error deleting order");
+  }
 }
 
 
