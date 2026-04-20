@@ -98,12 +98,6 @@
       style="margin-top:10px;background:#333;color:#fff;padding:10px;border:none;border-radius:8px;">
       🪑 Generate Table QRs
     </button>
-
-    <button onclick="downloadQRCardsPDF()"
-       style="margin-top:10px;background:#00aa44;color:#fff;padding:10px;border:none;border-radius:8px;width:100%;">
-        📄 Download QR Cards (PDF)
-    </button>
-
   </div>
 
   <div id="qrContainer" class="qr-grid"></div>
@@ -334,78 +328,6 @@ function createQR(title, path){
 
   document.getElementById("qrContainer").appendChild(box);
 }
-
-function downloadQRCardsPDF(){
-
-  const user = JSON.parse(localStorage.getItem("currentUser") || {});
-  const brand = user.brand_name || "Restaurant";
-  const location = user.location_name || "";
-
-  const qrBoxes = document.querySelectorAll(".qr-box");
-
-  if (qrBoxes.length === 0) {
-    return alert("Generate QR first");
-  }
-
-  const container = document.createElement("div");
-
-  container.style.display = "grid";
-  container.style.gridTemplateColumns = "repeat(2, 1fr)";
-  container.style.gap = "20px";
-  container.style.padding = "20px";
-  container.style.background = "#fff";
-
-  qrBoxes.forEach(box => {
-
-    const title = box.querySelector(".qr-title").innerText;
-    const canvas = box.querySelector("canvas");
-
-    const card = document.createElement("div");
-    card.style.border = "2px dashed #ccc";
-    card.style.borderRadius = "16px";
-    card.style.padding = "20px";
-    card.style.textAlign = "center";
-    card.style.height = "380px";
-    card.style.display = "flex";
-    card.style.flexDirection = "column";
-    card.style.justifyContent = "space-between";
-
-    const header = document.createElement("div");
-    header.innerHTML = `
-      <div style="font-size:20px;font-weight:bold;">${brand}</div>
-      <div style="font-size:14px;color:#666;">${location}</div>
-    `;
-
-    const scan = document.createElement("div");
-    scan.innerText = "📱 Scan to Order";
-    scan.style.fontSize = "16px";
-
-    const img = document.createElement("img");
-    img.src = canvas.toDataURL("image/png");
-    img.style.width = "200px";
-    img.style.height = "200px";
-
-    const table = document.createElement("div");
-    table.innerText = title;
-    table.style.fontSize = "22px";
-    table.style.fontWeight = "bold";
-
-    card.appendChild(header);
-    card.appendChild(scan);
-    card.appendChild(img);
-    card.appendChild(table);
-
-    container.appendChild(card);
-  });
-
-  html2pdf().set({
-    margin: 5,
-    filename: "qr-cards.pdf",
-    image: { type: 'jpeg', quality: 1 },
-    html2canvas: { scale: 3 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  }).from(container).save();
-}  
 
 </script>
 <script type="module" src="/js/navigation.js"></script>
