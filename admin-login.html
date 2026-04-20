@@ -303,7 +303,8 @@ async function login(username, password) {
     location_id: locationId,
     location_code: locationCode,
     location_name: locRes.location_name,
-    brand_name: payload.brand_name
+    brand_name: payload.brand_name,
+    logo_url: locRes.logo_url || null
   }));
 
   // =====================
@@ -540,7 +541,8 @@ async function register(username, password) {
     location_id: locationId,
     location_code: locationCode,
     location_name: locRes.location_name,
-    brand_name: payload.brand_name
+    brand_name: payload.brand_name,
+    logo_url: locRes.logo_url || null
   }));
 
   // =====================
