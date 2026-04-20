@@ -303,10 +303,16 @@ async function resetPin(id) {
     alert(res.error || "Failed to update PIN");
   }
 }  
+  
 // =====================
 // INIT
 // =====================
 loadUsers();
+
+// =====================
+// 🔥 AUTO REFRESH USERS
+// =====================
+setInterval(loadUsers, 5000);  
 
 </script>
 
