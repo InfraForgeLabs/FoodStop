@@ -250,34 +250,24 @@ function createQR(title, path){
     const ctx = canvas.getContext("2d");
 
     const user = JSON.parse(localStorage.getItem("currentUser") || {});
-    console.log("USER:", user);
-
     const rawLogoUrl = user.logo_url;
-    console.log("RAW LOGO URL:", rawLogoUrl);
-
-    let finalLogo = "/logo.png";
-
-    if (rawLogoUrl) {
-      try {
-        const fileName = rawLogoUrl.split("/").pop().split("?")[0];
-
-        finalLogo = `https://foodstop-api.infraforgelabs.workers.dev/api/logo/${fileName}`;
-      } catch (e) {
-        console.warn("Logo parse failed");
-      }
-    }
-
-    console.log("FINAL LOGO:", finalLogo);
 
     const logo = new Image();
 
+    // 🔥 CRITICAL FIX
+    logo.crossOrigin = "anonymous";
+
+    const finalLogo = rawLogoUrl || "/logo.png";
+
+    console.log("FINAL LOGO:", finalLogo);
+
     logo.onload = () => {
-      console.log("✅ LOGO LOADED");
 
       const size = canvas.width * 0.22;
       const x = (canvas.width - size) / 2;
       const y = (canvas.height - size) / 2;
 
+      // white circle background
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(canvas.width/2, canvas.height/2, size/2 + 6, 0, Math.PI * 2);
@@ -318,7 +308,7 @@ function createQR(title, path){
       link.href = canvas.toDataURL("image/png");
       link.click();
     } catch (e) {
-      alert("Download failed");
+      alert("Download failed (CORS issue)");
     }
   };
 
@@ -329,7 +319,7 @@ function createQR(title, path){
 
   document.getElementById("qrContainer").appendChild(box);
 }
-
+  
 </script>
 <script type="module" src="/js/navigation.js"></script>
   
