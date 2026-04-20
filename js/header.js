@@ -1,7 +1,5 @@
 import { applyBrand } from "/js/branding.js";
 
-import { applyBrand } from "/js/branding.js";
-
 export async function renderHeader(pageName = "", forceRefresh = false) {
 
   // =====================
