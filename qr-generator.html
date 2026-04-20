@@ -5,6 +5,7 @@
 
   <link rel="stylesheet" href="/css/styles.css">
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
     .qr-grid{
@@ -96,6 +97,11 @@
     <button onclick="generateTables()"
       style="margin-top:10px;background:#333;color:#fff;padding:10px;border:none;border-radius:8px;">
       🪑 Generate Table QRs
+    </button>
+
+    <button onclick="downloadQRCardsPDF()"
+       style="margin-top:10px;background:#00aa44;color:#fff;padding:10px;border:none;border-radius:8px;width:100%;">
+        📄 Download QR Cards (PDF)
     </button>
 
   </div>
@@ -220,7 +226,6 @@ function generateQuick(){
 }
 
   
-// =====================
 function createQR(title, path){
 
   const url = window.location.origin + path;
@@ -240,7 +245,7 @@ function createQR(title, path){
   const brandColor = "#e50914";
 
   QRCode.toCanvas(canvas, url, {
-    width: 220,
+    width: 260,
     margin: 2,
     color: {
       dark: brandColor,
@@ -251,71 +256,46 @@ function createQR(title, path){
     const ctx = canvas.getContext("2d");
 
     const user = JSON.parse(localStorage.getItem("currentUser") || {});
-    const logoUrl = user.logo_url;
+    const rawLogoUrl = user.logo_url;
 
     const logo = new Image();
+    logo.crossOrigin = "anonymous";
 
-    // =====================
-    // 🔥 CORS-SAFE HANDLING
-    // =====================
-    if (logoUrl && !logoUrl.includes("r2.dev")) {
-      logo.crossOrigin = "anonymous";
+    let finalLogo = "/logo.png";
+
+    if (rawLogoUrl) {
+      const fileName = rawLogoUrl.split("/").pop().split("?")[0];
+      finalLogo = `/api/logo/${fileName}`;
     }
-    // ❌ DO NOT set crossOrigin for R2
-
-    logo.onerror = () => {
-      console.warn("Logo failed → using fallback");
-      drawLogo("/logo.png");
-    };
 
     logo.onload = () => {
-      drawLogo(logo);
-    };
-
-    logo.src = logoUrl || "/logo.png";
-
-    // =====================
-    // 🔥 DRAW FUNCTION
-    // =====================
-    function drawLogo(img){
-
       const size = canvas.width * 0.22;
       const x = (canvas.width - size) / 2;
       const y = (canvas.height - size) / 2;
 
-      // white circle background
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(canvas.width/2, canvas.height/2, size/2 + 6, 0, Math.PI * 2);
       ctx.fill();
 
-      if (typeof img === "string") {
-        const fallback = new Image();
-        fallback.src = img;
-        fallback.onload = () => ctx.drawImage(fallback, x, y, size, size);
-      } else {
-        ctx.drawImage(img, x, y, size, size);
-      }
-    }
+      ctx.drawImage(logo, x, y, size, size);
+    };
 
+    logo.src = finalLogo;
   });
 
   // =====================
-  // DOWNLOAD BUTTON (SAFE)
+  // DOWNLOAD BUTTON
   // =====================
   const btn = document.createElement("button");
   btn.className = "download-btn";
   btn.innerText = "Download";
 
   btn.onclick = () => {
-    try {
-      const link = document.createElement("a");
-      link.download = `${title}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
-    } catch (e) {
-      alert("Download failed due to CORS. Using fallback logo.");
-    }
+    const link = document.createElement("a");
+    link.download = `${title}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
   };
 
   wrapper.appendChild(canvas);
@@ -325,6 +305,66 @@ function createQR(title, path){
 
   document.getElementById("qrContainer").appendChild(box);
 }
+
+function downloadQRCardsPDF(){
+
+  const user = JSON.parse(localStorage.getItem("currentUser") || {});
+  const brand = user.brand_name || "Restaurant";
+  const location = user.location_name || "";
+
+  const qrBoxes = document.querySelectorAll(".qr-box");
+
+  if (qrBoxes.length === 0) {
+    return alert("Generate QR first");
+  }
+
+  const container = document.createElement("div");
+
+  container.style.display = "grid";
+  container.style.gridTemplateColumns = "repeat(2, 1fr)";
+  container.style.gap = "20px";
+  container.style.padding = "20px";
+  container.style.background = "#fff";
+
+  qrBoxes.forEach(box => {
+    const title = box.querySelector(".qr-title").innerText;
+    const canvas = box.querySelector("canvas");
+
+    const card = document.createElement("div");
+    card.style.border = "2px dashed #ccc";
+    card.style.borderRadius = "16px";
+    card.style.padding = "20px";
+    card.style.textAlign = "center";
+    card.style.height = "380px";
+    card.style.display = "flex";
+    card.style.flexDirection = "column";
+    card.style.justifyContent = "space-between";
+
+    const brandDiv = `<div style="font-size:20px;font-weight:bold;">${brand}</div>`;
+    const locDiv = `<div style="font-size:14px;color:#666;">${location}</div>`;
+    const scan = `<div style="font-size:16px;">📱 Scan to Order</div>`;
+
+    const img = document.createElement("img");
+    img.src = canvas.toDataURL("image/png");
+    img.style.width = "200px";
+    img.style.height = "200px";
+
+    const table = `<div style="font-size:22px;font-weight:bold;">${title}</div>`;
+
+    card.innerHTML = brandDiv + locDiv + scan + table;
+    card.insertBefore(img, card.children[3]);
+
+    container.appendChild(card);
+  });
+
+  html2pdf().set({
+    margin: 5,
+    filename: "qr-cards.pdf",
+    image: { type: 'jpeg', quality: 1 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  }).from(container).save();
+}  
 
 </script>
 <script type="module" src="/js/navigation.js"></script>
