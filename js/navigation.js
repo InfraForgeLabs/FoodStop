@@ -75,12 +75,24 @@ document.addEventListener("DOMContentLoaded", () => {
   // =====================
   const permissions = {
     admin: [
-      "menu", "kot", "reports", "inventory",
-      "recipes", "settings", "loyalty", "users", "qr"  
+      "menu", "kot", "reports",
+      "inventory_view", "inventory_edit",
+      "recipes", "settings", "loyalty", "users", "qr"
     ],
-    captain: [
-      "menu", "kot"
+
+    chef: [
+      "kot",
+      "recipes",
+      "inventory_view",
+      "inventory_edit"
     ],
+
+    accountant: [
+      "reports",
+      "inventory_view"
+    ],
+
+    captain: ["menu", "kot"],
     waiter: []
   };
 
