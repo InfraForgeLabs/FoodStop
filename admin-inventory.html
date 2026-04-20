@@ -500,31 +500,90 @@ async function replaceItem(oldId, newId) {
 }  
   
 // ADD PURCHASE
-async function addPurchase() {
+app.post("/api/inventory/purchase", async (c) => {
 
-  const itemId = document.getElementById("purchaseItem").value;
-  const qty = parseFloat(document.getElementById("purchaseQty").value);
-  const cost = parseFloat(document.getElementById("purchaseCost").value);
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  if (!itemId || qty <= 0 || cost <= 0)
-    return alert("Enter valid values");
+  const { item_id, quantity_added, total_purchase_cost } = await c.req.json();
 
-  const res = await api("/api/inventory/purchase", "POST", {
-    item_id: itemId,
-    quantity_added: qty,
-    total_purchase_cost: cost
-  });
+  if (!item_id || quantity_added <= 0 || total_purchase_cost <= 0) {
+    return c.json({ error: "Invalid input" }, 400);
+  }
 
-  if (!res || res.error)
-    return alert(res?.error || "Failed");
+  try {
 
-  document.getElementById("purchaseQty").value = "";
-  document.getElementById("purchaseCost").value = "";
+    // =========================
+    // 1. GET CURRENT ITEM
+    // =========================
+    const item = await c.env.DB.prepare(`
+      SELECT stock_quantity, avg_cost_per_unit
+      FROM inventory_items
+      WHERE id = ? AND location_id = ?
+    `)
+    .bind(item_id, payload.location_id)
+    .first();
 
-  loadInventory();
-  loadMovements();
-}
+    if (!item) {
+      return c.json({ error: "Item not found" }, 404);
+    }
 
+    const oldStock = Number(item.stock_quantity || 0);
+    const oldAvg = Number(item.avg_cost_per_unit || 0);
+
+    // =========================
+    // 2. CALCULATE NEW AVG COST
+    // =========================
+    const newStock = oldStock + quantity_added;
+
+    const newAvg =
+      ((oldStock * oldAvg) + total_purchase_cost) / newStock;
+
+    // =========================
+    // 3. UPDATE INVENTORY
+    // =========================
+    await c.env.DB.prepare(`
+      UPDATE inventory_items
+      SET stock_quantity = ?,
+          avg_cost_per_unit = ?
+      WHERE id = ? AND location_id = ?
+    `)
+    .bind(newStock, newAvg, item_id, payload.location_id)
+    .run();
+
+    // =========================
+    // 4. 🔥 AUTO RECALCULATE RECIPES
+    // =========================
+    const recipes = await c.env.DB.prepare(`
+      SELECT DISTINCT recipe_id
+      FROM production_ingredients
+      WHERE ingredient_id = ?
+    `)
+    .bind(item_id)
+    .all();
+
+    for (const r of recipes.results) {
+      await recalculateRecipe(c, r.recipe_id, payload.location_id);
+    }
+
+    // =========================
+    // 5. SUCCESS RESPONSE
+    // =========================
+    return c.json({
+      success: true,
+      new_avg_cost: newAvg
+    });
+
+  } catch (err) {
+
+    console.error("PURCHASE ERROR:", err);
+
+    return c.json({
+      error: "Purchase failed",
+      details: err.message
+    }, 500);
+  }
+});
 async function addWastage() {
 
   const itemId = document.getElementById("wasteItem").value;
