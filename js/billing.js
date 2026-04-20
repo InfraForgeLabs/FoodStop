@@ -1339,7 +1339,7 @@ async function generateKOT() {
 
 
 // =====================
-// LOAD PAYMENT QUEUE (UPDATED WITH USER FILTER)
+// LOAD PAYMENT QUEUE
 // =====================
 async function loadPaymentQueue() {
 
@@ -1354,23 +1354,26 @@ async function loadPaymentQueue() {
   const user = window.currentUser;
 
   // =====================
-  // 🔥 FILTER: MY ORDERS TOGGLE
+  // 🔥 FILTER: MY ORDERS TOGGLE (FIXED)
   // =====================
   if (showMyOrdersOnly && user && user.role !== "admin") {
 
     newOrders = newOrders.filter(order => {
 
-      // ✅ Always allow QR orders (optional)
+      // ✅ Always allow QR (optional)
       if (order.customer_mobile) return true;
 
-      // ✅ Only own orders
-      return order.user_id === user.id;
+      // 🔥 FIX: safe comparison (number/string mismatch fix)
+      const orderUserId = Number(order.user_id);
+      const currentUserId = Number(user.id);
+
+      return orderUserId === currentUserId;
     });
 
   }
 
   // =====================
-  // 🔥 MERGE OLD STATE (CRITICAL FIX)
+  // 🔥 MERGE OLD STATE
   // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
@@ -1406,9 +1409,9 @@ async function loadPaymentQueue() {
     card.dataset.kot = formatKOT(order.kot_number);
 
     // =====================
-    // 🔥 HIGHLIGHT OWN ORDER
+    // 🔥 HIGHLIGHT OWN ORDER (FIXED)
     // =====================
-    if (user && order.user_id === user.id) {
+    if (user && Number(order.user_id) === Number(user.id)) {
       card.style.border = "2px solid #00ffaa";
     }
 
@@ -1446,15 +1449,17 @@ async function loadPaymentQueue() {
       (order.points_discount > 0);
 
     // =====================
-    // 🔥 USER LABEL (IMPROVED)
+    // 🔥 USER LABEL (FIXED)
     // =====================
     let userLabel;
 
     if (order.customer_mobile) {
       userLabel = "📱 QR Order";
-    } else if (user && order.user_id === user.id) {
+    } 
+    else if (user && Number(order.user_id) === Number(user.id)) {
       userLabel = "👤 You";
-    } else {
+    } 
+    else {
       userLabel = `👤 ${order.user_name || "Admin"}`;
     }
 
