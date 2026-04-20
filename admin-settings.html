@@ -325,38 +325,36 @@ async function loadLocation() {
   if (!res || !res.success) return;
 
   // =====================
-  // EXISTING
+  // 📍 LOCATION DATA
   // =====================
-  document.getElementById("branchName").innerText =
-    res.location_name;
+  const branchNameEl = document.getElementById("branchName");
+  const savedLatEl = document.getElementById("savedLat");
+  const savedLngEl = document.getElementById("savedLng");
 
-  document.getElementById("savedLat").innerText =
-    res.latitude;
+  const reviewURLEl = document.getElementById("reviewURL");
+  const mapURLEl = document.getElementById("mapURL");
+  const instagramEl = document.getElementById("instagramHandle");
 
-  document.getElementById("savedLng").innerText =
-    res.longitude;
+  if (branchNameEl) branchNameEl.innerText = res.location_name || "";
+  if (savedLatEl) savedLatEl.innerText = res.latitude || "";
+  if (savedLngEl) savedLngEl.innerText = res.longitude || "";
 
-  document.getElementById("reviewURL").value =
-    res.google_review_url || "";
-
-  document.getElementById("mapURL").value =
-    res.google_map_url || "";
-
-  document.getElementById("instagramHandle").value =
-    res.instagram_handle || "";
+  if (reviewURLEl) reviewURLEl.value = res.google_review_url || "";
+  if (mapURLEl) mapURLEl.value = res.google_map_url || "";
+  if (instagramEl) instagramEl.value = res.instagram_handle || "";
 
   // =====================
-  // 🔥 NEW GST LOAD
+  // 💰 GST STORAGE (FOR POS)
   // =====================
-
-  // Store in localStorage (for POS use later)
   localStorage.setItem("gst_enabled", res.gst_enabled ? "1" : "0");
   localStorage.setItem("gst_rate", res.gst_rate || "5");
   localStorage.setItem("gst_type", res.gst_type || "inclusive");
   localStorage.setItem("cgst", res.cgst || "2.5");
   localStorage.setItem("sgst", res.sgst || "2.5");
 
-  // If GST UI exists (settings page)
+  // =====================
+  // 💰 GST UI ELEMENTS
+  // =====================
   const gstEnabledEl = document.getElementById("gstEnabled");
   const gstRateEl = document.getElementById("gstRate");
   const gstTypeEl = document.getElementById("gstType");
@@ -364,13 +362,22 @@ async function loadLocation() {
   const legalNameEl = document.getElementById("legalName");
   const gstAddressEl = document.getElementById("gstAddress");
 
-  if (gstEnabledEl) gstEnabledEl.checked = res.gst_enabled == 1;
+  const isGSTEnabled = res.gst_enabled == 1;
+
+  if (gstEnabledEl) gstEnabledEl.checked = isGSTEnabled;
   if (gstRateEl) gstRateEl.value = res.gst_rate || 5;
   if (gstTypeEl) gstTypeEl.value = res.gst_type || "inclusive";
 
   if (gstNumberEl) gstNumberEl.value = res.gst_number || "";
   if (legalNameEl) legalNameEl.value = res.legal_name || "";
   if (gstAddressEl) gstAddressEl.value = res.gst_address || "";
+
+  // =====================
+  // 🔥 SYNC GST UI (IMPORTANT)
+  // =====================
+  if (typeof toggleGSTUI === "function") {
+    toggleGSTUI(isGSTEnabled);
+  }
 }
   
 function parseGoogleMapsURL(url) {
@@ -640,31 +647,99 @@ async function updateLicense() {
   window.location.href = "/admin-login.html";
 }
 
+function toggleGSTUI(enabled) {
 
+  const fields = document.getElementById("gstFields");
+  const status = document.getElementById("gstStatusText");
+
+  if (!fields || !status) return;
+
+  fields.style.display = enabled ? "block" : "none";
+
+  status.innerText = enabled
+    ? "GST Enabled ✅"
+    : "GST Disabled ❌";
+}
+
+// INIT
+const gstToggle = document.getElementById("gstEnabled");
+
+if (gstToggle) {
+  toggleGSTUI(gstToggle.checked);
+
+  gstToggle.addEventListener("change", function () {
+    toggleGSTUI(this.checked);
+  });
+}
+  
 async function saveGST() {
 
-  const payload = {
-    gst_enabled: document.getElementById("gstEnabled").checked ? 1 : 0,
-    gst_rate: Number(document.getElementById("gstRate").value || 5),
-    gst_type: document.getElementById("gstType").value,
+  const gstEnabledEl = document.getElementById("gstEnabled");
+  const gstRateEl = document.getElementById("gstRate");
+  const gstTypeEl = document.getElementById("gstType");
+  const gstNumberEl = document.getElementById("gstNumber");
+  const legalNameEl = document.getElementById("legalName");
+  const gstAddressEl = document.getElementById("gstAddress");
 
-    gst_number: document.getElementById("gstNumber").value.trim(),
-    legal_name: document.getElementById("legalName").value.trim(),
-    address: document.getElementById("gstAddress").value.trim()
+  const gst_enabled = gstEnabledEl?.checked ? 1 : 0;
+  const gst_rate = Number(gstRateEl?.value || 5);
+  const gst_type = gstTypeEl?.value || "inclusive";
+
+  const gst_number = gstNumberEl?.value.trim() || "";
+  const legal_name = legalNameEl?.value.trim() || "";
+  const address = gstAddressEl?.value.trim() || "";
+
+  // =====================
+  // 🔥 VALIDATION
+  // =====================
+  if (gst_enabled) {
+    if (!gst_rate || gst_rate <= 0) {
+      alert("Enter valid GST rate");
+      return;
+    }
+
+    if (!gst_type) {
+      alert("Select GST type");
+      return;
+    }
+  }
+
+  const payload = {
+    gst_enabled,
+    gst_rate,
+    gst_type,
+    gst_number,
+    legal_name,
+    address
   };
 
   const res = await api("/api/gst/update", "POST", payload);
 
   if (res?.success) {
+
     alert("GST settings saved!");
 
-    // 🔥 update localStorage instantly (important)
-    localStorage.setItem("gst_enabled", payload.gst_enabled ? "1" : "0");
-    localStorage.setItem("gst_rate", payload.gst_rate);
-    localStorage.setItem("gst_type", payload.gst_type);
+    // =====================
+    // 🔥 UPDATE LOCALSTORAGE
+    // =====================
+    localStorage.setItem("gst_enabled", gst_enabled ? "1" : "0");
+    localStorage.setItem("gst_rate", gst_rate);
+    localStorage.setItem("gst_type", gst_type);
+
+    // 🔥 Auto split CGST/SGST
+    const half = (gst_rate / 2).toFixed(2);
+    localStorage.setItem("cgst", half);
+    localStorage.setItem("sgst", half);
+
+    // =====================
+    // 🔥 UPDATE UI INSTANTLY
+    // =====================
+    if (typeof toggleGSTUI === "function") {
+      toggleGSTUI(gst_enabled === 1);
+    }
 
   } else {
-    alert("Failed to save GST");
+    alert(res?.error || "Failed to save GST");
   }
 }
   
