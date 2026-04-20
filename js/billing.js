@@ -1427,7 +1427,7 @@ async function loadPaymentQueue() {
   }
 
   // =====================
-  // 🔥 MERGE STATE
+  // 🔥 MERGE STATE (ONLY UI STATE)
   // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
@@ -1483,6 +1483,9 @@ async function loadPaymentQueue() {
     else if (user && Number(order.user_id) === Number(user.id)) userLabel = "👤 You";
     else userLabel = `👤 ${order.user_name || "Admin"}`;
 
+    // =====================
+    // 🔥 KOT STATUS
+    // =====================
     let kotStatusHTML = "";
     if (order.kot_status) {
       kotStatusHTML = Object.entries(order.kot_status).map(([kot, s]) => {
@@ -1501,11 +1504,23 @@ async function loadPaymentQueue() {
           : `🪑 Table: ${order.table_no || "N/A"}`)
       : `⚡ Quick Order`;
 
-    const displayTotal =
-      Number(order.final_amount ?? order.total_amount ?? 0);
+    // ✅ ALWAYS TRUST BACKEND TOTAL
+    const displayTotal = Number(order.final_amount ?? order.total_amount ?? 0);
+
+    const orderObj = paymentOrders.find(o => o.id === order.id) || {};
+
+    const loyaltyValue = orderObj.loyalty_code || "";
+    const promoValue = orderObj.promo_code || "";
+    const error = orderObj.loyalty_error;
+    const locked = orderObj.discount_locked || false;
+
+    const hasDiscount =
+      (order.points_discount > 0) ||
+      (loyaltyValue && loyaltyValue.length > 0) ||
+      (promoValue && promoValue.length > 0);
 
     // =====================
-    // 🔥 MANAGE MODE (UPDATED)
+    // 🔥 MANAGE MODE
     // =====================
     const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
@@ -1535,43 +1550,68 @@ async function loadPaymentQueue() {
 
                 ${
                   item.quantity > 1 ? `
-                    <button 
-                      onclick="decreaseOrderItem(${order.id}, ${item.id})"
-                      style="background:#ffaa00;border:none;color:#000;padding:4px 8px;border-radius:4px;cursor:pointer;">
-                      -
-                    </button>
+                    <button onclick="decreaseOrderItem(${order.id}, ${item.id})">-</button>
                   ` : ""
                 }
 
-                <button 
-                  onclick="removeOrderItem(${order.id}, ${item.id})"
-                  style="background:#ff4444;border:none;color:#fff;padding:4px 8px;border-radius:4px;cursor:pointer;">
-                  ✕
-                </button>
+                <button onclick="removeOrderItem(${order.id}, ${item.id})">✕</button>
 
               </div>
             </div>
           `).join("") || ""
         }
 
-        <button 
-          onclick="deleteOrder(${order.id})"
-          style="margin-top:8px;width:100%;background:#b30000;color:#fff;border:none;padding:6px;border-radius:6px;font-size:13px;cursor:pointer;">
-          🗑 Delete Order
-        </button>
+        <button onclick="deleteOrder(${order.id})">🗑 Delete Order</button>
 
       </div>
     ` : "";
 
-    const actionButtons = !manageMode
+    // =====================
+    // 🔥 ACTION BUTTONS + PROMO/LOYALTY RESTORED
+    // =====================
+    const actionBlock = !manageMode
       ? (order.money_collected == 0
           ? `
             <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
+
+            <input 
+              id="loyalty-${order.id}" 
+              value="${loyaltyValue}"
+              placeholder="Loyalty Code"
+              maxlength="10"
+              style="text-transform: uppercase;"
+              onfocus="prefillPrefix(this)"
+              oninput="formatRewardCode(this); previewDiscount(${order.id})"
+            >
+
+            <div id="preview-${order.id}" style="font-size:13px;"></div>
+
+            <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
+              <option value="">Promo</option>
+              ${
+                availablePromos.map(p => `
+                  <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
+                    ${p.title || p.code}
+                  </option>
+                `).join("")
+              }
+            </select>
+
+            <select id="paytype-${order.id}">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+            </select>
+
             <button onclick="collectMoney(${order.id})">💰 Collect</button>
           `
-          : `<button onclick="finalizeOrder(${order.id}, ${order.kot_number})">✅ Finalize</button>`
+          : !order.all_items_ready
+          ? `<div style="color:#ffaa00;text-align:center;">👨‍🍳 Waiting for KOT</div>`
+          : `
+            ${hasDiscount ? `<div style="color:#00ff88;text-align:center;">🔒 Discount Applied</div>` : ""}
+            <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">✅ Finalize</button>
+          `
         )
-      : ``;
+      : "";
 
     card.innerHTML = `
       <h3>
@@ -1584,21 +1624,38 @@ async function loadPaymentQueue() {
 
       <div style="margin:10px 0;">
         <strong>
-          Total: ₹
-          <span id="total-${order.id}">
-            ${displayTotal.toFixed(2)}
-          </span>
+          Total: ₹ ${displayTotal.toFixed(2)}
         </strong>
+
+        ${
+          error
+            ? `<div style="color:#ff4444;font-size:12px;">❌ ${error}</div>`
+            : ""
+        }
+
+        ${
+          order.points_discount > 0
+            ? `<div style="color:#00ff88;font-size:12px;">💰 Points: -₹${order.points_discount}</div>`
+            : ""
+        }
       </div>
 
       ${manageBlock}
 
       <div style="display:flex;flex-direction:column;gap:6px;">
-        ${actionButtons}
+        ${actionBlock}
       </div>
     `;
 
     container.appendChild(card);
+
+    // 🔥 AUTO PREVIEW AFTER LOAD
+    setTimeout(() => {
+      if (!locked && (loyaltyValue || promoValue)) {
+        previewDiscount(order.id);
+      }
+    }, 50);
+
   });
 }
 
