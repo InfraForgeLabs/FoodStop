@@ -93,6 +93,28 @@
 
     <p id="licenseInfo" style="margin-top:10px;color:#888;"></p>
   </div>
+
+
+  <div class="card">
+    <h3>💰 GST Settings</h3>
+
+    <label>
+      <input type="checkbox" id="gstEnabled"> Enable GST
+    </label>
+
+    <input id="gstRate" placeholder="GST Rate (e.g. 5)">
+
+    <select id="gstType">
+      <option value="inclusive">Inclusive</option>
+      <option value="exclusive">Exclusive</option>
+    </select>
+
+    <input id="gstNumber" placeholder="GST Number">
+    <input id="legalName" placeholder="Legal Name">
+    <input id="gstAddress" placeholder="Business Address">
+
+    <button id="btnSaveGST">Save GST Settings</button>
+  </div>
   
   <!-- ========================= -->
   <!-- DELETE ACCOUNT (ADDED) -->
@@ -166,6 +188,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("btnUpdateLicense")
     ?.addEventListener("click", updateLicense);
+
+  document.getElementById("btnSaveGST")
+    ?.addEventListener("click", saveGST);
 
   // =====================
   // MAP PREVIEW
@@ -267,6 +292,9 @@ async function loadLocation() {
 
   if (!res || !res.success) return;
 
+  // =====================
+  // EXISTING
+  // =====================
   document.getElementById("branchName").innerText =
     res.location_name;
 
@@ -284,6 +312,33 @@ async function loadLocation() {
 
   document.getElementById("instagramHandle").value =
     res.instagram_handle || "";
+
+  // =====================
+  // 🔥 NEW GST LOAD
+  // =====================
+
+  // Store in localStorage (for POS use later)
+  localStorage.setItem("gst_enabled", res.gst_enabled ? "1" : "0");
+  localStorage.setItem("gst_rate", res.gst_rate || "5");
+  localStorage.setItem("gst_type", res.gst_type || "inclusive");
+  localStorage.setItem("cgst", res.cgst || "2.5");
+  localStorage.setItem("sgst", res.sgst || "2.5");
+
+  // If GST UI exists (settings page)
+  const gstEnabledEl = document.getElementById("gstEnabled");
+  const gstRateEl = document.getElementById("gstRate");
+  const gstTypeEl = document.getElementById("gstType");
+  const gstNumberEl = document.getElementById("gstNumber");
+  const legalNameEl = document.getElementById("legalName");
+  const gstAddressEl = document.getElementById("gstAddress");
+
+  if (gstEnabledEl) gstEnabledEl.checked = res.gst_enabled == 1;
+  if (gstRateEl) gstRateEl.value = res.gst_rate || 5;
+  if (gstTypeEl) gstTypeEl.value = res.gst_type || "inclusive";
+
+  if (gstNumberEl) gstNumberEl.value = res.gst_number || "";
+  if (legalNameEl) legalNameEl.value = res.legal_name || "";
+  if (gstAddressEl) gstAddressEl.value = res.gst_address || "";
 }
   
 function parseGoogleMapsURL(url) {
@@ -551,6 +606,34 @@ async function updateLicense() {
   // =====================
   localStorage.removeItem("token");
   window.location.href = "/admin-login.html";
+}
+
+
+async function saveGST() {
+
+  const payload = {
+    gst_enabled: document.getElementById("gstEnabled").checked ? 1 : 0,
+    gst_rate: Number(document.getElementById("gstRate").value || 5),
+    gst_type: document.getElementById("gstType").value,
+
+    gst_number: document.getElementById("gstNumber").value.trim(),
+    legal_name: document.getElementById("legalName").value.trim(),
+    address: document.getElementById("gstAddress").value.trim()
+  };
+
+  const res = await api("/api/gst/update", "POST", payload);
+
+  if (res?.success) {
+    alert("GST settings saved!");
+
+    // 🔥 update localStorage instantly (important)
+    localStorage.setItem("gst_enabled", payload.gst_enabled ? "1" : "0");
+    localStorage.setItem("gst_rate", payload.gst_rate);
+    localStorage.setItem("gst_type", payload.gst_type);
+
+  } else {
+    alert("Failed to save GST");
+  }
 }
   
 // =====================
