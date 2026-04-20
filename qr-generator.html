@@ -117,11 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const locInput = document.getElementById("loc");
 
-  if (user.location) {
-    locInput.value = user.location;
-  } else {
-    locInput.value = "NO-LOC"; // fallback
-  }
+ locInput.value = user.location_code || "NO-LOC";
 });
   
 
