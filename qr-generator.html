@@ -256,7 +256,10 @@ function createQR(title, path){
     const ctx = canvas.getContext("2d");
 
     const user = JSON.parse(localStorage.getItem("currentUser") || {});
+    console.log("USER:", user);
+
     const rawLogoUrl = user.logo_url;
+    console.log("RAW LOGO URL:", rawLogoUrl);
 
     const logo = new Image();
     logo.crossOrigin = "anonymous";
