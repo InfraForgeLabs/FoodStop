@@ -620,7 +620,8 @@ async function staffLogin() {
     permissions: res.user.permissions || [],
     location_id: locRes.location_id,
     location_code: locRes.location_code,
-    location_name: locRes.location_name
+    location_name: locRes.location_name,
+    logo_url: locRes.logo_url || null
   }));
 
   // =====================
