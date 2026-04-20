@@ -107,7 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (allowed.includes(key)) {
       // ✅ SHOW allowed buttons
-      btn.style.display = "inline-block"; // or "flex" if needed
+      btn.style.display = "flex"; 
     } else {
       // ❌ HIDE restricted
       btn.style.display = "none";
