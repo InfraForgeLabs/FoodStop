@@ -499,11 +499,6 @@ input:checked + .slider:before { transform: translateX(20px); }
       <button id="btnRecipes">Recipes</button>
       <button id="btnKOT">KOT</button>
       <button id="btnReports">Reports</button>
-
-      <button id="btnManageBills" style="background:#ffaa00;color:#000;">
-        Manage Bills
-      </button>
-      
       <button id="btnLoyalty">Loyalty & Promo</button>
       <button id="btnQR">QR Setup</button>
       <button id="btnUsers">Users</button>
@@ -542,7 +537,28 @@ input:checked + .slider:before { transform: translateX(20px); }
 
 <!-- PAYMENT QUEUE -->
 <div class="card">
-  <h3>Payment Queue</h3>
+
+  <!-- 🔥 HEADER (UPDATED) -->
+  <div style="
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:12px;
+  ">
+    <h3 style="margin:0;">Payment Queue</h3>
+
+    <button id="btnManageBills" style="
+      background:#ffaa00;
+      color:#000;
+      border:none;
+      padding:6px 12px;
+      border-radius:6px;
+      font-weight:bold;
+      cursor:pointer;
+    ">
+      Manage
+    </button>
+  </div>
 
   <!-- 🔥 TOGGLE -->
   <div style="
@@ -581,6 +597,7 @@ input:checked + .slider:before { transform: translateX(20px); }
 
   <!-- 📦 QUEUE -->
   <div id="paymentQueue" class="panel-scroll"></div>
+
 </div>
 
 <!-- RECENT BILLS (UNCHANGED) -->
