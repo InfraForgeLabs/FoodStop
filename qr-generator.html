@@ -261,17 +261,24 @@ function createQR(title, path){
     const rawLogoUrl = user.logo_url;
     console.log("RAW LOGO URL:", rawLogoUrl);
 
-    const logo = new Image();
-    logo.crossOrigin = "anonymous";
-
     let finalLogo = "/logo.png";
 
     if (rawLogoUrl) {
-      const fileName = rawLogoUrl.split("/").pop().split("?")[0];
-      finalLogo = `/api/logo/${fileName}`;
+      try {
+        const fileName = rawLogoUrl.split("/").pop().split("?")[0];
+        finalLogo = `/api/logo/${fileName}`;
+      } catch (e) {
+        console.warn("Logo parse failed");
+      }
     }
 
+    console.log("FINAL LOGO:", finalLogo);
+
+    const logo = new Image();
+
     logo.onload = () => {
+      console.log("✅ LOGO LOADED");
+
       const size = canvas.width * 0.22;
       const x = (canvas.width - size) / 2;
       const y = (canvas.height - size) / 2;
@@ -282,6 +289,21 @@ function createQR(title, path){
       ctx.fill();
 
       ctx.drawImage(logo, x, y, size, size);
+    };
+
+    logo.onerror = () => {
+      console.warn("❌ LOGO FAILED → fallback");
+
+      const fallback = new Image();
+      fallback.src = "/logo.png";
+
+      fallback.onload = () => {
+        const size = canvas.width * 0.22;
+        const x = (canvas.width - size) / 2;
+        const y = (canvas.height - size) / 2;
+
+        ctx.drawImage(fallback, x, y, size, size);
+      };
     };
 
     logo.src = finalLogo;
@@ -295,10 +317,14 @@ function createQR(title, path){
   btn.innerText = "Download";
 
   btn.onclick = () => {
-    const link = document.createElement("a");
-    link.download = `${title}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    try {
+      const link = document.createElement("a");
+      link.download = `${title}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch (e) {
+      alert("Download failed");
+    }
   };
 
   wrapper.appendChild(canvas);
@@ -330,6 +356,7 @@ function downloadQRCardsPDF(){
   container.style.background = "#fff";
 
   qrBoxes.forEach(box => {
+
     const title = box.querySelector(".qr-title").innerText;
     const canvas = box.querySelector("canvas");
 
@@ -343,19 +370,30 @@ function downloadQRCardsPDF(){
     card.style.flexDirection = "column";
     card.style.justifyContent = "space-between";
 
-    const brandDiv = `<div style="font-size:20px;font-weight:bold;">${brand}</div>`;
-    const locDiv = `<div style="font-size:14px;color:#666;">${location}</div>`;
-    const scan = `<div style="font-size:16px;">📱 Scan to Order</div>`;
+    const header = document.createElement("div");
+    header.innerHTML = `
+      <div style="font-size:20px;font-weight:bold;">${brand}</div>
+      <div style="font-size:14px;color:#666;">${location}</div>
+    `;
+
+    const scan = document.createElement("div");
+    scan.innerText = "📱 Scan to Order";
+    scan.style.fontSize = "16px";
 
     const img = document.createElement("img");
     img.src = canvas.toDataURL("image/png");
     img.style.width = "200px";
     img.style.height = "200px";
 
-    const table = `<div style="font-size:22px;font-weight:bold;">${title}</div>`;
+    const table = document.createElement("div");
+    table.innerText = title;
+    table.style.fontSize = "22px";
+    table.style.fontWeight = "bold";
 
-    card.innerHTML = brandDiv + locDiv + scan + table;
-    card.insertBefore(img, card.children[3]);
+    card.appendChild(header);
+    card.appendChild(scan);
+    card.appendChild(img);
+    card.appendChild(table);
 
     container.appendChild(card);
   });
