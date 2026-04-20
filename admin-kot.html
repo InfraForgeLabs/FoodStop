@@ -359,7 +359,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btn = document.createElement("button");
 
     btn.id = "backBtn";
-    btn.innerText = "← Billing";
 
     btn.style.position = "absolute";
     btn.style.right = "20px";
@@ -372,9 +371,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     btn.style.borderRadius = "6px";
     btn.style.cursor = "pointer";
 
-    btn.onclick = () => {
-      window.location.href = "/admin-billing";
-    };
 
     header.style.position = "relative";
     header.appendChild(btn);
