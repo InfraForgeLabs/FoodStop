@@ -1440,8 +1440,6 @@ async function loadPaymentQueue() {
 
       o.loyalty_discount = existing.loyalty_discount || 0;
       o.promo_discount = existing.promo_discount || 0;
-      o.final_amount = existing.final_amount ?? o.final_amount;
-      o.total_amount = existing.total_amount ?? o.total_amount;
     }
   });
 
