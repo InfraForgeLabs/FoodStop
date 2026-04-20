@@ -107,7 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (allowed.includes(key)) {
       // ✅ SHOW allowed buttons
-      btn.style.display = "flex"; 
+      btn.style.display = "";
     } else {
       // ❌ HIDE restricted
       btn.style.display = "none";
