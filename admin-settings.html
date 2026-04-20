@@ -116,15 +116,12 @@
       <label>GST Rate (%)</label>
       <input id="gstRate" type="number" placeholder="5">
     </div>
-
+    
     <div class="form-group">
       <label>GST Type</label>
-      <select id="gstType">
-        <option value="inclusive">Inclusive (Included in Price)</option>
-        <option value="exclusive">Exclusive (Added on top)</option>
-      </select>
+      <input value="Exclusive (Added on top)" disabled>
     </div>
-
+    
     <div class="form-group">
       <label>GST Number</label>
       <input id="gstNumber" placeholder="22AAAAA0000A1Z5">
@@ -676,14 +673,12 @@ async function saveGST() {
 
   const gstEnabledEl = document.getElementById("gstEnabled");
   const gstRateEl = document.getElementById("gstRate");
-  const gstTypeEl = document.getElementById("gstType");
   const gstNumberEl = document.getElementById("gstNumber");
   const legalNameEl = document.getElementById("legalName");
   const gstAddressEl = document.getElementById("gstAddress");
 
   const gst_enabled = gstEnabledEl?.checked ? 1 : 0;
   const gst_rate = Number(gstRateEl?.value || 5);
-  const gst_type = gstTypeEl?.value || "exclusive";
 
   const gst_number = gstNumberEl?.value.trim() || "";
   const legal_name = legalNameEl?.value.trim() || "";
@@ -697,21 +692,17 @@ async function saveGST() {
       alert("Enter valid GST rate");
       return;
     }
-
-    if (!gst_type) {
-      alert("Select GST type");
-      return;
-    }
   }
 
   const payload = {
     gst_enabled,
     gst_rate,
-    gst_type,
     gst_number,
     legal_name,
     address
   };
+
+  console.log("🚀 SENDING GST:", payload);
 
   const res = await api("/api/gst/update", "POST", payload);
 
@@ -724,16 +715,12 @@ async function saveGST() {
     // =====================
     localStorage.setItem("gst_enabled", gst_enabled ? "1" : "0");
     localStorage.setItem("gst_rate", gst_rate);
-    localStorage.setItem("gst_type", gst_type);
+    localStorage.setItem("gst_type", "exclusive"); // 🔥 FORCE
 
-    // 🔥 Auto split CGST/SGST
     const half = (gst_rate / 2).toFixed(2);
     localStorage.setItem("cgst", half);
     localStorage.setItem("sgst", half);
 
-    // =====================
-    // 🔥 UPDATE UI INSTANTLY
-    // =====================
     if (typeof toggleGSTUI === "function") {
       toggleGSTUI(gst_enabled === 1);
     }
