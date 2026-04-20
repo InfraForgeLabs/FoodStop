@@ -237,7 +237,7 @@ async function login(username, password) {
   });
 
   // =====================
-  // ❌ HANDLE LOGIN ERROR (CLEAN)
+  // ❌ HANDLE LOGIN ERROR
   // =====================
   if (!res || !res.token) {
     alert(res?.error || "Login failed");
@@ -249,19 +249,9 @@ async function login(username, password) {
   // =====================
   localStorage.setItem("token", res.token);
 
-  // Decode JWT and store full user
+  // Decode JWT
   const payload = JSON.parse(atob(res.token.split('.')[1]));
 
-  localStorage.setItem("currentUser", JSON.stringify({
-    id: payload.user_id,
-    name: payload.user_name,
-    role: payload.role,
-    permissions: payload.permissions || [],
-    location_id: payload.location_id,
-    location_code: locRes.location_code,
-    brand_name: payload.brand_name
-  }));
-  
   // =====================
   // 🔥 STORE DEMO FLAG
   // =====================
@@ -269,7 +259,7 @@ async function login(username, password) {
   localStorage.setItem("is_demo", isDemo ? "1" : "0");
 
   // =====================
-  // 🔐 LICENSE CHECK (ONLY FOR PAID USERS)
+  // 🔐 LICENSE CHECK
   // =====================
   if (!isDemo) {
     try {
@@ -285,7 +275,7 @@ async function login(username, password) {
   }
 
   // =====================
-  // 📍 GET LOCATION
+  // 📍 GET LOCATION (MOVE UP)
   // =====================
   const locRes = await api("/api/location/get", "GET");
 
@@ -303,15 +293,29 @@ async function login(username, password) {
   const locationCode = locRes.location_code;
 
   // =====================
-  // 💾 SAVE LOCATION
+  // 💾 SAVE USER (FIXED)
+  // =====================
+  localStorage.setItem("currentUser", JSON.stringify({
+    id: payload.user_id,
+    name: payload.user_name,
+    role: payload.role,
+    permissions: payload.permissions || [],
+    location_id: locationId,
+    location_code: locationCode,
+    location_name: locRes.location_name,
+    brand_name: payload.brand_name
+  }));
+
+  // =====================
+  // 💾 SAVE LOCATION (GLOBAL)
   // =====================
   localStorage.setItem("location_id", locationId);
   localStorage.setItem("admin_location_code", locationCode);
 
   // =====================
-  // 🚀 REDIRECT
+  // 🚀 REDIRECT (CLEAN)
   // =====================
-  window.location.href = "admin-billing.html?loc=" + locationCode;
+  window.location.href = "admin-billing.html";
 }
   
 async function loadBrand() {
@@ -410,7 +414,7 @@ async function register(username, password) {
     document.getElementById("brandNameInput").value.trim();
 
   const license_key =
-    document.getElementById("licenseKey").value.trim(); // 🔥 NEW
+    document.getElementById("licenseKey").value.trim();
 
   const instagram_input =
     document.getElementById("instagramHandle")?.value.trim() || "";
@@ -420,7 +424,7 @@ async function register(username, password) {
   let logo_url = null;
 
   // =====================
-  // 📸 FORMAT INSTAGRAM HANDLE
+  // 📸 FORMAT INSTAGRAM
   // =====================
   let instagram_handle = null;
 
@@ -436,7 +440,7 @@ async function register(username, password) {
   }
 
   // =====================
-  // LOGO UPLOAD
+  // 📤 LOGO UPLOAD
   // =====================
   if (file) {
     const formData = new FormData();
@@ -469,7 +473,7 @@ async function register(username, password) {
   const coords = extractCoordinatesFromMap(google_map_url);
 
   if (!coords) {
-    alert("Invalid Google Maps URL.\nExample:\nhttps://www.google.com/maps?q=18.6280,73.7997");
+    alert("Invalid Google Maps URL");
     return;
   }
 
@@ -477,7 +481,7 @@ async function register(username, password) {
   const longitude = coords.lng;
 
   // =====================
-  // SIGNUP API
+  // 🚀 SIGNUP
   // =====================
   const res = await api("/api/signup", "POST", {
     username,
@@ -501,28 +505,14 @@ async function register(username, password) {
   }
 
   // =====================
-  // SAVE TOKEN
+  // ✅ SAVE TOKEN
   // =====================
   localStorage.setItem("token", res.token);
 
   const payload = JSON.parse(atob(res.token.split('.')[1]));
 
-  localStorage.setItem("currentUser", JSON.stringify({
-    id: payload.user_id,
-    name: payload.user_name,
-    role: payload.role,
-    permissions: payload.permissions || [],
-    location_id: payload.location_id,
-    location_code: locRes.location_code,
-    location_name: locRes.location_name,
-    brand_name: payload.brand_name
-  }));
-
-  // 🔥 STORE DEMO FLAG AFTER REGISTER ALSO
-  localStorage.setItem("is_demo", is_demo ? "1" : "0");
-
   // =====================
-  // GET LOCATION
+  // 📍 GET LOCATION FIRST (FIX)
   // =====================
   const locRes = await api("/api/location/get", "GET");
 
@@ -539,15 +529,37 @@ async function register(username, password) {
   const locationId = locRes.location_id;
   const locationCode = locRes.location_code;
 
+  // =====================
+  // 💾 SAVE USER (FIXED)
+  // =====================
+  localStorage.setItem("currentUser", JSON.stringify({
+    id: payload.user_id,
+    name: payload.user_name,
+    role: payload.role,
+    permissions: payload.permissions || [],
+    location_id: locationId,
+    location_code: locationCode,
+    location_name: locRes.location_name,
+    brand_name: payload.brand_name
+  }));
+
+  // =====================
+  // 💾 SAVE LOCATION
+  // =====================
   localStorage.setItem("location_id", locationId);
   localStorage.setItem("admin_location_code", locationCode);
 
   // =====================
-  // REDIRECT
+  // 🔥 DEMO FLAG
   // =====================
-  window.location.href = "admin-billing.html?loc=" + locationCode;
-}
+  localStorage.setItem("is_demo", is_demo ? "1" : "0");
 
+  // =====================
+  // 🚀 REDIRECT (CLEAN)
+  // =====================
+  window.location.href = "admin-billing.html";
+}
+  
 async function staffLogin() {
 
   const username = document.getElementById("staffUsername").value.trim();
@@ -558,10 +570,9 @@ async function staffLogin() {
     return;
   }
 
-  const location_code =
-    localStorage.getItem("admin_location_code");
+  const locationCode = localStorage.getItem("admin_location_code");
 
-  if (!location_code) {
+  if (!locationCode) {
     alert("Admin must login once on this device");
     return;
   }
@@ -569,7 +580,7 @@ async function staffLogin() {
   const res = await api("/api/pin-login", "POST", {
     username,
     pin,
-    location_code
+    location_code: locationCode
   });
 
   if (!res || !res.token) {
@@ -578,40 +589,64 @@ async function staffLogin() {
   }
 
   // =====================
-  // SAVE SESSION
+  // ✅ SAVE SESSION
   // =====================
   localStorage.setItem("token", res.token);
 
-  // ✅ SAVE USER + PERMISSIONS
+  // =====================
+  // 📍 GET LOCATION (ENSURE FULL DATA)
+  // =====================
+  const locRes = await api("/api/location/get", "GET");
+
+  if (
+    !locRes ||
+    !locRes.success ||
+    !locRes.location_code ||
+    !locRes.location_id
+  ) {
+    alert("Location not found");
+    return;
+  }
+
+  // =====================
+  // ✅ SAVE USER (FIXED)
+  // =====================
   localStorage.setItem("currentUser", JSON.stringify({
     id: res.user.id,
     name: res.user.name,
     role: res.user.role,
-    permissions: res.user.permissions || [], // 🔥 IMPORTANT
-    location_id: res.user.location_id
+    permissions: res.user.permissions || [],
+    location_id: locRes.location_id,
+    location_code: locRes.location_code,
+    location_name: locRes.location_name
   }));
 
   // =====================
-  // ROLE-BASED REDIRECT
+  // 💾 SYNC LOCATION (SAFE)
   // =====================
-  const locationCode = localStorage.getItem("admin_location_code");
+  localStorage.setItem("location_id", locRes.location_id);
+  localStorage.setItem("admin_location_code", locRes.location_code);
+
+  // =====================
+  // 🚀 ROLE-BASED REDIRECT (CLEAN)
+  // =====================
   const role = res.user.role;
 
   switch (role) {
 
     case "chef":
-      window.location.href = "admin-recipes.html?loc=" + locationCode;
+      window.location.href = "admin-recipes.html";
       break;
 
     case "accountant":
-      window.location.href = "admin-reports.html?loc=" + locationCode;
+      window.location.href = "admin-reports.html";
       break;
 
     case "captain":
     case "waiter":
     case "admin":
     default:
-      window.location.href = "admin-billing.html?loc=" + locationCode;
+      window.location.href = "admin-billing.html";
   }
 }
   
