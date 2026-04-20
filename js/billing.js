@@ -1530,7 +1530,9 @@ async function loadPaymentQueue() {
         </div>
 
         ${
-          order.items?.map(item => `
+          (order.items || [])
+            .filter(item => !['cancelled', 'wasted'].includes(item.status))
+            .map(item => `
             <div style="
               display:flex;
               justify-content:space-between;
