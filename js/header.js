@@ -1,10 +1,21 @@
 import { applyBrand } from "/js/branding.js";
 
+import { applyBrand } from "/js/branding.js";
+
 export async function renderHeader(pageName = "", forceRefresh = false) {
 
-  // Prevent duplicate header
-  if (document.querySelector("header")) return;
+  // =====================
+  // 🛑 Prevent duplicate header
+  // =====================
+  if (document.querySelector("header")) {
+    // still notify navigation (important if header already exists)
+    document.dispatchEvent(new Event("headerReady"));
+    return;
+  }
 
+  // =====================
+  // 🧱 HEADER HTML
+  // =====================
   const headerHTML = `
     <header style="
       width:100%;
@@ -19,9 +30,7 @@ export async function renderHeader(pageName = "", forceRefresh = false) {
         align-items:center;
         gap:12px;
       ">
-        <img id="brandLogo" src="/logo.png" style="
-          height:42px;
-        ">
+        <img id="brandLogo" src="/logo.png" style="height:42px;">
         <span id="headerTitle" style="
           color:white;
           font-size:20px;
@@ -31,7 +40,9 @@ export async function renderHeader(pageName = "", forceRefresh = false) {
     </header>
   `;
 
-  // Insert header before container
+  // =====================
+  // 📍 INSERT HEADER (BEFORE MAIN CONTENT)
+  // =====================
   const container = document.querySelector(".container");
 
   if (container) {
@@ -40,6 +51,13 @@ export async function renderHeader(pageName = "", forceRefresh = false) {
     document.body.insertAdjacentHTML("afterbegin", headerHTML);
   }
 
-  // Apply branding (logo + name)
+  // =====================
+  // 🎨 APPLY BRANDING (logo + title)
+  // =====================
   await applyBrand(pageName, forceRefresh);
+
+  // =====================
+  // 🔥 CRITICAL FIX: Notify navigation.js
+  // =====================
+  document.dispatchEvent(new Event("headerReady"));
 }
