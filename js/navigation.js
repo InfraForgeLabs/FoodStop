@@ -24,7 +24,7 @@ async function logout() {
     const token = localStorage.getItem("token");
 
     if (token) {
-      await fetch(API_BASE + "/logout", {
+      await fetch(API_BASE + "/api/logout", {
         method: "POST",
         headers: {
           "Authorization": "Bearer " + token
