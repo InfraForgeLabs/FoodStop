@@ -52,15 +52,15 @@ document.addEventListener("headerReady", () => {
   // =====================
   const routes = {
     menu: { id: "btnMenu", label: "Menu", path: "/admin-menu.html" },
-    kot: { id: "btnKOT", label: "KOT", path: "/admin-kot.html" },
+    kot: { id: "btnKOT", label: "KDS", path: "/admin-kot.html" },
     billing: { id: "btnBilling", label: "Billing", path: "/admin-billing.html" },
     reports: { id: "btnReports", label: "Reports", path: "/admin-reports.html" },
     inventory_view: { id: "btnInventory", label: "Inventory", path: "/admin-inventory.html" },
     recipes: { id: "btnRecipes", label: "Recipes", path: "/admin-recipes.html" },
     settings: { id: "btnSettings", label: "Settings", path: "/admin-settings.html" },
-    loyalty: { id: "btnLoyalty", label: "Loyalty", path: "/admin-loyalty-promo.html" },
-    users: { id: "btnUsers", label: "Users", path: "/admin-users.html" },
-    qr: { id: "btnQR", label: "QR", path: "/qr-generator.html" }
+    loyalty: { id: "btnLoyalty", label: "Loyalty & Promotions", path: "/admin-loyalty-promo.html" },
+    users: { id: "btnUsers", label: "Users Management", path: "/admin-users.html" },
+    qr: { id: "btnQR", label: "QR Setup", path: "/qr-generator.html" }
   };
 
   // =====================
@@ -69,11 +69,26 @@ document.addEventListener("headerReady", () => {
   document.querySelectorAll("#nav-container").forEach(el => el.innerHTML = "");
 
   // =====================
-  // 🎯 BUILD BUTTONS DYNAMICALLY
+  // 🎯 BUILD BUTTONS (FIXED ORDER)
   // =====================
   let buttonsHTML = "";
 
-  allowed.forEach(permission => {
+  const order = [
+    "billing",
+    "menu",
+    "kot",
+    "reports",
+    "inventory_view",
+    "recipes",
+    "settings",
+    "loyalty",
+    "users",
+    "qr"
+  ];
+
+  order.forEach(permission => {
+    if (!allowed.includes(permission)) return;
+
     const route = routes[permission];
     if (!route) return;
 
@@ -178,7 +193,9 @@ document.addEventListener("headerReady", () => {
   // =====================
   // 🚀 NAVIGATION ACTIONS
   // =====================
-  allowed.forEach(permission => {
+  order.forEach(permission => {
+    if (!allowed.includes(permission)) return;
+
     const route = routes[permission];
     if (!route) return;
 
