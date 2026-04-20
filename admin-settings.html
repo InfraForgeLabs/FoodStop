@@ -95,26 +95,58 @@
   </div>
 
 
-  <div class="card">
-    <h3>💰 GST Settings</h3>
+<div class="card gst-card">
 
-    <label>
-      <input type="checkbox" id="gstEnabled"> Enable GST
+  <h3>💰 GST Settings</h3>
+
+  <!-- TOGGLE -->
+  <div class="gst-toggle">
+    <span id="gstStatusText">GST Disabled</span>
+
+    <label class="switch">
+      <input type="checkbox" id="gstEnabled">
+      <span class="slider"></span>
     </label>
-
-    <input id="gstRate" placeholder="GST Rate (e.g. 5)">
-
-    <select id="gstType">
-      <option value="inclusive">Inclusive</option>
-      <option value="exclusive">Exclusive</option>
-    </select>
-
-    <input id="gstNumber" placeholder="GST Number">
-    <input id="legalName" placeholder="Legal Name">
-    <input id="gstAddress" placeholder="Business Address">
-
-    <button id="btnSaveGST">Save GST Settings</button>
   </div>
+
+  <!-- GST FORM -->
+  <div id="gstFields">
+
+    <div class="form-group">
+      <label>GST Rate (%)</label>
+      <input id="gstRate" type="number" placeholder="5">
+    </div>
+
+    <div class="form-group">
+      <label>GST Type</label>
+      <select id="gstType">
+        <option value="inclusive">Inclusive (Included in Price)</option>
+        <option value="exclusive">Exclusive (Added on top)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>GST Number</label>
+      <input id="gstNumber" placeholder="22AAAAA0000A1Z5">
+    </div>
+
+    <div class="form-group">
+      <label>Legal Business Name</label>
+      <input id="legalName" placeholder="Your Company Name">
+    </div>
+
+    <div class="form-group">
+      <label>Business Address</label>
+      <input id="gstAddress" placeholder="Full Address">
+    </div>
+
+  </div>
+
+  <button id="btnSaveGST" class="btn-primary">
+    Save GST Settings
+  </button>
+
+</div>
   
   <!-- ========================= -->
   <!-- DELETE ACCOUNT (ADDED) -->
