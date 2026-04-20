@@ -53,6 +53,7 @@ document.addEventListener("headerReady", () => {
   const routes = {
     menu: { id: "btnMenu", label: "Menu", path: "/admin-menu.html" },
     kot: { id: "btnKOT", label: "KOT", path: "/admin-kot.html" },
+    billing: { id: "btnBilling", label: "Billing", path: "/admin-billing.html" },
     reports: { id: "btnReports", label: "Reports", path: "/admin-reports.html" },
     inventory_view: { id: "btnInventory", label: "Inventory", path: "/admin-inventory.html" },
     recipes: { id: "btnRecipes", label: "Recipes", path: "/admin-recipes.html" },
