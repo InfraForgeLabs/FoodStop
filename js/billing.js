@@ -925,15 +925,11 @@ function renderCart() {
 
   cartList.innerHTML = "";
 
-  let total = 0;
+  let subtotal = 0;
 
   // =====================
-  // 🔥 GST CONFIG
+  // 🔥 EMPTY CART
   // =====================
-  const gst_enabled = localStorage.getItem("gst_enabled") === "1";
-  const gst_rate = Number(localStorage.getItem("gst_rate") || 5);
-  const gst_type = localStorage.getItem("gst_type") || "inclusive";
-
   if (cart.length === 0) {
     cartList.innerHTML = `
       <div style="
@@ -950,12 +946,12 @@ function renderCart() {
   }
 
   // =====================
-  // 🔥 CART LOOP
+  // 🔥 RENDER ITEMS
   // =====================
   cart.forEach((item, index) => {
 
     const itemTotal = item.price * item.quantity;
-    total += itemTotal;
+    subtotal += itemTotal;
 
     const div = document.createElement("div");
     div.classList.add("cart-row");
@@ -976,11 +972,7 @@ function renderCart() {
       <div class="cart-actions">
         ${
           item.isExisting
-            ? `<span style="
-                  color:#888;
-                  font-size:12px;
-                  padding:6px;
-                  ">Locked</span>`
+            ? `<span style="color:#888;font-size:12px;padding:6px;">Locked</span>`
             : `
              <button onclick="decreaseItem(${index})">-</button>
              <button onclick="increaseItem(${index})">+</button>
@@ -994,43 +986,21 @@ function renderCart() {
   });
 
   // =====================
-  // 🔥 GST CALCULATION
-  // =====================
-  let finalTotal = total;
-  let gstAmount = 0;
-
-  if (gst_enabled) {
-
-    if (gst_type === "exclusive") {
-      gstAmount = (total * gst_rate) / 100;
-      finalTotal = total + gstAmount;
-    }
-
-    if (gst_type === "inclusive") {
-      gstAmount = total - (total / (1 + gst_rate / 100));
-      finalTotal = total;
-    }
-  }
-
-  // =====================
-  // 🔥 UI UPDATE
+  // 🔥 UI ONLY (NO GST CALCULATION)
   // =====================
   if (totalBox) {
 
-    if (gst_enabled) {
+    totalBox.innerHTML = `
+      <div>Subtotal: ₹${subtotal.toFixed(2)}</div>
 
-      totalBox.innerHTML = `
-        <div>Subtotal: ₹${total.toFixed(2)}</div>
-        <div>GST (${gst_rate}%): ₹${gstAmount.toFixed(2)}</div>
-        <div style="font-size:18px;font-weight:bold;margin-top:5px;">
-          Total: ₹${finalTotal.toFixed(2)}
-        </div>
-      `;
+      <div style="font-size:12px;color:#888;">
+        GST will be applied at billing
+      </div>
 
-    } else {
-
-      totalBox.innerText = "Total: ₹" + total;
-    }
+      <div style="font-size:18px;font-weight:bold;margin-top:5px;">
+        Estimated Total: ₹${subtotal.toFixed(2)}
+      </div>
+    `;
   }
 }
 
