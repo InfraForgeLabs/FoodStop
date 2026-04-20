@@ -117,24 +117,34 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const locInput = document.getElementById("loc");
 
- locInput.value = `${user.location_code} (${user.brand_name})`;
+ locInput.value = `${user.brand_name} - ${user.location_name} (Code: ${user.location_code})`;
 });
   
 
-// =====================
+function getLocationCode() {
+  const text = document.getElementById("loc").value;
+
+  const match = text.match(/\(Code:\s*(.*?)\)/);
+  return match ? match[1] : null;
+}
+
 function generateQuick(){
-  const loc = document.getElementById("loc").value;
+  const loc = getLocationCode();
+
+  if (!loc) {
+    return alert("Invalid location code");
+  }
+
   createQR("Quick", `/order?loc=${loc}&scan=1`);
 }
 
-// =====================
-function generateTables(){
+  function generateTables(){
 
-  const loc = document.getElementById("loc").value.trim();
+  const loc = getLocationCode();
   const input = document.getElementById("tables").value.trim();
 
   if (!loc) {
-    return alert("Enter location code");
+    return alert("Invalid location code");
   }
 
   if (!input) {
@@ -209,6 +219,7 @@ function generateTables(){
   });
 }
 
+  
 // =====================
 function createQR(title, path){
 
