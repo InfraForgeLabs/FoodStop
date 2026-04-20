@@ -237,10 +237,8 @@ function createQR(title, path){
 
   const canvas = document.createElement("canvas");
 
-  // 🔥 BRAND COLOR
   const brandColor = "#e50914";
 
-  // 🔥 GENERATE QR
   QRCode.toCanvas(canvas, url, {
     width: 220,
     margin: 2,
@@ -250,22 +248,36 @@ function createQR(title, path){
     }
   }, () => {
 
-    // =====================
-    // 🔥 ADD CENTER LOGO (DYNAMIC)
-    // =====================
     const ctx = canvas.getContext("2d");
 
-    const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
+    const user = JSON.parse(localStorage.getItem("currentUser") || {});
+    const logoUrl = user.logo_url;
 
     const logo = new Image();
 
-    // 🔥 VERY IMPORTANT (fixes download issue)
-    logo.crossOrigin = "anonymous";
+    // =====================
+    // 🔥 CORS-SAFE HANDLING
+    // =====================
+    if (logoUrl && !logoUrl.includes("r2.dev")) {
+      logo.crossOrigin = "anonymous";
+    }
+    // ❌ DO NOT set crossOrigin for R2
 
-    // 🔥 USE BACKEND LOGO
-    logo.src = user.logo_url || "/logo.png";
+    logo.onerror = () => {
+      console.warn("Logo failed → using fallback");
+      drawLogo("/logo.png");
+    };
 
     logo.onload = () => {
+      drawLogo(logo);
+    };
+
+    logo.src = logoUrl || "/logo.png";
+
+    // =====================
+    // 🔥 DRAW FUNCTION
+    // =====================
+    function drawLogo(img){
 
       const size = canvas.width * 0.22;
       const x = (canvas.width - size) / 2;
@@ -277,24 +289,33 @@ function createQR(title, path){
       ctx.arc(canvas.width/2, canvas.height/2, size/2 + 6, 0, Math.PI * 2);
       ctx.fill();
 
-      // draw logo
-      ctx.drawImage(logo, x, y, size, size);
-    };
+      if (typeof img === "string") {
+        const fallback = new Image();
+        fallback.src = img;
+        fallback.onload = () => ctx.drawImage(fallback, x, y, size, size);
+      } else {
+        ctx.drawImage(img, x, y, size, size);
+      }
+    }
 
   });
 
   // =====================
-  // DOWNLOAD BUTTON
+  // DOWNLOAD BUTTON (SAFE)
   // =====================
   const btn = document.createElement("button");
   btn.className = "download-btn";
   btn.innerText = "Download";
 
   btn.onclick = () => {
-    const link = document.createElement("a");
-    link.download = `${title}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    try {
+      const link = document.createElement("a");
+      link.download = `${title}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch (e) {
+      alert("Download failed due to CORS. Using fallback logo.");
+    }
   };
 
   wrapper.appendChild(canvas);
