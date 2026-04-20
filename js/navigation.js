@@ -24,15 +24,16 @@ async function logout() {
     const token = localStorage.getItem("token");
 
     if (token) {
-      await fetch(API_BASE + "/api/logout", {
+      const res = await fetch(API_BASE + "/api/logout", {
         method: "POST",
         headers: {
           "Authorization": "Bearer " + token
         }
       });
+
+      console.log("Logout status:", res.status);
+      console.log(await res.text());
     }
-    console.log("Logout status:", res.status);
-    console.log(await res.text());
 
   } catch (e) {
     console.warn("Logout API failed:", e);
