@@ -243,32 +243,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const storedUser = localStorage.getItem("currentUser");
   const user = storedUser ? JSON.parse(storedUser) : null;
 
-  // =====================
-  // 🔥 SHOW USER BOX
-  // =====================
-  if (user) {
-    const userBox = document.createElement("div");
-
-    Object.assign(userBox.style, {
-      position: "fixed",
-      top: "10px",
-      right: "10px",
-      background: "#111",
-      color: "#fff",
-      padding: "8px 12px",
-      borderRadius: "8px",
-      border: "1px solid #333",
-      fontSize: "13px",
-      zIndex: "9999"
-    });
-
-    userBox.innerHTML = `
-      👤 ${user.name}<br>
-      <span style="color:#00ffaa;">${user.role.toUpperCase()}</span>
-    `;
-
-    document.body.appendChild(userBox);
-  }
 
   // =====================
   // 🔥 INITIAL LOAD
