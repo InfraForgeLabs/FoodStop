@@ -1772,23 +1772,9 @@ async function decreaseOrderItem(orderId, itemId) {
     return;
   }
 
-  const order = paymentOrders.find(o => o.id === orderId);
-  if (!order) return;
-
-  const item = order.items.find(i => i.id === itemId);
-  if (!item) return;
-
-  item.quantity--;
-
-  if (item.quantity <= 0) {
-    order.items = order.items.filter(i => i.id !== itemId);
-  }
-
-  order.total_amount = res.total_amount;
-  order.final_amount = res.final_amount;
-
-  // 🔥 INSTANT UPDATE
-  updateOrderUI(orderId);
+  // ❗ DO NOT TRUST LOCAL STATE
+  // 🔥 ALWAYS RELOAD FROM SERVER
+  await loadPaymentQueue();
 }
 
 async function removeOrderItem(orderId, itemId) {
@@ -1805,18 +1791,9 @@ async function removeOrderItem(orderId, itemId) {
     return;
   }
 
-  const order = paymentOrders.find(o => o.id === orderId);
-  if (!order) return;
-
-  order.items = order.items.filter(i => i.id !== itemId);
-
-  order.total_amount = res.total_amount;
-  order.final_amount = res.final_amount;
-
-  // 🔥 INSTANT UPDATE
-  updateOrderUI(orderId);
+  // 🔥 FORCE SYNC WITH BACKEND
+  await loadPaymentQueue();
 }
-
 
 async function deleteOrder(orderId) {
 
