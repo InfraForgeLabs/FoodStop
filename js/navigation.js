@@ -57,10 +57,10 @@ document.addEventListener("headerReady", () => {
     reports: { id: "btnReports", label: "Reports", path: "/admin-reports.html" },
     inventory_view: { id: "btnInventory", label: "Inventory", path: "/admin-inventory.html" },
     recipes: { id: "btnRecipes", label: "Recipes", path: "/admin-recipes.html" },
-    settings: { id: "btnSettings", label: "Settings", path: "/admin-settings.html" },
     loyalty: { id: "btnLoyalty", label: "Loyalty & Promotions", path: "/admin-loyalty-promo.html" },
     users: { id: "btnUsers", label: "Users Management", path: "/admin-users.html" },
-    qr: { id: "btnQR", label: "QR Setup", path: "/qr-generator.html" }
+    qr: { id: "btnQR", label: "QR Setup", path: "/qr-generator.html" },
+    settings: { id: "btnSettings", label: "Settings", path: "/admin-settings.html" },
   };
 
   // =====================
@@ -80,10 +80,10 @@ document.addEventListener("headerReady", () => {
     "reports",
     "inventory_view",
     "recipes",
-    "settings",
     "loyalty",
     "users",
-    "qr"
+    "qr",
+    "settings",
   ];
 
   order.forEach(permission => {
