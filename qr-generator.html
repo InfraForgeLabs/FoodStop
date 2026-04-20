@@ -75,9 +75,9 @@
 
     <h3>📱 QR Generator</h3>
 
-    <input id="loc" value="STR-CHI" readonly
-      style="width:100%;padding:10px;margin-bottom:10px;
-      border-radius:8px;border:1px solid #333;background:#111;color:#fff;">
+   <input id="loc" readonly
+     style="width:100%;padding:10px;margin-bottom:10px;
+     border-radius:8px;border:1px solid #333;background:#111;color:#fff;">
 
     <input id="tables" 
       placeholder="Tables (e.g. 5 or 1,2,7 or 1-10)"
@@ -103,7 +103,7 @@
   <div id="qrContainer" class="qr-grid"></div>
 
 </div>
-
+  
 <script type="module">
 import { renderHeader } from "/js/header.js";
 document.addEventListener("DOMContentLoaded", async () => {
@@ -112,7 +112,18 @@ document.addEventListener("DOMContentLoaded", async () => {
 </script>
 
 <script>
+document.addEventListener("DOMContentLoaded", () => {
+  const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
 
+  const locInput = document.getElementById("loc");
+
+  if (user.location) {
+    locInput.value = user.location;
+  } else {
+    locInput.value = "NO-LOC"; // fallback
+  }
+});
+  
 
 // =====================
 function generateQuick(){
