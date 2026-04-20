@@ -401,7 +401,7 @@ export async function authenticate(c) {
 }
 
 // =====================
-// GET LOCATION
+// GET LOCATION (WITH GST)
 // =====================
 app.get("/location/get", async (c) => {
 
@@ -411,39 +411,70 @@ app.get("/location/get", async (c) => {
     return c.json({ success: false }, 401);
   }
 
-  const location = await c.env.DB.prepare(`
+  const data = await c.env.DB.prepare(`
     SELECT
-      id,
-      code,
-      brand_name,
-      location_name,
-      logo_url,
-      latitude,
-      longitude,
-      google_review_url,
-      google_map_url
-    FROM locations
-    WHERE id = ?
+      l.id,
+      l.code,
+      l.brand_name,
+      l.location_name,
+      l.logo_url,
+      l.latitude,
+      l.longitude,
+      l.google_review_url,
+      l.google_map_url,
+
+      -- GST FIELDS (OPTIONAL)
+      t.gst_enabled,
+      t.gst_rate,
+      t.gst_type,
+      t.cgst,
+      t.sgst,
+      t.gst_number,
+      t.legal_name,
+      t.address AS gst_address
+
+    FROM locations l
+    LEFT JOIN location_tax_config t
+      ON l.id = t.location_id
+
+    WHERE l.id = ?
   `)
   .bind(payload.location_id)
   .first();
 
   // 🔥 IMPORTANT FIX
-  if (!location) {
+  if (!data) {
     return c.json({ success: false });
   }
 
+  // =====================
+  // 🧠 SAFE GST DEFAULTS
+  // =====================
+  const gst_enabled = data.gst_enabled ? 1 : 0;
+
   return c.json({
     success: true,
-    location_id: location.id,
-    location_code: location.code,
-    brand_name: location.brand_name,
-    location_name: location.location_name,
-    logo_url: location.logo_url,
-    latitude: location.latitude,
-    longitude: location.longitude,
-    google_review_url: location.google_review_url,
-    google_map_url: location.google_map_url
+
+    // LOCATION
+    location_id: data.id,
+    location_code: data.code,
+    brand_name: data.brand_name,
+    location_name: data.location_name,
+    logo_url: data.logo_url,
+    latitude: data.latitude,
+    longitude: data.longitude,
+    google_review_url: data.google_review_url,
+    google_map_url: data.google_map_url,
+
+    // GST (NEW 🔥)
+    gst_enabled,
+    gst_rate: data.gst_rate || 5,
+    gst_type: data.gst_type || "inclusive",
+    cgst: data.cgst || 2.5,
+    sgst: data.sgst || 2.5,
+    gst_number: data.gst_number || "",
+    legal_name: data.legal_name || "",
+    gst_address: data.gst_address || ""
   });
 });
 

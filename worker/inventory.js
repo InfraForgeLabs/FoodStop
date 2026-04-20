@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { authenticate } from "./auth.js";
+import { recalculateRecipe } from "./production.js";
 
 const app = new Hono();
 
@@ -31,7 +32,7 @@ app.get("/inventory/items", async (c) => {
 });
 
 /* ============================================================
-   PURCHASE (WEIGHTED AVG)
+   PURCHASE (WEIGHTED AVG + AUTO RECALC 🔥)
 ============================================================ */
 
 app.post("/inventory/purchase", async (c) => {
@@ -57,8 +58,8 @@ app.post("/inventory/purchase", async (c) => {
       FROM inventory_items
       WHERE id = ? AND location_id = ?
     `)
-      .bind(item_id, payload.location_id)
-      .first();
+    .bind(item_id, payload.location_id)
+    .first();
 
     if (!item)
       return c.json({ error: "Item not found" }, 404);
@@ -84,8 +85,8 @@ app.post("/inventory/purchase", async (c) => {
       SET stock_quantity = ?, avg_cost_per_unit = ?
       WHERE id = ? AND location_id = ?
     `)
-      .bind(newStock, newAvg, item_id, payload.location_id)
-      .run();
+    .bind(newStock, newAvg, item_id, payload.location_id)
+    .run();
 
     /* ======================================================
        INSERT PURCHASE LOG
@@ -96,18 +97,18 @@ app.post("/inventory/purchase", async (c) => {
       (location_id, item_id, quantity_added, total_purchase_cost, purchased_at)
       VALUES (?, ?, ?, ?, datetime('now', '+5 hours', '+30 minutes'))
     `)
-      .bind(
-        payload.location_id,
-        item_id,
-        quantity_added,
-        total_purchase_cost
-      )
-      .run();
+    .bind(
+      payload.location_id,
+      item_id,
+      quantity_added,
+      total_purchase_cost
+    )
+    .run();
 
     const purchaseId = purchase.meta.last_row_id;
 
     /* ======================================================
-     INSERT MOVEMENT LOG
+       INSERT MOVEMENT LOG
     ====================================================== */
 
     const purchaseUnitCost = total_purchase_cost / quantity_added;
@@ -137,6 +138,23 @@ app.post("/inventory/purchase", async (c) => {
     .run();
 
     /* ======================================================
+       🔥 AUTO RECALCULATE RECIPES (NEW)
+    ====================================================== */
+
+    const recipes = await c.env.DB.prepare(`
+      SELECT DISTINCT recipe_id
+      FROM production_ingredients
+      WHERE ingredient_id = ?
+      AND location_id = ?
+    `)
+    .bind(item_id, payload.location_id)
+    .all();
+
+    for (const r of recipes.results) {
+      await recalculateRecipe(c, r.recipe_id, payload.location_id);
+    }
+
+    /* ======================================================
        SUCCESS RESPONSE
     ====================================================== */
 
@@ -153,7 +171,6 @@ app.post("/inventory/purchase", async (c) => {
   }
 
 });
-
 
 /* ============================================================
    CREATE RAW INVENTORY ITEM

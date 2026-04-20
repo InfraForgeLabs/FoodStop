@@ -33,276 +33,29 @@ function getBrandCode(brand_name) {
 
 
 // =====================
-// CREATE ORDER (FINAL - ADMIN FIXED + QR SAFE)
+// CREATE ORDER (WITH FOOD COST FIX)
 // =====================
+
 app.post("/orders/create", async (c) => {
 
   const payload = await authenticate(c);
-
-  if (!payload)
-    return c.json({ error: "Unauthorized" }, 401);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
   try {
 
-    // =====================
-    // 🔥 LOCATION FIX (CRITICAL)
-    // =====================
     let locationId = payload?.location_id;
 
-    // fallback (optional)
     if (!locationId && payload?.location_code) {
       const locationRow = await c.env.DB.prepare(`
         SELECT id FROM locations WHERE code = ? LIMIT 1
-      `)
-      .bind(String(payload.location_code))
-      .first();
+      `).bind(String(payload.location_code)).first();
 
       locationId = locationRow?.id;
     }
 
     if (!locationId) {
-      return c.json({
-        success: false,
-        error: "Invalid location (auth issue)"
-      }, 400);
+      return c.json({ success: false, error: "Invalid location" }, 400);
     }
-
-    // =====================
-    // 🔥 CHECK SHIFT
-    // =====================
-    const shift = await c.env.DB.prepare(`
-      SELECT id FROM shifts
-      WHERE location_id = ? AND is_open = 1
-      LIMIT 1
-    `)
-    .bind(locationId)
-    .first();
-
-    if (!shift) {
-      return c.json({
-        success: false,
-        error: "Shift is closed"
-      }, 400);
-    }
-
-    // =====================
-    // 🔥 BODY
-    // =====================
-    const body = await c.req.json();
-    const items = Array.isArray(body?.items) ? body.items : [];
-
-    if (items.length === 0) {
-      return c.json({ error: "Cart is empty" }, 400);
-    }
-
-    // =====================
-    // 🔥 ORDER MODE
-    // =====================
-    const orderMode = body?.order_mode === "TABLE" ? "TABLE" : "QUICK";
-
-    let tableNo = null;
-
-    if (orderMode === "TABLE") {
-      tableNo = (body?.table_no || "").toString().trim().toUpperCase();
-      if (!tableNo) tableNo = "TAKEAWAY";
-    }
-
-    // =====================
-    // 🔥 TOTAL
-    // =====================
-    const total = items.reduce(
-      (sum, item) =>
-        sum + (Number(item.price || 0) * Number(item.quantity || 1)),
-      0
-    );
-
-    // =====================
-    // 🔥 QR DETECTION
-    // =====================
-    const customerMobile = body?.customer_mobile || null;
-    const isQROrder = !!customerMobile;
-
-    // =====================
-    // 🔥 USER TRACKING
-    // =====================
-    let userId = null;
-    let userName = null;
-
-    if (!isQROrder) {
-
-      if (!payload?.user_id || !payload?.user_name) {
-        return c.json({
-          success: false,
-          error: "Invalid user session"
-        }, 401);
-      }
-
-      userId = payload.user_id;
-      userName = payload.user_name;
-    }
-
-    // =====================
-    // 🔥 KOT GENERATION
-    // =====================
-    const kotUpdate = await c.env.DB.prepare(`
-      UPDATE shifts
-      SET kot_counter = kot_counter + 1
-      WHERE id = ?
-      RETURNING kot_counter
-    `)
-    .bind(shift.id)
-    .first();
-
-    if (!kotUpdate) {
-      throw new Error("Failed to generate KOT");
-    }
-
-    const nextKot = Number(kotUpdate.kot_counter);
-
-    // =====================
-    // 🔥 INSERT ORDER
-    // =====================
-    const result = await c.env.DB.prepare(`
-      INSERT INTO orders (
-        location_id,
-        shift_id,
-        kot_number,
-        order_mode,
-        table_no,
-        total_amount,
-        final_amount,
-        customer_mobile,
-        user_id,
-        user_name,
-        status,
-        created_at
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending',
-        datetime('now', '+5 hours', '+30 minutes')
-      )
-    `)
-    .bind(
-      locationId,
-      shift.id,
-      nextKot,
-      orderMode,
-      tableNo,
-      total,
-      total,
-      customerMobile,
-      userId,
-      userName
-    )
-    .run();
-
-    const orderId = Number(result.meta.last_row_id);
-
-    // =====================
-    // 🔥 INSERT ITEMS
-    // =====================
-    const queries = [];
-
-    for (const item of items) {
-
-      const itemName =
-        (typeof item?.item_name === "string" && item.item_name.trim())
-          ? item.item_name
-          : "Item";
-
-      const itemPrice = Number(item?.price || 0);
-      const itemQty = Number(item?.quantity || 1);
-
-      // 🔥 COMBO
-      if (item?.combo_id && Array.isArray(item?.items)) {
-
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status)
-            VALUES (?, ?, ?, ?, ?, 'pending')
-          `)
-          .bind(orderId, itemName, itemPrice, itemQty, nextKot)
-        );
-
-        for (const sub of item.items) {
-          queries.push(
-            c.env.DB.prepare(`
-              INSERT INTO order_items
-              (order_id, item_name, price, quantity, kot_number, status)
-              VALUES (?, ?, 0, ?, ?, 'pending')
-            `)
-            .bind(orderId, "  ↳ " + (sub.name || "Item"), itemQty, nextKot)
-          );
-        }
-
-      } else {
-
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status)
-            VALUES (?, ?, ?, ?, ?, 'pending')
-          `)
-          .bind(orderId, itemName, itemPrice, itemQty, nextKot)
-        );
-
-      }
-    }
-
-    await c.env.DB.batch(queries);
-
-    // =====================
-    // ✅ RESPONSE
-    // =====================
-    return c.json({
-      success: true,
-      order_id: orderId,
-      kot_number: nextKot,
-      total,
-      order_mode: orderMode,
-      table_no: tableNo
-    });
-
-  } catch (err) {
-
-    console.error("CREATE ORDER ERROR:", err);
-
-    return c.json({
-      success: false,
-      error: err.message || "Internal Server Error"
-    }, 500);
-  }
-});
-
-// =====================
-// ADD ITEMS (FINAL - SECURE + ROLE SAFE)
-// =====================
-app.post("/orders/add-items", async (c) => {
-
-  const payload = await authenticate(c);
-  if (!payload)
-    return c.json({ error: "Unauthorized" }, 401);
-
-  try {
-
-    const body = await c.req.json();
-    const { order_id, items } = body;
-
-    if (!order_id || !Array.isArray(items) || items.length === 0) {
-      return c.json({ error: "Invalid request" }, 400);
-    }
-
-    const locationCode = payload?.location_code;
-
-    const locationRow = await c.env.DB.prepare(`
-      SELECT id FROM locations WHERE code = ? LIMIT 1
-    `).bind(String(locationCode)).first();
-
-    if (!locationRow) {
-      return c.json({ error: "Invalid location" }, 400);
-    }
-
-    const locationId = Number(locationRow.id);
 
     const shift = await c.env.DB.prepare(`
       SELECT id FROM shifts
@@ -311,59 +64,21 @@ app.post("/orders/add-items", async (c) => {
     `).bind(locationId).first();
 
     if (!shift) {
-      return c.json({ error: "Shift closed" }, 400);
+      return c.json({ success: false, error: "Shift is closed" }, 400);
     }
 
-    // =====================
-    // 🔥 FETCH ORDER
-    // =====================
-    const order = await c.env.DB.prepare(`
-      SELECT 
-        id,
-        money_collected,
-        status,
-        order_mode,
-        table_no,
-        user_id,
-        customer_mobile
-      FROM orders
-      WHERE id = ? AND location_id = ?
-    `).bind(order_id, locationId).first();
+    const body = await c.req.json();
+    const items = Array.isArray(body?.items) ? body.items : [];
 
-    if (!order) {
-      return c.json({ error: "Order not found" }, 404);
+    if (items.length === 0) {
+      return c.json({ error: "Cart is empty" }, 400);
     }
 
-    // =====================
-    // 🔥 ROLE CHECK
-    // =====================
-    const isQROrder = !!order.customer_mobile;
+    const total = items.reduce(
+      (sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)),
+      0
+    );
 
-    if (
-      payload.role === "waiter" &&
-      !isQROrder &&
-      order.user_id !== payload.user_id
-    ) {
-      return c.json({
-        success: false,
-        error: "Cannot modify others order"
-      }, 403);
-    }
-
-    // =====================
-    // 🔒 VALIDATION
-    // =====================
-    if (order.money_collected == 1) {
-      return c.json({ error: "Payment already collected" }, 400);
-    }
-
-    if (order.status === "wasted") {
-      return c.json({ error: "Cannot modify wasted order" }, 400);
-    }
-
-    // =====================
-    // 🔥 NEW KOT
-    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -371,105 +86,516 @@ app.post("/orders/add-items", async (c) => {
       RETURNING kot_counter
     `).bind(shift.id).first();
 
-    if (!kotUpdate) {
-      throw new Error("Failed to generate KOT");
-    }
+    const nextKot = Number(kotUpdate.kot_counter);
 
-    const newKot = Number(kotUpdate.kot_counter);
+    const result = await c.env.DB.prepare(`
+      INSERT INTO orders (
+        location_id, shift_id, kot_number,
+        total_amount, final_amount,
+        status, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, 'pending',
+        datetime('now', '+5 hours', '+30 minutes')
+      )
+    `)
+    .bind(locationId, shift.id, nextKot, total, total)
+    .run();
+
+    const orderId = Number(result.meta.last_row_id);
 
     const queries = [];
 
-    // =====================
-    // 🔥 INSERT ITEMS (SAFE)
-    // =====================
     for (const item of items) {
 
-      const itemName =
-        (typeof item?.item_name === "string" && item.item_name.trim())
-          ? item.item_name
-          : "Item";
+      const itemName = item.item_name;
+      const itemPrice = Number(item.price || 0);
+      const itemQty = Number(item.quantity || 1);
 
-      const itemPrice = Number(item?.price || 0);
-      const itemQty = Number(item?.quantity || 1);
+      // 🔥 FETCH COST
+      const recipe = await c.env.DB.prepare(`
+        SELECT pr.calculated_cost_per_unit
+        FROM menu_items mi
+        JOIN production_recipes pr ON pr.id = mi.recipe_id
+        WHERE mi.item_name = ?
+        AND mi.location_id = ?
+        LIMIT 1
+      `).bind(itemName, locationId).first();
 
-      const status = "confirmed";
+      const foodCost = Number(recipe?.calculated_cost_per_unit || 0);
 
-      // ✅ COMBO
+      // 🔥 COMBO
       if (item?.combo_id && Array.isArray(item?.items)) {
 
-        // parent (priced)
+        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+
+        // ✅ parent (no cost)
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status)
-            VALUES (?, ?, ?, ?, ?, ?)
-          `).bind(order_id, itemName, itemPrice, itemQty, newKot, status)
+            (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?, 0)
+          `).bind(orderId, itemName, itemPrice, itemQty, nextKot, comboId)
         );
 
-        // sub-items (0 price)
+        // ✅ children (REAL COST)
         for (const sub of item.items) {
+
+          const subRecipe = await c.env.DB.prepare(`
+            SELECT pr.calculated_cost_per_unit
+            FROM menu_items mi
+            JOIN production_recipes pr ON pr.id = mi.recipe_id
+            WHERE mi.item_name = ?
+            AND mi.location_id = ?
+            LIMIT 1
+          `).bind(sub.name, locationId).first();
+
+          const subCost = Number(subRecipe?.calculated_cost_per_unit || 0);
+
           queries.push(
             c.env.DB.prepare(`
               INSERT INTO order_items
-              (order_id, item_name, price, quantity, kot_number, status)
-              VALUES (?, ?, 0, ?, ?, ?)
-            `).bind(order_id, "  ↳ " + sub.name, itemQty, newKot, status)
+              (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
+              VALUES (?, ?, 0, ?, ?, 'pending', ?, ?)
+            `).bind(orderId, "↳ " + sub.name, itemQty, nextKot, comboId, subCost)
           );
         }
 
       } else {
 
+        // ✅ NORMAL ITEM
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status)
-            VALUES (?, ?, ?, ?, ?, ?)
-          `).bind(order_id, itemName, itemPrice, itemQty, newKot, status)
+            (order_id, item_name, price, quantity, kot_number, status, food_cost)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?)
+          `).bind(orderId, itemName, itemPrice, itemQty, nextKot, foodCost)
         );
-
       }
     }
 
     await c.env.DB.batch(queries);
 
-    // =====================
-    // 💣 FIX: RE-CALCULATE TOTAL FROM DB
-    // =====================
-    const totalRow = await c.env.DB.prepare(`
-      SELECT SUM(price * quantity) as total
-      FROM order_items
-      WHERE order_id = ?
-    `).bind(order_id).first();
-
-    const newTotal = Number(totalRow?.total || 0);
-
-    await c.env.DB.prepare(`
-      UPDATE orders
-      SET total_amount = ?
-      WHERE id = ?
-    `).bind(newTotal, order_id).run();
-
-    // =====================
-    // ✅ RESPONSE
-    // =====================
     return c.json({
       success: true,
-      kot_number: newKot,
-      new_total: newTotal,   // 🔥 updated
-      order_mode: order.order_mode,
-      table_no: order.table_no
+      order_id: orderId,
+      kot_number: nextKot,
+      total
     });
 
   } catch (err) {
-
-    console.error("ADD ITEMS ERROR:", err);
-
-    return c.json({
-      success: false,
-      error: err.message
-    }, 400);
+    return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+// =====================
+// ADD ITEMS (WITH FOOD COST FIX)
+// =====================
+
+app.post("/orders/add-items", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  try {
+
+    const body = await c.req.json();
+    const { order_id, items } = body;
+
+    const shift = await c.env.DB.prepare(`
+      SELECT id FROM shifts WHERE is_open = 1 LIMIT 1
+    `).first();
+
+    const kotUpdate = await c.env.DB.prepare(`
+      UPDATE shifts
+      SET kot_counter = kot_counter + 1
+      WHERE id = ?
+      RETURNING kot_counter
+    `).bind(shift.id).first();
+
+    const newKot = Number(kotUpdate.kot_counter);
+
+    const queries = [];
+
+    for (const item of items) {
+
+      const itemName = item.item_name;
+      const itemPrice = Number(item.price || 0);
+      const itemQty = Number(item.quantity || 1);
+
+      const recipe = await c.env.DB.prepare(`
+        SELECT pr.calculated_cost_per_unit
+        FROM menu_items mi
+        JOIN production_recipes pr ON pr.id = mi.recipe_id
+        WHERE mi.item_name = ?
+        LIMIT 1
+      `).bind(itemName).first();
+
+      const foodCost = Number(recipe?.calculated_cost_per_unit || 0);
+
+      // 🔥 COMBO
+      if (item?.combo_id && Array.isArray(item?.items)) {
+
+        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+
+        // parent
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
+            VALUES (?, ?, ?, ?, ?, 'confirmed', ?, 0)
+          `).bind(order_id, itemName, itemPrice, itemQty, newKot, comboId)
+        );
+
+        // children
+        for (const sub of item.items) {
+
+          const subRecipe = await c.env.DB.prepare(`
+            SELECT pr.calculated_cost_per_unit
+            FROM menu_items mi
+            JOIN production_recipes pr ON pr.id = mi.recipe_id
+            WHERE mi.item_name = ?
+            LIMIT 1
+          `).bind(sub.name).first();
+
+          const subCost = Number(subRecipe?.calculated_cost_per_unit || 0);
+
+          queries.push(
+            c.env.DB.prepare(`
+              INSERT INTO order_items
+              (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
+              VALUES (?, ?, 0, ?, ?, 'confirmed', ?, ?)
+            `).bind(order_id, "↳ " + sub.name, itemQty, newKot, comboId, subCost)
+          );
+        }
+
+      } else {
+
+        // normal item
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status, food_cost)
+            VALUES (?, ?, ?, ?, ?, 'confirmed', ?)
+          `).bind(order_id, itemName, itemPrice, itemQty, newKot, foodCost)
+        );
+      }
+    }
+
+    await c.env.DB.batch(queries);
+
+    return c.json({ success: true, kot_number: newKot });
+
+  } catch (err) {
+    return c.json({ error: err.message }, 400);
+  }
+});
+
+app.post("/orders/remove-item", async (c) => {
+
+  const { order_id, item_id } = await c.req.json();
+
+  const item = await c.env.DB.prepare(`
+    SELECT *
+    FROM order_items
+    WHERE id = ? AND order_id = ?
+  `)
+  .bind(item_id, order_id)
+  .first();
+
+  if (!item) {
+    return c.json({ error: "Item not found" }, 404);
+  }
+
+  let newStatus = "cancelled";
+  if (item.status === "ready") newStatus = "wasted";
+
+  // =====================
+  // 🔥 COMBO-AWARE REMOVE
+  // =====================
+  if (item.combo_group_id) {
+
+    await c.env.DB.prepare(`
+      UPDATE order_items
+      SET status = ?
+      WHERE combo_group_id = ?
+    `)
+    .bind(newStatus, item.combo_group_id)
+    .run();
+
+  } else {
+
+    await c.env.DB.prepare(`
+      UPDATE order_items
+      SET status = ?
+      WHERE id = ?
+    `)
+    .bind(newStatus, item_id)
+    .run();
+  }
+
+  // =====================
+  // 🔥 RECALCULATE TOTAL
+  // =====================
+  const totalRes = await c.env.DB.prepare(`
+    SELECT COALESCE(SUM(price * quantity), 0) as total
+    FROM order_items
+    WHERE order_id = ?
+    AND status NOT IN ('cancelled', 'wasted')
+  `)
+  .bind(order_id)
+  .first();
+
+  const newTotal = Number(totalRes?.total || 0);
+
+  await c.env.DB.prepare(`
+    UPDATE orders
+    SET total_amount = ?, final_amount = ?
+    WHERE id = ?
+  `)
+  .bind(newTotal, newTotal, order_id)
+  .run();
+
+  return c.json({
+    success: true,
+    total_amount: newTotal,
+    final_amount: newTotal
+  });
+});
+
+app.post("/orders/decrease-item", async (c) => {
+
+  const { order_id, item_id } = await c.req.json();
+
+  const item = await c.env.DB.prepare(`
+    SELECT *
+    FROM order_items
+    WHERE id = ? AND order_id = ?
+  `)
+  .bind(item_id, order_id)
+  .first();
+
+  if (!item) {
+    return c.json({ error: "Item not found" }, 404);
+  }
+
+  let newStatus = "cancelled";
+  if (item.status === "ready") newStatus = "wasted";
+
+  // =====================
+  // 🔥 COMBO LOGIC
+  // =====================
+  if (item.combo_group_id) {
+
+    const comboItems = await c.env.DB.prepare(`
+      SELECT *
+      FROM order_items
+      WHERE combo_group_id = ?
+      AND order_id = ?
+    `)
+    .bind(item.combo_group_id, order_id)
+    .all();
+
+    const items = comboItems.results || [];
+
+    const parent = items.find(i => Number(i.price) > 0);
+
+    if (!parent) {
+      return c.json({ error: "Invalid combo" }, 400);
+    }
+
+    if (parent.quantity > 1) {
+
+      // 🔥 reduce ALL items in combo
+      await c.env.DB.prepare(`
+        UPDATE order_items
+        SET quantity = quantity - 1
+        WHERE combo_group_id = ?
+        AND order_id = ?
+      `)
+      .bind(item.combo_group_id, order_id)
+      .run();
+
+      // 🔥 generate NEW combo group id
+      const newComboGroupId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+
+      // 🔥 insert cancelled/wasted copy (NEW GROUP)
+      for (const i of items) {
+        await c.env.DB.prepare(`
+          INSERT INTO order_items (
+            order_id,
+            item_name,
+            price,
+            quantity,
+            kot_number,
+            status,
+            combo_group_id
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `)
+        .bind(
+          order_id,
+          i.item_name,
+          i.price,
+          1,
+          i.kot_number,
+          newStatus,
+          newComboGroupId   // ✅ NEW UNIQUE GROUP
+        )
+        .run();
+      }
+
+    } else {
+
+      // 🔥 last combo → cancel ONLY this group
+      await c.env.DB.prepare(`
+        UPDATE order_items
+        SET status = ?
+        WHERE combo_group_id = ?
+        AND order_id = ?
+      `)
+      .bind(newStatus, item.combo_group_id, order_id)
+      .run();
+    }
+
+  } else {
+
+    // =====================
+    // 🔥 NORMAL ITEM LOGIC
+    // =====================
+    if (item.quantity > 1) {
+
+      await c.env.DB.prepare(`
+        UPDATE order_items
+        SET quantity = quantity - 1
+        WHERE id = ?
+        AND order_id = ?
+      `)
+      .bind(item_id, order_id)
+      .run();
+
+      await c.env.DB.prepare(`
+        INSERT INTO order_items (
+          order_id,
+          item_name,
+          price,
+          quantity,
+          kot_number,
+          status
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+      `)
+      .bind(
+        order_id,
+        item.item_name,
+        item.price,
+        1,
+        item.kot_number,
+        newStatus
+      )
+      .run();
+
+    } else {
+
+      await c.env.DB.prepare(`
+        UPDATE order_items
+        SET status = ?
+        WHERE id = ?
+        AND order_id = ?
+      `)
+      .bind(newStatus, item_id, order_id)
+      .run();
+    }
+  }
+
+  // =====================
+  // 🔥 RECALCULATE TOTAL
+  // =====================
+  const totals = await c.env.DB.prepare(`
+    SELECT COALESCE(SUM(price * quantity), 0) as total
+    FROM order_items
+    WHERE order_id = ?
+    AND status NOT IN ('cancelled', 'wasted')
+  `)
+  .bind(order_id)
+  .first();
+
+  const newTotal = Number(totals?.total || 0);
+
+  await c.env.DB.prepare(`
+    UPDATE orders
+    SET total_amount = ?, final_amount = ?
+    WHERE id = ?
+  `)
+  .bind(newTotal, newTotal, order_id)
+  .run();
+
+  return c.json({
+    success: true,
+    total_amount: newTotal,
+    final_amount: newTotal
+  });
+});
+
+app.post("/orders/delete", async (c) => {
+
+  const { order_id } = await c.req.json();
+
+  const itemsRes = await c.env.DB.prepare(`
+    SELECT id, status FROM order_items
+    WHERE order_id = ?
+  `)
+  .bind(order_id)
+  .all();
+
+  const items = itemsRes.results || [];
+
+  if (items.length === 0) {
+    return c.json({ error: "No items found" }, 404);
+  }
+
+  let hasReady = false;
+
+  for (const item of items) {
+
+    let newStatus;
+
+    switch (item.status) {
+      case "ready":
+        newStatus = "wasted";
+        hasReady = true;
+        break;
+
+      case "pending":
+      case "confirmed":
+        newStatus = "cancelled";
+        break;
+
+      default:
+        newStatus = "cancelled";
+    }
+
+    await c.env.DB.prepare(`
+      UPDATE order_items
+      SET status = ?
+      WHERE id = ?
+    `)
+    .bind(newStatus, item.id)
+    .run();
+  }
+
+  const orderStatus = hasReady ? "wasted" : "cancelled";
+
+  await c.env.DB.prepare(`
+    UPDATE orders
+    SET status = ?, final_amount = NULL
+    WHERE id = ?
+  `)
+  .bind(orderStatus, order_id)
+  .run();
+
+  return c.json({ success: true });
+});
+
 
 // =====================
 // CONFIRM KOT
@@ -579,7 +705,7 @@ app.get("/promotions/active", async (c) => {
 });
 
 // =====================
-// GET TODAY ORDERS (FINAL - TABLE FIXED)
+// GET TODAY ORDERS (FINAL - CLEAN ACTIVE ITEMS ONLY)
 // =====================
 app.get("/orders/today", async (c) => {
 
@@ -618,7 +744,7 @@ app.get("/orders/today", async (c) => {
   .run();
 
   // =====================
-  // FETCH ORDERS + ITEMS (FIXED)
+  // FETCH ONLY ACTIVE ITEMS (🔥 MAIN FIX)
   // =====================
   const rows = await c.env.DB.prepare(`
     SELECT 
@@ -627,8 +753,8 @@ app.get("/orders/today", async (c) => {
       o.shift_id,
       o.kot_number as order_kot_number,
 
-      o.order_mode,     -- ✅ FIX ADDED
-      o.table_no,       -- ✅ FIX ADDED
+      o.order_mode,
+      o.table_no,
 
       o.total_amount,
       o.status as order_status,
@@ -644,6 +770,7 @@ app.get("/orders/today", async (c) => {
     FROM orders o
     LEFT JOIN order_items oi
       ON oi.order_id = o.id
+      AND oi.status NOT IN ('cancelled', 'wasted')  -- 🔥 CRITICAL FIX
 
     WHERE o.location_id = ?
     
@@ -671,8 +798,8 @@ app.get("/orders/today", async (c) => {
         shift_id: row.shift_id,
         kot_number: row.order_kot_number,
 
-        order_mode: row.order_mode,   // ✅ FIX ADDED
-        table_no: row.table_no,       // ✅ FIX ADDED
+        order_mode: row.order_mode,
+        table_no: row.table_no,
 
         total_amount: row.total_amount,
         status: row.order_status,
@@ -684,6 +811,7 @@ app.get("/orders/today", async (c) => {
 
     }
 
+    // ✅ ONLY ACTIVE ITEMS WILL COME NOW
     if (row.item_name) {
 
       groupedOrders[row.id].items.push({
@@ -698,16 +826,22 @@ app.get("/orders/today", async (c) => {
   }
 
   // =====================
+  // OPTIONAL: REMOVE EMPTY ORDERS (EDGE CASE)
+  // =====================
+  const finalOrders = Object.values(groupedOrders)
+    .filter(o => o.items.length > 0);
+
+  // =====================
   // RETURN RESPONSE
   // =====================
   return c.json({
-    orders: Object.values(groupedOrders)
+    orders: finalOrders
   });
 
 });
 
 // =====================
-// KOT MARK READY (WITH INVENTORY)
+// KOT MARK READY (FIXED - SAFE STATUS + INVENTORY)
 // =====================
 app.post("/orders/mark-kot-ready", async (c) => {
 
@@ -717,7 +851,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
   const { order_id, kot_number } = await c.req.json();
 
   console.log("\n====================");
-  console.log("🔥 MARK KOT READY + INVENTORY");
+  console.log("🔥 MARK KOT READY + INVENTORY (SAFE)");
   console.log("Order:", order_id, "KOT:", kot_number);
   console.log("====================\n");
 
@@ -740,7 +874,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
     return c.json({ error: "Order is cancelled" }, 400);
 
   // =====================
-  // GET KOT ITEMS (ONLY THIS KOT)
+  // GET KOT ITEMS
   // =====================
   const items = await c.env.DB.prepare(`
     SELECT *
@@ -758,7 +892,9 @@ app.post("/orders/mark-kot-ready", async (c) => {
   // =====================
   // PREVENT DOUBLE PROCESS
   // =====================
-  const alreadyReady = items.results.every(i => i.status === "ready");
+  const alreadyReady = items.results.every(i =>
+    i.status === "ready" || i.status === "cancelled" || i.status === "wasted"
+  );
 
   if (alreadyReady) {
     console.log("⚠️ KOT already processed");
@@ -768,13 +904,16 @@ app.post("/orders/mark-kot-ready", async (c) => {
   let kotFoodCost = 0;
 
   // =====================
-  // PROCESS ONLY THIS KOT
+  // PROCESS ONLY ACTIVE ITEMS
   // =====================
   for (const item of items.results) {
 
+    // 🔥 SKIP cancelled/wasted
+    if (["cancelled", "wasted"].includes(item.status)) continue;
+
     let cleanName = String(item.item_name || "").trim();
 
-    // skip combo sub items
+    // skip combo child rows
     if (
       cleanName.startsWith("↳") ||
       cleanName.startsWith("  ↳")
@@ -859,19 +998,20 @@ app.post("/orders/mark-kot-ready", async (c) => {
   console.log("💰 KOT FOOD COST:", kotFoodCost);
 
   // =====================
-  // MARK ITEMS READY
+  // MARK ONLY ACTIVE ITEMS READY
   // =====================
   await c.env.DB.prepare(`
     UPDATE order_items
     SET status = 'ready'
     WHERE order_id = ?
     AND kot_number = ?
+    AND status NOT IN ('cancelled', 'wasted')
   `)
   .bind(order_id, Number(kot_number))
   .run();
 
   // =====================
-  // ADD COST TO ORDER (ACCUMULATE)
+  // ADD COST TO ORDER
   // =====================
   await c.env.DB.prepare(`
     UPDATE orders
@@ -883,13 +1023,13 @@ app.post("/orders/mark-kot-ready", async (c) => {
   .run();
 
   // =====================
-  // CHECK FINAL STATUS
+  // FINAL ORDER STATUS CHECK (FIXED)
   // =====================
   const pending = await c.env.DB.prepare(`
     SELECT COUNT(*) as count
     FROM order_items
     WHERE order_id = ?
-    AND status != 'ready'
+    AND status NOT IN ('ready', 'cancelled', 'wasted')
   `)
   .bind(order_id)
   .first();
@@ -1268,7 +1408,7 @@ app.post("/orders/preview-discount", async (c) => {
 
 
 // =====================
-// COLLECT PAYMENT (FINAL - ROLE SAFE + QR SAFE)
+// COLLECT PAYMENT (GST SAFE - FINAL)
 // =====================
 app.post("/orders/collect-money", async (c) => {
 
@@ -1298,7 +1438,7 @@ app.post("/orders/collect-money", async (c) => {
     }
 
     // =====================
-    // 🔥 ROLE PERMISSION (CRITICAL)
+    // 🔥 ROLE PERMISSION
     // =====================
     const isQROrder = !!order.customer_mobile;
 
@@ -1329,10 +1469,10 @@ app.post("/orders/collect-money", async (c) => {
     }
 
     // =====================
-    // 💰 BASE
+    // 💰 BASE (GST SAFE)
     // =====================
-    const base = order.final_amount ?? order.total_amount;
-    const points = order.points_discount || 0;
+    const base = Number(order.final_amount || 0);
+    const points = Number(order.points_discount || 0);
 
     let loyaltyDiscount = 0;
     let promoDiscount = 0;
@@ -1401,7 +1541,6 @@ app.post("/orders/collect-money", async (c) => {
         }, 400);
       }
 
-      // ✅ MARK USED
       await DB.prepare(`
         UPDATE loyalty_customers
         SET reward_status = 'used',
@@ -1480,7 +1619,7 @@ app.post("/orders/collect-money", async (c) => {
     }
 
     // =====================
-    // 💰 FINAL CALC
+    // 💰 FINAL CALC (GST SAFE)
     // =====================
     const final = Math.max(
       base - loyaltyDiscount - promoDiscount,
@@ -1516,8 +1655,7 @@ app.post("/orders/collect-money", async (c) => {
       points_discount: points,
       loyalty_discount: loyaltyDiscount,
       promo_discount: promoDiscount,
-      final_amount: final,
-      loyalty_applied_item: loyaltyApplied ? "applied" : null
+      final_amount: final
     });
 
   } catch (err) {
@@ -1532,8 +1670,9 @@ app.post("/orders/collect-money", async (c) => {
 });
 
 // =====================
-// GET FOR PAYMENT (FINAL - DEBUG + FORCE CORRECT TOTAL)
+// GET FOR PAYMENT (FINAL FIXED - TRUST DB)
 // =====================
+
 app.get("/orders/for-payment", async (c) => {
 
   const payload = await authenticate(c);
@@ -1543,14 +1682,6 @@ app.get("/orders/for-payment", async (c) => {
 
   try {
 
-    console.log("\n====================");
-    console.log("🔥 FOR-PAYMENT API HIT");
-    console.log("Location:", payload.location_id);
-    console.log("====================\n");
-
-    // =====================
-    // 1. GET ORDERS
-    // =====================
     const ordersRes = await c.env.DB.prepare(`
       SELECT
         id,
@@ -1559,6 +1690,9 @@ app.get("/orders/for-payment", async (c) => {
         table_no,
         total_amount,
         final_amount,
+        gst_enabled,
+        gst_rate,
+        gst_amount,
         points_discount,
         loyalty_discount,
         promo_discount,
@@ -1578,15 +1712,12 @@ app.get("/orders/for-payment", async (c) => {
     .all();
 
     const orders = ordersRes.results || [];
-
-    console.log("📦 ORDERS FETCHED:", orders.length);
-
     if (orders.length === 0) {
       return c.json({ orders: [] });
     }
 
     // =====================
-    // 2. GET ALL ITEMS
+    // GET ITEMS
     // =====================
     const orderIds = orders.map(o => o.id);
 
@@ -1607,13 +1738,10 @@ app.get("/orders/for-payment", async (c) => {
 
     const items = itemsRes.results || [];
 
-    console.log("🧾 ITEMS FETCHED:", items.length);
-
     // =====================
-    // 3. GROUP ITEMS
+    // GROUP ITEMS
     // =====================
     const itemsMap = {};
-
     items.forEach(item => {
       if (!itemsMap[item.order_id]) {
         itemsMap[item.order_id] = [];
@@ -1622,38 +1750,49 @@ app.get("/orders/for-payment", async (c) => {
     });
 
     // =====================
-    // 4. FINAL RESPONSE (FORCED CORRECT)
+    // FINAL BUILD
     // =====================
     const finalOrders = orders.map(order => {
 
       const orderItems = itemsMap[order.id] || [];
 
-      // 💣 FORCE CALCULATION (SOURCE OF TRUTH)
-      const calculatedTotal = orderItems.reduce(
+      // ✅ ONLY ACTIVE ITEMS
+      const activeItems = orderItems.filter(
+        i => !["cancelled", "wasted"].includes(i.status)
+      );
+
+      const calculatedTotal = activeItems.reduce(
         (sum, i) => sum + (Number(i.price || 0) * Number(i.quantity || 1)),
         0
       );
 
-      console.log("🧮 ORDER:", order.id);
-      console.log("   DB total_amount:", order.total_amount);
-      console.log("   DB final_amount:", order.final_amount);
-      console.log("   CALCULATED:", calculatedTotal);
+      const baseAmount = calculatedTotal;
 
-      // 💣 FINAL FIX: ALWAYS TRUST CALCULATED
-      const finalAmount = calculatedTotal;
+      const gstEnabled = Number(order.gst_enabled) === 1;
+      const gstRate = Number(order.gst_rate || 0);
 
-      // =====================
-      // ✅ ALL ITEMS READY
-      // =====================
+      let gstAmount = Number(order.gst_amount || 0);
+      let finalAmount = Number(order.final_amount);
+
+      // fallback if missing
+      if (finalAmount == null || isNaN(finalAmount)) {
+        if (gstEnabled) {
+          gstAmount = (baseAmount * gstRate) / 100;
+          finalAmount = baseAmount + gstAmount;
+        } else {
+          finalAmount = baseAmount;
+          gstAmount = 0;
+        }
+      }
+
+      // READY CHECK (ONLY ACTIVE)
       const allItemsReady =
-        orderItems.length > 0 &&
-        orderItems.every(i => i.status === "ready");
+        activeItems.length > 0 &&
+        activeItems.every(i => i.status === "ready");
 
-      // =====================
-      // ✅ KOT STATUS
-      // =====================
+      // KOT STATUS (ALL ITEMS)
       const kotStatus = {};
-      orderItems.forEach(i => {
+      activeItems.forEach(i => {
         if (!kotStatus[i.kot_number]) {
           kotStatus[i.kot_number] = { total: 0, ready: 0 };
         }
@@ -1663,39 +1802,29 @@ app.get("/orders/for-payment", async (c) => {
         }
       });
 
-      const isQROrder = !!order.customer_mobile;
-
       return {
         ...order,
-
-        // 🔥 HARD OVERRIDE (NO MORE BUGS)
-        total_amount: calculatedTotal,
+        total_amount: baseAmount,
+        gst_amount: gstAmount,
         final_amount: finalAmount,
-
-        items: orderItems,
+        gst_enabled: gstEnabled ? 1 : 0,
+        gst_rate: gstRate,
+        items: activeItems,
         all_items_ready: allItemsReady,
         kot_status: kotStatus,
-        is_qr_order: isQROrder
+        is_qr_order: !!order.customer_mobile
       };
     });
-
-    console.log("✅ FINAL RESPONSE READY\n");
 
     return c.json({ orders: finalOrders });
 
   } catch (err) {
-
-    console.error("❌ FOR-PAYMENT ERROR:", err);
-
-    return c.json({
-      error: "Internal Server Error",
-      details: err.message
-    }, 500);
+    return c.json({ error: err.message }, 500);
   }
 });
 
 // =====================
-// PAYMENT FINALIZE (FINAL - FIXED LOYALTY)
+// PAYMENT FINALIZE (GST SAFE - FINAL)
 // =====================
 app.post("/orders/pay", async (c) => {
   try {
@@ -1752,12 +1881,15 @@ app.post("/orders/pay", async (c) => {
       return c.json({ error: "Order not ready yet" }, 400);
 
     // =====================
-    // 💰 CALCULATIONS
+    // 💰 GST SAFE AMOUNT
     // =====================
     const totalFoodCost = Number(order.food_cost || 0);
+
+    // 🔥 IMPORTANT: Always use final_amount (GST + discounts applied)
     const saleAmount = Number(order.final_amount ?? order.total_amount ?? 0);
 
     const margin = Number((saleAmount - totalFoodCost).toFixed(2));
+
     const marginPerc = saleAmount > 0
       ? Number(((margin / saleAmount) * 100).toFixed(2))
       : 0;
@@ -1812,16 +1944,16 @@ app.post("/orders/pay", async (c) => {
       UPDATE order_items
       SET status = 'paid'
       WHERE order_id = ?
+      AND status NOT IN ('cancelled', 'wasted')
     `)
     .bind(order_id)
     .run();
 
     // =====================
-    // 🔥 LOYALTY HANDLING (FIXED)
+    // 🔥 LOYALTY HANDLING (UNCHANGED)
     // =====================
     let customerId = order.loyalty_customer_id;
 
-    // fallback using mobile
     if (!customerId && order.customer_mobile) {
       const customer = await c.env.DB.prepare(`
         SELECT id FROM loyalty_customers
@@ -1844,7 +1976,6 @@ app.post("/orders/pay", async (c) => {
       .bind(customerId)
       .first();
 
-      // 🔥 Only reset if reward used
       const shouldReset =
         customer?.reward_status === "available" ||
         customer?.reward_status === "used";
@@ -1852,33 +1983,18 @@ app.post("/orders/pay", async (c) => {
       await c.env.DB.prepare(`
         UPDATE loyalty_customers
         SET 
-          visits = CASE 
-            WHEN ? THEN 0
-            ELSE visits
-          END,
-
-          reward_status = CASE
-            WHEN ? THEN 'none'
-            ELSE reward_status
-          END,
-
-          reward_code = CASE
-            WHEN ? THEN NULL
-            ELSE reward_code
-          END,
-
+          visits = CASE WHEN ? THEN 0 ELSE visits END,
+          reward_status = CASE WHEN ? THEN 'none' ELSE reward_status END,
+          reward_code = CASE WHEN ? THEN NULL ELSE reward_code END,
           rewards_redeemed = CASE 
             WHEN ? THEN COALESCE(rewards_redeemed, 0) + 1
             ELSE COALESCE(rewards_redeemed, 0)
           END,
-
           reward_claimed_at = CASE 
             WHEN ? THEN datetime('now', '+5 hours', '+30 minutes')
             ELSE reward_claimed_at
           END,
-
           last_visit_at = datetime('now', '+5 hours', '+30 minutes')
-
         WHERE id = ?
       `)
       .bind(
@@ -1891,7 +2007,6 @@ app.post("/orders/pay", async (c) => {
       )
       .run();
 
-      // 🔥 Only mark reward redeemed if used
       if (shouldReset) {
         await c.env.DB.prepare(`
           UPDATE loyalty_rewards
@@ -1912,6 +2027,7 @@ app.post("/orders/pay", async (c) => {
       success: true,
       bill_number: billNumber,
       final_amount: saleAmount,
+      gst_amount: Number(order.gst_amount || 0), // 🔥 added
       food_cost: totalFoodCost,
       margin,
       margin_perc: marginPerc

@@ -4,7 +4,7 @@ import { authenticate } from "./auth.js";
 const app = new Hono();
 
 // =====================
-// REPORTS 
+// REPORTS (FINAL - FULLY FIXED)
 // =====================
 app.get("/reports", async (c) => {
 
@@ -16,9 +16,6 @@ app.get("/reports", async (c) => {
   let from = c.req.query("from");
   let to = c.req.query("to");
 
-  // =====================
-  // DEFAULT TO TODAY (IST SAFE)
-  // =====================
   if (!from || !to) {
     const today = new Date().toLocaleDateString("en-CA", {
       timeZone: "Asia/Kolkata"
@@ -30,31 +27,37 @@ app.get("/reports", async (c) => {
   try {
 
     // =====================
-    // ORDERS SUMMARY (NO WASTAGE HERE)
+    // 🔥 SALES + FOOD COST
     // =====================
     const summary = await c.env.DB.prepare(`
-      SELECT
-        COUNT(CASE WHEN status = 'paid' THEN 1 END) as total_orders,
+      SELECT 
+        COUNT(*) as total_orders,
 
-        COALESCE(SUM(CASE WHEN status = 'paid' THEN final_amount ELSE 0 END), 0) as total_sales,
+        COALESCE(SUM(final_amount), 0) as total_sales,
 
-        COALESCE(SUM(CASE WHEN status = 'paid' THEN food_cost ELSE 0 END), 0) as total_food_cost,
+        COALESCE(SUM(COALESCE(food_cost, 0)), 0) as total_food_cost,
 
-        COALESCE(SUM(CASE WHEN status = 'paid' THEN (final_amount - food_cost) ELSE 0 END), 0) as gross_profit,
-
-        COALESCE(SUM(CASE WHEN payment_type = 'Cash' AND status = 'paid' THEN final_amount ELSE 0 END), 0) as cash_total,
-        COALESCE(SUM(CASE WHEN payment_type = 'UPI' AND status = 'paid' THEN final_amount ELSE 0 END), 0) as upi_total,
-
-        COUNT(CASE WHEN loyalty_discount > 0 AND status = 'paid' THEN 1 END) as loyalty_used,
-        COUNT(CASE WHEN promo_discount > 0 AND status = 'paid' THEN 1 END) as promo_used,
-
-        COALESCE(SUM(CASE WHEN status = 'paid' THEN loyalty_discount ELSE 0 END),0) as total_loyalty_discount,
-        COALESCE(SUM(CASE WHEN status = 'paid' THEN promo_discount ELSE 0 END),0) as total_promo_discount
+        COALESCE(SUM(final_amount - COALESCE(food_cost, 0)), 0) as gross_profit
 
       FROM orders
       WHERE location_id = ?
-      AND status = 'paid'
-      AND DATE(paid_at) BETWEEN ? AND ?
+      AND status IN ('paid','ready')
+      AND DATE(created_at) BETWEEN ? AND ?
+    `)
+    .bind(payload.location_id, from, to)
+    .first();
+
+    // =====================
+    // 🔥 PAYMENT SPLIT (DYNAMIC)
+    // =====================
+    const paymentSplit = await c.env.DB.prepare(`
+      SELECT 
+        COALESCE(SUM(CASE WHEN payment_type = 'Cash' THEN final_amount ELSE 0 END), 0) as cash_total,
+        COALESCE(SUM(CASE WHEN payment_type = 'UPI' THEN final_amount ELSE 0 END), 0) as upi_total
+      FROM orders
+      WHERE location_id = ?
+      AND status IN ('paid','ready')
+      AND DATE(created_at) BETWEEN ? AND ?
     `)
     .bind(payload.location_id, from, to)
     .first();
@@ -64,11 +67,12 @@ app.get("/reports", async (c) => {
     // =====================
     const orderWastage = await c.env.DB.prepare(`
       SELECT 
-        COALESCE(SUM(food_cost), 0) as total
-      FROM orders
-      WHERE location_id = ?
-      AND status = 'wasted'
-      AND DATE(created_at) BETWEEN ? AND ?
+        COALESCE(SUM(COALESCE(oi.food_cost,0) * oi.quantity), 0) as total
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      WHERE o.location_id = ?
+      AND oi.status = 'wasted'
+      AND DATE(o.created_at) BETWEEN ? AND ?
     `)
     .bind(payload.location_id, from, to)
     .first();
@@ -87,29 +91,14 @@ app.get("/reports", async (c) => {
     .bind(payload.location_id, from, to)
     .first();
 
-    // =====================
-    // COMBINE WASTAGE
-    // =====================
+    const totalSales = Number(summary?.total_sales || 0);
+    const totalFoodCost = Number(summary?.total_food_cost || 0);
+
     const totalWastage =
       Number(orderWastage?.total || 0) +
       Number(invWastage?.total || 0);
 
-    const totalSales = Number(summary?.total_sales || 0);
-    const totalFoodCost = Number(summary?.total_food_cost || 0);
     const grossProfit = Number(summary?.gross_profit || 0);
-
-    // =====================
-    // PERCENTAGES
-    // =====================
-    const foodCostPercent =
-      totalSales > 0
-        ? ((totalFoodCost / totalSales) * 100).toFixed(2)
-        : 0;
-
-    const grossMarginPercent =
-      totalSales > 0
-        ? ((grossProfit / totalSales) * 100).toFixed(2)
-        : 0;
 
     // =====================
     // OVERHEAD
@@ -126,13 +115,26 @@ app.get("/reports", async (c) => {
     const totalOverheads = Number(overhead?.total_overheads || 0);
 
     // =====================
-    // FINAL NET PROFIT
+    // NET PROFIT
     // =====================
     const netProfit =
       totalSales -
       totalFoodCost -
       totalWastage -
       totalOverheads;
+
+    // =====================
+    // PERCENTAGES
+    // =====================
+    const foodCostPercent =
+      totalSales > 0
+        ? ((totalFoodCost / totalSales) * 100).toFixed(2)
+        : "0.00";
+
+    const grossMarginPercent =
+      totalSales > 0
+        ? ((grossProfit / totalSales) * 100).toFixed(2)
+        : "0.00";
 
     // =====================
     // ORDERS LIST
@@ -143,18 +145,21 @@ app.get("/reports", async (c) => {
         bill_number,
         kot_number,
         final_amount as total_amount,
-        food_cost,
-        (final_amount - food_cost) as profit,
+
+        COALESCE(food_cost, 0) as food_cost,
+
+        (final_amount - COALESCE(food_cost,0)) as profit,
+
         payment_type,
         loyalty_discount,
         promo_discount,
-        paid_at
+        created_at
+
       FROM orders
       WHERE location_id = ?
-      AND status = 'paid'
-      AND paid_at IS NOT NULL
-      AND DATE(paid_at) BETWEEN ? AND ?
-      ORDER BY paid_at DESC
+      AND status IN ('paid','ready')
+      AND DATE(created_at) BETWEEN ? AND ?
+      ORDER BY created_at DESC
     `)
     .bind(payload.location_id, from, to)
     .all();
@@ -164,12 +169,14 @@ app.get("/reports", async (c) => {
       summary: {
         total_orders: summary?.total_orders || 0,
         total_sales: totalSales,
+
+        // 🔥 dynamic payment
+        cash_total: Number(paymentSplit?.cash_total || 0),
+        upi_total: Number(paymentSplit?.upi_total || 0),
+
         total_food_cost: totalFoodCost,
 
-        // 🔥 FINAL WASTAGE
         total_wastage: totalWastage,
-
-        // 🔥 BREAKDOWN (OPTIONAL UI)
         order_wastage: Number(orderWastage?.total || 0),
         inventory_wastage: Number(invWastage?.total || 0),
 
@@ -179,27 +186,14 @@ app.get("/reports", async (c) => {
         food_cost_percent: foodCostPercent,
         gross_margin_percent: grossMarginPercent,
 
-        cash_total: summary?.cash_total || 0,
-        upi_total: summary?.upi_total || 0,
-
-        loyalty_used: summary?.loyalty_used || 0,
-        promo_used: summary?.promo_used || 0,
-
-        total_loyalty_discount: summary?.total_loyalty_discount || 0,
-        total_promo_discount: summary?.total_promo_discount || 0,
-
         total_overheads: totalOverheads
       },
       orders: orders?.results || []
     });
 
   } catch (err) {
-
-    console.error("REPORT ERROR:", err);
-
-    return c.json({
-      error: "Report generation failed"
-    }, 500);
+    console.error("REPORT ERROR:", err.message);
+    return c.json({ error: err.message }, 500);
   }
 
 });

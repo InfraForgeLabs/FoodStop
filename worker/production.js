@@ -138,10 +138,11 @@ app.post("/production/ingredient", async (c) => {
 });
 
 /* ============================================================
-   GET INGREDIENTS
+   GET INGREDIENTS (DYNAMIC COST ✅)
 ============================================================ */
 
 app.get("/production/ingredients/:id", async (c) => {
+
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
@@ -189,25 +190,69 @@ app.get("/production/ingredients/:id", async (c) => {
 });
 
 /* ============================================================
-   DELETE INGREDIENT
+   DELETE INGREDIENT (AUTO RECALC ✅)
 ============================================================ */
 
 app.post("/production/ingredient/delete", async (c) => {
+
   const payload = await authenticate(c);
   if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
   const { ingredient_id } = await c.req.json();
 
-  await c.env.DB.prepare(`
-    DELETE FROM production_ingredients
-    WHERE id = ?
-    AND location_id = ?
-  `)
+  if (!ingredient_id) {
+    return c.json({ error: "Missing ingredient_id" }, 400);
+  }
+
+  try {
+
+    // =========================
+    // 1. GET RECIPE ID FIRST
+    // =========================
+    const ingredient = await c.env.DB.prepare(`
+      SELECT recipe_id
+      FROM production_ingredients
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(ingredient_id, payload.location_id)
+    .first();
+
+    if (!ingredient) {
+      return c.json({ error: "Ingredient not found" }, 404);
+    }
+
+    const recipeId = ingredient.recipe_id;
+
+    // =========================
+    // 2. DELETE INGREDIENT
+    // =========================
+    await c.env.DB.prepare(`
+      DELETE FROM production_ingredients
+      WHERE id = ?
+      AND location_id = ?
+    `)
     .bind(ingredient_id, payload.location_id)
     .run();
 
-  return c.json({ success: true });
+    // =========================
+    // 3. 🔥 RECALCULATE COST
+    // =========================
+    await recalculateRecipe(c, recipeId, payload.location_id);
+
+    return c.json({ success: true });
+
+  } catch (err) {
+
+    console.error("DELETE INGREDIENT ERROR:", err);
+
+    return c.json({
+      error: "Delete failed",
+      details: err.message
+    }, 500);
+  }
 });
+
 
 /* ============================================================
    DELETE RECIPE (FINAL + SAFE)
@@ -418,7 +463,7 @@ app.post("/production/run", async (c) => {
    CALCULATE RECIPE COST
 ============================================================ */
 
-async function calculateRecipeCost(c, recipe_id, location_id) {
+export async function calculateRecipeCost(c, recipe_id, location_id) {
 
   const ingredients = await c.env.DB.prepare(`
     SELECT *
@@ -476,6 +521,37 @@ async function calculateRecipeCost(c, recipe_id, location_id) {
   }
 
   return totalCost;
+}
+
+export async function recalculateRecipe(c, recipeId, locationId, visited = new Set()) {
+
+  if (visited.has(recipeId)) return;
+  visited.add(recipeId);
+
+  const totalCost =
+    await calculateRecipeCost(c, recipeId, locationId);
+
+  await c.env.DB.prepare(`
+    UPDATE production_recipes
+    SET calculated_cost_per_unit = ?
+    WHERE id = ? AND location_id = ?
+  `)
+  .bind(totalCost, recipeId, locationId)
+  .run();
+
+  const parents = await c.env.DB.prepare(`
+    SELECT DISTINCT recipe_id
+    FROM production_ingredients
+    WHERE ingredient_type = 'recipe'
+    AND ingredient_id = ?
+    AND location_id = ?
+  `)
+  .bind(recipeId, locationId)
+  .all();
+
+  for (const p of parents.results) {
+    await recalculateRecipe(c, p.recipe_id, locationId, visited);
+  }
 }
 
 /* ============================================================
