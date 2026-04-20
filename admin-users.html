@@ -115,17 +115,6 @@
 
   
 <div class="container">
-<button onclick="goBack()" style="
-  margin-bottom:12px;
-  background:#111;
-  color:#fff;
-  border:none;
-  padding:8px 14px;
-  border-radius:6px;
-  cursor:pointer;
-">
-  🔙 Back to Billing
-</button>
   
   <!-- ADD USER -->
   <div class="card">
@@ -156,51 +145,9 @@
 </div>
 
 <script src="/js/api.js"></script>
-<script src="/js/navigation.js"></script>  
 
 <script>
 
-// =====================
-// 🔥 LOAD HEADER (CENTERED LIKE BILLING)
-// =====================
-async function loadHeader() {
-
-  const res = await api("/api/location/get");
-
-  if (!res || !res.success) return;
-
-  const title = `${res.brand_name} (${res.location_name}) - Users`;
-
-  // ✅ Header (UI)
-  document.getElementById("headerTitle").innerText = title;
-
-  // 🔥 FIX: Browser TAB title
-  document.title = title;
-
-  if (res.logo_url) {
-    const logo = document.getElementById("brandLogo");
-    logo.src = res.logo_url;
-    logo.style.display = "block";
-  }
-}
-
-// =====================
-// 🔙 BACK TO BILLING
-// =====================
-function goBack() {
-  const token = localStorage.getItem("token");
-
-  if (!token) {
-    window.location.href = "/admin-login.html";
-    return;
-  }
-
-  const payload = JSON.parse(atob(token.split('.')[1]));
-  const loc = payload.location_code;
-
-  window.location.href = `/admin-billing.html?loc=${loc}`;
-}
-  
 // =====================
 // LOAD USERS
 // =====================
@@ -361,6 +308,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Users");
 });
 </script>
-  
+<script type="module" src="/js/navigation.js"></script>  
 </body>
 </html>
