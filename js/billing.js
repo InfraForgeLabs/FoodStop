@@ -1448,40 +1448,30 @@ async function loadPaymentQueue() {
     card.classList.add("kot-card");
     card.dataset.kot = formatKOT(order.kot_number);
 
-    // highlight own
     if (user && Number(order.user_id) === Number(user.id)) {
       card.style.border = "2px solid #00ffaa";
     }
 
-    // 🔥 Manage mode highlight
     if (manageMode) {
       card.style.border = "2px solid #ffaa00";
     }
 
-    // status
     if (order.status === "wasted") card.classList.add("kot-wasted");
     else if (order.all_items_ready) card.classList.add("kot-ready");
     else if (order.money_collected == 0) card.classList.add("kot-payment");
     else card.classList.add("kot-waiting");
 
-    // animation
     if (!seenPaymentOrders.has(order.id)) {
       card.classList.add("payment-new");
       seenPaymentOrders.add(order.id);
       setTimeout(() => card.classList.remove("payment-new"), 6000);
     }
 
-    // =====================
-    // 🔥 USER LABEL
-    // =====================
     let userLabel;
     if (order.customer_mobile) userLabel = "📱 QR Order";
     else if (user && Number(order.user_id) === Number(user.id)) userLabel = "👤 You";
     else userLabel = `👤 ${order.user_name || "Admin"}`;
 
-    // =====================
-    // 🔥 KOT STATUS
-    // =====================
     let kotStatusHTML = "";
     if (order.kot_status) {
       kotStatusHTML = Object.entries(order.kot_status).map(([kot, s]) => {
@@ -1504,21 +1494,12 @@ async function loadPaymentQueue() {
       Number(order.final_amount ?? order.total_amount ?? 0);
 
     // =====================
-    // 🔥 CLEAN MANAGE UI
+    // 🔥 MANAGE MODE (UPDATED)
     // =====================
     const manageBlock = manageMode ? `
-      <div style="
-        margin-top:10px;
-        border-top:1px solid #333;
-        padding-top:8px;
-      ">
+      <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
 
-        <div style="
-          font-size:12px;
-          color:#ffaa00;
-          margin-bottom:6px;
-          font-weight:bold;
-        ">
+        <div style="font-size:12px;color:#ffaa00;margin-bottom:6px;font-weight:bold;">
           🛠 Manage Mode
         </div>
 
@@ -1539,62 +1520,48 @@ async function loadPaymentQueue() {
                 <span style="color:#888;">x ${item.quantity}</span>
               </div>
 
-              <button 
-                onclick="removeOrderItem(${order.id}, ${item.id})"
-                style="
-                  background:#ff4444;
-                  border:none;
-                  color:#fff;
-                  padding:4px 8px;
-                  border-radius:4px;
-                  font-size:11px;
-                  cursor:pointer;
-                "
-              >
-                ✕
-              </button>
+              <div style="display:flex;gap:5px;">
+
+                ${
+                  item.quantity > 1 ? `
+                    <button 
+                      onclick="decreaseOrderItem(${order.id}, ${item.id})"
+                      style="background:#ffaa00;border:none;color:#000;padding:4px 8px;border-radius:4px;cursor:pointer;">
+                      -
+                    </button>
+                  ` : ""
+                }
+
+                <button 
+                  onclick="removeOrderItem(${order.id}, ${item.id})"
+                  style="background:#ff4444;border:none;color:#fff;padding:4px 8px;border-radius:4px;cursor:pointer;">
+                  ✕
+                </button>
+
+              </div>
             </div>
           `).join("") || ""
         }
 
         <button 
           onclick="deleteOrder(${order.id})"
-          style="
-            margin-top:8px;
-            width:100%;
-            background:#b30000;
-            color:#fff;
-            border:none;
-            padding:6px;
-            border-radius:6px;
-            font-size:13px;
-            cursor:pointer;
-          "
-        >
+          style="margin-top:8px;width:100%;background:#b30000;color:#fff;border:none;padding:6px;border-radius:6px;font-size:13px;cursor:pointer;">
           🗑 Delete Order
         </button>
 
       </div>
     ` : "";
 
-    // =====================
-    // 🔥 NORMAL MODE BUTTONS ONLY
-    // =====================
     const actionButtons = !manageMode
       ? (order.money_collected == 0
           ? `
             <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
             <button onclick="collectMoney(${order.id})">💰 Collect</button>
           `
-          : `<button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
-               ✅ Finalize
-             </button>`
+          : `<button onclick="finalizeOrder(${order.id}, ${order.kot_number})">✅ Finalize</button>`
         )
       : ``;
 
-    // =====================
-    // 🔥 CARD UI
-    // =====================
     card.innerHTML = `
       <h3>
         <div>${headerTitle}</div>
@@ -1623,7 +1590,6 @@ async function loadPaymentQueue() {
     container.appendChild(card);
   });
 }
-
 
 function addMoreItems(orderId) {
 
@@ -1727,36 +1693,65 @@ function addMoreItems(orderId) {
   openCart();
 }
 
+async function decreaseOrderItem(orderId, itemId) {
+
+  const res = await api("/api/orders/decrease-item", "POST", {
+    order_id: orderId,
+    item_id: itemId
+  });
+
+  if (!res?.success) {
+    alert(res?.error || "Failed to decrease");
+    return;
+  }
+
+  const order = paymentOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  const item = order.items.find(i => i.id === itemId);
+  if (!item) return;
+
+  item.quantity--;
+
+  if (item.quantity <= 0) {
+    order.items = order.items.filter(i => i.id !== itemId);
+  }
+
+  order.total_amount = res.total_amount;
+  order.final_amount = res.final_amount;
+
+  const el = document.getElementById(`total-${orderId}`);
+  if (el) el.innerText = Number(res.final_amount).toFixed(2);
+
+  setTimeout(loadPaymentQueue, 300);
+}
+
 async function removeOrderItem(orderId, itemId) {
 
-  const confirmMsg = `
-Remove this item?
+  if (!confirm("Remove item completely?")) return;
 
-• Ready item → WASTED
-• Not prepared → CANCELLED
-`;
+  const res = await api("/api/orders/remove-item", "POST", {
+    order_id: orderId,
+    item_id: itemId
+  });
 
-  if (!confirm(confirmMsg)) return;
-
-  try {
-
-    const res = await api("/api/orders/remove-item", "POST", {
-      order_id: orderId,
-      item_id: itemId
-    });
-
-    if (!res?.success) {
-      alert(res?.error || "Failed to remove item");
-      return;
-    }
-
-    // ✅ smooth refresh (no flicker)
-    await loadPaymentQueue();
-
-  } catch (err) {
-    console.error(err);
-    alert("Error removing item");
+  if (!res?.success) {
+    alert(res?.error || "Failed");
+    return;
   }
+
+  const order = paymentOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  order.items = order.items.filter(i => i.id !== itemId);
+
+  order.total_amount = res.total_amount;
+  order.final_amount = res.final_amount;
+
+  const el = document.getElementById(`total-${orderId}`);
+  if (el) el.innerText = Number(res.final_amount).toFixed(2);
+
+  setTimeout(loadPaymentQueue, 300);
 }
 
 async function deleteOrder(orderId) {
