@@ -683,7 +683,7 @@ async function saveGST() {
 
   const gst_enabled = gstEnabledEl?.checked ? 1 : 0;
   const gst_rate = Number(gstRateEl?.value || 5);
-  const gst_type = gstTypeEl?.value || "inclusive";
+  const gst_type = gstTypeEl?.value || "exclusive";
 
   const gst_number = gstNumberEl?.value.trim() || "";
   const legal_name = legalNameEl?.value.trim() || "";
