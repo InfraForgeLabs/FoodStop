@@ -1504,7 +1504,6 @@ async function loadPaymentQueue() {
           : `🪑 Table: ${order.table_no || "N/A"}`)
       : `⚡ Quick Order`;
 
-    // ✅ ALWAYS TRUST BACKEND TOTAL
     const displayTotal = Number(order.final_amount ?? order.total_amount ?? 0);
 
     const orderObj = paymentOrders.find(o => o.id === order.id) || {};
@@ -1520,7 +1519,7 @@ async function loadPaymentQueue() {
       (promoValue && promoValue.length > 0);
 
     // =====================
-    // 🔥 MANAGE MODE
+    // 🔥 MANAGE MODE (COMBO FIX)
     // =====================
     const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
@@ -1531,7 +1530,10 @@ async function loadPaymentQueue() {
 
         ${
           (order.items || [])
-            .filter(item => !['cancelled', 'wasted'].includes(item.status))
+            .filter(item =>
+              !['cancelled','wasted'].includes(item.status) &&
+              Number(item.price) > 0   // 🔥 ONLY PARENT ITEMS
+            )
             .map(item => `
             <div style="
               display:flex;
@@ -1569,7 +1571,7 @@ async function loadPaymentQueue() {
     ` : "";
 
     // =====================
-    // 🔥 ACTION BUTTONS + PROMO/LOYALTY RESTORED
+    // 🔥 ACTION BLOCK
     // =====================
     const actionBlock = !manageMode
       ? (order.money_collected == 0
@@ -1651,7 +1653,6 @@ async function loadPaymentQueue() {
 
     container.appendChild(card);
 
-    // 🔥 AUTO PREVIEW AFTER LOAD
     setTimeout(() => {
       if (!locked && (loyaltyValue || promoValue)) {
         previewDiscount(order.id);
