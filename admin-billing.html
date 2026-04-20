@@ -493,51 +493,53 @@ input:checked + .slider:before { transform: translateX(20px); }
 
 <body>
 
-<div class="container">
+<div id="nav-container"></div>  
 
-  <!-- NAV -->
-  <div class="nav-bar">
-    <div class="nav-buttons">
-      <button id="btnMenu">Menu</button>
-      <button id="btnInventory">Inventory</button>
-      <button id="btnRecipes">Recipes</button>
-      <button id="btnKOT">KOT</button>
-      <button id="btnReports">Reports</button>
-      <button id="btnLoyalty">Loyalty & Promo</button>
-      <button id="btnQR">QR Setup</button>
-      <button id="btnUsers">Users</button>
-      <button id="btnSettings">Settings</button>
-      <button id="btnLogout" style="background:#b30000;color:white;">
-        Logout
-      </button>
-    </div>
+<!-- 🔥 TOP RIGHT CONTROLS (OUTSIDE CONTAINER) -->
+<div style="
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:20px;
+  padding:10px 24px;
+  background:#0f0f0f;
+  border-bottom:1px solid #222;
+">
 
-    <div class="nav-right">
-      <label>
-        <input type="checkbox" id="autoPrintToggle">
-        Auto Print
-      </label>
+  <label style="display:flex;align-items:center;gap:6px;">
+    <input type="checkbox" id="autoPrintToggle">
+    Auto Print
+  </label>
 
-    <div class="daily-sales">
-        Today's Sale: ₹<span id="todaySales">0</span>
-    </div>
-
-    <button id="shiftBtn"
-            style="padding:8px 14px;
-                   border:none;
-                   border-radius:6px;
-                   font-weight:bold;
-                   cursor:pointer;">
-    </button>
-    </div>
+  <div class="daily-sales">
+    Today's Sale: ₹<span id="todaySales">0</span>
   </div>
+
+  <button id="shiftBtn"
+    style="
+      padding:8px 14px;
+      border:none;
+      border-radius:6px;
+      font-weight:bold;
+      cursor:pointer;
+      background:#333;
+      color:#fff;
+    ">
+  </button>
+
+</div>
+
+<!-- 🔥 MAIN CONTENT -->
+<div class="container">
 
   <div class="card" style="text-align:center;">
     <button id="takeOrderBtn" class="btn-primary"
-          style="font-size:18px;padding:14px 30px;">
-     Take Order
+      style="font-size:18px;padding:14px 30px;">
+      Take Order
     </button>
   </div>
+
+</div>
 
 <!-- PAYMENT QUEUE -->
 <div class="card">
