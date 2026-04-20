@@ -1407,14 +1407,10 @@ async function loadPaymentQueue() {
   // 🔥 MY ORDERS FILTER
   // =====================
   if (showMyOrdersOnly && user && user.role !== "admin") {
-
     newOrders = newOrders.filter(order => {
-
       if (order.customer_mobile) return true;
-
       return Number(order.user_id) === Number(user.id);
     });
-
   }
 
   // =====================
@@ -1422,7 +1418,6 @@ async function loadPaymentQueue() {
   // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
-
     if (existing) {
       o.loyalty_error = existing.loyalty_error || null;
       o.loyalty_code = existing.loyalty_code || null;
@@ -1458,6 +1453,11 @@ async function loadPaymentQueue() {
       card.style.border = "2px solid #00ffaa";
     }
 
+    // 🔥 Manage mode highlight
+    if (manageMode) {
+      card.style.border = "2px solid #ffaa00";
+    }
+
     // status
     if (order.status === "wasted") card.classList.add("kot-wasted");
     else if (order.all_items_ready) card.classList.add("kot-ready");
@@ -1471,23 +1471,10 @@ async function loadPaymentQueue() {
       setTimeout(() => card.classList.remove("payment-new"), 6000);
     }
 
-    const orderObj = paymentOrders.find(o => o.id === order.id) || {};
-
-    const error = orderObj.loyalty_error;
-    const loyaltyValue = orderObj.loyalty_code || "";
-    const promoValue = orderObj.promo_code || "";
-    const locked = orderObj.discount_locked || false;
-
-    const hasDiscount =
-      (orderObj.loyalty_discount > 0) ||
-      (orderObj.promo_discount > 0) ||
-      (order.points_discount > 0);
-
     // =====================
     // 🔥 USER LABEL
     // =====================
     let userLabel;
-
     if (order.customer_mobile) userLabel = "📱 QR Order";
     else if (user && Number(order.user_id) === Number(user.id)) userLabel = "👤 You";
     else userLabel = `👤 ${order.user_name || "Admin"}`;
@@ -1517,34 +1504,93 @@ async function loadPaymentQueue() {
       Number(order.final_amount ?? order.total_amount ?? 0);
 
     // =====================
-    // 🔥 MANAGE MODE BLOCK (NEW)
+    // 🔥 CLEAN MANAGE UI
     // =====================
     const manageBlock = manageMode ? `
-      <div style="margin-top:10px;border-top:1px solid #333;padding-top:6px;">
-        <div style="font-size:12px;color:#ffaa00;margin-bottom:4px;">
+      <div style="
+        margin-top:10px;
+        border-top:1px solid #333;
+        padding-top:8px;
+      ">
+
+        <div style="
+          font-size:12px;
+          color:#ffaa00;
+          margin-bottom:6px;
+          font-weight:bold;
+        ">
           🛠 Manage Mode
         </div>
 
         ${
           order.items?.map(item => `
-            <div style="display:flex;justify-content:space-between;padding:4px 0;">
-              <span>${item.item_name} x ${item.quantity}</span>
+            <div style="
+              display:flex;
+              justify-content:space-between;
+              align-items:center;
+              padding:6px 8px;
+              margin-bottom:4px;
+              background:#1a1a1a;
+              border-radius:6px;
+              font-size:13px;
+            ">
+              <div style="flex:1;">
+                ${item.item_name}
+                <span style="color:#888;">x ${item.quantity}</span>
+              </div>
+
               <button 
-                style="background:#ff4444;color:#fff;border:none;padding:2px 6px;border-radius:4px;"
                 onclick="removeOrderItem(${order.id}, ${item.id})"
-              >❌</button>
+                style="
+                  background:#ff4444;
+                  border:none;
+                  color:#fff;
+                  padding:4px 8px;
+                  border-radius:4px;
+                  font-size:11px;
+                  cursor:pointer;
+                "
+              >
+                ✕
+              </button>
             </div>
           `).join("") || ""
         }
 
         <button 
-          style="margin-top:6px;background:#b30000;color:#fff;width:100%;"
           onclick="deleteOrder(${order.id})"
+          style="
+            margin-top:8px;
+            width:100%;
+            background:#b30000;
+            color:#fff;
+            border:none;
+            padding:6px;
+            border-radius:6px;
+            font-size:13px;
+            cursor:pointer;
+          "
         >
           🗑 Delete Order
         </button>
+
       </div>
     ` : "";
+
+    // =====================
+    // 🔥 NORMAL MODE BUTTONS ONLY
+    // =====================
+    const actionButtons = !manageMode
+      ? (order.money_collected == 0
+          ? `
+            <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
+            <button onclick="collectMoney(${order.id})">💰 Collect</button>
+          `
+          : `<button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
+               ✅ Finalize
+             </button>`
+        )
+      : ``;
 
     // =====================
     // 🔥 CARD UI
@@ -1562,7 +1608,7 @@ async function loadPaymentQueue() {
         <strong>
           Total: ₹
           <span id="total-${order.id}">
-            ${Number(displayTotal).toFixed(2)}
+            ${displayTotal.toFixed(2)}
           </span>
         </strong>
       </div>
@@ -1570,14 +1616,7 @@ async function loadPaymentQueue() {
       ${manageBlock}
 
       <div style="display:flex;flex-direction:column;gap:6px;">
-        ${
-          order.money_collected == 0
-            ? `<button onclick="addMoreItems(${order.id})">➕ Add Items</button>
-               <button onclick="collectMoney(${order.id})">💰 Collect</button>`
-            : `<button onclick="finalizeOrder(${order.id}, ${order.kot_number})">
-                 ✅ Finalize
-               </button>`
-        }
+        ${actionButtons}
       </div>
     `;
 
