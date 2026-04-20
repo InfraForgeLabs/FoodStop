@@ -6,16 +6,9 @@
 </head>
 <body>
 
+<div id="nav-container"></div>
+  
 <div class="container">
-
-  <!-- NAVIGATION -->
-  <div class="nav">
-    <button id="btnMenu">Menu</button>
-    <button id="btnKOT">KOT</button>
-    <button id="btnReports">Reports</button>
-    <button id="btnSettings">Settings</button>
-    <button id="btnLogout" style="background:#b30000;color:white;">Logout</button>
-  </div>
 
   <!-- ========================= -->
   <!-- FOODSTOP CART LOCATION -->
@@ -172,7 +165,6 @@
 </div>
 
 <script src="/js/api.js"></script>
-<script src="/js/navigation.js"></script>
 
 <script type="module">
 
@@ -812,9 +804,9 @@ async function updateLogo() {
     document.querySelector("header img").src = logo_url;
   }
 }  
-  
 
 </script>
-
+<script type="module" src="/js/navigation.js"></script>
+  
 </body>
 </html>
