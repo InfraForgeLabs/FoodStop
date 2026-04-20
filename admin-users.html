@@ -174,13 +174,20 @@ async function loadUsers() {
 
     const roleLabel = roleMap[u.role] || "👤 User";
 
+    // 🔥 ACTIVE STATUS
+    const status = u.is_active ? "🟢 Online" : "⚫ Offline";
+    const statusColor = u.is_active ? "#00ff88" : "#888";
+
     const div = document.createElement("div");
     div.className = "user-card";
 
     div.innerHTML = `
       <div>
         <strong>${u.name}</strong><br>
-        <small>${roleLabel}</small>
+        <small>${roleLabel}</small><br>
+        <small style="color:${statusColor}; font-weight:bold;">
+          ${status}
+        </small>
       </div>
 
       ${u.role !== "admin" ? `
