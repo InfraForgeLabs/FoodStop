@@ -249,13 +249,18 @@ async function login(username, password) {
   // =====================
   localStorage.setItem("token", res.token);
 
-  // 🔥 SET ADMIN USER
-  localStorage.setItem("currentUser", JSON.stringify({
-    id: 0,
-    name: username,
-    role: "admin"
-  }));
+  // Decode JWT and store full user
+  const payload = JSON.parse(atob(res.token.split('.')[1]));
 
+  localStorage.setItem("currentUser", JSON.stringify({
+    id: payload.user_id,
+    name: payload.user_name,
+    role: payload.role,
+    permissions: payload.permissions || [],
+    location_id: payload.location_id,
+    brand_name: payload.brand_name
+  }));
+  
   // =====================
   // 🔥 STORE DEMO FLAG
   // =====================
