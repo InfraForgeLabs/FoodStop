@@ -71,7 +71,7 @@
 
     <h3>📱 QR Generator</h3>
 
-    <input id="loc" placeholder="Location Code"
+    <input id="loc" value="STR-CHI" readonly
       style="width:100%;padding:10px;margin-bottom:10px;
       border-radius:8px;border:1px solid #333;background:#111;color:#fff;">
 
@@ -108,14 +108,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 </script>
 
 <script>
-
-// =====================
-const params = new URLSearchParams(window.location.search);
-const locParam = params.get("loc");
-
-if (locParam) {
-  document.getElementById("loc").value = locParam;
-}
 
 
 // =====================
