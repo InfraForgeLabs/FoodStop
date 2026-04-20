@@ -242,7 +242,7 @@ function createQR(title, path){
 
   // 🔥 GENERATE QR
   QRCode.toCanvas(canvas, url, {
-    width: 220,            // bigger for print
+    width: 220,
     margin: 2,
     color: {
       dark: brandColor,
@@ -251,16 +251,23 @@ function createQR(title, path){
   }, () => {
 
     // =====================
-    // 🔥 ADD CENTER LOGO
+    // 🔥 ADD CENTER LOGO (DYNAMIC)
     // =====================
     const ctx = canvas.getContext("2d");
 
+    const user = JSON.parse(localStorage.getItem("currentUser") || "{}");
+
     const logo = new Image();
-    logo.src = "/logo.png"; // make sure this exists
+
+    // 🔥 VERY IMPORTANT (fixes download issue)
+    logo.crossOrigin = "anonymous";
+
+    // 🔥 USE BACKEND LOGO
+    logo.src = user.logo_url || "/logo.png";
 
     logo.onload = () => {
 
-      const size = canvas.width * 0.22; // safe size
+      const size = canvas.width * 0.22;
       const x = (canvas.width - size) / 2;
       const y = (canvas.height - size) / 2;
 
