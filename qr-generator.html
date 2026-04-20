@@ -260,7 +260,7 @@ function createQR(title, path){
     if (rawLogoUrl) {
       try {
         const fileName = rawLogoUrl.split("/").pop().split("?")[0];
-        finalLogo = `/api/logo/${fileName}`;
+        finalLogo = `https://foodstop-api.infraforgelabs.workers.dev/api/logo/${fileName}`;
       } catch (e) {
         console.warn("Logo parse failed");
       }
