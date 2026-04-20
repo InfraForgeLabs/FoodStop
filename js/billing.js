@@ -319,16 +319,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       showMyOrdersOnly = false;
       if (myOrdersToggle) myOrdersToggle.checked = false;
 
-      // UI update only (no alert spam)
       if (manageMode) {
         manageBtn.innerText = "Exit";
         manageBtn.style.background = "#ff4444";
-
         document.querySelector(".card")?.classList.add("manage-mode");
       } else {
         manageBtn.innerText = "Manage";
         manageBtn.style.background = "#ffaa00";
-
         document.querySelector(".card")?.classList.remove("manage-mode");
       }
 
@@ -371,9 +368,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   setInterval(liveSalesUpdater, 5000);
 
   // =====================
-  // 🔄 AUTO REFRESH QUEUE
+  // 🔄 AUTO REFRESH QUEUE (🔥 FIXED)
   // =====================
   setInterval(() => {
+
+    // ❌ STOP refresh during editing or manage mode
+    if (editingOrderId || manageMode) return;
 
     if (searching) return;
 
@@ -387,6 +387,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }, 3000);
 
 });
+
 
 function showLicenseBanner(message, color="#ffaa00") {
 
@@ -1255,17 +1256,11 @@ async function previewDiscount(orderId) {
 }
 
 // =====================
-// GENERATE KOT (FINAL - NEW ITEMS ONLY + COMBO SAFE)
-// =====================
-// =====================
 // GENERATE KOT (FINAL FIXED - ADMIN SAFE)
 // =====================
 async function generateKOT() {
 
-  if (creatingOrder) {
-    console.log("Order already being created...");
-    return;
-  }
+  if (creatingOrder) return;
 
   if (!shiftOpen) {
     alert("Shift is closed. Open shift first.");
@@ -1284,15 +1279,16 @@ async function generateKOT() {
     let res;
 
     // =====================
-    // 🔥 ADD ITEMS FLOW
+    // 🔥 ADD ITEMS FLOW (FIXED)
     // =====================
     if (editingOrderId) {
+
+      const orderId = editingOrderId;
 
       const newItems = cart
         .filter(i => !i.isExisting)
         .map(item => {
 
-          // ✅ COMBO
           if (item.combo_id) {
             return {
               combo_id: item.combo_id,
@@ -1304,7 +1300,6 @@ async function generateKOT() {
             };
           }
 
-          // ✅ NORMAL ITEM
           return {
             id: item.id,
             item_name: item.item_name,
@@ -1321,13 +1316,12 @@ async function generateKOT() {
       }
 
       res = await api("/api/orders/add-items", "POST", {
-        order_id: editingOrderId,
+        order_id: orderId,
         items: newItems
       });
 
-      if (!res || !res.success) {
+      if (!res?.success) {
         alert(res?.error || "Failed to add items");
-        console.log("ADD ITEMS ERROR:", res);
         creatingOrder = false;
         return;
       }
@@ -1336,12 +1330,36 @@ async function generateKOT() {
         await printKOT(res.kot_number, newItems, true);
       }
 
+      // =====================
+      // 🔥 🔥 INSTANT UI UPDATE (MAIN FIX)
+      // =====================
+      const order = paymentOrders.find(o => o.id === orderId);
+
+      if (order) {
+
+        // ✅ update totals
+        order.total_amount = res.total_amount || res.new_total;
+        order.final_amount = res.final_amount;
+
+        // ✅ add new items instantly
+        newItems.forEach(item => {
+          order.items.push({
+            id: Date.now() + Math.random(),
+            item_name: item.item_name,
+            quantity: item.quantity,
+            price: item.price
+          });
+        });
+
+        await loadPaymentQueue();
+      }
+
       editingOrderId = null;
 
     } else {
 
       // =====================
-      // ✅ TABLE VALIDATION
+      // 🆕 NEW ORDER FLOW
       // =====================
       if (orderMode === "TABLE" && !selectedTable) {
         alert("Please enter table or TAKEAWAY");
@@ -1349,18 +1367,14 @@ async function generateKOT() {
         return;
       }
 
-      // =====================
-      // 🆕 NEW ORDER FLOW (FIXED)
-      // =====================
       res = await api("/api/orders/create", "POST", {
         items: cart,
         order_mode: orderMode,
         table_no: orderMode === "TABLE" ? selectedTable : null
       });
 
-      if (!res || !res.success) {
+      if (!res?.success) {
         alert(res?.error || "Failed to generate KOT");
-        console.log("KOT ERROR RESPONSE:", res);
         creatingOrder = false;
         return;
       }
@@ -1368,28 +1382,27 @@ async function generateKOT() {
       if (localStorage.getItem("autoPrint") === "true") {
         await printKOT(res.kot_number, cart);
       }
+
+      // ✅ for new order → reload is OK
+      await loadPaymentQueue();
     }
 
     // =====================
-    // ✅ SUCCESS FLOW
+    // ✅ CLEANUP
     // =====================
     cart = [];
     renderCart();
     closeCart();
 
-    await loadPaymentQueue();
-
   } catch (err) {
 
-    console.error("KOT GENERATION ERROR:", err);
+    console.error("KOT ERROR:", err);
     alert("Failed to generate order");
 
   } finally {
-
     creatingOrder = false;
   }
 }
-
 
 // =====================
 // LOAD PAYMENT QUEUE
@@ -1693,6 +1706,60 @@ function addMoreItems(orderId) {
   openCart();
 }
 
+function updateOrderUI(orderId) {
+
+  const order = paymentOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  // 🔥 UPDATE TOTAL
+  const totalEl = document.getElementById(`total-${orderId}`);
+  if (totalEl) {
+    totalEl.innerText = Number(order.final_amount ?? order.total_amount).toFixed(2);
+  }
+
+  // 🔥 UPDATE ITEMS (MANAGE MODE ONLY)
+  if (!manageMode) return;
+
+  const container = totalEl.closest(".kot-card");
+  if (!container) return;
+
+  const list = container.querySelector("div[style*='Manage Mode']");
+  if (!list) return;
+
+  list.innerHTML = order.items.map(item => `
+    <div style="
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      padding:6px 8px;
+      margin-bottom:4px;
+      background:#1a1a1a;
+      border-radius:6px;
+      font-size:13px;
+    ">
+      <div style="flex:1;">
+        ${item.item_name}
+        <span style="color:#888;">x ${item.quantity}</span>
+      </div>
+
+      <div style="display:flex;gap:5px;">
+        ${
+          item.quantity > 1 ? `
+          <button onclick="decreaseOrderItem(${order.id}, ${item.id})"
+            style="background:#ffaa00;border:none;color:#000;padding:4px 8px;border-radius:4px;">
+            -
+          </button>` : ""
+        }
+
+        <button onclick="removeOrderItem(${order.id}, ${item.id})"
+          style="background:#ff4444;border:none;color:#fff;padding:4px 8px;border-radius:4px;">
+          ✕
+        </button>
+      </div>
+    </div>
+  `).join("");
+}
+
 async function decreaseOrderItem(orderId, itemId) {
 
   const res = await api("/api/orders/decrease-item", "POST", {
@@ -1720,10 +1787,8 @@ async function decreaseOrderItem(orderId, itemId) {
   order.total_amount = res.total_amount;
   order.final_amount = res.final_amount;
 
-  const el = document.getElementById(`total-${orderId}`);
-  if (el) el.innerText = Number(res.final_amount).toFixed(2);
-
-  setTimeout(loadPaymentQueue, 300);
+  // 🔥 INSTANT UPDATE
+  updateOrderUI(orderId);
 }
 
 async function removeOrderItem(orderId, itemId) {
@@ -1748,11 +1813,10 @@ async function removeOrderItem(orderId, itemId) {
   order.total_amount = res.total_amount;
   order.final_amount = res.final_amount;
 
-  const el = document.getElementById(`total-${orderId}`);
-  if (el) el.innerText = Number(res.final_amount).toFixed(2);
-
-  setTimeout(loadPaymentQueue, 300);
+  // 🔥 INSTANT UPDATE
+  updateOrderUI(orderId);
 }
+
 
 async function deleteOrder(orderId) {
 
