@@ -127,7 +127,7 @@ document.addEventListener("headerReady", () => {
           <span>👤</span>
           <div style="line-height:1.2;">
             <div style="font-size:13px;">
-              ${user.username || "User"}
+              ${user.name || user.username || "User"}
             </div>
             <div style="font-size:11px;color:#00ff88;font-weight:bold;">
               ${(user.role || "").toUpperCase()}
