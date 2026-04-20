@@ -1848,19 +1848,20 @@ async function removeOrderItem(orderId, itemId) {
     return;
   }
 
-  // 🔥 INSTANT UI UPDATE FIRST
+  // =====================
+  // 🔥 ONLY UPDATE TOTAL (NO LOCAL ITEM DELETE)
+  // =====================
   const order = paymentOrders.find(o => o.id === orderId);
+
   if (order) {
-    order.items = order.items.filter(i => i.id !== itemId);
     order.total_amount = res.total_amount;
     order.final_amount = res.final_amount;
   }
 
-  // 🔥 FAST UI UPDATE
-  updateOrderUI(orderId);
-
-  // 🔁 BACKGROUND SYNC (NO FLICKER)
-  setTimeout(loadPaymentQueue, 500);
+  // =====================
+  // 🔥 FORCE FULL REFRESH (SOURCE OF TRUTH)
+  // =====================
+  await loadPaymentQueue();
 }
 
 async function deleteOrder(orderId) {
