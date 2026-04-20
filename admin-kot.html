@@ -352,30 +352,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await renderHeader("Kitchen");
 
-  const header = document.querySelector("header");
-
-  if (header && !document.getElementById("backBtn")) {
-
-    const btn = document.createElement("button");
-
-    btn.id = "backBtn";
-
-    btn.style.position = "absolute";
-    btn.style.right = "20px";
-    btn.style.top = "50%";
-    btn.style.transform = "translateY(-50%)";
-    btn.style.background = "#000";
-    btn.style.color = "#fff";
-    btn.style.border = "none";
-    btn.style.padding = "6px 12px";
-    btn.style.borderRadius = "6px";
-    btn.style.cursor = "pointer";
-
-
-    header.style.position = "relative";
-    header.appendChild(btn);
-  }
-
 });
 </script>
   
