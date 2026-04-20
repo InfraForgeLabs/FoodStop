@@ -909,6 +909,13 @@ function renderCart() {
 
   let total = 0;
 
+  // =====================
+  // 🔥 GST CONFIG
+  // =====================
+  const gst_enabled = localStorage.getItem("gst_enabled") === "1";
+  const gst_rate = Number(localStorage.getItem("gst_rate") || 5);
+  const gst_type = localStorage.getItem("gst_type") || "inclusive";
+
   if (cart.length === 0) {
     cartList.innerHTML = `
       <div style="
@@ -924,6 +931,9 @@ function renderCart() {
     return;
   }
 
+  // =====================
+  // 🔥 CART LOOP
+  // =====================
   cart.forEach((item, index) => {
 
     const itemTotal = item.price * item.quantity;
@@ -965,8 +975,45 @@ function renderCart() {
     cartList.appendChild(div);
   });
 
-  if (totalBox)
-    totalBox.innerText = "Total: ₹" + total;
+  // =====================
+  // 🔥 GST CALCULATION
+  // =====================
+  let finalTotal = total;
+  let gstAmount = 0;
+
+  if (gst_enabled) {
+
+    if (gst_type === "exclusive") {
+      gstAmount = (total * gst_rate) / 100;
+      finalTotal = total + gstAmount;
+    }
+
+    if (gst_type === "inclusive") {
+      gstAmount = total - (total / (1 + gst_rate / 100));
+      finalTotal = total;
+    }
+  }
+
+  // =====================
+  // 🔥 UI UPDATE
+  // =====================
+  if (totalBox) {
+
+    if (gst_enabled) {
+
+      totalBox.innerHTML = `
+        <div>Subtotal: ₹${total.toFixed(2)}</div>
+        <div>GST (${gst_rate}%): ₹${gstAmount.toFixed(2)}</div>
+        <div style="font-size:18px;font-weight:bold;margin-top:5px;">
+          Total: ₹${finalTotal.toFixed(2)}
+        </div>
+      `;
+
+    } else {
+
+      totalBox.innerText = "Total: ₹" + total;
+    }
+  }
 }
 
 // =====================
