@@ -27,18 +27,27 @@ async function logout() {
       const res = await fetch(API_BASE + "/api/logout", {
         method: "POST",
         headers: {
-          "Authorization": "Bearer " + token
+          "Authorization": "Bearer " + token,
+          "Content-Type": "application/json"
         }
       });
 
+      const text = await res.text();
+
       console.log("Logout status:", res.status);
-      console.log(await res.text());
+      console.log("Logout response:", text);
+
+      // ❗ If API failed, don't silently ignore
+      if (!res.ok) {
+        console.warn("Logout API error:", text);
+      }
     }
 
   } catch (e) {
     console.warn("Logout API failed:", e);
   }
 
+  // 🔥 Always clear local session
   localStorage.removeItem("token");
   localStorage.removeItem("currentUser");
 
