@@ -32,6 +32,7 @@ let selectedTable = null;
 let editingOrderId = null;
 
 let showMyOrdersOnly = false;
+let manageMode = false;
 
 async function loadLocationData() {
   const res = await api("/api/location/get");
@@ -236,41 +237,39 @@ async function checkLicenseStatus() {
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-// =====================
-// 🔥 SHOW LOGGED USER
-// =====================
-const storedUser = localStorage.getItem("currentUser");
-const user = storedUser ? JSON.parse(storedUser) : null;
+  // =====================
+  // 🔥 SHOW LOGGED USER
+  // =====================
+  const storedUser = localStorage.getItem("currentUser");
+  const user = storedUser ? JSON.parse(storedUser) : null;
 
-if (user) {
-  const userBox = document.createElement("div");
+  if (user) {
+    const userBox = document.createElement("div");
 
-  userBox.style.position = "fixed";
-  userBox.style.top = "10px";
-  userBox.style.right = "10px";
-  userBox.style.background = "#111";
-  userBox.style.color = "#fff";
-  userBox.style.padding = "8px 12px";
-  userBox.style.borderRadius = "8px";
-  userBox.style.border = "1px solid #333";
-  userBox.style.fontSize = "13px";
-  userBox.style.zIndex = "9999";
+    userBox.style.position = "fixed";
+    userBox.style.top = "10px";
+    userBox.style.right = "10px";
+    userBox.style.background = "#111";
+    userBox.style.color = "#fff";
+    userBox.style.padding = "8px 12px";
+    userBox.style.borderRadius = "8px";
+    userBox.style.border = "1px solid #333";
+    userBox.style.fontSize = "13px";
+    userBox.style.zIndex = "9999";
 
-  userBox.innerHTML = `
-    👤 ${user.name}<br>
-    <span style="color:#00ffaa;">${user.role.toUpperCase()}</span>
-  `;
+    userBox.innerHTML = `
+      👤 ${user.name}<br>
+      <span style="color:#00ffaa;">${user.role.toUpperCase()}</span>
+    `;
 
-  document.body.appendChild(userBox);
-}  
+    document.body.appendChild(userBox);
+  }
 
+  // =====================
+  // 🔥 INITIAL LOAD
+  // =====================
   await loadLocationData();
-
-  // =====================
-  // 🔥 LICENSE CHECK (FIRST)
-  // =====================
   await checkLicenseStatus();
-
   await loadShiftStatus();
   await loadMenu();
   await loadPromos();
@@ -278,21 +277,71 @@ if (user) {
   await loadPaymentQueue();
 
   // =====================
-  // 🔥 MY ORDERS TOGGLE (ADD THIS)
+  // 🔥 MY ORDERS TOGGLE
   // =====================
   const myOrdersToggle = document.getElementById("myOrdersToggle");
 
   if (myOrdersToggle) {
+
+    // default ON for waiter
+    if (user?.role === "waiter") {
+      showMyOrdersOnly = true;
+      myOrdersToggle.checked = true;
+    }
+
     myOrdersToggle.addEventListener("change", () => {
       showMyOrdersOnly = myOrdersToggle.checked;
-      loadPaymentQueue(); // 🔥 instant refresh
+      loadPaymentQueue();
     });
   }
 
+  // =====================
+  // 🔥 MANAGE BILLS BUTTON
+  // =====================
+  const manageBtn = document.getElementById("btnManageBills");
+
+  if (manageBtn) {
+
+    // hide for waiter
+    if (user?.role === "waiter") {
+      manageBtn.style.display = "none";
+    }
+
+    manageBtn.addEventListener("click", () => {
+
+      manageMode = !manageMode;
+
+      // disable my orders filter
+      showMyOrdersOnly = false;
+
+      if (myOrdersToggle) {
+        myOrdersToggle.checked = false;
+      }
+
+      if (manageMode) {
+        alert("🛠 Manage Mode ON\nYou can edit ALL orders");
+        manageBtn.innerText = "Exit Manage Mode";
+        manageBtn.style.background = "#ff4444";
+      } else {
+        alert("✅ Back to normal mode");
+        manageBtn.innerText = "Manage Bills";
+        manageBtn.style.background = "#ffaa00";
+      }
+
+      loadPaymentQueue();
+    });
+  }
+
+  // =====================
+  // 🔥 SALES INIT
+  // =====================
   lastSalesValue = parseInt(
     document.getElementById("todaySales")?.innerText
   ) || 0;
 
+  // =====================
+  // 🔥 BUTTON EVENTS
+  // =====================
   document.getElementById("btnGenerateKOT")
     ?.addEventListener("click", generateKOT);
 
@@ -302,18 +351,27 @@ if (user) {
     takeOrderBtn.addEventListener("click", startOrder);
   }
 
-  const toggle = document.getElementById("autoPrintToggle");
+  // =====================
+  // 🔥 AUTO PRINT TOGGLE
+  // =====================
+  const autoPrintToggle = document.getElementById("autoPrintToggle");
 
-  if (toggle) {
-    toggle.checked = localStorage.getItem("autoPrint") === "true";
+  if (autoPrintToggle) {
+    autoPrintToggle.checked = localStorage.getItem("autoPrint") === "true";
 
-    toggle.addEventListener("change", () => {
-      localStorage.setItem("autoPrint", toggle.checked);
+    autoPrintToggle.addEventListener("change", () => {
+      localStorage.setItem("autoPrint", autoPrintToggle.checked);
     });
   }
 
+  // =====================
+  // 🔄 LIVE SALES UPDATE
+  // =====================
   setInterval(liveSalesUpdater, 5000);
 
+  // =====================
+  // 🔄 AUTO REFRESH PAYMENT QUEUE
+  // =====================
   setInterval(() => {
 
     if (searching) return;
@@ -335,6 +393,7 @@ if (user) {
   }, 3000);
 
 });
+
 function showLicenseBanner(message, color="#ffaa00") {
 
   let banner = document.getElementById("licenseBanner");
