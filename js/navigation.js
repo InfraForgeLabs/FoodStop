@@ -27,7 +27,6 @@ function logout() {
 // Detect Page Name
 // =====================
 function getPageName() {
-
   const path = window.location.pathname;
 
   if (path.includes("admin-menu")) return "Menu";
@@ -47,6 +46,32 @@ function getPageName() {
 // =====================
 document.addEventListener("DOMContentLoaded", () => {
 
+  // =====================
+  // 🧱 CREATE NAVBAR UI
+  // =====================
+  const navHTML = `
+    <div style="display:flex; gap:10px; flex-wrap:wrap; padding:10px; background:#111; color:#fff;">
+      <button id="btnMenu">Menu</button>
+      <button id="btnKOT">KOT</button>
+      <button id="btnReports">Reports</button>
+      <button id="btnInventory">Inventory</button>
+      <button id="btnRecipes">Recipes</button>
+      <button id="btnSettings">Settings</button>
+      <button id="btnLoyalty">Loyalty</button>
+      <button id="btnUsers">Users</button>
+      <button id="btnQR">QR</button>
+      <button id="btnLogout">Logout</button>
+    </div>
+  `;
+
+  const navContainer = document.getElementById("nav-container");
+  if (navContainer) {
+    navContainer.innerHTML = navHTML;
+  }
+
+  // =====================
+  // 🔐 AUTH CHECK
+  // =====================
   const token = localStorage.getItem("token");
 
   if (!token) {
@@ -101,18 +126,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // 🔥 APPLY UI CONTROL
   // =====================
   Object.entries(buttons).forEach(([key, id]) => {
-
     const btn = document.getElementById(id);
     if (!btn) return;
 
     if (allowed.includes(key)) {
-      // ✅ SHOW allowed buttons
-      btn.style.display = "";
+      btn.style.display = "inline-block";
     } else {
-      // ❌ HIDE restricted
       btn.style.display = "none";
 
-      // extra safety
       btn.addEventListener("click", (e) => {
         e.preventDefault();
         alert("❌ Access denied");
