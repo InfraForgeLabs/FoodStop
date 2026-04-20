@@ -23,35 +23,44 @@ async function logout() {
 
     const token = localStorage.getItem("token");
 
-    if (token) {
-      const res = await fetch(API_BASE + "/api/logout", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + token,
-          "Content-Type": "application/json"
-        }
-      });
-
-      const text = await res.text();
-
-      console.log("Logout status:", res.status);
-      console.log("Logout response:", text);
-
-      // ❗ If API failed, don't silently ignore
-      if (!res.ok) {
-        console.warn("Logout API error:", text);
-      }
+    if (!token) {
+      window.location.href = "/admin-login.html";
+      return;
     }
 
+    console.log("🔄 Logging out...");
+
+    const res = await fetch(API_BASE + "/api/logout", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      }
+    });
+
+    const text = await res.text();
+
+    console.log("Logout status:", res.status);
+    console.log("Logout response:", text);
+
+    // ❌ STOP if backend failed
+    if (!res.ok) {
+      alert("❌ Logout failed. Please try again.");
+      return;
+    }
+
+    // ✅ SUCCESS → NOW clear + redirect
+    console.log("✅ Logout success → clearing session");
+
+    localStorage.removeItem("token");
+    localStorage.removeItem("currentUser");
+
+    window.location.href = "/admin-login.html";
+
   } catch (e) {
-    console.warn("Logout API failed:", e);
+    console.error("❌ Logout error:", e);
+    alert("❌ Network error during logout");
   }
-
-  // 🔥 Always clear local session
-  localStorage.removeItem("token");
-  localStorage.removeItem("currentUser");
-
-  window.location.href = "/admin-login.html";
 }
 
 // =====================
