@@ -2115,15 +2115,31 @@ Unpaid orders will be handled as:
       return;
     }
 
+    // =====================
+    // 🔥 CRITICAL: RESET PRINT MEMORY
+    // =====================
+    if (res.reset_print_memory) {
+      localStorage.removeItem("printedKOTs");
+      localStorage.removeItem("printedKOTs_date");
+    }
+
     shiftOpen = false;
 
-    // 🔥 CLEAR UI
+    // =====================
+    // 🔥 CLEAR UI STATE
+    // =====================
     cart = [];
     renderCart();
 
     document.getElementById("paymentQueue").innerHTML = "";
     seenPaymentOrders.clear();
 
+    // 🔥 also reset edit mode
+    editingOrderId = null;
+
+    // =====================
+    // 📊 SUMMARY
+    // =====================
     const s = res.summary || {};
 
     alert(
@@ -2148,11 +2164,17 @@ Discounts: ₹${s.total_discounts || 0}`
     const res = await api("/api/shift/open", "POST");
 
     if (!res?.success) {
-      alert(res?.error || "Failed to open shift"); // 🔥 FIXED
+      alert(res?.error || "Failed to open shift");
       return;
     }
 
     shiftOpen = true;
+
+    // =====================
+    // 🔥 OPTIONAL SAFETY RESET (GOOD PRACTICE)
+    // =====================
+    localStorage.removeItem("printedKOTs");
+    localStorage.removeItem("printedKOTs_date");
 
     await loadMenu();
     await loadPaymentQueue();
@@ -2162,22 +2184,6 @@ Discounts: ₹${s.total_discounts || 0}`
   }
 
   updateShiftButton();
-}
-
-// =====================
-// SALES (IST SAFE)
-// =====================
-async function loadTodaySales() {
-
-  const today = new Date().toLocaleDateString("en-CA", {
-    timeZone: "Asia/Kolkata"
-  });
-
-  const res = await api(`/api/reports?from=${today}&to=${today}`);
-  if (!res || !res.summary) return;
-
-  document.getElementById("todaySales").innerText =
-    res.summary.total_sales || 0;
 }
 
 // =====================
