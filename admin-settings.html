@@ -907,6 +907,13 @@ async function saveLanguages() {
     selectedLangs.unshift("en");
   }
 
+  // ❗ ADD THIS CHECK
+  if (selectedLangs.length === 1) {
+    if (!confirm("Only English is selected. Continue?")) {
+      return;
+    }
+  }
+
   try {
 
     const res = await api(
