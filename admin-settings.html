@@ -56,6 +56,35 @@
       Upload New Logo
     </button>
   </div>
+
+ <!-- ========================= -->
+<!-- 🌐 LANGUAGE SETTINGS -->
+<!-- ========================= -->
+<div class="card">
+  <h3>🌐 Supported Languages</h3>
+
+  <select id="langSelect" style="width:100%;padding:10px;margin-bottom:10px;">
+    <option value="">-- Select Language --</option>
+    <option value="hi">Hindi</option>
+    <option value="mr">Marathi</option>
+    <option value="bn">Bengali</option>
+    <option value="ta">Tamil</option>
+    <option value="te">Telugu</option>
+    <option value="kn">Kannada</option>
+    <option value="ml">Malayalam</option>
+    <option value="gu">Gujarati</option>
+    <option value="pa">Punjabi</option>
+    <option value="or">Odia</option>
+    <option value="as">Assamese</option>
+  </select>
+
+  <button id="btnAddLang">Add Language</button>
+
+  <div id="selectedLangs" style="margin-top:10px;"></div>
+
+  <button id="btnSaveLanguages">Save Languages</button>
+</div>
+  
   <!-- ========================= -->
   <!-- ACCOUNT -->
   <!-- ========================= -->
@@ -352,13 +381,44 @@ async function loadLocation() {
   if (gstAddressEl) gstAddressEl.value = res.gst_address || "";
 
   // =====================
-  // 🔥 SYNC GST UI (IMPORTANT)
+  // 🔥 SYNC GST UI
   // =====================
   if (typeof toggleGSTUI === "function") {
     toggleGSTUI(isGSTEnabled);
   }
-}
-  
+
+  // =====================
+  // 🌐 LANGUAGE SETTINGS (NEW)
+  // =====================
+  try {
+
+    if (res.languages) {
+
+      // if stored as JSON string
+      if (typeof res.languages === "string") {
+        selectedLangs = JSON.parse(res.languages);
+      } else {
+        selectedLangs = res.languages;
+      }
+
+    } else {
+      selectedLangs = ["en"]; // fallback
+    }
+
+  } catch (e) {
+    selectedLangs = ["en"];
+  }
+
+  // always ensure English exists
+  if (!selectedLangs.includes("en")) {
+    selectedLangs.unshift("en");
+  }
+
+  // render UI
+  if (typeof renderSelectedLangs === "function") {
+    renderSelectedLangs();
+  }
+}  
 function parseGoogleMapsURL(url) {
   try {
     // Case 1: @lat,lng
@@ -795,6 +855,66 @@ async function updateLogo() {
   }
 }  
 
+let selectedLangs = ["en"]; // default
+
+function renderSelectedLangs() {
+  const box = document.getElementById("selectedLangs");
+
+  if (!box) return;
+
+  box.innerHTML = `
+    <b>Selected:</b><br>
+    ${selectedLangs.map(l => l.toUpperCase()).join(", ")}
+  `;
+}
+
+// =====================
+// ADD LANGUAGE
+// =====================
+document.getElementById("btnAddLang")
+  ?.addEventListener("click", () => {
+
+    const val = document.getElementById("langSelect").value;
+
+    if (!val) return;
+
+    if (selectedLangs.includes(val)) {
+      alert("Already added");
+      return;
+    }
+
+    selectedLangs.push(val);
+    renderSelectedLangs();
+  });
+
+// =====================
+// SAVE LANGUAGES
+// =====================
+document.getElementById("btnSaveLanguages")
+  ?.addEventListener("click", saveLanguages);
+
+async function saveLanguages() {
+
+  try {
+
+    const res = await api(
+      "/api/location/update-languages",
+      "POST",
+      { languages: selectedLangs }
+    );
+
+    if (res?.success) {
+      alert("Languages updated ✅");
+    } else {
+      alert("Failed ❌");
+    }
+
+  } catch (e) {
+    alert("Network error ❌");
+  }
+}
+
+  
 </script>
 <script type="module" src="/js/navigation.js"></script>
   
