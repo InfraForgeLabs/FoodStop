@@ -10,17 +10,14 @@
 body{margin:0;background:#0f0f0f;color:white;font-family:"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased;}
   
 .top-bar{
-background:#e50914;
-padding:14px 18px;
-display:flex;
-justify-content:center;
-align-items:center;
-position:relative;
-font-weight:bold;
-}
-
-.top-bar{
-box-shadow:0 3px 10px rgba(0,0,0,.4);
+  background:#e50914;
+  padding:14px 18px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  position:relative;
+  font-weight:bold;
+  box-shadow:0 3px 10px rgba(0,0,0,.4);
 }
   
 .header-center{
@@ -118,6 +115,11 @@ font-weight:bold;
 touch-action:manipulation;  
 }
 
+.session-expired{
+  opacity:0.6;
+  pointer-events:none;
+}
+  
 .status-card{
 padding:24px;
 border-radius:14px;
@@ -1057,11 +1059,6 @@ async function loadLocation(code){
   // 🔥 RENDER FIRST
   // =====================
   renderPage(lastMenu)
-
-  // =====================
-  // 🌐 THEN SHOW LANGUAGE
-  // =====================
-  showLanguagePrompt(window.AVAILABLE_LANGS)
 
   try{
     initLoyalty()
