@@ -506,7 +506,7 @@ export async function authenticate(c) {
 }
 
 // =====================
-// GET LOCATION (WITH GST)
+// GET LOCATION (WITH GST + LANGUAGES)
 // =====================
 app.get("/location/get", async (c) => {
 
@@ -527,8 +527,9 @@ app.get("/location/get", async (c) => {
       l.longitude,
       l.google_review_url,
       l.google_map_url,
+      l.languages,  -- ✅ ADD THIS
 
-      -- GST FIELDS (OPTIONAL)
+      -- GST FIELDS
       t.gst_enabled,
       t.gst_rate,
       t.gst_type,
@@ -547,7 +548,6 @@ app.get("/location/get", async (c) => {
   .bind(payload.location_id)
   .first();
 
-  // 🔥 IMPORTANT FIX
   if (!data) {
     return c.json({ success: false });
   }
@@ -556,6 +556,30 @@ app.get("/location/get", async (c) => {
   // 🧠 SAFE GST DEFAULTS
   // =====================
   const gst_enabled = data.gst_enabled ? 1 : 0;
+
+  // =====================
+  // 🌐 PARSE LANGUAGES (SAFE)
+  // =====================
+  let languages = ["en"]; // fallback
+
+  try {
+    if (data.languages) {
+
+      if (typeof data.languages === "string") {
+        languages = JSON.parse(data.languages);
+      } else {
+        languages = data.languages;
+      }
+
+    }
+  } catch (e) {
+    languages = ["en"];
+  }
+
+  // always ensure English exists
+  if (!languages.includes("en")) {
+    languages.unshift("en");
+  }
 
   return c.json({
     success: true,
@@ -571,7 +595,10 @@ app.get("/location/get", async (c) => {
     google_review_url: data.google_review_url,
     google_map_url: data.google_map_url,
 
-    // GST (NEW 🔥)
+    // 🌐 LANGUAGES (NEW)
+    languages,
+
+    // GST
     gst_enabled,
     gst_rate: data.gst_rate || 5,
     gst_type: data.gst_type || "inclusive",
@@ -904,6 +931,77 @@ app.post("/license/update", async (c) => {
   `).bind(locationId, license_key).run();
 
   return c.json({ success: true });
+});
+
+// =====================
+// UPDATE LOCATION LANGUAGES
+// =====================
+app.post("/location/update-languages", async (c) => {
+
+  // 🔐 AUTH
+  const payload = await authenticate(c);
+
+  if (!payload || !payload.location_id) {
+    return c.json({ success: false }, 401);
+  }
+
+  // 📥 INPUT
+  const body = await c.req.json();
+  let { languages } = body;
+
+  // =====================
+  // ❌ VALIDATION
+  // =====================
+  if (!Array.isArray(languages) || languages.length === 0) {
+    return c.json({ success: false, error: "Invalid languages" }, 400);
+  }
+
+  // =====================
+  // 🧹 CLEAN INPUT
+  // =====================
+  languages = languages
+    .map(l => String(l).toLowerCase().trim())
+    .filter(Boolean);
+
+  // remove duplicates
+  languages = [...new Set(languages)];
+
+  // =====================
+  // 🇬🇧 ENSURE ENGLISH
+  // =====================
+  if (!languages.includes("en")) {
+    languages.unshift("en");
+  }
+
+  // =====================
+  // 🚫 OPTIONAL: LIMIT LANG COUNT (SAFETY)
+  // =====================
+  if (languages.length > 10) {
+    return c.json({
+      success: false,
+      error: "Too many languages selected"
+    }, 400);
+  }
+
+  // =====================
+  // 💾 SAVE TO DB
+  // =====================
+  await c.env.DB.prepare(`
+    UPDATE locations
+    SET languages = ?
+    WHERE id = ?
+  `)
+  .bind(JSON.stringify(languages), payload.location_id)
+  .run();
+
+  // =====================
+  // ✅ RESPONSE
+  // =====================
+  return c.json({
+    success: true,
+    languages
+  });
+
 });
 
 export default app;

@@ -39,6 +39,10 @@ app.get("/shift/status", async (c) => {
 });
 
 
+// =====================
+// OPEN SHIFT
+// =====================
+
 app.post("/shift/open", async (c) => {
 
   const payload = await authenticate(c);
@@ -142,7 +146,7 @@ app.post("/shift/open", async (c) => {
 
 
 // =====================
-// CLOSE SHIFT (WITH SUMMARY + CLEANUP + ITEMS SYNC)
+// CLOSE SHIFT (FINAL PATCH)
 // =====================
 app.post("/shift/close", async (c) => {
 
@@ -235,7 +239,7 @@ app.post("/shift/close", async (c) => {
     .run();
 
     // =====================
-    // SHIFT SUMMARY
+    // SHIFT SUMMARY (BASED ON PAID)
     // =====================
     const summary = await c.env.DB.prepare(`
       SELECT
@@ -246,7 +250,8 @@ app.post("/shift/close", async (c) => {
         SUM(COALESCE(loyalty_discount,0) + COALESCE(promo_discount,0)) as total_discounts
       FROM orders
       WHERE shift_id = ?
-      AND status = 'closed'
+      AND money_collected = 1
+      AND status != 'cancelled'
     `)
     .bind(shiftId)
     .first();
@@ -269,8 +274,12 @@ app.post("/shift/close", async (c) => {
     .bind(shiftId)
     .run();
 
+    // =====================
+    // RESPONSE (WITH RESET FLAG)
+    // =====================
     return c.json({
       success: true,
+      reset_print_memory: true,   // 🔥 IMPORTANT
       summary: {
         total_kot: totalKOT,
         total_sales: totalSales,

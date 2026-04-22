@@ -5,7 +5,7 @@ const app = new Hono();
 
 
 // =====================
-// GET PUBLIC MENU (FINAL FIXED - LOYALTY + POINTS)
+// GET PUBLIC MENU (FINAL - MULTI LANGUAGE READY)
 // =====================
 app.get("/public/menu/:code", async (c) => {
 
@@ -24,7 +24,8 @@ app.get("/public/menu/:code", async (c) => {
       longitude,
       google_review_url,
       google_map_url,
-      instagram_handle
+      instagram_handle,
+      languages   -- 🔥 NEW
     FROM locations
     WHERE code = ?
   `).bind(code).first();
@@ -34,6 +35,19 @@ app.get("/public/menu/:code", async (c) => {
   }
 
   const locationId = location.id;
+
+  // =====================
+  // 🌐 PARSE LANGUAGES
+  // =====================
+  let languages = ["en"];
+
+  try {
+    if (location.languages) {
+      languages = JSON.parse(location.languages);
+    }
+  } catch {
+    languages = ["en"];
+  }
 
   // =====================
   // 2️⃣ MENU ITEMS
@@ -64,7 +78,7 @@ app.get("/public/menu/:code", async (c) => {
   `).bind(locationId).first();
 
   // =====================
-  // 4️⃣ 🔥 LOYALTY CONFIG (FIXED)
+  // 4️⃣ LOYALTY CONFIG
   // =====================
   const loyalty = await c.env.DB.prepare(`
     SELECT 
@@ -115,6 +129,7 @@ app.get("/public/menu/:code", async (c) => {
   // =====================
   const menuItems = allItems.map(item => {
 
+    // 🔥 COMBO HANDLING
     if (item.combo_items) {
 
       let ids = [];
@@ -132,27 +147,24 @@ app.get("/public/menu/:code", async (c) => {
       }));
     }
 
+    // 🔥 BADGE (LANGUAGE-AGNOSTIC)
     const index = rankedList.findIndex(r => r.item_name === item.item_name);
 
     if (index === 0) {
       item.badge = "most_loved";
-      item.badge_en = "👑 Most Loved";
-      item.badge_mr = "👑 सर्वात आवडता";
-    } else if (index > 0 && index <= 2) {
+    } 
+    else if (index > 0 && index <= 2) {
       item.badge = "bestseller";
-      item.badge_en = "🔥 Bestseller";
-      item.badge_mr = "🔥 सर्वाधिक विक्री";
-    } else if (index > 2 && index <= popularLimit) {
+    } 
+    else if (index > 2 && index <= popularLimit) {
       item.badge = "popular";
-      item.badge_en = "⭐ Popular";
-      item.badge_mr = "⭐ लोकप्रिय";
     }
 
     return item;
   });
 
   // =====================
-  // 8️⃣ 🔥 FINAL LOYALTY RESPONSE (CLEAN)
+  // 8️⃣ LOYALTY RESPONSE
   // =====================
   let loyaltyResponse = { enabled: false };
 
@@ -160,26 +172,15 @@ app.get("/public/menu/:code", async (c) => {
 
     loyaltyResponse = {
       enabled: true,
-
-      // 🔥 MODE
       type: loyalty.type || "visit_based",
-
-      // 🎯 TARGET
       visit_target: loyalty.visit_target || 10,
-
-      // 💰 POINTS
       points_per_order: loyalty.points_per_order || 0,
-
-      // 🎁 REWARD
       reward_type: loyalty.reward_type || "free_item",
       reward_value: loyalty.reward_value || null,
-
-      // ✅ IMPORTANT FIX
       reward_item_name: loyalty.reward_item_name || null,
       reward_item_price: loyalty.reward_item_price || null
     };
 
-    // 🚫 REMOVE ITEM FOR POINTS MODE
     if (loyalty.type === "points_based") {
       loyaltyResponse.reward_item_name = null;
       loyaltyResponse.reward_item_price = null;
@@ -199,6 +200,9 @@ app.get("/public/menu/:code", async (c) => {
     google_map_url: location.google_map_url,
     instagram_handle: location.instagram_handle,
     shift_open: !!shift,
+
+    // 🔥 NEW (CRITICAL)
+    languages,
 
     loyalty: loyaltyResponse,
     promo_enabled: !!promoExists,
