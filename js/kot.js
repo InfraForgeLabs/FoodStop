@@ -26,6 +26,8 @@ let currentFilter = "today";
 let seenOrders = new Set();
 let isFirstLoad = true;
 
+let kotInterval = null;
+
 document.addEventListener("DOMContentLoaded", () => {
   console.log("✅ DOM READY");
 
@@ -37,21 +39,29 @@ document.addEventListener("DOMContentLoaded", () => {
   const toggle = document.getElementById("kdsAutoPrintToggle");
 
   if (toggle) {
-    // load saved state
-    toggle.checked = localStorage.getItem("autoPrint") === "true";
+    const saved = localStorage.getItem("autoPrint") === "true";
+    toggle.checked = saved;
 
-    // save on change
     toggle.addEventListener("change", () => {
-      localStorage.setItem("autoPrint", toggle.checked ? "true" : "false");
+      const isOn = toggle.checked;
+      localStorage.setItem("autoPrint", isOn ? "true" : "false");
+
+      // 🔥 instant feedback (optional but nice)
+      showToast(isOn ? "🖨 Auto Print ON" : "🛑 Auto Print OFF");
     });
   }
 
   // =====================
-  // LOAD KOT
+  // LOAD KOT (SAFE INTERVAL)
   // =====================
   loadKOT();
-  setInterval(loadKOT, 4000);
+
+  if (kotInterval) clearInterval(kotInterval);
+
+  kotInterval = setInterval(loadKOT, 4000);
 });
+
+
 document.addEventListener("click", initAudio, { once: true });
 
 /* ===== DATE ===== */
@@ -87,6 +97,25 @@ function setFilter(type) {
 
 }
 
+function showToast(msg) {
+  const el = document.createElement("div");
+  el.innerText = msg;
+
+  el.style.position = "fixed";
+  el.style.bottom = "20px";
+  el.style.left = "50%";
+  el.style.transform = "translateX(-50%)";
+  el.style.background = "#000";
+  el.style.color = "#fff";
+  el.style.padding = "10px 16px";
+  el.style.borderRadius = "8px";
+  el.style.fontSize = "14px";
+  el.style.zIndex = "9999";
+
+  document.body.appendChild(el);
+
+  setTimeout(() => el.remove(), 2000);
+}
 
 // =====================
 // 🍽 LOAD KOT
