@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { authenticate } from "./auth.js";
 import { hashPassword, verifyPassword } from "./hash.js";
 import { sign } from "hono/jwt";
+import { rolePermissions } from "./permissions.js"; // ✅ NEW
 
 const app = new Hono();
 
@@ -20,7 +21,7 @@ app.get("/admin/users/list", async (c) => {
   }
 
   const result = await c.env.DB.prepare(`
-    SELECT id, name, role
+    SELECT id, name, role, is_active   -- 🔥 ADDED
     FROM users
     WHERE location_id = ?
     ORDER BY id DESC
@@ -33,63 +34,90 @@ app.get("/admin/users/list", async (c) => {
   });
 });
 
-
 // =====================
-// CREATE USER (HASHED PIN)
+// CREATE USER
 // =====================
 app.post("/admin/users/create", async (c) => {
 
+  console.log("=== CREATE USER START ===");
+
   const payload = await authenticate(c);
+  console.log("AUTH PAYLOAD:", payload);
+
   if (!payload) {
+    console.log("❌ Unauthorized");
     return c.json({ error: "Unauthorized" }, 401);
   }
 
   if (payload.role !== "admin") {
+    console.log("❌ Access denied for role:", payload.role);
     return c.json({ error: "Access denied" }, 403);
   }
 
   const body = await c.req.json();
+  console.log("REQUEST BODY:", body);
 
   const name = (body.name || "").trim();
-  const role = body.role;
+  const roleRaw = body.role;
+  const role = (body.role || "").toLowerCase().trim(); // ✅ FIX
   const pin = (body.pin || "").trim();
 
-  // =====================
-  // VALIDATION
-  // =====================
+  console.log("PARSED VALUES:", {
+    name,
+    roleRaw,
+    roleNormalized: role,
+    pin
+  });
+
   if (!name || !role || !pin) {
+    console.log("❌ Missing fields");
     return c.json({ error: "Missing fields" }, 400);
   }
 
-  if (!["captain", "waiter"].includes(role)) {
-    return c.json({ error: "Only captain or waiter allowed" }, 400);
+  // =====================
+  // ROLE VALIDATION
+  // =====================
+  const allowedRoles = ["captain", "waiter", "chef", "accountant", "management"];
+
+  if (!allowedRoles.includes(role)) {
+    console.log("❌ Invalid role:", role);
+    return c.json({ error: "Invalid role" }, 400);
   }
 
   if (pin.length < 4) {
+    console.log("❌ Invalid PIN length");
     return c.json({ error: "PIN must be at least 4 digits" }, 400);
   }
 
-  // =====================
-  // 🔐 HASH PIN
-  // =====================
-  const hashedPin = await hashPassword(pin);
+  try {
 
-  // =====================
-  // INSERT USER
-  // =====================
-  await c.env.DB.prepare(`
-    INSERT INTO users (name, role, pin, location_id)
-    VALUES (?, ?, ?, ?)
-  `)
-  .bind(name, role, hashedPin, payload.location_id)
-  .run();
+    const hashedPin = await hashPassword(pin);
+    console.log("PIN HASHED");
 
-  return c.json({ success: true });
+    const result = await c.env.DB.prepare(`
+      INSERT INTO users (name, role, pin, location_id, is_active)
+      VALUES (?, ?, ?, ?, 0)
+    `)
+    .bind(name, role, hashedPin, payload.location_id)
+    .run();
+
+    console.log("✅ USER CREATED:", result);
+
+    return c.json({ success: true });
+
+  } catch (err) {
+
+    console.error("🔥 DB ERROR:", err);
+
+    return c.json({
+      error: "DB error",
+      details: err.message
+    }, 500);
+  }
 });
 
-
 // =====================
-// DELETE USER (ADMIN PROTECTED)
+// DELETE USER
 // =====================
 app.post("/admin/users/delete", async (c) => {
 
@@ -98,7 +126,6 @@ app.post("/admin/users/delete", async (c) => {
     return c.json({ error: "Unauthorized" }, 401);
   }
 
-  // 🔒 Only admin can delete
   if (payload.role !== "admin") {
     return c.json({ error: "Access denied" }, 403);
   }
@@ -110,9 +137,6 @@ app.post("/admin/users/delete", async (c) => {
     return c.json({ error: "Missing user id" }, 400);
   }
 
-  // =====================
-  // 🔍 CHECK USER
-  // =====================
   const user = await c.env.DB.prepare(`
     SELECT id, role FROM users
     WHERE id = ? AND location_id = ?
@@ -124,14 +148,10 @@ app.post("/admin/users/delete", async (c) => {
     return c.json({ error: "User not found" }, 404);
   }
 
-  // 🔒 PROTECT ADMIN
   if (user.role === "admin") {
     return c.json({ error: "Cannot delete admin user" }, 403);
   }
 
-  // =====================
-  // DELETE USER
-  // =====================
   await c.env.DB.prepare(`
     DELETE FROM users
     WHERE id = ? AND location_id = ?
@@ -142,10 +162,10 @@ app.post("/admin/users/delete", async (c) => {
   return c.json({ success: true });
 });
 
-// =====================
-// PIN LOGIN
-// =====================
 
+// =====================
+// PIN LOGIN (FINAL 🔥)
+// =====================
 app.post("/pin-login", async (c) => {
 
   const body = await c.req.json();
@@ -175,14 +195,13 @@ app.post("/pin-login", async (c) => {
   }
 
   // =====================
-  // GET USER
+  // GET USER (❌ REMOVED is_active CHECK)
   // =====================
   const user = await c.env.DB.prepare(`
     SELECT id, name, role, pin
     FROM users
     WHERE location_id = ?
     AND name = ?
-    AND is_active = 1
     LIMIT 1
   `)
   .bind(location.id, username)
@@ -202,26 +221,49 @@ app.post("/pin-login", async (c) => {
   }
 
   // =====================
-  // CREATE JWT
+  // 🔥 MARK USER ACTIVE
+  // =====================
+  await c.env.DB.prepare(`
+    UPDATE users
+    SET is_active = 1
+    WHERE id = ?
+  `)
+  .bind(user.id)
+  .run();
+
+  // =====================
+  // 🔥 GET PERMISSIONS
+  // =====================
+  const permissions = rolePermissions[user.role] || [];
+
+  // =====================
+  // CREATE JWT (WITH EXPIRY)
   // =====================
   const payload = {
     user_id: user.id,
     user_name: user.name,
     role: user.role,
+    permissions,
     location_id: location.id,
     location_name: location.location_name,
-    location_code
+    location_code,
+
+    exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60) // ✅ added
   };
 
   const token = await sign(payload, c.env.JWT_SECRET);
 
+  // =====================
+  // RESPONSE
+  // =====================
   return c.json({
     success: true,
     token,
     user: {
       id: user.id,
       name: user.name,
-      role: user.role
+      role: user.role,
+      permissions
     }
   });
 });
@@ -236,7 +278,6 @@ app.post("/admin/users/update-pin", async (c) => {
     return c.json({ error: "Unauthorized" }, 401);
   }
 
-  // 🔒 Only admin allowed
   if (payload.role !== "admin") {
     return c.json({ error: "Access denied" }, 403);
   }
@@ -246,9 +287,6 @@ app.post("/admin/users/update-pin", async (c) => {
   const id = body.id;
   const pin = (body.pin || "").trim();
 
-  // =====================
-  // VALIDATION
-  // =====================
   if (!id || !pin) {
     return c.json({ error: "Missing fields" }, 400);
   }
@@ -257,9 +295,6 @@ app.post("/admin/users/update-pin", async (c) => {
     return c.json({ error: "PIN must be exactly 4 digits" }, 400);
   }
 
-  // =====================
-  // CHECK USER EXISTS + SAME LOCATION
-  // =====================
   const user = await c.env.DB.prepare(`
     SELECT id, role FROM users
     WHERE id = ? AND location_id = ?
@@ -271,19 +306,12 @@ app.post("/admin/users/update-pin", async (c) => {
     return c.json({ error: "User not found" }, 404);
   }
 
-  // 🔒 Prevent admin PIN reset (optional but recommended)
   if (user.role === "admin") {
     return c.json({ error: "Cannot reset admin PIN" }, 403);
   }
 
-  // =====================
-  // 🔐 HASH PIN
-  // =====================
   const hashedPin = await hashPassword(pin);
 
-  // =====================
-  // UPDATE PIN
-  // =====================
   await c.env.DB.prepare(`
     UPDATE users
     SET pin = ?

@@ -37,7 +37,14 @@ app.get("/reports", async (c) => {
 
         COALESCE(SUM(COALESCE(food_cost, 0)), 0) as total_food_cost,
 
-        COALESCE(SUM(final_amount - COALESCE(food_cost, 0)), 0) as gross_profit
+        COALESCE(SUM(final_amount - COALESCE(food_cost, 0)), 0) as gross_profit,
+
+        -- ✅ MATCH FRONTEND NAMING
+        COALESCE(SUM(COALESCE(loyalty_discount, 0)), 0) as total_loyalty_discount,
+        COALESCE(SUM(COALESCE(promo_discount, 0)), 0) as total_promo_discount,
+
+        SUM(CASE WHEN loyalty_discount > 0 THEN 1 ELSE 0 END) as loyalty_used,
+        SUM(CASE WHEN promo_discount > 0 THEN 1 ELSE 0 END) as promo_used
 
       FROM orders
       WHERE location_id = ?
@@ -153,7 +160,7 @@ app.get("/reports", async (c) => {
         payment_type,
         loyalty_discount,
         promo_discount,
-        created_at
+        created_at as paid_at
 
       FROM orders
       WHERE location_id = ?
@@ -170,7 +177,6 @@ app.get("/reports", async (c) => {
         total_orders: summary?.total_orders || 0,
         total_sales: totalSales,
 
-        // 🔥 dynamic payment
         cash_total: Number(paymentSplit?.cash_total || 0),
         upi_total: Number(paymentSplit?.upi_total || 0),
 
@@ -186,7 +192,14 @@ app.get("/reports", async (c) => {
         food_cost_percent: foodCostPercent,
         gross_margin_percent: grossMarginPercent,
 
-        total_overheads: totalOverheads
+        total_overheads: totalOverheads,
+
+        // ✅ NOW MATCHES UI
+        total_loyalty_discount: Number(summary?.total_loyalty_discount || 0),
+        total_promo_discount: Number(summary?.total_promo_discount || 0),
+
+        loyalty_used: Number(summary?.loyalty_used || 0),
+        promo_used: Number(summary?.promo_used || 0)
       },
       orders: orders?.results || []
     });

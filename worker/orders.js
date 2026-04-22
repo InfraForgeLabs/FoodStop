@@ -33,7 +33,7 @@ function getBrandCode(brand_name) {
 
 
 // =====================
-// CREATE ORDER (WITH FOOD COST FIX)
+// CREATE ORDER (FINAL FIXED - WITH USER)
 // =====================
 
 app.post("/orders/create", async (c) => {
@@ -43,6 +43,9 @@ app.post("/orders/create", async (c) => {
 
   try {
 
+    // =====================
+    // 🔥 LOCATION RESOLVE
+    // =====================
     let locationId = payload?.location_id;
 
     if (!locationId && payload?.location_code) {
@@ -57,6 +60,9 @@ app.post("/orders/create", async (c) => {
       return c.json({ success: false, error: "Invalid location" }, 400);
     }
 
+    // =====================
+    // 🔥 SHIFT CHECK
+    // =====================
     const shift = await c.env.DB.prepare(`
       SELECT id FROM shifts
       WHERE location_id = ? AND is_open = 1
@@ -67,6 +73,9 @@ app.post("/orders/create", async (c) => {
       return c.json({ success: false, error: "Shift is closed" }, 400);
     }
 
+    // =====================
+    // 🔥 REQUEST DATA
+    // =====================
     const body = await c.req.json();
     const items = Array.isArray(body?.items) ? body.items : [];
 
@@ -74,11 +83,28 @@ app.post("/orders/create", async (c) => {
       return c.json({ error: "Cart is empty" }, 400);
     }
 
+    // =====================
+    // 🔥 USER INFO (CRITICAL FIX)
+    // =====================
+    const userId = payload?.user_id || payload?.id || null;
+
+    const userName =
+      payload?.user_name ||   // 🔥 MOST IMPORTANT FIX
+      payload?.name ||
+      payload?.username ||
+      "Staff";
+    // =====================
+    // 🔥 TOTAL CALCULATION
+    // =====================
     const total = items.reduce(
-      (sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)),
+      (sum, item) =>
+        sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
 
+    // =====================
+    // 🔥 KOT GENERATION
+    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -88,23 +114,44 @@ app.post("/orders/create", async (c) => {
 
     const nextKot = Number(kotUpdate.kot_counter);
 
+    // =====================
+    // 🔥 INSERT ORDER (FIXED)
+    // =====================
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
-        location_id, shift_id, kot_number,
-        total_amount, final_amount,
-        status, created_at
+        location_id,
+        shift_id,
+        kot_number,
+        total_amount,
+        final_amount,
+        status,
+        created_at,
+        user_id,
+        user_name
       )
       VALUES (?, ?, ?, ?, ?, 'pending',
-        datetime('now', '+5 hours', '+30 minutes')
+        datetime('now', '+5 hours', '+30 minutes'),
+        ?, ?
       )
     `)
-    .bind(locationId, shift.id, nextKot, total, total)
+    .bind(
+      locationId,
+      shift.id,
+      nextKot,
+      total,
+      total,
+      userId,     // ✅ FIX
+      userName    // ✅ FIX
+    )
     .run();
 
     const orderId = Number(result.meta.last_row_id);
 
     const queries = [];
 
+    // =====================
+    // 🔥 INSERT ITEMS
+    // =====================
     for (const item of items) {
 
       const itemName = item.item_name;
@@ -123,12 +170,14 @@ app.post("/orders/create", async (c) => {
 
       const foodCost = Number(recipe?.calculated_cost_per_unit || 0);
 
+      // =====================
       // 🔥 COMBO
+      // =====================
       if (item?.combo_id && Array.isArray(item?.items)) {
 
         const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
 
-        // ✅ parent (no cost)
+        // parent
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items
@@ -137,7 +186,7 @@ app.post("/orders/create", async (c) => {
           `).bind(orderId, itemName, itemPrice, itemQty, nextKot, comboId)
         );
 
-        // ✅ children (REAL COST)
+        // children
         for (const sub of item.items) {
 
           const subRecipe = await c.env.DB.prepare(`
@@ -162,7 +211,7 @@ app.post("/orders/create", async (c) => {
 
       } else {
 
-        // ✅ NORMAL ITEM
+        // normal item
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items
@@ -175,11 +224,18 @@ app.post("/orders/create", async (c) => {
 
     await c.env.DB.batch(queries);
 
+    // =====================
+    // ✅ RESPONSE
+    // =====================
     return c.json({
       success: true,
       order_id: orderId,
       kot_number: nextKot,
-      total
+      total,
+      user: {
+        id: userId,
+        name: userName
+      }
     });
 
   } catch (err) {
@@ -188,7 +244,7 @@ app.post("/orders/create", async (c) => {
 });
 
 // =====================
-// ADD ITEMS (WITH FOOD COST FIX)
+// ADD ITEMS (FINAL FIX - NO KOT OVERRIDE)
 // =====================
 
 app.post("/orders/add-items", async (c) => {
@@ -201,10 +257,20 @@ app.post("/orders/add-items", async (c) => {
     const body = await c.req.json();
     const { order_id, items } = body;
 
+    // =====================
+    // 🔥 GET ACTIVE SHIFT
+    // =====================
     const shift = await c.env.DB.prepare(`
       SELECT id FROM shifts WHERE is_open = 1 LIMIT 1
     `).first();
 
+    if (!shift) {
+      return c.json({ error: "No active shift" }, 400);
+    }
+
+    // =====================
+    // 🔥 NEW KOT NUMBER
+    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -216,6 +282,9 @@ app.post("/orders/add-items", async (c) => {
 
     const queries = [];
 
+    // =====================
+    // 🔥 INSERT ITEMS
+    // =====================
     for (const item of items) {
 
       const itemName = item.item_name;
@@ -232,7 +301,9 @@ app.post("/orders/add-items", async (c) => {
 
       const foodCost = Number(recipe?.calculated_cost_per_unit || 0);
 
-      // 🔥 COMBO
+      // =====================
+      // 🔥 COMBO ITEM
+      // =====================
       if (item?.combo_id && Array.isArray(item?.items)) {
 
         const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
@@ -270,7 +341,9 @@ app.post("/orders/add-items", async (c) => {
 
       } else {
 
-        // normal item
+        // =====================
+        // 🔥 NORMAL ITEM
+        // =====================
         queries.push(
           c.env.DB.prepare(`
             INSERT INTO order_items
@@ -281,9 +354,43 @@ app.post("/orders/add-items", async (c) => {
       }
     }
 
+    // =====================
+    // 🔥 EXECUTE INSERTS
+    // =====================
     await c.env.DB.batch(queries);
 
-    return c.json({ success: true, kot_number: newKot });
+    // =====================
+    // 🔥 RECALCULATE TOTAL
+    // =====================
+    const totalResult = await c.env.DB.prepare(`
+      SELECT SUM(price * quantity) as total
+      FROM order_items
+      WHERE order_id = ?
+      AND status NOT IN ('cancelled', 'wasted')
+    `).bind(order_id).first();
+
+    const newTotal = Number(totalResult?.total || 0);
+
+    // =====================
+    // 🔥 UPDATE ORDER (ONLY TOTALS ✅)
+    // =====================
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET 
+        total_amount = ?,
+        final_amount = ?
+      WHERE id = ?
+    `).bind(newTotal, newTotal, order_id).run();
+
+    // =====================
+    // ✅ RESPONSE
+    // =====================
+    return c.json({
+      success: true,
+      kot_number: newKot,   // new KOT for kitchen
+      total_amount: newTotal,
+      final_amount: newTotal
+    });
 
   } catch (err) {
     return c.json({ error: err.message }, 400);

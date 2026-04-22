@@ -1,11 +1,40 @@
 import { Hono } from "hono";
 import { sign, verify } from "hono/jwt";
 import { verifyPassword, hashPassword } from "./hash.js";
+import { rolePermissions } from "./permissions.js";
 
 const app = new Hono();
 
 // =====================
-// SIGNUP (FINAL - ADMIN FIXED)
+// LOGO ROUTE
+// =====================
+app.get("/api/logo/:file", async (c) => {
+  let file = c.req.param("file");
+
+  if (file.includes("?")) {
+    file = file.split("?")[0];
+  }
+
+  console.log("LOGO REQUEST:", file);
+
+  const obj = await c.env.R2_BUCKET.get(file);
+
+  if (!obj) {
+    console.log("❌ NOT FOUND:", file);
+    return c.text("Not found", 404);
+  }
+
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": obj.httpMetadata?.contentType || "image/png",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "public, max-age=31536000"
+    }
+  });
+});
+
+// =====================
+// SIGNUP (FINAL - PRODUCTION READY)
 // =====================
 app.post("/signup", async (c) => {
 
@@ -142,7 +171,7 @@ app.post("/signup", async (c) => {
   const locationId = locationRes.meta.last_row_id;
 
   // =========================
-  // 🔥 CREATE ADMIN USER (CRITICAL FIX)
+  // 🔥 CREATE ADMIN USER
   // =========================
   const userRes = await c.env.DB.prepare(`
     INSERT INTO users (
@@ -156,7 +185,7 @@ app.post("/signup", async (c) => {
   `)
   .bind(
     username,
-    hashed,       // reuse password as PIN/login
+    hashed,
     locationId
   )
   .run();
@@ -178,13 +207,18 @@ app.post("/signup", async (c) => {
   }
 
   // =========================
-  // 🔐 TOKEN (FIXED)
+  // 🔥 PERMISSIONS (IMPORTANT)
+  // =========================
+  const permissions = rolePermissions["admin"] || [];
+
+  // =========================
+  // 🔐 TOKEN (FINAL)
   // =========================
   const token = await sign(
     {
       role: "admin",
+      permissions, // ✅ ADDED
 
-      // ✅ FIXED
       user_id: adminUserId,
       user_name: username,
 
@@ -211,7 +245,8 @@ app.post("/signup", async (c) => {
     user: {
       id: adminUserId,
       name: username,
-      role: "admin"
+      role: "admin",
+      permissions // ✅ ADDED
     },
     is_demo: isDemo
   });
@@ -221,6 +256,7 @@ app.post("/signup", async (c) => {
 // =====================
 // LOGIN (FINAL - ADMIN FIXED)
 // =====================
+
 app.post("/login", async (c) => {
 
   const { username, password } = await c.req.json();
@@ -249,7 +285,7 @@ app.post("/login", async (c) => {
   }
 
   // =========================
-  // 🔥 FIND ADMIN USER (CRITICAL FIX)
+  // 🔥 FIND ADMIN USER
   // =========================
   let adminUser = await c.env.DB.prepare(`
     SELECT * FROM users
@@ -259,7 +295,7 @@ app.post("/login", async (c) => {
   .bind(location.id)
   .first();
 
-  // 🔥 fallback (for old data)
+  // 🔥 fallback
   if (!adminUser) {
 
     const insert = await c.env.DB.prepare(`
@@ -281,13 +317,26 @@ app.post("/login", async (c) => {
   }
 
   // =========================
+  // 🔥 MARK USER ACTIVE (CRITICAL FIX)
+  // =========================
+  await c.env.DB.prepare(`
+    UPDATE users
+    SET is_active = 1
+    WHERE id = ?
+  `)
+  .bind(adminUser.id)
+  .run();
+
+  // =========================
+  // 🔥 GET PERMISSIONS
+  // =========================
+  const permissions = rolePermissions["admin"] || [];
+
+  // =========================
   // 🔥 DEMO CHECK
   // =========================
   let isDemo = !location.license_key;
 
-  // =========================
-  // 🔥 LICENSE VALIDATION
-  // =========================
   if (!isDemo) {
 
     const license = await c.env.DB.prepare(`
@@ -319,13 +368,13 @@ app.post("/login", async (c) => {
   }
 
   // =========================
-  // 🔐 TOKEN (FIXED)
+  // 🔐 TOKEN (WITH PERMISSIONS)
   // =========================
   const token = await sign(
     {
       role: "admin",
+      permissions,
 
-      // ✅ FIXED (MOST IMPORTANT)
       user_id: adminUser.id,
       user_name: adminUser.name,
 
@@ -353,12 +402,68 @@ app.post("/login", async (c) => {
     user: {
       id: adminUser.id,
       name: adminUser.name,
-      role: "admin"
+      role: "admin",
+      permissions
     },
     is_demo: isDemo
   });
 });
 
+
+// =====================
+// LOGOUT
+// =====================
+
+app.post("/logout", async (c) => {
+
+  try {
+
+    console.log("🔥 LOGOUT HIT");
+
+    const auth = c.req.header("Authorization");
+    console.log("AUTH HEADER:", auth);
+
+    if (!auth) {
+      return c.json({ error: "Unauthorized" }, 401);
+    }
+
+    const token = auth.replace("Bearer ", "");
+    console.log("TOKEN:", token);
+
+    const payload = await verify(token, c.env.JWT_SECRET, {
+      alg: "HS256"
+    });
+
+    console.log("PAYLOAD:", payload);
+
+    if (!payload) {
+      return c.json({ error: "Invalid token" }, 401);
+    }
+
+    const userId = payload.user_id;
+
+    // =========================
+    // 🔥 SET is_active = 0
+    // =========================
+    await c.env.DB.prepare(`
+      UPDATE users
+      SET is_active = 0
+      WHERE id = ?
+    `)
+    .bind(userId)
+    .run();
+
+    console.log("✅ USER LOGGED OUT:", userId);
+
+    return c.json({ success: true });
+
+  } catch (e) {
+
+    console.error("❌ Logout error:", e);
+
+    return c.json({ error: "Logout failed" }, 500);
+  }
+});
 
 // =====================
 // AUTHENTICATE (DEBUG VERSION)
@@ -681,35 +786,6 @@ app.post("/upload-logo", async (c) => {
   return c.json({ url });
 });
 
-// =====================
-// SERVE LOGO (NO CORS)
-// =====================
-app.get("/api/logo/:file", async (c) => {
-  let file = c.req.param("file");
-
-  // remove query params
-  if (file.includes("?")) {
-    file = file.split("?")[0];
-  }
-
-  const obj = await c.env.R2_BUCKET.get(file);
-
-  if (!obj) return c.text("Not found", 404);
-
-  return new Response(obj.body, {
-    headers: {
-      "Content-Type": obj.httpMetadata?.contentType || "image/png",
-
-      // 🔥 FULL CORS FIX
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
-      "Access-Control-Allow-Headers": "*",
-
-      // 🔥 PERFORMANCE
-      "Cache-Control": "public, max-age=31536000"
-    }
-  });
-});
 
 // =====================
 // LICENSE VALIDATE
