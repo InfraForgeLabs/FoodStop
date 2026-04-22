@@ -933,14 +933,34 @@ async function saveLanguages() {
   }
 }
   
-function removeLang(lang){
+// expose globally (required because of onclick + module script)
+window.removeLang = function(lang){
 
-  if(lang === "en") return; // never remove English
+  // =====================
+  // ❌ SAFETY CHECKS
+  // =====================
+  if (!lang || typeof lang !== "string") return;
 
+  // =====================
+  // 🇬🇧 PROTECT ENGLISH
+  // =====================
+  if (lang === "en") return;
+
+  // =====================
+  // 🔍 CHECK EXISTS
+  // =====================
+  if (!selectedLangs.includes(lang)) return;
+
+  // =====================
+  // 🧹 REMOVE LANGUAGE
+  // =====================
   selectedLangs = selectedLangs.filter(l => l !== lang);
 
+  // =====================
+  // 🔄 UPDATE UI
+  // =====================
   renderSelectedLangs();
-}  
+};
   
 </script>
 <script type="module" src="/js/navigation.js"></script>
