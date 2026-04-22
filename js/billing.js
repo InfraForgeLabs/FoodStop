@@ -2014,7 +2014,7 @@ async function finalizeOrder(orderId, kotNumber) {
   const billNumber = res.bill_number || kotNumber;
 
   if (localStorage.getItem("autoPrint") === "true") {
-    await printBill(billNumber, kotNumber, finalAmount, "");
+    await printBill(billNumber, kotNumber, finalAmount, orderObj);
   }
 
   const subtotal = orderObj?.total_amount || finalAmount;
@@ -2313,4 +2313,99 @@ function formatKOT(num) {
   prefix = prefix.split("-")[0].substring(0, 3).toUpperCase();
 
   return `${prefix}-${String(num).padStart(4, "0")}`;
+}
+
+async function printBill(billNumber, kotNumber, finalAmount, order = {}) {
+
+  const brand = localStorage.getItem("brand_name") || "FoodStop";
+  const gstEnabled = localStorage.getItem("gst_enabled") === "1";
+  const gstRate = Number(localStorage.getItem("gst_rate") || 5);
+
+  const items = order.items || [];
+
+  // =====================
+  // FORMAT LINE (ALIGNMENT)
+  // =====================
+  function line(left, right) {
+    const totalWidth = 32; // perfect for 58mm
+    left = left.toString();
+    right = right.toString();
+
+    if (left.length + right.length >= totalWidth) {
+      return left + " " + right;
+    }
+
+    return left + " ".repeat(totalWidth - left.length - right.length) + right;
+  }
+
+  // =====================
+  // ITEMS
+  // =====================
+  let subtotal = 0;
+
+  const itemsText = items.map(item => {
+    const total = item.price * item.quantity;
+    subtotal += total;
+
+    return line(`${item.item_name} x${item.quantity}`, `₹${total}`);
+  }).join("\n");
+
+  // =====================
+  // GST
+  // =====================
+  let gstAmount = 0;
+  let finalTotal = finalAmount;
+
+  if (gstEnabled) {
+    gstAmount = (subtotal * gstRate) / 100;
+    finalTotal = subtotal + gstAmount;
+  }
+
+  // =====================
+  // PRINT
+  // =====================
+  const printWindow = window.open("", "", "width=300,height=600");
+
+  printWindow.document.write(`
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: monospace;
+            white-space: pre;
+            padding: 10px;
+          }
+          .center {
+            text-align: center;
+            display: block;
+          }
+        </style>
+      </head>
+      <body>
+
+<span class="center">[LOGO]</span>
+
+<span class="center">${brand}</span>
+<span class="center">Bill: ${billNumber}</span>
+<span class="center">${new Date().toLocaleString()}</span>
+
+----------------------------
+${itemsText}
+----------------------------
+${line("Subtotal", "₹" + subtotal)}
+${gstEnabled ? line(`GST (${gstRate}%)`, "₹" + gstAmount.toFixed(0)) : ""}
+----------------------------
+${line("TOTAL", "₹" + finalTotal.toFixed(0))}
+----------------------------
+
+<span class="center">Thank You 🙏</span>
+
+      </body>
+    </html>
+  `);
+
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+  printWindow.close();
 }
