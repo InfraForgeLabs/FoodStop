@@ -2230,11 +2230,11 @@ async function usePointsReward(){
     }
 
     // =====================
-    // ⛔ COOLDOWN (WITH TIME)
+    // ⛔ COOLDOWN (FIXED)
     // =====================
     if(data.error_code === "COOLDOWN_ACTIVE"){
 
-      let formatted = "";
+      let formatted = null; // ✅ FIXED SCOPE
 
       if(data.message){
 
@@ -2244,24 +2244,25 @@ async function usePointsReward(){
           const date = new Date(match[0]);
 
           formatted = date.toLocaleString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true
-        });
+            day: "2-digit",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+          });
+        }
       }
+
+      showMessage(
+        getBrandTitle(),
+        formatted
+          ? t("redeemAfter").replace("{time}", formatted)
+          : (data.message || "⏱️ " + t("waitMessage"))
+      );
+
+      return;
     }
 
-    showMessage(
-      getBrandTitle(),
-      formatted
-        ? t("redeemAfter").replace("{time}", formatted)
-        : (data.message || "⏱️ " + t("waitMessage"))
-    );
-
-    return;
-  }
     // =====================
     // 🔥 CONTINUOUS POINT LOGIC
     // =====================
