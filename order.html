@@ -1786,7 +1786,7 @@ function refreshMenuUI(){
   cart.forEach(item => {
 
     const btn = document.querySelector(
-      `button[onclick*="handleAddClick(${item.id},"]`
+      `button[data-id="${item.id}"]`
     );
 
     if(btn){
@@ -1799,10 +1799,8 @@ function refreshMenuUI(){
   // reset buttons not in cart
   document.querySelectorAll(".menu-item button").forEach(btn => {
 
-    const match = btn.getAttribute("onclick")?.match(/handleAddClick\((\d+)/);
-    if(!match) return;
-
-    const id = parseInt(match[1]);
+    const id = Number(btn.dataset.id);
+    if(!id) return;
 
     const item = cart.find(i => i.id === id);
 
