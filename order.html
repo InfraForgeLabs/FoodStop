@@ -595,20 +595,19 @@ function renderLangDropdown(){
   const select = document.getElementById("langSelect");
   if(!select) return;
 
-  // 🔥 TEMP (later from backend)
-  const languages = ["en","mr","hi","ta","bn","kn"];
+  const languages = window.AVAILABLE_LANGS || ["en"]; // ✅ FIX
 
   select.innerHTML = languages.map(l => `
     <option value="${l}" ${l===lang ? "selected":""}>
-      ${l.toUpperCase()}
+      ${getLangName(l)}
     </option>
   `).join("");
 
   select.onchange = () => {
     setLanguage(select.value);
   };
-
-}  
+}
+  
 /* language toggle */
 
 function setLanguage(newLang){
@@ -689,50 +688,12 @@ function showLanguagePrompt(availableLangs){
 
   if(localStorage.getItem("langPromptShown")) return;
 
-  localStorage.setItem("langPromptShown","1");
-
-  if(!availableLangs || availableLangs.length === 0){
-    availableLangs = ["en"];
+  // ❌ ONLY 1 LANGUAGE → SKIP PROMPT
+  if(!availableLangs || availableLangs.length <= 1){
+    return;
   }
 
-  const buttons = availableLangs.map(l => `
-    <button onclick="selectLangFromPrompt('${l}')"
-      style="
-        width:100%;
-        background:${l === "en" ? "#2c2c2c" : "#e50914"};
-        padding:14px;
-        border-radius:10px;
-        border:none;
-        color:white;
-        font-weight:bold;
-        font-size:16px;
-        cursor:pointer;
-        margin-bottom:10px;
-      ">
-      ${getLangName(l)}
-    </button>
-  `).join("");
-
-  const html = `
-    <div style="text-align:center">
-
-      <div style="font-size:18px;margin-bottom:12px">
-        🌐 Select your language
-      </div>
-
-      ${buttons}
-
-    </div>
-  `;
-
-  document.getElementById("modalTitle").innerText = "Language";
-  document.getElementById("modalText").innerHTML = html;
-
-  const ok = document.getElementById("modalOkBtn");
-  if(ok) ok.style.display = "none";
-
-  document.getElementById("messageModal").style.display = "flex";
-}
+  localStorage.setItem("langPromptShown","1");
 
 let LANG_DATA = {};
 
@@ -833,7 +794,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   await loadLocation(locationCode);
   
-  showLanguagePrompt(window.AVAILABLE_LANGS);
   renderLangDropdown(); // 🔥 NEW SYSTEM
 
   // =====================
@@ -972,8 +932,6 @@ return false
 
 async function loadLocation(code){
 
-  /* 🔥 ONLY LOAD MENU (NO SESSION LOGIC HERE) */
-
   document.getElementById("mainContainer").innerHTML = `
   <div class="panel" style="text-align:center">
     <h2>⏳ ${t("loadingMenu")}</h2>
@@ -999,32 +957,29 @@ async function loadLocation(code){
     }
 
     data = await res.json()
+
     // =====================
     // 🌐 LANGUAGES
     // =====================
-    window.AVAILABLE_LANGS = data.languages || ["en"];
+    window.AVAILABLE_LANGS = data.languages || ["en"]
 
     // fix invalid stored lang
     if (!window.AVAILABLE_LANGS.includes(lang)) {
-      lang = window.AVAILABLE_LANGS[0];
-      localStorage.setItem("foodstop_lang", lang);
+      lang = window.AVAILABLE_LANGS[0]
+      localStorage.setItem("foodstop_lang", lang)
     }
 
-    // optional prompt
-    showLanguagePrompt(window.AVAILABLE_LANGS);
-      }catch(e){
+    // 🔥 UPDATE DROPDOWN
+    renderLangDropdown()
+
+  }catch(e){
 
     console.error("MENU LOAD ERROR:", e)
 
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
-
       <h2>⚠️ ${t("loadFailed")}</h2>
-
-      <p style="margin-top:10px">
-      ${t("networkIssue")}
-      </p>
-
+      <p style="margin-top:10px">${t("networkIssue")}</p>
       <button onclick="location.reload()" style="
         margin-top:15px;
         padding:10px 16px;
@@ -1036,49 +991,48 @@ async function loadLocation(code){
       ">
       ${t("retry")}
       </button>
-
     </div>
     `
     return
   }
 
-  /* 🔥 SAFE DATA */
+  // =====================
+  // 🔥 SAFE DATA
+  // =====================
 
   reviewURL = data.google_review_url || null
   mapURL = data.google_map_url || null
 
   window.brandConfig = {
     instagram_handle: data.instagram_handle || ""
-  };
+  }
 
   locationLat = data.latitude
   locationLng = data.longitude
   shiftOpen = data.shift_open
 
- currentBrandName = data.brand_name || "FoodStop";
- currentLocationName = data.location_name || "";
+  currentBrandName = data.brand_name || "FoodStop"
+  currentLocationName = data.location_name || ""
 
- const logo = document.getElementById("brandLogo");
-
- if (logo && data.logo_url) {
-   logo.src = data.logo_url;
- } 
+  const logo = document.getElementById("brandLogo")
+  if (logo && data.logo_url) {
+    logo.src = data.logo_url
+  }
 
   const header = document.getElementById("headerTitle")
   if(header){
     header.innerHTML = `
-    ${currentBrandName}
-    <br>
-    <span style="font-size:14px;font-weight:normal">
-    ${currentLocationName}
-    </span>
+      ${currentBrandName}
+      <br>
+      <span style="font-size:14px;font-weight:normal">
+        ${currentLocationName}
+      </span>
     `
   }
 
   lastMenu = data.items || []
-  
-  // 🔥 STORE LOYALTY CONFIG (CRITICAL)
-  window.loyaltyConfig = data.loyalty || { enabled: false };
+
+  window.loyaltyConfig = data.loyalty || { enabled: false }
 
   if(!lastMenu.length){
     document.getElementById("mainContainer").innerHTML = `
@@ -1089,14 +1043,21 @@ async function loadLocation(code){
     return
   }
 
+  // =====================
+  // 🔥 RENDER FIRST
+  // =====================
   renderPage(lastMenu)
+
+  // =====================
+  // 🌐 THEN SHOW LANGUAGE
+  // =====================
+  showLanguagePrompt(window.AVAILABLE_LANGS)
 
   try{
     initLoyalty()
   }catch(e){
     console.warn("Loyalty init failed:", e)
   }
-
 }
   
 /* page */
@@ -2034,7 +1995,7 @@ if (type === "points_based"){
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
       ${
         isUnlocked
-          ? `🎁 t("rewardAvailableCount").replace("{count}", rewardCount)`
+          ? `🎁 ${t("rewardAvailableCount").replace("{count}", rewardCount)}`
           : `${remainingPoints} / ${required} ${t("pointsRequired")}`
       }
     </div>
@@ -3512,7 +3473,7 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
         border-radius:6px;
         margin-left:6px;
       ">
-        t("addonKotLabel").replace("{kot}", parent_kot)
+        ${t("addonKotLabel").replace("{kot}", parent_kot)}
       </span>`
     : "";
 
