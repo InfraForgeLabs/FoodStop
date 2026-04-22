@@ -2445,3 +2445,84 @@ ${line("TOTAL", "₹" + finalTotal.toFixed(0))}
   printWindow.print();
   printWindow.close();
 }
+
+// =====================
+// 🍽 PRINT KOT (CLEAN)
+// =====================
+async function printKOT(kotNumber, items = [], isAddOn = false) {
+
+  const brand = localStorage.getItem("brand_name") || "FoodStop";
+  const now = new Date().toLocaleString();
+
+  // =====================
+  // ALIGNMENT
+  // =====================
+  function line(name, qty) {
+    const totalWidth = 32;
+
+    const left = name;
+    const right = "x" + qty;
+
+    if (left.length + right.length >= totalWidth) {
+      return left + " " + right;
+    }
+
+    return left + " ".repeat(totalWidth - left.length - right.length) + right;
+  }
+
+  // =====================
+  // ITEMS
+  // =====================
+  const itemsText = items.map(item => {
+    return line(item.item_name, item.quantity);
+  }).join("\n");
+
+  // =====================
+  // PRINT
+  // =====================
+  const printWindow = window.open("", "", "width=300,height=500");
+
+  printWindow.document.write(`
+    <html>
+      <head>
+        <title>KOT</title>
+        <style>
+          body {
+            font-family: monospace;
+            white-space: pre;
+            padding: 10px;
+            font-size: 14px;
+          }
+
+          .center {
+            text-align: center;
+            display: block;
+            font-weight: bold;
+          }
+
+          .big {
+            font-size: 18px;
+          }
+        </style>
+      </head>
+      <body>
+
+<span class="center">${brand}</span>
+<span class="center big">KOT: ${formatKOT(kotNumber)}</span>
+<span class="center">${now}</span>
+
+${isAddOn ? "\n*** ADD ITEMS ***\n" : ""}
+
+----------------------------
+${itemsText}
+----------------------------
+
+      </body>
+    </html>
+  `);
+
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+  printWindow.close();
+}
