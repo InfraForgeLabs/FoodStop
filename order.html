@@ -2540,7 +2540,7 @@ async function autoCheckIn(kot){
 
       retryTracker[kot] = (retryTracker[kot] || 0) + 1
 
-      if(retryTracker[kot] <= 8){
+      if(retryTracker[kot] <= 20){
 
         console.log(`⏳ Retry ${retryTracker[kot]} for KOT ${kot}`)
 
@@ -2548,7 +2548,7 @@ async function autoCheckIn(kot){
 
         setTimeout(() => {
           autoCheckIn(kot)
-        }, 2000)
+        }, 3000)
 
         return false
       }
