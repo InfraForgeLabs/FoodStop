@@ -2315,19 +2315,39 @@ function formatKOT(num) {
   return `${prefix}-${String(num).padStart(4, "0")}`;
 }
 
+import { getBrand } from "/js/branding.js";
+
+// =====================
+// 🧾 PRINT BILL (FINAL)
+// =====================
 async function printBill(billNumber, kotNumber, finalAmount, order = {}) {
 
-  const brand = localStorage.getItem("brand_name") || "FoodStop";
+  // =====================
+  // 🔥 GET BRAND (DYNAMIC)
+  // =====================
+  let brandData;
+  try {
+    brandData = await getBrand();
+  } catch {
+    brandData = {
+      brand_name: localStorage.getItem("brand_name") || "FoodStop",
+      logo_url: "/logo.png"
+    };
+  }
+
+  const brand = brandData.brand_name || "FoodStop";
+  const logoUrl = brandData.logo_url || "/logo.png";
+
   const gstEnabled = localStorage.getItem("gst_enabled") === "1";
   const gstRate = Number(localStorage.getItem("gst_rate") || 5);
 
   const items = order.items || [];
 
   // =====================
-  // FORMAT LINE (ALIGNMENT)
+  // 🔥 ALIGNMENT FUNCTION
   // =====================
   function line(left, right) {
-    const totalWidth = 32; // perfect for 58mm
+    const totalWidth = 32; // 58mm safe
     left = left.toString();
     right = right.toString();
 
@@ -2339,7 +2359,7 @@ async function printBill(billNumber, kotNumber, finalAmount, order = {}) {
   }
 
   // =====================
-  // ITEMS
+  // 🔥 ITEMS + SUBTOTAL
   // =====================
   let subtotal = 0;
 
@@ -2351,7 +2371,7 @@ async function printBill(billNumber, kotNumber, finalAmount, order = {}) {
   }).join("\n");
 
   // =====================
-  // GST
+  // 🔥 GST LOGIC
   // =====================
   let gstAmount = 0;
   let finalTotal = finalAmount;
@@ -2362,35 +2382,51 @@ async function printBill(billNumber, kotNumber, finalAmount, order = {}) {
   }
 
   // =====================
-  // PRINT
+  // 🔥 LOGO BLOCK (SAFE)
   // =====================
-  const printWindow = window.open("", "", "width=300,height=600");
+  const logoHTML = `
+    <div style="text-align:center;">
+      <img src="${logoUrl}" style="max-width:80px;" />
+    </div>
+  `;
+
+  // =====================
+  // 🖨 PRINT WINDOW
+  // =====================
+  const printWindow = window.open("", "", "width=320,height=600");
 
   printWindow.document.write(`
     <html>
       <head>
+        <title>Bill</title>
         <style>
           body {
             font-family: monospace;
             white-space: pre;
             padding: 10px;
           }
+
           .center {
             text-align: center;
             display: block;
+          }
+
+          img {
+            display: block;
+            margin: 0 auto 5px auto;
           }
         </style>
       </head>
       <body>
 
-<span class="center">[LOGO]</span>
+${logoHTML}
 
 <span class="center">${brand}</span>
 <span class="center">Bill: ${billNumber}</span>
 <span class="center">${new Date().toLocaleString()}</span>
 
 ----------------------------
-${itemsText}
+${itemsText || "No items"}
 ----------------------------
 ${line("Subtotal", "₹" + subtotal)}
 ${gstEnabled ? line(`GST (${gstRate}%)`, "₹" + gstAmount.toFixed(0)) : ""}
@@ -2398,7 +2434,7 @@ ${gstEnabled ? line(`GST (${gstRate}%)`, "₹" + gstAmount.toFixed(0)) : ""}
 ${line("TOTAL", "₹" + finalTotal.toFixed(0))}
 ----------------------------
 
-<span class="center">Thank You 🙏</span>
+<span class="center">Thank You </span>
 
       </body>
     </html>
