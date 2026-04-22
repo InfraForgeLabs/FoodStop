@@ -1,5 +1,13 @@
 console.log("🔥 KOT JS FILE LOADED");
 
+let printedKOTs = new Set();
+
+// restore from storage (persists across refresh)
+const stored = localStorage.getItem("printedKOTs");
+if (stored) {
+  printedKOTs = new Set(JSON.parse(stored));
+}
+
 let audioCtx = null
 
 function initAudio() {
@@ -22,11 +30,28 @@ document.addEventListener("DOMContentLoaded", () => {
   console.log("✅ DOM READY");
 
   updateTodayDate();
-  
+
+  // =====================
+  // 🖨 AUTO PRINT TOGGLE INIT
+  // =====================
+  const toggle = document.getElementById("kdsAutoPrintToggle");
+
+  if (toggle) {
+    // load saved state
+    toggle.checked = localStorage.getItem("autoPrint") === "true";
+
+    // save on change
+    toggle.addEventListener("change", () => {
+      localStorage.setItem("autoPrint", toggle.checked ? "true" : "false");
+    });
+  }
+
+  // =====================
+  // LOAD KOT
+  // =====================
   loadKOT();
   setInterval(loadKOT, 4000);
 });
-
 document.addEventListener("click", initAudio, { once: true });
 
 /* ===== DATE ===== */
@@ -62,25 +87,18 @@ function setFilter(type) {
 
 }
 
+
+// =====================
+// 🍽 LOAD KOT
+// =====================
 async function loadKOT() {
+
+  const autoPrint = localStorage.getItem("autoPrint") === "true";
 
   const todayRes = await api("/api/orders/today");
   if (!todayRes || !todayRes.orders) return;
 
   const orders = todayRes.orders;
-
-  /* 🔊 SOUND */
-  const currentOrderIds = new Set();
-
-  orders.forEach(order => {
-    currentOrderIds.add(order.id);
-    if (!seenOrders.has(order.id) && !isFirstLoad) {
-      playKitchenBeep();
-    }
-  });
-
-  seenOrders = currentOrderIds;
-  isFirstLoad = false;
 
   /* GROUP */
   function groupKOT(items = []) {
@@ -93,6 +111,38 @@ async function loadKOT() {
     });
     return groups;
   }
+
+  /* 🔊 SOUND + AUTO PRINT (SAFE) */
+  orders.forEach(order => {
+
+    const kotGroups = groupKOT(order.items);
+
+    Object.entries(kotGroups).forEach(([kotNum, items]) => {
+
+      const key = `${order.id}_${kotNum}`;
+
+      // 🔊 play sound only once
+      if (!printedKOTs.has(key) && !isFirstLoad) {
+        playKitchenBeep();
+      }
+
+      // 🖨 print only once
+      if (autoPrint && !printedKOTs.has(key)) {
+        printKOT(Number(kotNum), items);
+        printedKOTs.add(key);
+      }
+
+    });
+
+  });
+
+  // persist memory
+  localStorage.setItem(
+    "printedKOTs",
+    JSON.stringify([...printedKOTs])
+  );
+
+  isFirstLoad = false;
 
   /* COUNT */
   let totalKOTs = 0;
@@ -152,7 +202,6 @@ async function loadKOT() {
         ? `<span style="background:#00bcd4;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">ONLINE</span>`
         : `<span style="background:#ff5252;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">POS</span>`;
 
-      // 🔥 NEW: MODE LABEL
       const modeLabel =
         order.order_mode === "TABLE"
           ? (order.table_no === "TAKEAWAY"
@@ -238,6 +287,24 @@ async function loadKOT() {
             `;
         }
 
+        // 🖨 PRINT BUTTON (ONLY IF AUTO PRINT ON)
+        if (autoPrint && !isPaid) {
+          actionButton += `
+            <button style="
+              margin-left:8px;
+              background:#2196f3;
+              color:#fff;
+              border:none;
+              padding:6px 10px;
+              border-radius:6px;
+              cursor:pointer;
+            "
+            onclick='reprintKOT(${kotNum}, ${JSON.stringify(items)}, ${order.id})'>
+              🖨 Print
+            </button>
+          `;
+        }
+
         /* CARD */
         const card = document.createElement("div");
         card.classList.add("kot-card");
@@ -247,21 +314,17 @@ async function loadKOT() {
 
         card.innerHTML = `
           <h3>
-
             ${orderLabel}
 
-            <!-- 🔥 TABLE / QUICK -->
             <div style="font-size:13px;font-weight:bold;margin-bottom:2px;">
               ${modeLabel}
             </div>
 
-            <!-- 🔥 KOT -->
             <div>
               KOT #${kotNum}
               ${addonLabel}
               <small style="margin-left:6px;">${orderTime}</small>
             </div>
-
           </h3>
 
           ${itemsHtml}
@@ -278,6 +341,23 @@ async function loadKOT() {
     });
 
 }
+
+function reprintKOT(kotNumber, items, orderId) {
+
+  if (localStorage.getItem("autoPrint") !== "true") return;
+
+  printKOT(kotNumber, items);
+
+  // also mark as printed (avoid future auto)
+  const key = `${orderId}_${kotNumber}`;
+  printedKOTs.add(key);
+
+  localStorage.setItem(
+    "printedKOTs",
+    JSON.stringify([...printedKOTs])
+  );
+}
+
 async function confirmKOT(orderId, kotNumber) {
 
   try {
