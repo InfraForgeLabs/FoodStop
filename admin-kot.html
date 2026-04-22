@@ -311,6 +311,57 @@ header::before {
 
 }
 
+.auto-print-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* SWITCH */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 22px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  background-color: #555;
+  border-radius: 22px;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transition: 0.3s;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+
+input:checked + .slider {
+  background-color: #00e676;
+}
+
+input:checked + .slider:before {
+  transform: translateX(20px);
+}    
   </style>
 </head>
 
@@ -318,10 +369,28 @@ header::before {
 
 <div class="container">
 
-  <div class="date-bar">
+  <!-- ================= DATE + AUTO PRINT ================= -->
+  <div class="date-bar" style="
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  ">
+
     <span id="todayDate"></span>
+
+    <!-- 🔥 AUTO PRINT TOGGLE -->
+    <div class="auto-print-toggle">
+      <span style="font-size:12px;color:#aaa;">Auto</span>
+
+      <label class="switch">
+        <input type="checkbox" id="kdsAutoPrintToggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+
   </div>
 
+  <!-- ================= QUEUE ================= -->
   <div class="queue-bar">
 
     <div class="queue-box pending active-filter"
@@ -341,6 +410,7 @@ header::before {
 
   </div>
 
+  <!-- ================= KOT LIST ================= -->
   <div id="kotList"></div>
 
 </div>
