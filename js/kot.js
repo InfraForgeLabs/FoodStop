@@ -466,7 +466,6 @@ function printKOT(kotNumber, items = []) {
   const brand = localStorage.getItem("brand_name") || "FoodStop";
   const now = new Date().toLocaleString();
 
-  // alignment helper
   function line(name, qty) {
     const totalWidth = 32;
     const left = name;
@@ -479,41 +478,29 @@ function printKOT(kotNumber, items = []) {
     return left + " ".repeat(totalWidth - left.length - right.length) + right;
   }
 
-  // items
   const itemsText = items.map(item =>
     line(item.item_name, item.quantity)
   ).join("\n");
 
-  // print window
   const printWindow = window.open("", "", "width=300,height=500");
+
+  // 🔥 CRITICAL FIX
+  if (!printWindow) {
+    console.warn("🚫 Popup blocked - printing skipped");
+    showToast("⚠ Click anywhere to enable printing");
+    return false;
+  }
 
   printWindow.document.write(`
     <html>
-      <head>
-        <title>KOT</title>
-        <style>
-          body {
-            font-family: monospace;
-            white-space: pre;
-            padding: 10px;
-            font-size: 14px;
-          }
-          .center {
-            text-align: center;
-            font-weight: bold;
-          }
-        </style>
-      </head>
-      <body>
-
-<div class="center">${brand}</div>
-<div class="center">KOT #${kotNumber}</div>
-<div class="center">${now}</div>
+      <body style="font-family: monospace; white-space: pre;">
+${brand}
+KOT #${kotNumber}
+${now}
 
 ----------------------------
 ${itemsText}
 ----------------------------
-
       </body>
     </html>
   `);
@@ -522,4 +509,6 @@ ${itemsText}
   printWindow.focus();
   printWindow.print();
   printWindow.close();
+
+  return true;
 }
