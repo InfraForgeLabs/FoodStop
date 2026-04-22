@@ -694,7 +694,10 @@ alreadyOpenTab: "{brand} is already open in another tab...",
 wait: "Wait",
 useReward: "Use Reward",
 redeemAfter: "🎁 You can redeem after\n\n⏱️ {time}",
-rewardAvailableCount: "{count} rewards available"  
+rewardAvailableCount: "{count} rewards available",
+badge_most_loved: "👑 Most Loved",
+badge_bestseller: "🔥 Bestseller",
+badge_popular: "⭐ Popular",  
 },
 
 mr:{
@@ -811,7 +814,10 @@ alreadyOpenTab: "{brand} आधीच दुसऱ्या टॅबमध्�
 wait: "थांबा",
 useReward: "रिवॉर्ड वापरा",
 redeemAfter: "🎁 तुम्ही {time} नंतर रिवॉर्ड वापरू शकता",
-rewardAvailableCount: "{count} रिवॉर्ड उपलब्ध"  
+rewardAvailableCount: "{count} रिवॉर्ड उपलब्ध",
+badge_most_loved: "👑 सर्वात आवडता",
+badge_bestseller: "🔥 सर्वाधिक विक्री",
+badge_popular: "⭐ लोकप्रिय", 
 }
 
 }
@@ -1583,9 +1589,7 @@ function renderSection(section, sections, grid){
 
     let badgeHTML = ""
 
-    const badgeText = lang==="mr"
-      ? (i.badge_mr || "")
-      : (i.badge_en || "")
+    const badgeText = i.badge ? t("badge_" + i.badge) : ""
 
     if(i.badge === "bestseller"){
       badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
