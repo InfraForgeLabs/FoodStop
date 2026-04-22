@@ -2551,15 +2551,25 @@ ${itemsText}
 }
 
 
+// =====================
+// 🔥 GLOBAL EXPORTS (FIX)
+// =====================
+window.closeCart = closeCart;
+window.deleteOrder = deleteOrder;
+window.removeOrderItem = removeOrderItem;
+window.decreaseOrderItem = decreaseOrderItem;
+
 window.addMoreItems = addMoreItems;
 window.collectMoney = collectMoney;
 window.finalizeOrder = finalizeOrder;
+
 window.previewDiscount = previewDiscount;
 window.formatRewardCode = formatRewardCode;
 window.prefillPrefix = prefillPrefix;
 window.filterPaymentQueue = filterPaymentQueue;
 window.setOrderMode = setOrderMode;
 window.toggleRecentBills = toggleRecentBills;
+
 window.increaseItem = increaseItem;
 window.decreaseItem = decreaseItem;
 window.removeItem = removeItem;
