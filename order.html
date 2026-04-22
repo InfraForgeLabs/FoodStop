@@ -2979,7 +2979,7 @@ async function placeOrder(){
   )
 
   // =====================
-  // 🔥 BUILD PAYLOAD (UPDATED)
+  // 🔥 BUILD PAYLOAD (FIXED)
   // =====================
   const payload = {
     location_code: locationCode,
@@ -2988,24 +2988,31 @@ async function placeOrder(){
     lang: lang,
     discount: discount,
 
-    // 🔥 NEW (CRITICAL)
     order_mode: orderMode,
     table_no: orderMode === "TABLE" ? selectedTable : null,
 
+    // ✅ FINAL FIX HERE
     items: cart.map(i => {
 
+      // =====================
+      // 🔥 COMBO FIX (CRITICAL)
+      // =====================
       if(i.isCombo){
         return {
-          combo_id: i.id,
+          isCombo: true,                      // ✅ REQUIRED FOR BACKEND
           item_name: i.name,
           price: i.price,
           quantity: i.quantity,
-          items: i.items
+          items: (i.items || []).map(sub => ({
+            name: sub.name                   // ✅ CLEAN CHILD STRUCTURE
+          }))
         }
       }
 
+      // =====================
+      // 🔹 NORMAL ITEM
+      // =====================
       return {
-        id: i.id,
         item_name: i.name,
         price: i.price,
         quantity: i.quantity
@@ -3042,6 +3049,9 @@ async function placeOrder(){
       console.log("🆕 NEW ORDER", payload)
 
     }
+
+    // 🔥 DEBUG (IMPORTANT)
+    console.log("🚀 FINAL PAYLOAD:", JSON.stringify(body, null, 2));
 
     const res = await fetch(url,{
       method:"POST",
@@ -3094,14 +3104,12 @@ async function placeOrder(){
     console.log("🆕 CREATE KOT CARD:", kot)
 
     // =====================
-    // 🔥 UPDATE STATE FIRST
+    // 🔥 UPDATE STATE
     // =====================
     const newOrderObj = {
       kot: kot,
       status: "pending",
       order_id: data.order_id || activeOrder?.order_id || null,
-
-      // 🔥 ADD THIS (for UI usage)
       order_mode: payload.order_mode,
       table_no: payload.table_no
     }
@@ -3132,7 +3140,7 @@ async function placeOrder(){
     )
 
     // =====================
-    // 🔥 SYNC WITH BACKEND
+    // 🔄 SYNC
     // =====================
     setTimeout(()=>{
       loadCustomerOrders()
