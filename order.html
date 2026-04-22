@@ -581,25 +581,42 @@ const kotItemsCache = new Map(); // 🔥 isolate items per KOT
 
 function t(k){
 
-  // 🛡️ Guard: missing key
-  if(!k) return "";
-
-  // 🛡️ LANG_DATA not loaded yet
-  if(typeof LANG_DATA === "undefined" || !LANG_DATA){
-    return k;
+  if(!k){
+    console.warn("⚠️ t(): empty key");
+    return "";
   }
 
-  // 🛡️ Safe language access
+  // 🔥 LANG_DATA missing or empty
+  if(!LANG_DATA || Object.keys(LANG_DATA).length === 0){
+    console.error("🚨 LANG_DATA not loaded");
+    return "⚠️ " + k;
+  }
+
   const langPack = LANG_DATA[lang] || {};
-  const fallbackPack = (typeof TEXT !== "undefined" && TEXT[lang]) ? TEXT[lang] : {};
+  const fallbackPack =
+    (typeof TEXT !== "undefined" && TEXT[lang]) ? TEXT[lang] : {};
 
-  // ✅ Priority: LANG_DATA → TEXT → key
-  if(langPack[k]) return langPack[k];
-  if(fallbackPack[k]) return fallbackPack[k];
+  // 🔍 Debug current language pack
+  if(!LANG_DATA[lang]){
+    console.warn(`⚠️ Language "${lang}" not found in LANG_DATA`);
+  }
 
-  return k;
+  // ✅ Primary hit
+  if(langPack[k]){
+    // console.log(`✅ [${lang}] ${k} →`, langPack[k]);
+    return langPack[k];
+  }
+
+  // 🟡 Fallback hit
+  if(fallbackPack[k]){
+    console.warn(`🟡 Fallback used for key: ${k}`);
+    return fallbackPack[k];
+  }
+
+  // ❌ Missing key
+  console.error(`❌ Missing translation key: "${k}" in lang "${lang}"`);
+  return "⚠️ " + k;
 }
-
 function renderLangDropdown(){
 
   const select = document.getElementById("langSelect");
