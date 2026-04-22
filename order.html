@@ -727,27 +727,28 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   // 🌐 LOAD LANGUAGES FIRST
   // =====================
-  await loadLanguages();   // 🔥 VERY IMPORTANT
+  await loadLanguages();
 
   // =====================
   // 🌐 LOAD SAVED LANGUAGE
   // =====================
   lang = localStorage.getItem("foodstop_lang") || "en";
 
-  // ❌ REMOVE OLD SYSTEM
-  // updateLangButton() ❌
-  // showLanguagePrompt() ❌
-
   // =====================
   // ❌ INVALID QR
   // =====================
   if (!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)) {
-    document.getElementById("mainContainer").innerHTML = `
-      <div class="panel" style="text-align:center">
-        <h2>⚠️ ${t("invalidQR")}</h2>
-        <p>${t("scanValidQR")}</p>
-      </div>
-    `;
+
+    const main = document.getElementById("mainContainer");
+    if (main) {
+      main.innerHTML = `
+        <div class="panel" style="text-align:center">
+          <h2>⚠️ ${t("invalidQR")}</h2>
+          <p>${t("scanValidQR")}</p>
+        </div>
+      `;
+    }
+
     return;
   }
 
@@ -785,9 +786,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ❌ SESSION INVALID
   // =====================
   else if (!(sessionToken && isSessionValid())) {
+
     localStorage.removeItem("foodstop_session");
     localStorage.removeItem("visitSession");
     sessionToken = null;
+
     sessionExpired = true;
     window.sessionExpired = true;
   }
@@ -797,37 +800,53 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   const savedCart = localStorage.getItem("foodstop_cart");
   if (savedCart) {
-    try { cart = JSON.parse(savedCart) || [] } catch { cart = [] }
+    try {
+      cart = JSON.parse(savedCart) || [];
+    } catch {
+      cart = [];
+    }
   }
 
   // =====================
-  // ✅ LOAD MENU + LANGS
+  // ✅ LOAD MENU
   // =====================
   await loadLocation(locationCode);
 
   // =====================
-  // ❗ SESSION EXPIRED MODE
+  // ❗ SESSION EXPIRED MODE (FIXED)
   // =====================
   if (sessionExpired) {
 
-    document.getElementById("mainContainer").insertAdjacentHTML("afterbegin", `
-      <div class="panel" style="text-align:center">
-        <h2>📷 ${t("pleaseScanQR")}</h2>
-        <p style="margin-top:10px">
-          ${t("pleaseScanQR")}
-        </p>
-      </div>
-    `);
+    const main = document.getElementById("mainContainer");
+
+    if (main) {
+      main.insertAdjacentHTML("afterbegin", `
+        <div class="panel" style="text-align:center">
+          <h2>📷 ${t("pleaseScanQR")}</h2>
+          <p style="margin-top:10px">
+            ${t("pleaseScanQR")}
+          </p>
+        </div>
+      `);
+    }
 
     document.body.classList.add("session-expired");
 
+    // 🧹 clear cart
     cart = [];
     localStorage.removeItem("foodstop_cart");
 
-    document.getElementById("cartContainer")?.style.display = "none";
-    document.getElementById("ordersContainer")?.style.display = "none";
-    document.getElementById("orderHistoryContainer")?.style.display = "none";
+    // 🔥 SAFE DOM FIX (NO ?. assignment)
+    const cartEl = document.getElementById("cartContainer");
+    if (cartEl) cartEl.style.display = "none";
 
+    const ordersEl = document.getElementById("ordersContainer");
+    if (ordersEl) ordersEl.style.display = "none";
+
+    const historyEl = document.getElementById("orderHistoryContainer");
+    if (historyEl) historyEl.style.display = "none";
+
+    // 🔒 disable add buttons
     document.querySelectorAll(".add-btn").forEach(btn => {
       btn.disabled = true;
       btn.innerText = t("scanShopQR");
@@ -860,6 +879,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   retryPendingOrder();
 
+  // =====================
+  // 🔄 SESSION WATCHER
+  // =====================
   setInterval(() => {
 
     if (!isSessionValid()) {
