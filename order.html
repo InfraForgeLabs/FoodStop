@@ -581,18 +581,21 @@ const kotItemsCache = new Map(); // 🔥 isolate items per KOT
 
 function t(k){
 
-  // 🔥 ensure LANG_DATA exists
-  if(typeof LANG_DATA === "undefined"){
+  // 🛡️ Guard: missing key
+  if(!k) return "";
+
+  // 🛡️ LANG_DATA not loaded yet
+  if(typeof LANG_DATA === "undefined" || !LANG_DATA){
     return k;
   }
 
-  if(LANG_DATA[lang]?.[k]){
-    return LANG_DATA[lang][k];
-  }
+  // 🛡️ Safe language access
+  const langPack = LANG_DATA[lang] || {};
+  const fallbackPack = (typeof TEXT !== "undefined" && TEXT[lang]) ? TEXT[lang] : {};
 
-  if(TEXT[lang]?.[k]){
-    return TEXT[lang][k];
-  }
+  // ✅ Priority: LANG_DATA → TEXT → key
+  if(langPack[k]) return langPack[k];
+  if(fallbackPack[k]) return fallbackPack[k];
 
   return k;
 }
