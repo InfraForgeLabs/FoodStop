@@ -418,6 +418,28 @@ button {
 
 .insta-btn:hover { color: #E1306C; }
 .map-btn:hover { color: #EA4335; }
+
+.lang-switch{
+  position:absolute;
+  right:18px;
+  display:flex;
+  gap:6px;
+}
+
+.lang-pill{
+  padding:6px 10px;
+  border-radius:20px;
+  font-size:13px;
+  cursor:pointer;
+  background:#ffffff22;
+  color:white;
+  border:1px solid #ffffff33;
+  transition:0.2s;
+}
+
+.lang-pill:hover{
+  background:#ffffff44;
+}
   
 </style>
 </head>
@@ -428,7 +450,7 @@ button {
     <span id="headerTitle">FoodStop</span>
   </div>
 
-  <select id="langSelect" class="lang-btn"></select>
+ <div id="langButtons" class="lang-switch"></div>
 </div>
 
 <div class="container" id="mainContainer"></div>
@@ -617,22 +639,22 @@ function t(k){
   console.error(`❌ Missing translation key: "${k}" in lang "${lang}"`);
   return "⚠️ " + k;
 }
-function renderLangDropdown(){
 
-  const select = document.getElementById("langSelect");
-  if(!select) return;
+function renderLangButtons(){
 
-  const languages = window.AVAILABLE_LANGS || ["en"]; // ✅ FIX
+  const container = document.getElementById("langButtons");
+  if(!container) return;
 
-  select.innerHTML = languages.map(l => `
-    <option value="${l}" ${l===lang ? "selected":""}>
-      ${getLangName(l)}
-    </option>
+  const languages = window.AVAILABLE_LANGS || ["en"];
+
+  container.innerHTML = languages.map(l => `
+    <div 
+      class="lang-pill"
+      onclick="setLanguage('${l}')"
+    >
+      ${getLangShort(l)}
+    </div>
   `).join("");
-
-  select.onchange = () => {
-    setLanguage(select.value);
-  };
 }
   
 /* language toggle */
@@ -684,26 +706,19 @@ function setLanguage(newLang){
 
 }
 
-function getLangName(code){
-
+function getLangShort(code){
   const map = {
-    en: "English",
+    en: "EN",
     hi: "हिन्दी",
     mr: "मराठी",
     ta: "தமிழ்",
     te: "తెలుగు",
-    kn: "ಕನ್ನಡ",
-    bn: "বাংলা",
-    ml: "മലയാളം",
-    gu: "ગુજરાતી",
-    pa: "ਪੰਜਾਬੀ",
-    or: "ଓଡ଼ିଆ",
-    as: "অসমীয়া"
+    kn: "ಕನ್ನಡ"
   };
-
   return map[code] || code.toUpperCase();
 }
 
+  
 function selectLangFromPrompt(l){
 
   setLanguage(l);
@@ -1034,8 +1049,7 @@ async function loadLocation(code){
       localStorage.setItem("foodstop_lang", lang);
     }
 
-    // 🔥 UPDATE DROPDOWN
-    renderLangDropdown()
+    renderLangButtons()
 
   }catch(e){
 
