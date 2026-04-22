@@ -2206,6 +2206,22 @@ async function liveSalesUpdater() {
   }
 }
 
+async function loadTodaySales() {
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata"
+  });
+
+  const res = await api(`/api/reports?from=${today}&to=${today}`);
+  if (!res || !res.summary) return;
+
+  const total = res.summary.total_sales || 0;
+
+  const el = document.getElementById("todaySales");
+  if (el) el.innerText = total;
+
+  lastSalesValue = total;
+}
+
 function formatRewardCode(input) {
 
   let prefix = getBrandPrefix();
