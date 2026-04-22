@@ -129,6 +129,7 @@
       <option value="captain">Captain</option>
       <option value="chef">Chef</option>
       <option value="accountant">Accountant</option>
+      <option value="management">Management</option>
     </select>
 
     <input id="pin" placeholder="4-digit PIN" maxlength="4" inputmode="numeric">
@@ -169,7 +170,8 @@ async function loadUsers() {
       captain: "🧑‍💼 Captain",
       waiter: "💰 Waiter",
       chef: "👨‍🍳 Chef",
-      accountant: "📊 Accountant"
+      accountant: "📊 Accountant",
+      management: "🧑‍💼 Management",
     };
 
     const roleLabel = roleMap[u.role] || "👤 User";
