@@ -234,7 +234,7 @@
   "badge_popular": "⭐ लोकप्रिय"
 }
 
-hi:{
+"hi":{
   "title": "FoodStop ऑर्डर",
   "loyaltyTitle": "FoodStop रिवॉर्ड्स",
   "loyaltyExplain": "10 विज़िट के बाद FREE क्लासिक शावरमा पाएं।",
@@ -349,6 +349,6 @@ hi:{
   "badge_most_loved": "👑 सबसे पसंदीदा",
   "badge_bestseller": "🔥 बेस्टसेलर",
   "badge_popular": "⭐ लोकप्रिय"
-}
-  
+ }
+
 }
