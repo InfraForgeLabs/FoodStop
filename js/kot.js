@@ -457,3 +457,69 @@ async function markReady(orderId, kotNumber) {
     alert("Error marking ready");
   }
 }
+
+// =====================
+// 🖨 PRINT KOT (KITCHEN VERSION)
+// =====================
+function printKOT(kotNumber, items = []) {
+
+  const brand = localStorage.getItem("brand_name") || "FoodStop";
+  const now = new Date().toLocaleString();
+
+  // alignment helper
+  function line(name, qty) {
+    const totalWidth = 32;
+    const left = name;
+    const right = "x" + qty;
+
+    if (left.length + right.length >= totalWidth) {
+      return left + " " + right;
+    }
+
+    return left + " ".repeat(totalWidth - left.length - right.length) + right;
+  }
+
+  // items
+  const itemsText = items.map(item =>
+    line(item.item_name, item.quantity)
+  ).join("\n");
+
+  // print window
+  const printWindow = window.open("", "", "width=300,height=500");
+
+  printWindow.document.write(`
+    <html>
+      <head>
+        <title>KOT</title>
+        <style>
+          body {
+            font-family: monospace;
+            white-space: pre;
+            padding: 10px;
+            font-size: 14px;
+          }
+          .center {
+            text-align: center;
+            font-weight: bold;
+          }
+        </style>
+      </head>
+      <body>
+
+<div class="center">${brand}</div>
+<div class="center">KOT #${kotNumber}</div>
+<div class="center">${now}</div>
+
+----------------------------
+${itemsText}
+----------------------------
+
+      </body>
+    </html>
+  `);
+
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+  printWindow.close();
+}
