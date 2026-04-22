@@ -490,7 +490,7 @@ isPrimary = false
 
 showMessage(
 getBrandTitle(),
-`${getBrandTitle()} is already open in another tab...`
+t("alreadyOpenTab").replace("{brand}", getBrandTitle())
 )
 
 setTimeout(()=>{
@@ -642,7 +642,59 @@ freeReward:"Free reward. Use on your next visit",
 checkinSuccess:"Visit recorded! Reward progress updated",
 usePoints:"Use Points",
 discountApplied:"Discount Applied",
-instaFollow: "Follow us on Instagram"  
+instaFollow: "Follow us on Instagram",
+noMenu: "No Menu Available",
+invalidQR: "Invalid QR",
+scanValidQR: "Please scan a valid shop QR code",
+scanShopQR: "Scan Shop QR",
+pleaseScanQR: "Please scan Shop QR",
+loadingMenu: "Loading Menu...",
+pleaseWait: "Please wait",
+loadFailed: "Failed to Load",
+networkIssue: "Network issue or server problem",
+retry: "Retry",
+yourAccount: "Your Account",
+loginToPlaceOrder: "Login to place your order",
+comboIncludes: "Includes:",
+add: "Add",
+added: "Added",
+cancel: "Cancel",
+rewardLocked: "Reward not unlocked yet",
+pointsApplied: "Points already applied",
+checkingReward: "Checking reward...",
+customerNotFoundShort: "Customer not found",
+failedCheckPoints: "Failed to check points",
+accountNotFound: "Account Not Found. Please login again.",
+waitMessage: "Please try again later",
+reward: "Reward",
+noOrdersYet: "No orders yet.<br>Place your first order today!",
+loyaltyRules: "📍 Order using this QR to earn loyalty rewards<br>🎯 Visit/points are added after your order is READY<br>⏱️ Only one visit is counted per day",
+pointsBasedExplain: "⭐ Earn points on every visit<br>🎁 Redeem your reward after {target} points",
+visitRewardCustom: "🎁 Get FREE {reward} after {target} visits",
+visitRewardGeneric: "🎁 Unlock a FREE reward after {target} visits",
+nearRewardMsg: "Add {reward} in your next order to unlock it FREE",
+rewardUnlockHint: "Reward unlocks after your next order is ready",
+useRewardNow: "Use now & get FREE 1 {reward}",
+discountAppliedMsg: "🎉 Discount Applied: ₹{amount}",
+notEnoughPoints: "❌ You have only {points} points",
+rewardReady: "Reward Ready!",
+networkError: "Network error. Please try again.",
+sendingOrder: "Sending Order...",
+addonAdded: "Item added to your order!",
+orderSavedOffline: "Network issue. Order saved.",
+noOrderHistory: "No valid order history available",
+orderLabel: "🍽️ Order",
+addonLabel: "➕ Add-on",
+addonKotLabel: "ADD-ON #{kot}",
+menuNotLoaded: "Menu not loaded yet. Please wait.",
+itemsNotAvailable: "Items not available in current menu.",
+missingItemsPrefix: "Some items are not available:\n{items}",
+savedOrderSent: "Your saved order has now been sent.",
+alreadyOpenTab: "{brand} is already open in another tab...",
+wait: "Wait",
+useReward: "Use Reward",
+redeemAfter: "🎁 You can redeem after\n\n⏱️ {time}",
+rewardAvailableCount: "{count} rewards available"  
 },
 
 mr:{
@@ -707,7 +759,59 @@ freeReward:"फ्री रिवॉर्ड. पुढील भेटीत 
 checkinSuccess:"व्हिजिट नोंदवली! रिवॉर्ड प्रगती वाढली",
 usePoints:"पॉइंट्स वापरा",
 discountApplied:"सवलत लागू केली",
-instaFollow: "आम्हाला Instagram वर फॉलो करा"  
+instaFollow: "आम्हाला Instagram वर फॉलो करा",
+noMenu: "मेनू उपलब्ध नाही",
+invalidQR: "अवैध QR",
+scanValidQR: "कृपया योग्य QR स्कॅन करा",
+scanShopQR: "QR स्कॅन करा",
+pleaseScanQR: "कृपया QR स्कॅन करा",
+loadingMenu: "लोड होत आहे...",
+pleaseWait: "कृपया थांबा",
+loadFailed: "लोड अयशस्वी",
+networkIssue: "नेटवर्क किंवा सर्व्हर समस्या",
+retry: "पुन्हा प्रयत्न करा",
+yourAccount: "तुमचे खाते",
+loginToPlaceOrder: "ऑर्डर करण्यासाठी लॉगिन करा",
+comboIncludes: "कॉम्बो:",
+add: "जोडा",
+added: "जोडले",
+cancel: "रद्द करा",
+rewardLocked: "रिवॉर्ड अजून उपलब्ध नाही",
+pointsApplied: "पॉइंट्स आधीच लागू केले",
+checkingReward: "रिवॉर्ड तपासत आहे...",
+customerNotFoundShort: "ग्राहक सापडला नाही",
+failedCheckPoints: "पॉइंट्स तपासता आले नाहीत",
+accountNotFound: "खाते सापडले नाही. पुन्हा लॉगिन करा.",
+waitMessage: "कृपया थोडा वेळ थांबा",
+reward: "रिवॉर्ड",
+noOrdersYet: "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!",
+loyaltyRules: "📍 लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा<br>🎯 ऑर्डर तयार झाल्यानंतरच व्हिजिट/पॉइंट्स मिळतात<br>⏱️ दररोज फक्त एकच व्हिजिट मोजली जाते",
+pointsBasedExplain: "⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 {target} पॉइंट्सनंतर रिवॉर्ड मिळवा",
+visitRewardCustom: "🎁 {target} भेटींनंतर FREE {reward} मिळवा",
+visitRewardGeneric: "🎁 {target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा",
+useRewardNow: "आता वापरा आणि १ फ्री {reward} मिळवा",
+nearRewardMsg: "पुढील ऑर्डरमध्ये {reward} जोडा आणि FREE मिळवा",
+rewardUnlockHint: "ऑर्डर तयार झाल्यावर रिवॉर्ड सक्रिय होईल",
+notEnoughPoints: "❌ तुमच्याकडे फक्त {points} पॉइंट्स आहेत",
+discountAppliedMsg: "🎉 सवलत लागू झाली: ₹{amount}",
+rewardReady: "रिवॉर्ड तयार आहे!",
+networkError: "नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.",
+sendingOrder: "ऑर्डर पाठवत आहे...",
+addonAdded: "आयटम तुमच्या ऑर्डरमध्ये जोडला गेला!",
+orderSavedOffline: "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे.",
+noOrderHistory: "ऑर्डर तपशील उपलब्ध नाही",
+orderLabel: "🍽️ ऑर्डर",
+addonLabel: "➕ अ‍ॅड-ऑन",
+addonKotLabel: "अ‍ॅड-ऑन #{kot}",
+menuNotLoaded: "मेनू अजून लोड झाला नाही. कृपया थांबा.",
+itemsNotAvailable: "ही आयटम्स सध्याच्या मेनूमध्ये उपलब्ध नाहीत.",
+missingItemsPrefix: "काही आयटम उपलब्ध नाहीत:\n{items}",
+savedOrderSent: "सेव्ह केलेली ऑर्डर आता पाठवली गेली आहे.",
+alreadyOpenTab: "{brand} आधीच दुसऱ्या टॅबमध्ये उघडले आहे...",
+wait: "थांबा",
+useReward: "रिवॉर्ड वापरा",
+redeemAfter: "🎁 तुम्ही {time} नंतर रिवॉर्ड वापरू शकता",
+rewardAvailableCount: "{count} रिवॉर्ड उपलब्ध"  
 }
 
 }
@@ -881,8 +985,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)) {
     document.getElementById("mainContainer").innerHTML = `
       <div class="panel" style="text-align:center">
-        <h2>⚠️ Invalid QR</h2>
-        <p>Please scan a valid shop QR code.</p>
+        <h2>⚠️ ${t("invalidQR")}</h2>
+        <p>${t("scanValidQR")}</p>
       </div>
     `
     return
@@ -904,7 +1008,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const started = await startSession(locationCode)
 
     if (!started) {
-      showMessage(getBrandTitle(), "Please scan Shop QR")
+      showMessage(getBrandTitle(), t("pleaseScanQR"))
       return
     }
 
@@ -943,11 +1047,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("mainContainer").insertAdjacentHTML("afterbegin", `
       <div class="panel" style="text-align:center">
-        <h2>📷 ${lang === "mr" ? "QR स्कॅन करा" : "Scan Shop QR"}</h2>
+        <h2>📷 ${t("pleaseScanQR")}</h2>
         <p style="margin-top:10px">
-          ${lang === "mr"
-            ? "कृपया Shop QR स्कॅन करा"
-            : "Please scan Shop QR"}
+          ${t("pleaseScanQR")}
         </p>
       </div>
     `)
@@ -968,8 +1070,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.querySelectorAll(".add-btn").forEach(btn => {
       btn.disabled = true
-      btn.innerText = lang === "mr" ? "QR स्कॅन करा" : "Scan QR"
-      btn.onclick = () => alert(lang === "mr" ? "कृपया QR स्कॅन करा" : "Please scan Shop QR")
+      btn.innerText = t("scanShopQR")
+      btn.onclick = () => alert(t("pleaseScanQR"))
     })
 
     return
@@ -977,7 +1079,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ❌ EXTRA SAFETY
   if (!sessionToken) {
-    showMessage(getBrandTitle(), "Please scan Shop QR")
+    showMessage(getBrandTitle(), t("pleaseScanQR"))
     return
   }
 
@@ -998,7 +1100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (!isSessionValid()) {
 
-      showMessage(getBrandTitle(), "Please scan Shop QR")
+      showMessage(getBrandTitle(), t("pleaseScanQR"))
 
       localStorage.removeItem("foodstop_session")
       localStorage.removeItem("visitSession")
@@ -1079,8 +1181,8 @@ async function loadLocation(code){
 
   document.getElementById("mainContainer").innerHTML = `
   <div class="panel" style="text-align:center">
-    <h2>⏳ ${lang==="mr" ? "लोड होत आहे..." : "Loading Menu..."}</h2>
-    <p>${lang==="mr" ? "कृपया थांबा" : "Please wait"}</p>
+    <h2>⏳ ${t("loadingMenu")}</h2>
+    <p>${t("pleaseWait")}</p>
   </div>
   `
 
@@ -1110,12 +1212,10 @@ async function loadLocation(code){
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
 
-      <h2>⚠️ ${lang==="mr" ? "लोड अयशस्वी" : "Failed to Load"}</h2>
+      <h2>⚠️ ${t("loadFailed")}</h2>
 
       <p style="margin-top:10px">
-      ${lang==="mr"
-        ? "नेटवर्क किंवा सर्व्हर समस्या"
-        : "Network issue or server problem"}
+      ${t("networkIssue")}
       </p>
 
       <button onclick="location.reload()" style="
@@ -1127,7 +1227,7 @@ async function loadLocation(code){
         color:white;
         cursor:pointer;
       ">
-      ${lang==="mr" ? "पुन्हा प्रयत्न करा" : "Retry"}
+      ${t("retry")}
       </button>
 
     </div>
@@ -1176,7 +1276,7 @@ async function loadLocation(code){
   if(!lastMenu.length){
     document.getElementById("mainContainer").innerHTML = `
     <div class="panel" style="text-align:center">
-      <h2>🍽️ ${lang==="mr" ? "मेनू उपलब्ध नाही" : "No Menu Available"}</h2>
+      <h2>🍽️ ${t("noMenu")}</h2>
     </div>
     `
     return
@@ -1218,7 +1318,7 @@ ${!isExpired ? `
     ${
       window.loyaltyConfig?.enabled
         ? t("loyaltyTitle")
-        : (lang==="mr" ? "तुमचे खाते" : "Your Account")
+        : t("yourAccount")
     }
   </h2>
 
@@ -1228,35 +1328,26 @@ ${!isExpired ? `
       <p>
         ${
           type === "points_based"
-            ? (lang==="mr"
-                ? `⭐ प्रत्येक भेटीत पॉइंट्स मिळवा<br>🎁 ${target} पॉइंट्सनंतर रिवॉर्ड मिळवा`
-                : `⭐ Earn points on every visit<br>🎁 Redeem your reward after ${target} points`
-              )
-            : (
-                rewardItem && rewardItem !== "Reward"
-                  ? (lang==="mr"
-                      ? `🎁 ${target} भेटींनंतर FREE ${rewardItem} मिळवा`
-                      : `🎁 Get FREE ${rewardItem} after ${target} visits`
-                    )
-                  : (lang==="mr"
-                      ? `🎁 ${target} भेटींनंतर FREE रिवॉर्ड अनलॉक करा`
-                      : `🎁 Unlock a FREE reward after ${target} visits`
-                    )
-              )
+          ? t("pointsBasedExplain")
+              .replace("{target}", target)
+          : (
+             rewardItem && rewardItem !== "Reward"
+             ? t("visitRewardCustom")
+                  .replace("{target}", target)
+                  .replace("{reward}", rewardItem)
+             : t("visitRewardGeneric")
+                  .replace("{target}", target)
+            )
         }
+    </p>
+  `
+  : ""
+}
       </p>
 
       <!-- ✅ UPDATED: QR + RULES -->
       <p style="font-size:13px;color:#bbb;line-height:1.6;margin-top:10px">
-        ${
-          lang==="mr"
-          ? `📍 लॉयल्टी रिवॉर्ड मिळवण्यासाठी हा QR वापरून ऑर्डर करा<br>
-             🎯 ऑर्डर तयार झाल्यानंतरच व्हिजिट/पॉइंट्स मिळतात<br>
-             ⏱️ दररोज फक्त एकच व्हिजिट मोजली जाते`
-          : `📍 Order using this QR to earn loyalty rewards<br>
-             🎯 Visit/points are added after your order is READY<br>
-             ⏱️ Only one visit is counted per day`
-        }
+        ${t("loyaltyRules")}
       </p>
     `
     : ""
@@ -1266,9 +1357,7 @@ ${!isExpired ? `
     !customer
     ? `
       <p style="font-size:13px;color:#bbb">
-        ${lang==="mr"
-          ? "ऑर्डर करण्यासाठी लॉगिन करा"
-          : "Login to place your order"}
+        ${t("loginToPlaceOrder")}
       </p>
     `
     : ""
@@ -1524,7 +1613,7 @@ function renderSection(section, sections, grid){
       border-radius:8px;
       ">
       <b style="color:#00ffaa">
-      ${lang==="mr" ? "कॉम्बो:" : "Includes:"}
+      ${t("comboIncludes")}
       </b><br>
       ${i.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
       </div>
@@ -1542,8 +1631,8 @@ function renderSection(section, sections, grid){
        style="margin-top:10px;width:100%">
          ${
            getItemQty(i.id) > 0
-           ? (lang==="mr" ? "जोडले" : "Added") + " (" + getItemQty(i.id) + ")"
-           : (lang==="mr" ? "जोडा" : "Add")
+           ? t("added") + " (" + getItemQty(i.id) + ")"
+           : t("add")
          }
       </button>
       ` : ``}
@@ -1621,8 +1710,8 @@ function renderSection(section, sections, grid){
          style="margin-top:10px;width:100%">
            ${
              getItemQty(i.id) > 0
-             ? (lang==="mr" ? "जोडले" : "Added") + " (" + getItemQty(i.id) + ")"
-             : (lang==="mr" ? "जोडा" : "Add")
+             ? t("added")+ " (" + getItemQty(i.id) + ")"
+             : t("add")
            }
         </button>
         ` : ``}
@@ -1930,7 +2019,7 @@ function refreshMenuUI(){
     );
 
     if(btn){
-      btn.innerText = (lang==="mr" ? "जोडले" : "Added") + " (" + item.quantity + ")";
+      btn.innerText = t("added") + " (" + item.quantity + ")";
       btn.style.background = "#00aa55";
     }
 
@@ -1947,7 +2036,7 @@ function refreshMenuUI(){
     const item = cart.find(i => i.id === id);
 
     if(!item){
-      btn.innerText = (lang==="mr" ? "जोडा" : "Add");
+      btn.innerText = t("add");
       btn.style.background = "#e50914";
     }
 
@@ -1972,7 +2061,7 @@ document.getElementById("loginBtn").innerText =
 t("continueBtn")
 
 document.getElementById("cancelBtn").innerText =
-lang==="mr" ? "रद्द करा" : "Cancel"
+t("cancel")
 
 }
 
@@ -2000,9 +2089,7 @@ async function validateCustomerOrLogout(){
 
       showMessage(
         getBrandTitle(),
-        lang==="mr"
-          ? "तुमचा डेटा सापडला नाही. कृपया पुन्हा लॉगिन करा."
-          : "Account Not Found. Please login again."
+        t("accountNotFound")
       );
 
       return false;
@@ -2112,7 +2199,7 @@ const rewardPrice = window.loyaltyConfig.reward_item_price;
 
 let rewardText = rewardName
 ? (rewardPrice ? `${rewardName} (₹${rewardPrice})` : rewardName)
-: (lang==="mr" ? "रिवॉर्ड" : "Reward");
+: t("reward")
 
 // =====================
 // 🟡 POINTS BASED (UI FIX)
@@ -2144,7 +2231,7 @@ if (type === "points_based"){
     <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
       ${
         isUnlocked
-          ? `🎁 ${rewardCount} reward${rewardCount > 1 ? "s" : ""} available`
+          ? `🎁 t("rewardAvailableCount").replace("{count}", rewardCount)`
           : `${remainingPoints} / ${required} ${t("pointsRequired")}`
       }
     </div>
@@ -2158,7 +2245,7 @@ if (type === "points_based"){
         style="min-width:160px;">
         ${
           isUnlocked
-            ? (isCooldown ? "⏱️ Wait" : `🎉 Use Reward`)
+            ? (isCooldown ? "⏱️ " + t("wait") : `🎉 ${t("useReward")}`)
             : `🔒 ${t("usePoints")}`
         }
       </button>
@@ -2209,8 +2296,8 @@ if (type === "visit_based"){
       ">
 
         <div style="font-size:16px;font-weight:bold;color:#00ff88;">
-          🎉 Reward Ready!
-        </div>
+          🎉 ${t("rewardReady")}
+        </div>   
 
         ${
           rewardCode
@@ -2237,11 +2324,7 @@ if (type === "visit_based"){
           color:#bbb;
           line-height:1.4;
         ">
-          👉 ${
-            lang==="mr"
-              ? `आता वापरा आणि १ फ्री ${rewardName} मिळवा`
-              : `Use now & get FREE 1 ${rewardName}`
-          }
+          👉 ${t("useRewardNow").replace("{reward}", rewardName)}
         </div>
 
       </div>
@@ -2259,19 +2342,11 @@ if (type === "visit_based"){
       ">
 
         <div style="font-weight:bold;color:#ffaa00;">
-          🔥 ${
-            lang==="mr"
-              ? `पुढील ऑर्डरमध्ये ${rewardName} जोडा आणि FREE मिळवा`
-              : `Add ${rewardName} in your next order to unlock it FREE`
-          }
+          🔥 ${t("nearRewardMsg").replace("{reward}", rewardName)}
         </div>
 
         <div style="font-size:12px;color:#bbb;margin-top:6px;">
-          ${
-            lang==="mr"
-              ? "ऑर्डर तयार झाल्यावर रिवॉर्ड सक्रिय होईल"
-              : "Reward unlocks after your next order is ready"
-          }
+          ${t("rewardUnlockHint")}
         </div>
 
       </div>
@@ -2312,7 +2387,7 @@ if (btn) {
 
     // ❌ NOT READY
     if (!isUnlocked) {
-      showMessage(getBrandTitle(), "🔒 Reward not unlocked yet");
+      showMessage(getBrandTitle(), "🔒 " + t("rewardLocked"));
       return;
     }
 
@@ -2357,12 +2432,12 @@ async function usePointsReward(){
 
   // 🚫 ALREADY APPLIED
   if(appliedPointsDiscount > 0){
-    showMessage(getBrandTitle(), "Points already applied");
+    showMessage(getBrandTitle(), t("pointsApplied"));
     return;
   }
 
   // ⚡ LOADING
-  showMessage(getBrandTitle(), "⏳ Checking reward...");
+  showMessage(getBrandTitle(), "⏳ " + t("checkingReward"));
 
   try{
 
@@ -2379,7 +2454,7 @@ async function usePointsReward(){
     // ❌ CUSTOMER NOT FOUND
     // =====================
     if(!data.exists){
-      showMessage(getBrandTitle(), "Customer not found");
+      showMessage(getBrandTitle(), t("customerNotFoundShort"));
       return;
     }
 
@@ -2410,8 +2485,8 @@ async function usePointsReward(){
     showMessage(
       getBrandTitle(),
       formatted
-        ? `🎁 You can redeem after\n\n⏱️ ${formatted}`
-        : (data.message || "⏱️ Please try again later")
+        ? t("redeemAfter").replace("{time}", formatted)
+        : (data.message || "⏱️ " + t("waitMessage"))
     );
 
     return;
@@ -2427,7 +2502,7 @@ async function usePointsReward(){
     if(rewardCount <= 0){
       showMessage(
         getBrandTitle(),
-        `❌ You have only ${points} points`
+        t("notEnoughPoints").replace("{points}", points)
       );
       return;
     }
@@ -2441,7 +2516,7 @@ async function usePointsReward(){
 
     showMessage(
       getBrandTitle(),
-      `🎉 Discount Applied: ₹${rewardValue}`
+      t("discountAppliedMsg").replace("{amount}", rewardValue)
     );
 
     renderCart();
@@ -2450,7 +2525,7 @@ async function usePointsReward(){
 
     console.error("💥 ERROR:", e);
 
-    showMessage(getBrandTitle(), "Failed to check points");
+    showMessage(getBrandTitle(), t("failedCheckPoints"));
   }
 }
   
@@ -2795,11 +2870,7 @@ function showMessage(title, text){
           font-size:13px;
           color:#bbb;
         ">
-          ${
-            lang==="mr"
-            ? "कृपया थोडा वेळ थांबा"
-            : "Please try again later"
-          }
+          ${t("waitMessage")}
         </div>
       </div>
     `;
@@ -2885,7 +2956,7 @@ async function submitLoyalty(){
 
     showMessage(
       getBrandTitle(),
-      "Network error. Please try again."
+      t("networkError")
     );
 
     return;
@@ -2966,9 +3037,7 @@ async function placeOrder(){
 
   if(stickyBtn){
     stickyBtn.disabled = true
-    stickyBtn.innerText = lang==="mr"
-      ? "ऑर्डर पाठवत आहे..."
-      : "Sending Order..."
+    stickyBtn.innerText = t("sendingOrder")
   }
 
   const discount = appliedPointsDiscount || 0;
@@ -3137,7 +3206,7 @@ async function placeOrder(){
     showMessage(
       getBrandTitle(),
       isAddon
-        ? "Item added to your order!"
+        ? t("addonAdded")
         : t("orderReceived")
     )
 
@@ -3167,9 +3236,7 @@ async function placeOrder(){
 
     showMessage(
       getBrandTitle(),
-      lang==="mr"
-      ? "नेटवर्क समस्या. ऑर्डर सेव्ह झाली आहे."
-      : "Network issue. Order saved."
+      t("orderSavedOffline")
     )
 
   }
@@ -3409,9 +3476,7 @@ async function loadOrderHistory(){
     <div class="panel" style="text-align:center;color:#aaa">
       <div style="font-size:40px;margin-bottom:10px">🍽️</div>
       <div style="font-size:15px">
-      ${lang==="mr" 
-        ? "अजून ऑर्डर नाहीत.<br>आज पहिली ऑर्डर करा!"
-        : "No orders yet.<br>Place your first order today!"}
+      ${t("noOrdersYet")}
       </div>
     </div>
     `
@@ -3494,9 +3559,7 @@ async function loadOrderHistory(){
     <div class="panel" style="text-align:center;color:#aaa">
       <div style="font-size:40px;margin-bottom:10px">📭</div>
       <div style="font-size:15px">
-        ${lang==="mr"
-          ? "ऑर्डर तपशील उपलब्ध नाही"
-          : "No valid order history available"}
+        ${t("noOrderHistory")}
       </div>
     </div>
     `
@@ -3572,7 +3635,7 @@ async function renderKOTBlocks(order){
           margin-bottom:8px;
           color:${isParent ? "#00ff88" : "#ffaa00"};
         ">
-          ${isParent ? "🍽️ Order" : "➕ Add-on"} (KOT ${kot})
+         ${isParent ? t("orderLabel") : t("addonLabel")} (KOT ${kot})
         </div>
 
         ${
@@ -3646,7 +3709,7 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
         border-radius:6px;
         margin-left:6px;
       ">
-        ADD-ON #${parent_kot}
+        t("addonKotLabel").replace("{kot}", parent_kot)
       </span>`
     : "";
 
@@ -3772,9 +3835,7 @@ function reorder(items){
     if(!lastMenu || lastMenu.length === 0){
       showMessage(
         getBrandTitle(),
-        lang==="mr"
-          ? "मेनू अजून लोड झाला नाही. कृपया थांबा."
-          : "Menu not loaded yet. Please wait."
+        t("menuNotLoaded")
       )
       return
     }
@@ -3916,9 +3977,7 @@ function reorder(items){
     if(cart.length === 0){
       showMessage(
         getBrandTitle(),
-        lang==="mr"
-          ? "ही आयटम्स सध्याच्या मेनूमध्ये उपलब्ध नाहीत."
-          : "Items not available in current menu."
+        t("itemsNotAvailable")
       )
       return
     }
@@ -3930,12 +3989,8 @@ function reorder(items){
 
       showMessage(
         getBrandTitle(),
-        (lang==="mr"
-          ? "काही आयटम उपलब्ध नाहीत:\n"
-          : "Some items are not available:\n"
-        ) + missingItems.join(", ")
+        t("missingItemsPrefix").replace("{items}", missingItems.join(", "))
       )
-
     }
 
     // =====================
@@ -4184,9 +4239,7 @@ createOrderCard(data.kot_number)
 
 showMessage(
 getBrandTitle(),
-lang==="mr"
-? "सेव्ह केलेली ऑर्डर आता पाठवली गेली आहे."
-: "Your saved order has now been sent."
+t("savedOrderSent")
 )
 
 if(!polling) startPolling()
