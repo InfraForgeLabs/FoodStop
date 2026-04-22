@@ -730,10 +730,21 @@ let LANG_DATA = {};
 
 async function loadLanguages(){
   try{
-    const res = await fetch(window.location.origin + "/languages.json");
+    const url = window.location.origin + "/languages.json";
+    console.log("🌐 Loading languages from:", url);
+
+    const res = await fetch(url);
+
+    if(!res.ok){
+      throw new Error("HTTP " + res.status);
+    }
+
     LANG_DATA = await res.json();
+
+    console.log("✅ LANG_DATA loaded:", LANG_DATA);
+
   }catch(e){
-    console.warn("Language file not found, using fallback TEXT");
+    console.warn("❌ Language file not found:", e);
   }
 }
 
