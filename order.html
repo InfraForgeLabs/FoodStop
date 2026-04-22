@@ -650,7 +650,10 @@ function renderLangButtons(){
 
   const languages = window.AVAILABLE_LANGS || ["en"];
 
-  container.innerHTML = languages.map(l => `
+  // 🔥 REMOVE CURRENT LANGUAGE
+  const otherLangs = languages.filter(l => l !== lang);
+
+  container.innerHTML = otherLangs.map(l => `
     <div 
       class="lang-pill"
       onclick="setLanguage('${l}')"
