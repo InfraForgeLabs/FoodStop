@@ -855,14 +855,11 @@ function openCart() {
   document.getElementById("cartModal").style.display = "flex";
 }
 
-function closeCart() {
-
+window.closeCart = function () {
   cart = [];
   renderCart();
-
   document.getElementById("cartModal").style.display = "none";
-
-}
+};
 
 // =====================
 // LOAD PROMOS
