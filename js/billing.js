@@ -2511,7 +2511,7 @@ async function printKOT(kotNumber, items = [], isAddOn = false) {
 <span class="center big">KOT: ${formatKOT(kotNumber)}</span>
 <span class="center">${now}</span>
 
-${isAddOn ? "\n*** ADD ITEMS ***\n" : ""}
+${isAddOn ? "\n*** ADD-ON KOT ***\n" : ""}
 
 ----------------------------
 ${itemsText}
