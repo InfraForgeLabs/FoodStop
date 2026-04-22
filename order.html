@@ -710,6 +710,10 @@ function setLanguage(newLang){
     });
   }
 
+  // =====================
+  // 🔥 FIX (IMPORTANT)
+  // =====================
+  renderLangButtons();
 }
 
 function getLangShort(code){
@@ -717,10 +721,17 @@ function getLangShort(code){
     en: "EN",
     hi: "हिन्दी",
     mr: "मराठी",
-    ta: "தமிழ்",
-    te: "తెలుగు",
-    kn: "ಕನ್ನಡ"
+    bn: "বাংলা",        // Bengali
+    ta: "தமிழ்",        // Tamil
+    te: "తెలుగు",       // Telugu
+    kn: "ಕನ್ನಡ",        // Kannada
+    ml: "മലയാളം",      // Malayalam
+    gu: "ગુજરાતી",      // Gujarati
+    pa: "ਪੰਜਾਬੀ",       // Punjabi
+    or: "ଓଡ଼ିଆ",        // Odia
+    as: "অসমীয়া"       // Assamese
   };
+
   return map[code] || code.toUpperCase();
 }
 
