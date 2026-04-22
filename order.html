@@ -642,6 +642,7 @@ freeReward:"Free reward. Use on your next visit",
 checkinSuccess:"Visit recorded! Reward progress updated",
 usePoints:"Use Points",
 discountApplied:"Discount Applied",
+instaFollow: "Follow us on Instagram"  
 },
 
 mr:{
@@ -705,7 +706,8 @@ progress:"रिवॉर्ड प्रगती",
 freeReward:"फ्री रिवॉर्ड. पुढील भेटीत वापरा",
 checkinSuccess:"व्हिजिट नोंदवली! रिवॉर्ड प्रगती वाढली",
 usePoints:"पॉइंट्स वापरा",
-discountApplied:"सवलत लागू केली",  
+discountApplied:"सवलत लागू केली",
+instaFollow: "आम्हाला Instagram वर फॉलो करा"  
 }
 
 }
@@ -1336,13 +1338,13 @@ ${!isExpired ? `
     ${
       instagramHandle
       ? `
-      <a class="insta-btn"
-         href="https://instagram.com/${instagramHandle.replace("@","")}"
-         target="_blank">
-        ${instagramHandle}
-      </a>`
-      : ""
-    }
+     <a class="insta-btn"
+        href="https://instagram.com/${instagramHandle.replace("@","")}"
+        target="_blank">
+        ${t("instaFollow")} ${instagramHandle}
+     </a>`
+     : ""
+   }
 
   </div>
 
