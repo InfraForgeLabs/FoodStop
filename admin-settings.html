@@ -208,7 +208,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  // ✅ HEADER WILL NOW WORK
+  // ✅ HEADER
   await renderHeader("Settings");
 
   // =====================
@@ -233,6 +233,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     ?.addEventListener("click", saveGST);
 
   // =====================
+  // 🌐 LANGUAGE EVENTS (ADD THIS 🔥)
+  // =====================
+  document.getElementById("btnAddLang")
+  ?.addEventListener("click", () => {
+
+    const select = document.getElementById("langSelect");
+    const val = select.value;
+
+    if (!val) return;
+
+    if (selectedLangs.includes(val)) {
+      alert("Already added");
+      return;
+    }
+
+    selectedLangs.push(val);
+    renderSelectedLangs();
+
+    // ✅ CLEAR SELECTION (ADD THIS)
+    select.value = "";
+  });
+
+  document.getElementById("btnSaveLanguages")
+    ?.addEventListener("click", saveLanguages);
+
+  // =====================
   // MAP PREVIEW
   // =====================
   document.getElementById("mapURL")
@@ -249,10 +275,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   // LOAD LOCATION
   // =====================
-  await loadLocation();
+  await loadLocation(); // 🔥 this will also load languages
 
   // =====================
-  // 🔥 DEMO / LICENSE UI SETUP
+  // 🔥 DEMO / LICENSE UI
   // =====================
   const isDemo = localStorage.getItem("is_demo") === "1";
 
@@ -261,9 +287,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const btn = document.getElementById("btnUpdateLicense");
   const el = document.getElementById("licenseInfo");
 
-  // =====================
-  // 🎨 DYNAMIC UI TEXT
-  // =====================
   if (isDemo) {
     if (title) title.innerText = "Activate License";
     if (input) input.placeholder = "Enter license key to activate";
@@ -274,16 +297,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (btn) btn.innerText = "Renew License";
   }
 
-  // =====================
-  // 🔥 LICENSE / DEMO INFO
-  // =====================
   try {
 
     if (!el) return;
 
-    // =====================
-    // 🧪 DEMO MODE
-    // =====================
     if (isDemo) {
 
       const daysLeft = localStorage.getItem("demo_days_left");
@@ -294,12 +311,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       el.style.color = "#ffaa00";
 
-    }
-
-    // =====================
-    // 🔥 LICENSE MODE
-    // =====================
-    else {
+    } else {
 
       const license = await api("/api/license/validate");
 
@@ -864,36 +876,36 @@ function renderSelectedLangs() {
 
   box.innerHTML = `
     <b>Selected:</b><br>
-    ${selectedLangs.map(l => l.toUpperCase()).join(", ")}
+    ${selectedLangs.map(l => `
+      <span style="
+        display:inline-block;
+        background:#222;
+        padding:6px 10px;
+        margin:4px;
+        border-radius:6px;
+      ">
+        ${l.toUpperCase()}
+        
+        ${l !== "en" ? `
+          <span 
+            style="margin-left:6px;cursor:pointer;color:#ff4444;"
+            onclick="removeLang('${l}')"
+          >✕</span>
+        ` : `
+          <span style="margin-left:6px;color:#888;">(default)</span>
+        `}
+        
+      </span>
+    `).join("")}
   `;
 }
-
-// =====================
-// ADD LANGUAGE
-// =====================
-document.getElementById("btnAddLang")
-  ?.addEventListener("click", () => {
-
-    const val = document.getElementById("langSelect").value;
-
-    if (!val) return;
-
-    if (selectedLangs.includes(val)) {
-      alert("Already added");
-      return;
-    }
-
-    selectedLangs.push(val);
-    renderSelectedLangs();
-  });
-
-// =====================
-// SAVE LANGUAGES
-// =====================
-document.getElementById("btnSaveLanguages")
-  ?.addEventListener("click", saveLanguages);
-
+  
 async function saveLanguages() {
+
+  // ensure English always present
+  if(!selectedLangs.includes("en")){
+    selectedLangs.unshift("en");
+  }
 
   try {
 
@@ -913,7 +925,15 @@ async function saveLanguages() {
     alert("Network error ❌");
   }
 }
+  
+function removeLang(lang){
 
+  if(lang === "en") return; // never remove English
+
+  selectedLangs = selectedLangs.filter(l => l !== lang);
+
+  renderSelectedLangs();
+}  
   
 </script>
 <script type="module" src="/js/navigation.js"></script>
