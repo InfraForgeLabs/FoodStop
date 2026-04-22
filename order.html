@@ -579,6 +579,11 @@ const kotItemsCache = new Map(); // 🔥 isolate items per KOT
 
 function t(k){
 
+  // 🔥 ensure LANG_DATA exists
+  if(typeof LANG_DATA === "undefined"){
+    return k;
+  }
+
   if(LANG_DATA[lang]?.[k]){
     return LANG_DATA[lang][k];
   }
@@ -686,14 +691,18 @@ function selectLangFromPrompt(l){
   
 function showLanguagePrompt(availableLangs){
 
-  if(localStorage.getItem("langPromptShown")) return;
+  const key = "langPromptShown_" + locationCode;
+
+  if(localStorage.getItem(key)) return;
 
   // ❌ ONLY 1 LANGUAGE → SKIP PROMPT
   if(!availableLangs || availableLangs.length <= 1){
     return;
   }
 
-  localStorage.setItem("langPromptShown","1");
+  localStorage.setItem(key, "1");
+}  
+
 
 let LANG_DATA = {};
 
@@ -793,8 +802,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ✅ LOAD MENU + LANGS
   // =====================
   await loadLocation(locationCode);
-  
-  renderLangDropdown(); // 🔥 NEW SYSTEM
 
   // =====================
   // ❗ SESSION EXPIRED MODE
@@ -963,10 +970,13 @@ async function loadLocation(code){
     // =====================
     window.AVAILABLE_LANGS = data.languages || ["en"]
 
-    // fix invalid stored lang
+    // Prefer English if available
     if (!window.AVAILABLE_LANGS.includes(lang)) {
-      lang = window.AVAILABLE_LANGS[0]
-      localStorage.setItem("foodstop_lang", lang)
+      lang = window.AVAILABLE_LANGS.includes("en")
+        ? "en"
+        : window.AVAILABLE_LANGS[0];
+
+      localStorage.setItem("foodstop_lang", lang);
     }
 
     // 🔥 UPDATE DROPDOWN
