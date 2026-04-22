@@ -852,14 +852,17 @@ function renderSection(section) {
 // MODAL CONTROL
 // =====================
 function openCart() {
-  document.getElementById("cartModal").style.display = "flex";
+  const modal = document.getElementById("cartModal");
+  if (modal) modal.style.display = "flex";
 }
 
-window.closeCart = function () {
+function closeCart() {
   cart = [];
   renderCart();
-  document.getElementById("cartModal").style.display = "none";
-};
+
+  const modal = document.getElementById("cartModal");
+  if (modal) modal.style.display = "none";
+}
 
 // =====================
 // LOAD PROMOS
