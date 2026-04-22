@@ -1047,6 +1047,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ✅ ALWAYS LOAD MENU
   await loadLocation(locationCode)
+  renderLangDropdown();
 
   // ❗ SESSION EXPIRED MODE
   if (sessionExpired) {
@@ -1690,9 +1691,7 @@ function renderSection(section, sections, grid){
 
       let badgeHTML = ""
 
-      const badgeText = lang==="mr"
-        ? (i.badge_mr || "")
-        : (i.badge_en || "")
+      const badgeText = t("badge_" + i.badge);
 
       if(i.badge === "bestseller"){
         badgeHTML = `<div class="badge badge-bestseller">${badgeText}</div>`
