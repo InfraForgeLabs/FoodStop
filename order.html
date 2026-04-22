@@ -1093,152 +1093,133 @@ async function loadLocation(code){
 
 function renderPage(items){
 
-const c = document.getElementById("mainContainer");
+  const c = document.getElementById("mainContainer");
 
-// ✅ variables
-const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
-const target = window.loyaltyConfig?.visit_target || 10;
-const type = window.loyaltyConfig?.type || "visit_based";
+  const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
+  const target = window.loyaltyConfig?.visit_target || 10;
+  const type = window.loyaltyConfig?.type || "visit_based";
 
-const instagramHandle = (window.brandConfig?.instagram_handle || "").trim();
+  const instagramHandle = (window.brandConfig?.instagram_handle || "").trim();
+  const isExpired = window.sessionExpired === true;
 
-// ✅ session flag
-const isExpired = window.sessionExpired === true;
+  c.innerHTML = `
 
-c.innerHTML = `
+  ${!isExpired ? `
+  <div class="panel">
 
-<!-- ❌ HIDE LOYALTY WHEN EXPIRED -->
-${!isExpired ? `
-<div class="panel">
+    <h2>
+      ${
+        window.loyaltyConfig?.enabled
+          ? t("loyaltyTitle")
+          : t("yourAccount")
+      }
+    </h2>
 
-  <h2>
     ${
       window.loyaltyConfig?.enabled
-        ? t("loyaltyTitle")
-        : t("yourAccount")
+      ? `
+        <p>
+          ${
+            type === "points_based"
+              ? t("pointsBasedExplain").replace("{target}", target)
+              : (
+                  rewardItem && rewardItem !== "Reward"
+                  ? t("visitRewardCustom")
+                      .replace("{target}", target)
+                      .replace("{reward}", rewardItem)
+                  : t("visitRewardGeneric")
+                      .replace("{target}", target)
+                )
+          }
+        </p>
+      `
+      : ""
     }
-  </h2>
 
-  ${
-    window.loyaltyConfig?.enabled
-    ? `
-      <p>
-        ${
-          type === "points_based"
-          ? t("pointsBasedExplain")
-              .replace("{target}", target)
-          : (
-             rewardItem && rewardItem !== "Reward"
-             ? t("visitRewardCustom")
-                  .replace("{target}", target)
-                  .replace("{reward}", rewardItem)
-             : t("visitRewardGeneric")
-                  .replace("{target}", target)
-            )
-        }
+    <p style="font-size:13px;color:#bbb;line-height:1.6;margin-top:10px">
+      ${t("loyaltyRules")}
     </p>
-  `
-  : ""
-}
-      </p>
-
-      <!-- ✅ UPDATED: QR + RULES -->
-      <p style="font-size:13px;color:#bbb;line-height:1.6;margin-top:10px">
-        ${t("loyaltyRules")}
-      </p>
-    `
-    : ""
-  }
-
-  ${
-    !customer
-    ? `
-      <p style="font-size:13px;color:#bbb">
-        ${t("loginToPlaceOrder")}
-      </p>
-    `
-    : ""
-  }
-
-  <div id="loyaltyBox"></div>
-
-</div>
-` : ``}
-
-
-<!-- ✅ ALWAYS SHOW MENU -->
-<div class="panel menu-panel">
-  <div class="menu-scroll">
-    <div id="categoryBar" class="category-bar"></div>
-    <div id="menuGrid" class="menu-grid"></div>
-  </div>
-</div>
-
-
-<!-- ❌ HIDE CART / ORDERS / HISTORY WHEN EXPIRED -->
-${!isExpired ? `
-
-<div class="panel">
-  <h2>${t("cart")}</h2>
-  <div id="cartList"></div>
-  <h3 id="cartTotal">₹0</h3>
-</div>
-
-<div id="ordersContainer"></div>
-
-<div class="panel">
-  <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
-    ${t("previousOrders")} ▶
-  </h2>
-  <div id="historyOrders" style="display:none"></div>
-</div>
-
-` : ``}
-
-
-<!-- ✅ ALWAYS SHOW REVIEW -->
-<div class="panel">
-
-  <h3>${t("reviewTitle")}</h3>
-  <p>${t("reviewExplain")}</p>
-
-  <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
 
     ${
-      reviewURL
-      ? `<a class="review-btn" href="${reviewURL}" target="_blank">
-          ⭐ ${t("reviewBtn")}
-        </a>`
+      !customer
+      ? `
+        <p style="font-size:13px;color:#bbb">
+          ${t("loginToPlaceOrder")}
+        </p>
+      `
       : ""
     }
 
-    ${
-      mapURL
-      ? `
-      <a class="map-btn" href="${mapURL}" target="_blank">
-        📍 ${t("mapBtn")}
-      </a>`
-      : ""
-    }
-
-    ${
-      instagramHandle
-      ? `
-     <a class="insta-btn"
-        href="https://instagram.com/${instagramHandle.replace("@","")}"
-        target="_blank">
-        ${t("instaFollow")} ${instagramHandle}
-     </a>`
-     : ""
-   }
+    <div id="loyaltyBox"></div>
 
   </div>
+  ` : ``}
 
-</div>
+  <!-- MENU -->
+  <div class="panel menu-panel">
+    <div class="menu-scroll">
+      <div id="categoryBar" class="category-bar"></div>
+      <div id="menuGrid" class="menu-grid"></div>
+    </div>
+  </div>
 
-`;
+  ${!isExpired ? `
+  <div class="panel">
+    <h2>${t("cart")}</h2>
+    <div id="cartList"></div>
+    <h3 id="cartTotal">₹0</h3>
+  </div>
 
-loadMenu(items);
+  <div id="ordersContainer"></div>
+
+  <div class="panel">
+    <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
+      ${t("previousOrders")} ▶
+    </h2>
+    <div id="historyOrders" style="display:none"></div>
+  </div>
+  ` : ``}
+
+  <!-- REVIEW -->
+  <div class="panel">
+
+    <h3>${t("reviewTitle")}</h3>
+    <p>${t("reviewExplain")}</p>
+
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+
+      ${
+        reviewURL
+        ? `<a class="review-btn" href="${reviewURL}" target="_blank">
+            ⭐ ${t("reviewBtn")}
+          </a>`
+        : ""
+      }
+
+      ${
+        mapURL
+        ? `<a class="map-btn" href="${mapURL}" target="_blank">
+            📍 ${t("mapBtn")}
+          </a>`
+        : ""
+      }
+
+      ${
+        instagramHandle
+        ? `<a class="insta-btn"
+             href="https://instagram.com/${instagramHandle.replace("@","")}"
+             target="_blank">
+             ${t("instaFollow")} ${instagramHandle}
+           </a>`
+        : ""
+      }
+
+    </div>
+
+  </div>
+  `;
+
+  loadMenu(items);
 }
 
 function loadMenu(items){
