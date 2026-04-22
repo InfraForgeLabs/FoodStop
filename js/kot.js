@@ -157,8 +157,11 @@ async function loadKOT() {
 
       // 🖨 print only once
       if (autoPrint && !printedKOTs.has(key)) {
-        printKOT(Number(kotNum), items);
-        printedKOTs.add(key);
+        const printed = printKOT(Number(kotNum), items);
+
+        if (printed) {
+          printedKOTs.add(key);
+        }
       }
 
     });
