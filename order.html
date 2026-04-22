@@ -427,19 +427,22 @@ button {
 }
 
 .lang-pill{
-  padding:6px 10px;
+  padding:6px 12px;
   border-radius:20px;
   font-size:13px;
   cursor:pointer;
-  background:#ffffff22;
-  color:white;
-  border:1px solid #ffffff33;
+  background:white;          /* ✅ ALWAYS WHITE */
+  color:#e50914;             /* ✅ RED TEXT */
+  border:1px solid #e50914;  /* ✅ RED BORDER */
+  font-weight:bold;
   transition:0.2s;
 }
 
+/* hover effect */
 .lang-pill:hover{
-  background:#ffffff44;
-}
+  background:#e50914;
+  color:white;
+}  
   
 </style>
 </head>
