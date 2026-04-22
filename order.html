@@ -426,7 +426,7 @@ button {
     <span id="headerTitle">FoodStop</span>
   </div>
 
-  <button class="lang-btn" onclick="toggleLang()" id="langBtn"></button>
+  <select id="langSelect" class="lang-btn"></select>
 </div>
 
 <div class="container" id="mainContainer"></div>
@@ -828,42 +828,50 @@ return TEXT[lang][k] || k
 
 /* language toggle */
 
-function toggleLang(){
+function setLanguage(newLang){
 
-  lang = lang==="en" ? "mr" : "en"
-  localStorage.setItem("foodstop_lang", lang)
+  if(!newLang) return;
 
-  updateLangButton()
+  lang = newLang;
 
+  localStorage.setItem("foodstop_lang", lang);
+
+  // =====================
+  // 🔄 UPDATE HEADER
+  // =====================
   document.getElementById("headerTitle").innerHTML = `
     ${currentBrandName}
     <br>
     <span style="font-size:14px;font-weight:normal">
       ${currentLocationName}
     </span>
-  `
+  `;
 
-  updateLoginModal()
-  renderPage(lastMenu)
+  // =====================
+  // 🔄 RE-RENDER UI
+  // =====================
+  updateLoginModal();
+  renderPage(lastMenu);
+  initLoyalty();
+  loadOrderHistory();
 
-  initLoyalty()
-  loadOrderHistory()
+  // =====================
+  // 🔄 REBUILD ORDERS
+  // =====================
+  const container = document.getElementById("ordersContainer");
 
-  const container = document.getElementById("ordersContainer")
-  if(!container) return
+  if(container){
+    container.innerHTML = "";
 
-  // 🔥 CLEAR UI
-  container.innerHTML = ""
-
-  // 🔥 RECREATE CARDS (FIXED)
-  activeOrders.forEach(o=>{
-    createOrderCard(
-      o.kot,
-      o.status,
-      o.order_id,
-      o.parent_kot   // 🔥 IMPORTANT
-    )
-  })
+    activeOrders.forEach(o=>{
+      createOrderCard(
+        o.kot,
+        o.status,
+        o.order_id,
+        o.parent_kot
+      );
+    });
+  }
 
 }
 
@@ -981,75 +989,95 @@ function updateLangButton(){
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  if (document.body.dataset.fsLoaded) return
-  document.body.dataset.fsLoaded = "1"
+  if (document.body.dataset.fsLoaded) return;
+  document.body.dataset.fsLoaded = "1";
 
-  updateLangButton()
-  showLanguagePrompt()
+  // =====================
+  // 🌐 LOAD LANGUAGES FIRST
+  // =====================
+  await loadLanguages();   // 🔥 VERY IMPORTANT
 
+  // =====================
+  // 🌐 LOAD SAVED LANGUAGE
+  // =====================
+  lang = localStorage.getItem("foodstop_lang") || "en";
+
+  // ❌ REMOVE OLD SYSTEM
+  // updateLangButton() ❌
+  // showLanguagePrompt() ❌
+
+  // =====================
   // ❌ INVALID QR
+  // =====================
   if (!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)) {
     document.getElementById("mainContainer").innerHTML = `
       <div class="panel" style="text-align:center">
         <h2>⚠️ ${t("invalidQR")}</h2>
         <p>${t("scanValidQR")}</p>
       </div>
-    `
-    return
+    `;
+    return;
   }
 
-  sessionToken = localStorage.getItem("foodstop_session")
-  let sessionExpired = false
-  window.sessionExpired = false
+  sessionToken = localStorage.getItem("foodstop_session");
+  let sessionExpired = false;
+  window.sessionExpired = false;
 
-  // ✅ SCAN FLOW (fresh session)
+  // =====================
+  // ✅ SCAN FLOW
+  // =====================
   if (scan === "1") {
 
-    sessionStorage.setItem("qr_used", "1")
+    sessionStorage.setItem("qr_used", "1");
 
-    localStorage.removeItem("foodstop_session")
-    localStorage.removeItem("visitSession")
-    sessionToken = null
+    localStorage.removeItem("foodstop_session");
+    localStorage.removeItem("visitSession");
+    sessionToken = null;
 
-    const started = await startSession(locationCode)
+    const started = await startSession(locationCode);
 
     if (!started) {
-      showMessage(getBrandTitle(), t("pleaseScanQR"))
-      return
+      showMessage(getBrandTitle(), t("pleaseScanQR"));
+      return;
     }
 
-    sessionToken = localStorage.getItem("foodstop_session")
+    sessionToken = localStorage.getItem("foodstop_session");
 
-    // 🔥 FIX: PRESERVE TABLE PARAM
-    let newURL = `?loc=${locationCode}`
+    let newURL = `?loc=${locationCode}`;
+    if (tableParam) newURL += `&table=${tableParam}`;
 
-    if (tableParam) {
-      newURL += `&table=${tableParam}`
-    }
-
-    history.replaceState({}, "", newURL)
+    history.replaceState({}, "", newURL);
   }
 
+  // =====================
   // ❌ SESSION INVALID
+  // =====================
   else if (!(sessionToken && isSessionValid())) {
-    localStorage.removeItem("foodstop_session")
-    localStorage.removeItem("visitSession")
-    sessionToken = null
-    sessionExpired = true
-    window.sessionExpired = true
+    localStorage.removeItem("foodstop_session");
+    localStorage.removeItem("visitSession");
+    sessionToken = null;
+    sessionExpired = true;
+    window.sessionExpired = true;
   }
 
-  // 🧠 CART (optional load, but will be cleared if expired)
-  const savedCart = localStorage.getItem("foodstop_cart")
+  // =====================
+  // 🧠 CART
+  // =====================
+  const savedCart = localStorage.getItem("foodstop_cart");
   if (savedCart) {
     try { cart = JSON.parse(savedCart) || [] } catch { cart = [] }
   }
 
-  // ✅ ALWAYS LOAD MENU
-  await loadLocation(locationCode)
-  renderLangDropdown();
+  // =====================
+  // ✅ LOAD MENU + LANGS
+  // =====================
+  await loadLocation(locationCode);
 
+  renderLangDropdown(); // 🔥 NEW SYSTEM
+
+  // =====================
   // ❗ SESSION EXPIRED MODE
+  // =====================
   if (sessionExpired) {
 
     document.getElementById("mainContainer").insertAdjacentHTML("afterbegin", `
@@ -1059,65 +1087,64 @@ document.addEventListener("DOMContentLoaded", async () => {
           ${t("pleaseScanQR")}
         </p>
       </div>
-    `)
+    `);
 
-    document.body.classList.add("session-expired")
+    document.body.classList.add("session-expired");
 
-    cart = []
-    localStorage.removeItem("foodstop_cart")
+    cart = [];
+    localStorage.removeItem("foodstop_cart");
 
-    const cartEl = document.getElementById("cartContainer")
-    if (cartEl) cartEl.style.display = "none"
-
-    const ordersEl = document.getElementById("ordersContainer")
-    if (ordersEl) ordersEl.style.display = "none"
-
-    const historyEl = document.getElementById("orderHistoryContainer")
-    if (historyEl) historyEl.style.display = "none"
+    document.getElementById("cartContainer")?.style.display = "none";
+    document.getElementById("ordersContainer")?.style.display = "none";
+    document.getElementById("orderHistoryContainer")?.style.display = "none";
 
     document.querySelectorAll(".add-btn").forEach(btn => {
-      btn.disabled = true
-      btn.innerText = t("scanShopQR")
-      btn.onclick = () => alert(t("pleaseScanQR"))
-    })
+      btn.disabled = true;
+      btn.innerText = t("scanShopQR");
+      btn.onclick = () => alert(t("pleaseScanQR"));
+    });
 
-    return
+    return;
   }
 
+  // =====================
   // ❌ EXTRA SAFETY
+  // =====================
   if (!sessionToken) {
-    showMessage(getBrandTitle(), t("pleaseScanQR"))
-    return
+    showMessage(getBrandTitle(), t("pleaseScanQR"));
+    return;
   }
 
+  // =====================
   // ✅ NORMAL FLOW
-  updateLoginModal()
-  renderCart()
+  // =====================
+  updateLoginModal();
+  renderCart();
 
-  await loadCustomerOrders()
-  await loadOrderHistory()
+  await loadCustomerOrders();
+  await loadOrderHistory();
 
   if (activeOrders.length > 0 && !polling) {
-    startPolling()
+    startPolling();
   }
 
-  retryPendingOrder()
+  retryPendingOrder();
 
   setInterval(() => {
 
     if (!isSessionValid()) {
 
-      showMessage(getBrandTitle(), t("pleaseScanQR"))
+      showMessage(getBrandTitle(), t("pleaseScanQR"));
 
-      localStorage.removeItem("foodstop_session")
-      localStorage.removeItem("visitSession")
+      localStorage.removeItem("foodstop_session");
+      localStorage.removeItem("visitSession");
 
-      setTimeout(() => location.reload(), 1500)
+      setTimeout(() => location.reload(), 1500);
     }
 
-  }, 60000)
+  }, 60000);
 
-})
+});
   
 
 /* session check */
@@ -3657,6 +3684,25 @@ async function renderKOTBlocks(order){
   }
 
   return html
+}
+
+function renderLangDropdown(){
+
+  const select = document.getElementById("langSelect");
+  if(!select) return;
+
+  const languages = ["en","mr","hi","ta"]; // later from backend
+
+  select.innerHTML = languages.map(l => `
+    <option value="${l}" ${l===lang ? "selected":""}>
+      ${l.toUpperCase()}
+    </option>
+  `).join("");
+
+  select.onchange = () => {
+    setLanguage(select.value);
+  };
+
 }
   
 async function createOrderCard(kot, status = "pending", order_id = null, parent_kot = null){
