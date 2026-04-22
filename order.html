@@ -3083,7 +3083,7 @@ async function placeOrder(){
     // =====================
     // ✅ KOT VALIDATION
     // =====================
-    const kot = Number(data.kot_number)
+    const kot = Number(data.kot ?? data.kot_number)
 
     if(isNaN(kot) || kot <= 0){
       console.error("❌ INVALID KOT:", data)
