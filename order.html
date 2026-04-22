@@ -1786,7 +1786,7 @@ function refreshMenuUI(){
   cart.forEach(item => {
 
     const btn = document.querySelector(
-      `button[onclick*="handleAddClick(${item.id}"]`
+      `button[onclick*="handleAddClick(${item.id},"]`
     );
 
     if(btn){
