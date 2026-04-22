@@ -2557,6 +2557,7 @@ ${itemsText}
 // =====================
 // 🔥 GLOBAL EXPORTS (FIX)
 // =====================
+window.openCart = openCart;
 window.closeCart = closeCart;
 window.deleteOrder = deleteOrder;
 window.removeOrderItem = removeOrderItem;
