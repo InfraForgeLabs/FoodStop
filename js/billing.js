@@ -71,22 +71,15 @@ async function checkLicenseStatus() {
 
   try {
 
-    const isDemo = localStorage.getItem("is_demo") === "1";
+    const res = await api("/api/license/validate");
+    if (!res) return;
 
     // =====================
-    // 🔥 DEMO MODE LOGIC
+    // 🔥 DEMO MODE (FROM BACKEND)
     // =====================
-    if (isDemo) {
+    if (res.is_demo) {
 
-      let start = localStorage.getItem("demo_start");
-
-      // first time set
-      if (!start) {
-        start = Date.now();
-        localStorage.setItem("demo_start", start);
-      }
-
-      start = Number(start);
+      const start = new Date(res.demo_start).getTime();
       const now = Date.now();
 
       let daysPassed = Math.floor(
@@ -94,28 +87,24 @@ async function checkLicenseStatus() {
       );
 
       let daysLeft = 7 - daysPassed;
-
       if (daysLeft < 0) daysLeft = 0;
 
       console.log("Demo Days Left:", daysLeft);
 
-      // =====================
-      // 🔴 DEMO EXPIRED (FULL BLOCK)
-      // =====================
-      if (daysLeft === 0 && !window.licenseLocked) {
+      // 🔴 EXPIRED
+      if (daysLeft === 0) {
 
-        const message = "❌ Demo expired. Please activate license to continue.";
+        const message = "❌ Demo expired. Please activate license.";
 
         window.licenseExpired = true;
 
         if (!window.licenseLocked) {
-          applyLicenseRestrictions();   // 🔥 FULL BLOCK
+          applyLicenseRestrictions();
           window.licenseLocked = true;
         }
 
         showLicenseBanner(message, "#ff4444");
 
-        // popup once per day
         const todayKey = new Date().toDateString();
         const lastShown = localStorage.getItem("demoPopup");
 
@@ -124,38 +113,27 @@ async function checkLicenseStatus() {
           localStorage.setItem("demoPopup", todayKey);
         }
 
-        return; // ⛔ stop here
+        return;
       }
 
-      // =====================
-      // 🟠 DEMO RUNNING
-      // =====================
+      // 🟠 RUNNING
       let message = `🚀 Demo Mode • ${daysLeft} day(s) left`;
       let color = "#ffaa00";
 
       if (daysLeft <= 2) {
-        message = `⚠ Demo ending in ${daysLeft} day(s)! Activate license soon.`;
+        message = `⚠ Demo ending in ${daysLeft} day(s)!`;
         color = "#ff8800";
       }
 
       window.licenseExpired = false;
-      window.systemLocked = false;
 
       showLicenseBanner(message, color);
-
-      return; // ⛔ skip license API
+      return;
     }
 
     // =====================
-    // 🔥 NORMAL LICENSE FLOW
+    // 🔥 LICENSE MODE
     // =====================
-
-    const res = await api("/api/license/validate");
-
-    if (!res) return;
-
-    // skip lifetime
-    if (res.plan === "lifetime") return;
 
     const expiryDate = new Date(res.expiry);
     const today = new Date();
@@ -167,61 +145,46 @@ async function checkLicenseStatus() {
       (expiryDate - today) / (1000 * 60 * 60 * 24)
     );
 
-    console.log("License Days Left:", daysLeft);
-
     if (daysLeft < 0) daysLeft = 0;
+
+    console.log("License Days Left:", daysLeft);
 
     let message = "";
     let color = "#ffaa00";
 
-    // =====================
     // 🔴 EXPIRED
-    // =====================
     if (daysLeft === 0) {
 
-      message = "❌ Your license has expired. Limited access. Please renew immediately.";
-      color = "#ff4444";
+      message = "❌ License expired. Please renew.";
 
       window.licenseExpired = true;
 
       if (!window.licenseLocked) {
-        applyLicenseRestrictions();   // 🔥 SAME BLOCK SYSTEM
+        applyLicenseRestrictions();
         window.licenseLocked = true;
       }
+
+      color = "#ff4444";
     }
 
-    // =====================
     // 🟠 URGENT
-    // =====================
     else if (daysLeft <= 7) {
-
-      message = `🚨 Your license expires in ${daysLeft} day(s)! Renew now to avoid interruption.`;
+      message = `🚨 License expires in ${daysLeft} day(s)!`;
       color = "#ff8800";
-
     }
 
-    // =====================
     // 🟡 WARNING
-    // =====================
     else if (daysLeft <= 15) {
-
-      message = `⚠ Your license will expire in ${daysLeft} days. Please plan renewal.`;
+      message = `⚠ License expires in ${daysLeft} days`;
       color = "#ffaa00";
-
     }
 
     else {
       return;
     }
 
-    // =====================
-    // 🔥 SHOW BANNER
-    // =====================
     showLicenseBanner(message, color);
 
-    // =====================
-    // 🔥 POPUP ONCE PER DAY
-    // =====================
     const todayKey = new Date().toDateString();
     const lastShown = localStorage.getItem("licensePopup");
 
