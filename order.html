@@ -1541,17 +1541,19 @@ function renderSection(section, sections, grid){
         <div class="menu-name">${variantName}</div>
         <div class="price">₹${i.price}</div>
         ${customer ? `
-         <button class="small-btn"
-         onclick="handleAddClick(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})"
-         style="margin-top:10px;width:100%">
-           ${
-             getItemQty(i.id) > 0
-             ? t("added")+ " (" + getItemQty(i.id) + ")"
-             : t("add")
-           }
+         <button 
+           class="small-btn"
+           data-id="${i.id}"   <!-- 🔥 THIS IS THE FIX -->
+           onclick="handleAddClick(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})"
+           style="margin-top:10px;width:100%">
+             ${
+               getItemQty(i.id) > 0
+               ? t("added") + " (" + getItemQty(i.id) + ")"
+               : t("add")
+              }
         </button>
-        ` : ``}
-      `
+      ` : ``}
+    `
 
       grid.appendChild(d)
 
