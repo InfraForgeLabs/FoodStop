@@ -10,3 +10,6 @@ database_id = "2245f564-b02e-4d1b-83d2-1ddac13ce51c"
 [[r2_buckets]]
 binding = "R2_BUCKET"
 bucket_name = "foodstop-logos"
+
+[triggers]
+crons = ["0 3 * * *"]
