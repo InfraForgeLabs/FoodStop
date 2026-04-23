@@ -157,7 +157,10 @@ async function loadKOT() {
     return groups;
   }
 
-  /* 🔊 SOUND + AUTO PRINT (SAFE) */
+  // 🔒 TEMP SET (prevents duplicate triggers in SAME cycle)
+  const cycleSeen = new Set();
+
+  /* 🔊 SOUND + AUTO PRINT */
   orders.forEach(order => {
 
     const kotGroups = groupKOT(order.items);
@@ -165,26 +168,40 @@ async function loadKOT() {
     Object.entries(kotGroups).forEach(([kotNum, items]) => {
 
       const key = `${order.id}_${kotNum}`;
-      const statusKey = `${order.id}_${kotNum}`;
-
       const allReady = items.every(i => i.status === "ready");
 
-      // 🔊 NEW KOT SOUND (TRUE once per KOT)
-      if (!seenKOTs.has(key) && !isFirstLoad) {
-        playKitchenBeep();
+      // 🚫 prevent duplicate in same poll cycle
+      if (cycleSeen.has(key)) return;
+      cycleSeen.add(key);
+
+      // ✅ NEW KOT (strict once globally)
+      if (!seenKOTs.has(key)) {
+
+        if (!isFirstLoad) {
+          playKitchenBeep();
+        }
+
         seenKOTs.add(key);
+
+        // if already ready → skip ready beep later
+        if (allReady) {
+          readyPlayed.add(key);
+        }
       }
 
-      // 🔊 READY SOUND (once per KOT)
-      if (allReady && !readyPlayed.has(statusKey) && !isFirstLoad) {
-        playKitchenBeep();
-        readyPlayed.add(statusKey);
+      // ✅ READY (strict once)
+      else if (allReady && !readyPlayed.has(key)) {
+
+        if (!isFirstLoad) {
+          playKitchenBeep();
+        }
+
+        readyPlayed.add(key);
       }
 
-      // 🖨 print only once
+      // 🖨 PRINT (unchanged)
       if (autoPrint && !printedKOTs.has(key)) {
         const printed = printKOT(Number(kotNum), items);
-
         if (printed) {
           printedKOTs.add(key);
         }
@@ -194,16 +211,10 @@ async function loadKOT() {
 
   });
 
-  // persist memory
-  localStorage.setItem(
-    "printedKOTs",
-    JSON.stringify([...printedKOTs])
-  );
-
-  localStorage.setItem(
-    "readyPlayed",
-    JSON.stringify([...readyPlayed])
-  );
+  // 💾 persist ALL states
+  localStorage.setItem("printedKOTs", JSON.stringify([...printedKOTs]));
+  localStorage.setItem("seenKOTs", JSON.stringify([...seenKOTs]));
+  localStorage.setItem("readyPlayed", JSON.stringify([...readyPlayed]));
 
   isFirstLoad = false;
 
@@ -352,15 +363,7 @@ async function loadKOT() {
 
         if (autoPrint && !isPaid) {
           actionButton += `
-            <button style="
-              margin-left:8px;
-              background:#2196f3;
-              color:#fff;
-              border:none;
-              padding:6px 10px;
-              border-radius:6px;
-              cursor:pointer;
-            "
+            <button style="margin-left:8px;background:#2196f3;color:#fff;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;"
             onclick='reprintKOT(${kotNum}, ${JSON.stringify(items)}, ${order.id})'>
               🖨 Print
             </button>
@@ -385,9 +388,7 @@ async function loadKOT() {
               <small style="margin-left:6px;">${orderTime}</small>
             </div>
           </h3>
-
           ${itemsHtml}
-
           <div style="margin-top:10px;">
             ${actionButton}
           </div>
