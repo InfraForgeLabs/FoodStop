@@ -16,6 +16,14 @@ if (storedReady) {
   readyPlayed = new Set(JSON.parse(storedReady));
 }
 
+let seenKOTs = new Set();
+
+// restore
+const storedSeen = localStorage.getItem("seenKOTs");
+if (storedSeen) {
+  seenKOTs = new Set(JSON.parse(storedSeen));
+}
+
 let audioCtx = null
 
 function initAudio() {
@@ -161,9 +169,10 @@ async function loadKOT() {
 
       const allReady = items.every(i => i.status === "ready");
 
-      // 🔊 NEW KOT SOUND (once)
-      if (!printedKOTs.has(key) && !isFirstLoad) {
+      // 🔊 NEW KOT SOUND (TRUE once per KOT)
+      if (!seenKOTs.has(key) && !isFirstLoad) {
         playKitchenBeep();
+        seenKOTs.add(key);
       }
 
       // 🔊 READY SOUND (once per KOT)
