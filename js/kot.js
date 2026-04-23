@@ -8,6 +8,14 @@ if (stored) {
   printedKOTs = new Set(JSON.parse(stored));
 }
 
+let readyPlayed = new Set();
+
+// restore READY memory
+const storedReady = localStorage.getItem("readyPlayed");
+if (storedReady) {
+  readyPlayed = new Set(JSON.parse(storedReady));
+}
+
 let audioCtx = null
 
 function initAudio() {
@@ -149,10 +157,19 @@ async function loadKOT() {
     Object.entries(kotGroups).forEach(([kotNum, items]) => {
 
       const key = `${order.id}_${kotNum}`;
+      const statusKey = `${order.id}_${kotNum}`;
 
-      // 🔊 play sound only once
+      const allReady = items.every(i => i.status === "ready");
+
+      // 🔊 NEW KOT SOUND (once)
       if (!printedKOTs.has(key) && !isFirstLoad) {
         playKitchenBeep();
+      }
+
+      // 🔊 READY SOUND (once per KOT)
+      if (allReady && !readyPlayed.has(statusKey) && !isFirstLoad) {
+        playKitchenBeep();
+        readyPlayed.add(statusKey);
       }
 
       // 🖨 print only once
@@ -174,9 +191,14 @@ async function loadKOT() {
     JSON.stringify([...printedKOTs])
   );
 
+  localStorage.setItem(
+    "readyPlayed",
+    JSON.stringify([...readyPlayed])
+  );
+
   isFirstLoad = false;
 
-  /* COUNT */
+  /* ===== COUNT ===== */
   let totalKOTs = 0;
   let pendingKOTs = 0;
   let readyKOTs = 0;
@@ -215,7 +237,7 @@ async function loadKOT() {
 
   document.getElementById(activeId)?.classList.add("active-filter");
 
-  /* RENDER */
+  /* ===== RENDER ===== */
   const div = document.getElementById("kotList");
   div.innerHTML = "";
 
@@ -319,7 +341,6 @@ async function loadKOT() {
             `;
         }
 
-        // 🖨 PRINT BUTTON (ONLY IF AUTO PRINT ON)
         if (autoPrint && !isPaid) {
           actionButton += `
             <button style="
@@ -337,7 +358,6 @@ async function loadKOT() {
           `;
         }
 
-        /* CARD */
         const card = document.createElement("div");
         card.classList.add("kot-card");
 
@@ -347,11 +367,9 @@ async function loadKOT() {
         card.innerHTML = `
           <h3>
             ${orderLabel}
-
             <div style="font-size:13px;font-weight:bold;margin-bottom:2px;">
               ${modeLabel}
             </div>
-
             <div>
               KOT #${kotNum}
               ${addonLabel}
