@@ -2017,8 +2017,7 @@ Proceed?`
     return;
   }
 
-  alert(`✅ New Order Created: ${res.kot_number}`);
-
+  alert(`✅ New Order Created: ${formatKOT(res.new_kot_number)}`);
   await loadPaymentQueue();
 }
 
