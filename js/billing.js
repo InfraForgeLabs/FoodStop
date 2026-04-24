@@ -1066,8 +1066,6 @@ async function previewDiscount(orderId) {
 
   const card = totalSpan?.closest(".kot-card");
 
-  let orderObj = paymentOrders.find(o => o.id === orderId);
-
   const cashEl = document.getElementById(`cash-${orderId}`);
   const upiEl = document.getElementById(`upi-${orderId}`);
   const modeEl = document.getElementById(`paymode-${orderId}`);
