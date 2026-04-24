@@ -1027,6 +1027,9 @@ function renderCart() {
 // =====================
 // PREVIEW DISCOUNT (UPDATED)
 // =====================
+// =====================
+// PREVIEW DISCOUNT (FINAL - SPLIT SYNC FIXED)
+// =====================
 async function previewDiscount(orderId) {
 
   const loyaltyCode =
@@ -1054,8 +1057,6 @@ async function previewDiscount(orderId) {
 
     if (orderObj) {
       orderObj.loyalty_error = null;
-
-      // 🔥 CLEAR STORED VALUES
       orderObj.loyalty_code = null;
       orderObj.promo_code = null;
     }
@@ -1065,6 +1066,13 @@ async function previewDiscount(orderId) {
       const oldError = card.querySelector(".loyalty-error-box");
       if (oldError) oldError.remove();
     }
+
+    // 🔥 RESET SPLIT INPUTS
+    const cashEl = document.getElementById(`cash-${orderId}`);
+    const upiEl = document.getElementById(`upi-${orderId}`);
+
+    if (cashEl) cashEl.value = "";
+    if (upiEl) upiEl.value = "";
 
     return;
   }
@@ -1087,8 +1095,6 @@ async function previewDiscount(orderId) {
 
     if (orderObj) {
       orderObj.loyalty_error = errorMsg;
-
-      // ❌ DO NOT SAVE INVALID CODES
       orderObj.loyalty_code = null;
       orderObj.promo_code = null;
     }
@@ -1109,12 +1115,9 @@ async function previewDiscount(orderId) {
         </div>
       `;
 
-    if (totalSpan) {
-      totalSpan.innerText = original;
-    }
+    if (totalSpan) totalSpan.innerText = original;
 
     if (card) {
-
       card.setAttribute("data-loyalty-error", errorMsg);
 
       let errorBox = card.querySelector(".loyalty-error-box");
@@ -1147,10 +1150,11 @@ async function previewDiscount(orderId) {
 
   if (orderObj) {
     orderObj.loyalty_error = null;
-
-    // ✅ SAVE VALID VALUES (CRITICAL FIX)
     orderObj.loyalty_code = loyaltyCode;
     orderObj.promo_code = promoCode;
+
+    // 🔥 UPDATE FINAL AMOUNT IN STATE (IMPORTANT)
+    orderObj.final_amount = res.final_amount;
   }
 
   if (card) {
@@ -1189,6 +1193,25 @@ async function previewDiscount(orderId) {
 
   if (totalSpan) {
     totalSpan.innerText = res.final_amount;
+  }
+
+  // =====================
+  // 🔥 SPLIT SYNC (CRITICAL FIX)
+  // =====================
+  const cashEl = document.getElementById(`cash-${orderId}`);
+  const upiEl = document.getElementById(`upi-${orderId}`);
+  const modeEl = document.getElementById(`paymode-${orderId}`);
+
+  if (modeEl && modeEl.value === "Split") {
+
+    if (cashEl && upiEl) {
+      // reset old incorrect values
+      cashEl.value = "";
+      upiEl.value = "";
+    }
+
+    // re-bind auto fill with new total
+    setTimeout(() => autoFillSplit(orderId), 50);
   }
 }
 
