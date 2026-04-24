@@ -1422,22 +1422,43 @@ async function loadPaymentQueue() {
 
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
-   if (existing) {
+    if (existing) {
 
-     o.loyalty_error = existing.loyalty_error || null;
-     o.loyalty_code = existing.loyalty_code || null;
-     o.promo_code = existing.promo_code || null;
-     o.discount_locked = existing.discount_locked || false;
-     o.payment_type = existing.payment_type || null;
+      o.loyalty_error = existing.loyalty_error || null;
+      o.loyalty_code = existing.loyalty_code || null;
+      o.promo_code = existing.promo_code || null;
+      o.discount_locked = existing.discount_locked || false;
+      o.payment_type = existing.payment_type || null;
 
-     o.loyalty_discount = existing.loyalty_discount || 0;
-    o.promo_discount = existing.promo_discount || 0;
+      o.loyalty_discount = existing.loyalty_discount || 0;
+      o.promo_discount = existing.promo_discount || 0;
 
-    if (paymentLock.has(o.id)) {
-      o.final_amount = existing.final_amount;
-      o.total_amount = existing.total_amount;
+      if (paymentLock.has(o.id)) {
+        o.final_amount = existing.final_amount;
+        o.total_amount = existing.total_amount;
+      }
     }
-  }
+
+    // 🔥 KOT GROUPING LOGIC
+    const kotMap = {};
+    (o.items || []).forEach(item => {
+      if (!kotMap[item.kot_number]) {
+        kotMap[item.kot_number] = [];
+      }
+      kotMap[item.kot_number].push(item);
+    });
+
+    o.kot_summary = Object.keys(kotMap).map(kot => {
+      const items = kotMap[kot];
+      const allReady = items.every(i => i.status === "ready");
+      return {
+        kot_number: kot,
+        status: allReady ? "ready" : "pending"
+      };
+    });
+
+    // overall order readiness
+    o.all_items_ready = o.kot_summary.every(k => k.status === "ready");
   });
 
   paymentOrders = newOrders;
@@ -1463,7 +1484,6 @@ async function loadPaymentQueue() {
 
     const displayTotal = Number(order.final_amount ?? order.total_amount ?? 0);
 
-    // 🔥 GST ADD (ONLY THIS PART ADDED)
     const gstEnabled = Number(order.gst_enabled) === 1;
     const gstRate = Number(order.gst_rate || 0);
     const gstAmount = Number(order.gst_amount || 0);
@@ -1473,7 +1493,6 @@ async function loadPaymentQueue() {
 
     const loyaltyValue = orderObj.loyalty_code || "";
     const promoValue = orderObj.promo_code || "";
-    const error = orderObj.loyalty_error;
     const locked = orderObj.discount_locked || false;
 
     const hasDiscount =
@@ -1481,86 +1500,23 @@ async function loadPaymentQueue() {
       (loyaltyValue && loyaltyValue.length > 0) ||
       (promoValue && promoValue.length > 0);
 
-    const manageBlock = manageMode ? `
-      <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
-
-        <div style="font-size:12px;color:#ffaa00;margin-bottom:6px;font-weight:bold;">
-          🛠 Manage Mode
-        </div>
-
-        ${
-          (order.items || [])
-            .filter(item =>
-              !['cancelled','wasted'].includes(item.status) &&
-              Number(item.price) > 0
-            )
-            .map(item => `
-            <div style="
-              display:flex;
-              justify-content:space-between;
-              align-items:center;
-              padding:6px 8px;
-              margin-bottom:4px;
-              background:#1a1a1a;
-              border-radius:6px;
-              font-size:13px;
-            ">
-
-              <div style="flex:1;display:flex;align-items:center;gap:6px;">
-                <input 
-                  type="checkbox" 
-                  id="split-${order.id}-${item.id}"
-                  onchange="previewSplit(${order.id})"
-                >
-
-                <div style="flex:1;">
-                  ${item.item_name}
-                  <span style="color:#888;">x ${item.quantity}</span> 
-                </div>
-
-                ${
-                   !item.combo_group_id ? `
-                   <input
-                     type="number"
-                     min="1"
-                     max="${item.quantity}"
-                     value="${item.quantity}"
-                     id="split-qty-${order.id}-${item.id}"
-                     style="width:50px;"
-                     oninput="previewSplit(${order.id})"
-                   >
-                ` : `
-                 <span style="color:#ffaa00;font-size:11px;">Combo</span>
-                `
-               }
-              </div>
-
-              <div style="display:flex;gap:5px;">
-
-                ${
-                  item.quantity > 1 ? `
-                    <button onclick="decreaseOrderItem(${order.id}, ${item.id})">-</button>
-                  ` : ""
-                }
-
-                <button onclick="removeOrderItem(${order.id}, ${item.id})">✕</button>
-
-              </div>
-            </div>
-          `).join("") || ""
-        }
-
-        <div id="split-preview-${order.id}" style="
-          font-size:12px;
-          margin-top:6px;
-          color:#ccc;
-        "></div>
-          <button onclick="splitOrder(${order.id})">✂ Split Bill</button>
-          <button onclick="deleteOrder(${order.id})">🗑 Delete</button>
-        </div>
-
+    // 🔥 KOT UI BLOCK
+    const kotBlock = `
+      <div style="margin-top:6px;">
+        ${(order.kot_summary || []).map(k => `
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            font-size:12px;
+            padding:2px 0;
+            color:${k.status === 'ready' ? '#00e676' : '#ff5252'};
+          ">
+            <span>KOT ${k.kot_number}</span>
+            <span>${k.status === 'ready' ? '✅ ready' : '❌ pending'}</span>
+          </div>
+        `).join("")}
       </div>
-    ` : "";
+    `;
 
     const actionBlock = !manageMode
       ? (order.money_collected == 0
@@ -1590,22 +1546,11 @@ async function loadPaymentQueue() {
               }
             </select>
 
-            <select id="paymode-${order.id}" onchange="toggleSplit(${order.id})">
-              <option value="Cash" ${order.payment_type === "Cash" ? "selected" : ""}>Cash</option>
-              <option value="UPI" ${order.payment_type === "UPI" ? "selected" : ""}>UPI</option>
-              <option value="Split" ${order.payment_type === "Split" ? "selected" : ""}>Split</option>
+            <select id="paymode-${order.id}">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Split">Split</option>
            </select>
-
-            <div id="split-${order.id}" style="
-               display:${order.payment_type === 'Split' ? 'flex' : 'none'};
-               gap:5px;
-            ">
-              <input type="number" placeholder="Cash ₹" id="cash-${order.id}" 
-                value="${order.cash_amount || ''}" style="width:48%;">
-
-              <input type="number" placeholder="UPI ₹" id="upi-${order.id}" 
-                value="${order.upi_amount || ''}" style="width:48%;">
-            </div>
 
             <button onclick="collectMoney(${order.id})">💰 Collect</button>
           `
@@ -1618,12 +1563,15 @@ async function loadPaymentQueue() {
         )
       : "";
 
-    // 🔥 ONLY UI CHANGE HERE
+    // 🔥 FINAL UI
     card.innerHTML = `
       <h3>
         <div>${order.order_mode === "TABLE" ? `🪑 Table: ${order.table_no}` : "⚡ Quick Order"}</div>
         <div>${formatKOT(order.kot_number)}</div>
+        ${order.user_name ? `<div style="font-size:12px;color:#aaa;">👤 ${order.user_name}</div>` : ""}
       </h3>
+
+      ${kotBlock}
 
       <div style="margin:10px 0;">
         ${
@@ -1642,8 +1590,6 @@ async function loadPaymentQueue() {
             : `<strong>Total: ₹ ${displayTotal.toFixed(2)}</strong>`
         }
       </div>
-
-      ${manageBlock}
 
       <div style="display:flex;flex-direction:column;gap:6px;">
         ${actionBlock}
