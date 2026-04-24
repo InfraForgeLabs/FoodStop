@@ -2683,3 +2683,4 @@ window.increaseItem = increaseItem;
 window.decreaseItem = decreaseItem;
 window.removeItem = removeItem;
 window.printKOT = printKOT;
+window.toggleSplit = toggleSplit;
