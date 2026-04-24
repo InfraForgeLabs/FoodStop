@@ -1538,10 +1538,22 @@ async function loadPaymentQueue() {
               }
             </select>
 
-            <select id="paytype-${order.id}">
-              <option value="Cash">Cash</option>
-              <option value="UPI">UPI</option>
-            </select>
+            <select id="paymode-${order.id}" onchange="toggleSplit(${order.id})">
+              <option value="Cash" ${order.payment_type === "Cash" ? "selected" : ""}>Cash</option>
+              <option value="UPI" ${order.payment_type === "UPI" ? "selected" : ""}>UPI</option>
+              <option value="Split" ${order.payment_type === "Split" ? "selected" : ""}>Split</option>
+           </select>
+
+            <div id="split-${order.id}" style="
+               display:${order.payment_type === 'Split' ? 'flex' : 'none'};
+               gap:5px;
+            ">
+              <input type="number" placeholder="Cash ₹" id="cash-${order.id}" 
+                value="${order.cash_amount || ''}" style="width:48%;">
+
+              <input type="number" placeholder="UPI ₹" id="upi-${order.id}" 
+                value="${order.upi_amount || ''}" style="width:48%;">
+            </div>
 
             <button onclick="collectMoney(${order.id})">💰 Collect</button>
           `
@@ -1589,6 +1601,8 @@ async function loadPaymentQueue() {
     `;
 
     container.appendChild(card);
+
+    setTimeout(() => autoFillSplit(order.id), 100);
 
     setTimeout(() => {
       if (!locked && (loyaltyValue || promoValue)) {
@@ -1755,6 +1769,24 @@ function updateOrderUI(orderId) {
   `).join("");
 }
 
+function toggleSplit(orderId){
+  const mode = document.getElementById(`paymode-${orderId}`).value;
+  const div = document.getElementById(`split-${orderId}`);
+
+  const cashEl = document.getElementById(`cash-${orderId}`);
+  const upiEl = document.getElementById(`upi-${orderId}`);
+
+  if(mode === "Split"){
+    div.style.display = "flex";
+  } else {
+    div.style.display = "none";
+
+    // 🔥 RESET VALUES
+    if (cashEl) cashEl.value = "";
+    if (upiEl) upiEl.value = "";
+  }
+}
+
 async function decreaseOrderItem(orderId, itemId) {
 
   const res = await api("/api/orders/decrease-item", "POST", {
@@ -1870,15 +1902,18 @@ async function collectMoney(orderId) {
 
   let orderObj = paymentOrders.find(o => o.id === orderId);
 
-  const paymentType =
-    document.getElementById(`paytype-${orderId}`).value;
+  // 🔥 NEW MODE SELECT
+  const modeEl = document.getElementById(`paymode-${orderId}`);
+  const mode = modeEl ? modeEl.value : "Cash"; // fallback safe
 
   const loyaltyCode = orderObj?.loyalty_code || null;
   const promoCode = orderObj?.promo_code || null;
 
   const previewBox = document.getElementById(`preview-${orderId}`);
 
+  // =====================
   // 🔥 VALIDATION
+  // =====================
   if (orderObj?.loyalty_error) {
     alert("⚠️ Invalid loyalty code");
     return;
@@ -1889,13 +1924,53 @@ async function collectMoney(orderId) {
     return;
   }
 
-  // 🔥 API CALL (DIRECT)
-  const res = await api("/api/orders/collect-money", "POST", {
+  // =====================
+  // 🔥 BUILD PAYMENT PAYLOAD
+  // =====================
+  let payload = {
     order_id: orderId,
-    payment_type: paymentType,
     loyalty_code: loyaltyCode,
     promo_code: promoCode
-  });
+  };
+
+  const total = Number(orderObj?.final_amount || orderObj?.total_amount || 0);
+
+  // =====================
+  // 🔥 SPLIT MODE
+  // =====================
+  if (mode === "Split") {
+
+    const cashEl = document.getElementById(`cash-${orderId}`);
+    const upiEl = document.getElementById(`upi-${orderId}`);
+
+    const cash = Number(cashEl?.value || 0);
+    const upi = Number(upiEl?.value || 0);
+
+    if (cash <= 0 && upi <= 0) {
+      alert("❌ Enter payment amounts");
+      return;
+    }
+
+    if ((cash + upi) !== total) {
+      alert(`❌ Split mismatch\nTotal: ₹${total}\nEntered: ₹${cash + upi}`);
+      return;
+    }
+
+    payload.payment_type = "Split";
+    payload.cash_amount = cash;
+    payload.upi_amount = upi;
+
+  } else {
+    // =====================
+    // 🔥 SINGLE MODE
+    // =====================
+    payload.payment_type = mode;
+  }
+
+  // =====================
+  // 🔥 API CALL
+  // =====================
+  const res = await api("/api/orders/collect-money", "POST", payload);
 
   if (!res?.success) {
     alert(`❌ ${res?.error || "Money collection failed"}`);
@@ -1908,8 +1983,12 @@ async function collectMoney(orderId) {
   if (orderObj) {
     orderObj.loyalty_code = loyaltyCode;
     orderObj.promo_code = promoCode;
-    orderObj.payment_type = paymentType;
+    orderObj.payment_type = payload.payment_type;
     orderObj.discount_locked = true;
+
+    // 🔥 SPLIT STORAGE
+    orderObj.cash_amount = payload.cash_amount || 0;
+    orderObj.upi_amount = payload.upi_amount || 0;
 
     orderObj.loyalty_discount = res.loyalty_discount || 0;
     orderObj.promo_discount = res.promo_discount || 0;
@@ -1917,18 +1996,37 @@ async function collectMoney(orderId) {
     orderObj.final_amount = res.final_amount;
   }
 
+  // =====================
   // 🔒 LOCK UI
+  // =====================
   const loyaltyInput = document.getElementById(`loyalty-${orderId}`);
   const promoSelect = document.getElementById(`promo-${orderId}`);
-  const payTypeSelect = document.getElementById(`paytype-${orderId}`);
+
+  const payModeSelect = document.getElementById(`paymode-${orderId}`);
+  const cashInput = document.getElementById(`cash-${orderId}`);
+  const upiInput = document.getElementById(`upi-${orderId}`);
 
   if (loyaltyInput) loyaltyInput.disabled = true;
   if (promoSelect) promoSelect.disabled = true;
-  if (payTypeSelect) payTypeSelect.disabled = true;
+  if (payModeSelect) payModeSelect.disabled = true;
+  if (cashInput) cashInput.disabled = true;
+  if (upiInput) upiInput.disabled = true;
 
-  // 🔥 CLEAN RESULT MESSAGE
+  // =====================
+  // 🔥 SUCCESS MESSAGE
+  // =====================
+  let paymentInfo = "";
+
+  if (payload.payment_type === "Split") {
+    paymentInfo = `Cash: ₹${payload.cash_amount}\nUPI: ₹${payload.upi_amount}`;
+  } else {
+    paymentInfo = `Mode: ${payload.payment_type}`;
+  }
+
   alert(
 `Payment Done
+
+${paymentInfo}
 
 Subtotal: ₹${orderObj?.total_amount || res.original_amount || 0}
 Loyalty: -₹${res.loyalty_discount || 0}
@@ -2010,6 +2108,38 @@ Final Paid: ₹${finalAmount}`
 
   await loadTodaySales();
   await loadPaymentQueue();
+}
+
+function autoFillSplit(orderId) {
+  const orderObj = paymentOrders.find(o => o.id === orderId);
+  if (!orderObj) return;
+
+  const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
+
+  const cashEl = document.getElementById(`cash-${orderId}`);
+  const upiEl = document.getElementById(`upi-${orderId}`);
+
+  if (!cashEl || !upiEl) return;
+
+  if (cashEl.dataset.bound) return;
+  cashEl.dataset.bound = "1";
+
+  let activeField = null;
+
+  cashEl.addEventListener("focus", () => activeField = "cash");
+  upiEl.addEventListener("focus", () => activeField = "upi");
+
+  cashEl.addEventListener("input", () => {
+    if (activeField !== "cash") return;
+    const cash = Number(cashEl.value || 0);
+    upiEl.value = Math.max(total - cash, 0);
+  });
+
+  upiEl.addEventListener("input", () => {
+    if (activeField !== "upi") return;
+    const upi = Number(upiEl.value || 0);
+    cashEl.value = Math.max(total - upi, 0);
+  });
 }
 
 // =====================
