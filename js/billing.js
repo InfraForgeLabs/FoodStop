@@ -1400,19 +1400,23 @@ async function loadPaymentQueue() {
 
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
-    if (existing) {
-      o.loyalty_error = existing.loyalty_error || null;
-      o.loyalty_code = existing.loyalty_code || null;
-      o.promo_code = existing.promo_code || null;
-      o.discount_locked = existing.discount_locked || false;
-      o.payment_type = existing.payment_type || null;
+   if (existing) {
 
-      o.loyalty_discount = existing.loyalty_discount || 0;
-      o.promo_discount = existing.promo_discount || 0;
+     o.loyalty_error = existing.loyalty_error || null;
+     o.loyalty_code = existing.loyalty_code || null;
+     o.promo_code = existing.promo_code || null;
+     o.discount_locked = existing.discount_locked || false;
+     o.payment_type = existing.payment_type || null;
 
-      o.final_amount = existing.final_amount ?? o.final_amount;
-      o.total_amount = existing.total_amount ?? o.total_amount;
+     o.loyalty_discount = existing.loyalty_discount || 0;
+    o.promo_discount = existing.promo_discount || 0;
+
+    // 🔥 CRITICAL FIX (LOCK PROTECTION)
+    if (paymentLock.has(o.id)) {
+      o.final_amount = existing.final_amount;
+      o.total_amount = existing.total_amount;
     }
+  }
   });
 
   paymentOrders = newOrders;
