@@ -2098,7 +2098,6 @@ async function collectMoney(orderId) {
   const promoCode = orderObj?.promo_code || null;
 
   const previewBox = document.getElementById(`preview-${orderId}`);
-  const totalEl = document.getElementById(`total-${orderId}`);
 
   // =====================
   // 🔥 VALIDATION
@@ -2114,26 +2113,16 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // 🔥 TOTAL (FINAL FIX)
+  // 🔥 TOTAL (BACKEND ONLY)
   // =====================
-  const uiTotal = Number(totalEl?.innerText || 0);
+  let total = Number(orderObj?.final_amount || 0);
 
-  let total = Number(orderObj?.final_amount);
-
-  if (isNaN(total)) {
-    total = uiTotal;
+  if (total <= 0) {
+    alert("❌ Invalid total. Try refreshing.");
+    return;
   }
 
-  // Only fallback when mismatch (not for real ₹0)
-  if (total !== uiTotal && uiTotal > 0) {
-    total = uiTotal;
-  }
-
-  console.log("🧾 FINAL TOTAL USED:", {
-    state: orderObj?.final_amount,
-    ui: uiTotal,
-    used: total
-  });
+  console.log("🧾 USING BACKEND TOTAL:", total);
 
   // =====================
   // 🎁 ZERO BILL
@@ -2156,7 +2145,6 @@ async function collectMoney(orderId) {
       return;
     }
 
-    // 🔥 RELEASE LOCK
     paymentLock.delete(orderId);
 
     alert(`🎁 Fully Redeemed\nFinal Paid: ₹0`);
@@ -2226,7 +2214,7 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // ✅ UPDATE STATE
+  // ✅ UPDATE STATE (FROM BACKEND ONLY)
   // =====================
   if (orderObj) {
     orderObj.total_amount = Number(res.original_amount ?? total);
@@ -2245,7 +2233,6 @@ async function collectMoney(orderId) {
   document.getElementById(`cash-${orderId}`)?.setAttribute("disabled", true);
   document.getElementById(`upi-${orderId}`)?.setAttribute("disabled", true);
 
-  // 🔥 RELEASE LOCK (CRITICAL FIX)
   paymentLock.delete(orderId);
 
   // =====================
