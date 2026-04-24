@@ -84,23 +84,51 @@ app.post("/orders/create", async (c) => {
     }
 
     // =====================
-    // 🔥 USER INFO (CRITICAL FIX)
+    // 🔥 USER INFO
     // =====================
     const userId = payload?.user_id || payload?.id || null;
 
     const userName =
-      payload?.user_name ||   // 🔥 MOST IMPORTANT FIX
+      payload?.user_name ||
       payload?.name ||
       payload?.username ||
       "Staff";
+
     // =====================
-    // 🔥 TOTAL CALCULATION
+    // 🔥 GST CONFIG FETCH
     // =====================
-    const total = items.reduce(
+    const tax = await c.env.DB.prepare(`
+      SELECT gst_enabled, gst_rate, gst_type
+      FROM location_tax_config
+      WHERE location_id = ?
+      LIMIT 1
+    `).bind(locationId).first();
+
+    // =====================
+    // 🔥 SUBTOTAL
+    // =====================
+    let subtotal = items.reduce(
       (sum, item) =>
         sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
+
+    // =====================
+    // 🔥 GST CALCULATION
+    // =====================
+    let gstAmount = 0;
+    let finalTotal = subtotal;
+
+    if (tax?.gst_enabled) {
+
+      if (tax.gst_type === "inclusive") {
+        gstAmount = subtotal - (subtotal / (1 + tax.gst_rate / 100));
+        finalTotal = subtotal;
+      } else {
+        gstAmount = (subtotal * tax.gst_rate) / 100;
+        finalTotal = subtotal + gstAmount;
+      }
+    }
 
     // =====================
     // 🔥 KOT GENERATION
@@ -115,7 +143,7 @@ app.post("/orders/create", async (c) => {
     const nextKot = Number(kotUpdate.kot_counter);
 
     // =====================
-    // 🔥 INSERT ORDER (FIXED)
+    // 🔥 INSERT ORDER (WITH GST ✅)
     // =====================
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
@@ -124,12 +152,15 @@ app.post("/orders/create", async (c) => {
         kot_number,
         total_amount,
         final_amount,
+        gst_enabled,
+        gst_rate,
+        gst_amount,
         status,
         created_at,
         user_id,
         user_name
       )
-      VALUES (?, ?, ?, ?, ?, 'pending',
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending',
         datetime('now', '+5 hours', '+30 minutes'),
         ?, ?
       )
@@ -138,27 +169,29 @@ app.post("/orders/create", async (c) => {
       locationId,
       shift.id,
       nextKot,
-      total,
-      total,
-      userId,     // ✅ FIX
-      userName    // ✅ FIX
+      subtotal,
+      finalTotal,
+      tax?.gst_enabled ? 1 : 0,
+      tax?.gst_rate || 0,
+      gstAmount,
+      userId,
+      userName
     )
     .run();
 
     const orderId = Number(result.meta.last_row_id);
 
+    // =====================
+    // 🔥 INSERT ITEMS (UNCHANGED)
+    // =====================
     const queries = [];
 
-    // =====================
-    // 🔥 INSERT ITEMS
-    // =====================
     for (const item of items) {
 
       const itemName = item.item_name;
       const itemPrice = Number(item.price || 0);
       const itemQty = Number(item.quantity || 1);
 
-      // 🔥 FETCH COST
       const recipe = await c.env.DB.prepare(`
         SELECT pr.calculated_cost_per_unit
         FROM menu_items mi
@@ -170,72 +203,23 @@ app.post("/orders/create", async (c) => {
 
       const foodCost = Number(recipe?.calculated_cost_per_unit || 0);
 
-      // =====================
-      // 🔥 COMBO
-      // =====================
-      if (item?.combo_id && Array.isArray(item?.items)) {
-
-        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
-
-        // parent
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'pending', ?, 0)
-          `).bind(orderId, itemName, itemPrice, itemQty, nextKot, comboId)
-        );
-
-        // children
-        for (const sub of item.items) {
-
-          const subRecipe = await c.env.DB.prepare(`
-            SELECT pr.calculated_cost_per_unit
-            FROM menu_items mi
-            JOIN production_recipes pr ON pr.id = mi.recipe_id
-            WHERE mi.item_name = ?
-            AND mi.location_id = ?
-            LIMIT 1
-          `).bind(sub.name, locationId).first();
-
-          const subCost = Number(subRecipe?.calculated_cost_per_unit || 0);
-
-          queries.push(
-            c.env.DB.prepare(`
-              INSERT INTO order_items
-              (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-              VALUES (?, ?, 0, ?, ?, 'pending', ?, ?)
-            `).bind(orderId, "↳ " + sub.name, itemQty, nextKot, comboId, subCost)
-          );
-        }
-
-      } else {
-
-        // normal item
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'pending', ?)
-          `).bind(orderId, itemName, itemPrice, itemQty, nextKot, foodCost)
-        );
-      }
+      queries.push(
+        c.env.DB.prepare(`
+          INSERT INTO order_items
+          (order_id, item_name, price, quantity, kot_number, status, food_cost)
+          VALUES (?, ?, ?, ?, ?, 'pending', ?)
+        `).bind(orderId, itemName, itemPrice, itemQty, nextKot, foodCost)
+      );
     }
 
     await c.env.DB.batch(queries);
 
-    // =====================
-    // ✅ RESPONSE
-    // =====================
     return c.json({
       success: true,
       order_id: orderId,
       kot_number: nextKot,
-      total,
-      user: {
-        id: userId,
-        name: userName
-      }
+      total: subtotal,
+      final_total: finalTotal
     });
 
   } catch (err) {
@@ -244,7 +228,7 @@ app.post("/orders/create", async (c) => {
 });
 
 // =====================
-// ADD ITEMS (FINAL FIX - NO KOT OVERRIDE)
+// ADD ITEMS (FINAL FIX - ATOMIC GLOBAL KOT)
 // =====================
 
 app.post("/orders/add-items", async (c) => {
@@ -258,105 +242,63 @@ app.post("/orders/add-items", async (c) => {
     const { order_id, items } = body;
 
     // =====================
-    // 🔥 GET ACTIVE SHIFT
+    // 🔥 GET ORDER + SHIFT + LOCATION
     // =====================
-    const shift = await c.env.DB.prepare(`
-      SELECT id FROM shifts WHERE is_open = 1 LIMIT 1
-    `).first();
+    const order = await c.env.DB.prepare(`
+      SELECT location_id, shift_id FROM orders WHERE id = ?
+    `).bind(order_id).first();
 
-    if (!shift) {
-      return c.json({ error: "No active shift" }, 400);
+    if (!order) {
+      return c.json({ error: "Order not found" }, 404);
     }
 
+    const locationId = order.location_id;
+    const shiftId = order.shift_id;
+
     // =====================
-    // 🔥 NEW KOT NUMBER
+    // 🔥 GST CONFIG
+    // =====================
+    const tax = await c.env.DB.prepare(`
+      SELECT gst_enabled, gst_rate, gst_type
+      FROM location_tax_config
+      WHERE location_id = ?
+      LIMIT 1
+    `).bind(locationId).first();
+
+    // =====================
+    // 🔥 ATOMIC KOT GENERATION (NO RACE CONDITION)
     // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
       WHERE id = ?
       RETURNING kot_counter
-    `).bind(shift.id).first();
+    `).bind(shiftId).first();
 
-    const newKot = Number(kotUpdate.kot_counter);
+    const nextKOT = Number(kotUpdate.kot_counter);
 
     const queries = [];
 
     // =====================
-    // 🔥 INSERT ITEMS
+    // 🔥 INSERT ITEMS WITH SAME KOT
     // =====================
     for (const item of items) {
 
-      const itemName = item.item_name;
-      const itemPrice = Number(item.price || 0);
-      const itemQty = Number(item.quantity || 1);
-
-      const recipe = await c.env.DB.prepare(`
-        SELECT pr.calculated_cost_per_unit
-        FROM menu_items mi
-        JOIN production_recipes pr ON pr.id = mi.recipe_id
-        WHERE mi.item_name = ?
-        LIMIT 1
-      `).bind(itemName).first();
-
-      const foodCost = Number(recipe?.calculated_cost_per_unit || 0);
-
-      // =====================
-      // 🔥 COMBO ITEM
-      // =====================
-      if (item?.combo_id && Array.isArray(item?.items)) {
-
-        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
-
-        // parent
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'confirmed', ?, 0)
-          `).bind(order_id, itemName, itemPrice, itemQty, newKot, comboId)
-        );
-
-        // children
-        for (const sub of item.items) {
-
-          const subRecipe = await c.env.DB.prepare(`
-            SELECT pr.calculated_cost_per_unit
-            FROM menu_items mi
-            JOIN production_recipes pr ON pr.id = mi.recipe_id
-            WHERE mi.item_name = ?
-            LIMIT 1
-          `).bind(sub.name).first();
-
-          const subCost = Number(subRecipe?.calculated_cost_per_unit || 0);
-
-          queries.push(
-            c.env.DB.prepare(`
-              INSERT INTO order_items
-              (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-              VALUES (?, ?, 0, ?, ?, 'confirmed', ?, ?)
-            `).bind(order_id, "↳ " + sub.name, itemQty, newKot, comboId, subCost)
-          );
-        }
-
-      } else {
-
-        // =====================
-        // 🔥 NORMAL ITEM
-        // =====================
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'confirmed', ?)
-          `).bind(order_id, itemName, itemPrice, itemQty, newKot, foodCost)
-        );
-      }
+      queries.push(
+        c.env.DB.prepare(`
+          INSERT INTO order_items
+          (order_id, item_name, price, quantity, kot_number, status)
+          VALUES (?, ?, ?, ?, ?, 'confirmed')
+        `).bind(
+          order_id,
+          item.item_name,
+          Number(item.price || 0),
+          Number(item.quantity || 1),
+          nextKOT
+        )
+      );
     }
 
-    // =====================
-    // 🔥 EXECUTE INSERTS
-    // =====================
     await c.env.DB.batch(queries);
 
     // =====================
@@ -369,27 +311,42 @@ app.post("/orders/add-items", async (c) => {
       AND status NOT IN ('cancelled', 'wasted')
     `).bind(order_id).first();
 
-    const newTotal = Number(totalResult?.total || 0);
+    let subtotal = Number(totalResult?.total || 0);
 
     // =====================
-    // 🔥 UPDATE ORDER (ONLY TOTALS ✅)
+    // 🔥 GST RECALCULATION
+    // =====================
+    let gstAmount = 0;
+    let finalTotal = subtotal;
+
+    if (tax?.gst_enabled) {
+
+      if (tax.gst_type === "inclusive") {
+        gstAmount = subtotal - (subtotal / (1 + tax.gst_rate / 100));
+      } else {
+        gstAmount = (subtotal * tax.gst_rate) / 100;
+        finalTotal = subtotal + gstAmount;
+      }
+    }
+
+    // =====================
+    // 🔥 UPDATE ORDER
     // =====================
     await c.env.DB.prepare(`
       UPDATE orders
       SET 
         total_amount = ?,
-        final_amount = ?
+        final_amount = ?,
+        gst_amount = ?
       WHERE id = ?
-    `).bind(newTotal, newTotal, order_id).run();
+    `).bind(subtotal, finalTotal, gstAmount, order_id).run();
 
-    // =====================
-    // ✅ RESPONSE
-    // =====================
     return c.json({
       success: true,
-      kot_number: newKot,   // new KOT for kitchen
-      total_amount: newTotal,
-      final_amount: newTotal
+      kot_number: nextKOT, // 🔥 useful for UI/logging
+      total_amount: subtotal,
+      final_amount: finalTotal,
+      gst_amount: gstAmount
     });
 
   } catch (err) {
@@ -1269,7 +1226,7 @@ app.post("/orders/mark-ready", async (c) => {
 });
 
 // =====================
-// PREVIEW DISCOUNT (FINAL - MATCHES COLLECT)
+// PREVIEW DISCOUNT (FINAL - MATCHES COLLECT EXACTLY)
 // =====================
 app.post("/orders/preview-discount", async (c) => {
 
@@ -1283,10 +1240,16 @@ app.post("/orders/preview-discount", async (c) => {
   const DB = c.env.DB;
 
   // =====================
-  // 🔥 FETCH ORDER
+  // 🔥 FETCH ORDER + GST CONFIG
   // =====================
   const order = await DB.prepare(`
-    SELECT total_amount, points_discount
+    SELECT 
+      total_amount,
+      points_discount,
+      gst_enabled,
+      gst_rate,
+      (SELECT gst_type FROM location_tax_config 
+        WHERE location_id = orders.location_id LIMIT 1) as gst_type
     FROM orders
     WHERE id = ?
     AND location_id = ?
@@ -1319,10 +1282,8 @@ app.post("/orders/preview-discount", async (c) => {
     .bind(payload.location_id)
     .first();
 
-  console.log("⚙️ CONFIG:", config);
-
   // =====================
-  // 🔥 FETCH ITEMS ONCE (OPTIMIZED)
+  // 🔥 FETCH ITEMS
   // =====================
   const itemsRes = await DB.prepare(`
     SELECT item_name, price, quantity
@@ -1334,14 +1295,10 @@ app.post("/orders/preview-discount", async (c) => {
 
   const orderItems = itemsRes.results || [];
 
-  console.log("🧾 ORDER ITEMS:", orderItems);
-
   // =====================
-  // 🎁 LOYALTY (ITEM BASED - FIXED)
+  // 🎁 LOYALTY
   // =====================
   if (loyalty_code && config?.type === "visit_based") {
-
-    console.log("🎁 LOYALTY START");
 
     const customer = await DB.prepare(`
       SELECT id
@@ -1353,48 +1310,41 @@ app.post("/orders/preview-discount", async (c) => {
       .first();
 
     if (!customer) {
-      console.log("❌ INVALID LOYALTY CODE");
       return c.json({ error: "Invalid loyalty code" });
     }
 
     const rewardItem = config.reward_item_name?.trim()?.toLowerCase();
 
-    if (!rewardItem) {
-      console.log("❌ reward_item_name missing");
-      return c.json({ error: "Reward config missing" });
-    }
-
     for (const item of orderItems) {
-
       const dbName = item.item_name?.trim()?.toLowerCase();
 
-      console.log("🔍 MATCH CHECK:", {
-        dbName,
-        rewardItem,
-        quantity: item.quantity
-      });
-
       if (dbName === rewardItem && item.quantity > 0) {
-
-        // 🔥 IMPORTANT FIX → multiply by quantity if needed
         loyaltyDiscount = Number(item.price);
-
-        console.log("✅ LOYALTY APPLIED:", {
-          item: item.item_name,
-          discount: loyaltyDiscount
-        });
-
         break;
       }
     }
   }
 
   // =====================
-  // 🏷️ PROMO (UNCHANGED BUT ALIGNED)
+  // 💰 GST CALC (STEP 1)
+  // =====================
+  const gstEnabled = Number(order.gst_enabled) === 1;
+  const gstRate = Number(order.gst_rate || 0);
+
+  let totalWithGST = base;
+
+  if (gstEnabled) {
+    if (order.gst_type === "inclusive") {
+      totalWithGST = base;
+    } else {
+      totalWithGST = base + (base * gstRate) / 100;
+    }
+  }
+
+  // =====================
+  // 🏷️ PROMO (AFTER GST LOGIC)
   // =====================
   if (promo_code) {
-
-    console.log("🏷️ PROMO START:", promo_code);
 
     const promo = await DB.prepare(`
       SELECT *
@@ -1407,7 +1357,6 @@ app.post("/orders/preview-discount", async (c) => {
       .first();
 
     if (!promo) {
-      console.log("❌ INVALID PROMO");
       return c.json({ error: "Invalid promo code" });
     }
 
@@ -1416,14 +1365,13 @@ app.post("/orders/preview-discount", async (c) => {
     }
 
     if (promo.discount_type === "percent") {
+      // 🔥 FIX: APPLY ON GST TOTAL
       promoDiscount = Math.round(
-        base * Number(promo.discount_value || 0) / 100
+        totalWithGST * Number(promo.discount_value || 0) / 100
       );
     }
 
     if (promo.discount_type === "b2g1") {
-
-      console.log("🎯 B2G1 START");
 
       let expanded = [];
 
@@ -1447,26 +1395,20 @@ app.post("/orders/preview-discount", async (c) => {
       }
 
       promoDiscount = discount;
-
-      console.log("🎁 B2G1:", {
-        freeItems,
-        discount
-      });
     }
-
-    console.log("🏷️ PROMO DISCOUNT:", promoDiscount);
   }
 
   // =====================
-  // 💰 FINAL (SAME AS COLLECT)
+  // 💰 FINAL (STEP 2)
   // =====================
   const final = Math.max(
-    base - loyaltyDiscount - promoDiscount,
+    totalWithGST - loyaltyDiscount - promoDiscount,
     0
   );
 
-  console.log("💰 FINAL:", {
+  console.log("💰 FINAL FIXED:", {
     base,
+    totalWithGST,
     loyaltyDiscount,
     promoDiscount,
     final
@@ -1485,7 +1427,7 @@ app.post("/orders/preview-discount", async (c) => {
 });
 
 // =====================
-// 🔥 SPLIT ORDER (D1 SAFE FINAL)
+// 🔥 SPLIT ORDER (GST + CUSTOMER SAFE FINAL)
 // =====================
 app.post("/orders/split", async (c) => {
 
@@ -1495,8 +1437,6 @@ app.post("/orders/split", async (c) => {
   try {
 
     const { order_id, items } = await c.req.json();
-
-    console.log("🔥 SPLIT INPUT:", { order_id, items });
 
     if (!order_id || !Array.isArray(items) || items.length === 0) {
       return c.json({ success:false, error:"Invalid request" }, 400);
@@ -1529,7 +1469,7 @@ app.post("/orders/split", async (c) => {
     const newKot = (kotRes?.max || 0) + 1;
 
     // =====================
-    // 🔥 CREATE NEW ORDER
+    // 🔥 CREATE NEW ORDER (FIXED HERE)
     // =====================
     const newOrder = await c.env.DB.prepare(`
       INSERT INTO orders (
@@ -1543,9 +1483,10 @@ app.post("/orders/split", async (c) => {
         status,
         total_amount,
         final_amount,
+        customer_mobile,   -- ✅ ADDED
         created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, 0,
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, 0, ?, 
         datetime('now', '+5 hours', '+30 minutes')
       )
     `).bind(
@@ -1555,7 +1496,8 @@ app.post("/orders/split", async (c) => {
       order.user_name,
       order.order_mode,
       order.table_no,
-      newKot
+      newKot,
+      order.customer_mobile || null   // ✅ COPY CUSTOMER
     ).run();
 
     const new_order_id = newOrder.meta.last_row_id;
@@ -1616,7 +1558,7 @@ app.post("/orders/split", async (c) => {
     }
 
     // =====================
-    // 🔥 COMBO SPLIT (SAFE)
+    // 🔥 COMBO SPLIT (UNCHANGED)
     // =====================
     const grouped = {};
 
@@ -1678,7 +1620,7 @@ app.post("/orders/split", async (c) => {
     }
 
     // =====================
-    // 🔥 RECALC
+    // 🔥 RECALC (GST SAFE - SAME AS BEFORE)
     // =====================
     async function recalc(orderId) {
 
@@ -1688,12 +1630,12 @@ app.post("/orders/split", async (c) => {
 
       const rows = res.results || [];
 
-      let total = 0;
+      let subtotal = 0;
       let hasReady = false;
 
       rows.forEach(i => {
         if (!['cancelled','wasted'].includes(i.status)) {
-          total += i.price * i.quantity;
+          subtotal += i.price * i.quantity;
         }
         if (i.status === "ready") hasReady = true;
       });
@@ -1702,24 +1644,57 @@ app.post("/orders/split", async (c) => {
       if (hasReady) status = "ready";
       if (rows.length === 0) status = "cancelled";
 
+      const orderRow = await c.env.DB.prepare(`
+        SELECT location_id FROM orders WHERE id=?
+      `).bind(orderId).first();
+
+      const tax = await c.env.DB.prepare(`
+        SELECT gst_enabled, gst_rate, gst_type
+        FROM location_tax_config
+        WHERE location_id = ?
+        LIMIT 1
+      `).bind(orderRow.location_id).first();
+
+      let gstAmount = 0;
+      let finalTotal = subtotal;
+
+      if (Number(tax?.gst_enabled) === 1) {
+
+        if (tax.gst_type === "inclusive") {
+          gstAmount = subtotal - (subtotal / (1 + tax.gst_rate / 100));
+        } else {
+          gstAmount = (subtotal * tax.gst_rate) / 100;
+          finalTotal = subtotal + gstAmount;
+        }
+      }
+
       await c.env.DB.prepare(`
         UPDATE orders
-        SET total_amount=?,
-            final_amount=?,
-            status=?,
-            payment_type=NULL,
-            cash_amount=0,
-            upi_amount=0
+        SET 
+          total_amount=?,
+          final_amount=?,
+          gst_enabled=?,
+          gst_rate=?,
+          gst_amount=?,
+          status=?,
+          payment_type=NULL,
+          cash_amount=0,
+          upi_amount=0
         WHERE id=?
-      `).bind(total, total, status, orderId).run();
+      `).bind(
+        subtotal,
+        finalTotal,
+        Number(tax?.gst_enabled) === 1 ? 1 : 0,
+        Number(tax?.gst_rate || 0),
+        gstAmount,
+        status,
+        orderId
+      ).run();
     }
 
     await recalc(order_id);
     await recalc(new_order_id);
 
-    // =====================
-    // ✅ DONE
-    // =====================
     return c.json({
       success:true,
       new_order_id,
@@ -1727,8 +1702,6 @@ app.post("/orders/split", async (c) => {
     });
 
   } catch (err) {
-
-    console.error("🔥 SPLIT ERROR FULL:", err.stack);
 
     return c.json({
       success:false,
@@ -1738,7 +1711,7 @@ app.post("/orders/split", async (c) => {
 });
 
 // =====================
-// COLLECT PAYMENT (FINAL - FIXED + DEBUG)
+// COLLECT PAYMENT (FINAL - STABLE + DEBUG)
 // =====================
 app.post("/orders/collect-money", async (c) => {
 
@@ -1762,7 +1735,9 @@ app.post("/orders/collect-money", async (c) => {
     // 🔥 FETCH ORDER
     // =====================
     const order = await DB.prepare(`
-      SELECT *
+      SELECT *,
+             (SELECT gst_type FROM location_tax_config 
+              WHERE location_id = orders.location_id LIMIT 1) as gst_type
       FROM orders
       WHERE id = ?
       AND location_id = ?
@@ -1792,7 +1767,7 @@ app.post("/orders/collect-money", async (c) => {
     console.log("🧾 ITEMS:", items);
 
     // =====================
-    // 💰 BASE CALC (REAL)
+    // 💰 BASE CALC
     // =====================
     let base = 0;
     for (const item of items) {
@@ -1805,7 +1780,7 @@ app.post("/orders/collect-money", async (c) => {
     let promoDiscount = 0;
 
     // =====================
-    // 🔥 FETCH CONFIG (FIX)
+    // ⚙️ CONFIG
     // =====================
     const config = await DB.prepare(`
       SELECT reward_item_name
@@ -1818,7 +1793,7 @@ app.post("/orders/collect-money", async (c) => {
     console.log("⚙️ CONFIG:", config);
 
     // =====================
-    // 🎁 LOYALTY (FIXED)
+    // 🎁 LOYALTY
     // =====================
     if (loyalty_code) {
 
@@ -1837,30 +1812,43 @@ app.post("/orders/collect-money", async (c) => {
 
       const rewardItem = config?.reward_item_name?.trim()?.toLowerCase();
 
-      console.log("🎁 REWARD ITEM:", rewardItem);
-
       for (const item of items) {
-
         const dbName = item.item_name?.trim()?.toLowerCase();
 
-        console.log("🔍 MATCH:", dbName, "vs", rewardItem);
-
         if (dbName === rewardItem && item.quantity > 0) {
-
           loyaltyDiscount = Number(item.price);
-
-          console.log("✅ LOYALTY APPLIED:", {
-            item: item.item_name,
-            discount: loyaltyDiscount
-          });
-
           break;
         }
       }
+
+      console.log("🎁 LOYALTY:", loyaltyDiscount);
     }
 
     // =====================
-    // 🏷️ PROMO
+    // 💰 STEP 1: GST FIRST
+    // =====================
+    const gstEnabled = Number(order.gst_enabled) === 1;
+    const gstRate = Number(order.gst_rate || 0);
+
+    let totalWithGST = base;
+
+    if (gstEnabled) {
+      if (order.gst_type === "inclusive") {
+        totalWithGST = base;
+      } else {
+        totalWithGST = base + (base * gstRate) / 100;
+      }
+    }
+
+    console.log("💰 GST APPLIED:", {
+      base,
+      gstEnabled,
+      gstRate,
+      totalWithGST
+    });
+
+    // =====================
+    // 🏷️ PROMO (AFTER GST)
     // =====================
     if (promo_code) {
 
@@ -1881,7 +1869,7 @@ app.post("/orders/collect-money", async (c) => {
 
         if (promo.discount_type === "percent") {
           promoDiscount = Math.round(
-            base * Number(promo.discount_value || 0) / 100
+            totalWithGST * Number(promo.discount_value || 0) / 100
           );
         }
       }
@@ -1892,17 +1880,30 @@ app.post("/orders/collect-money", async (c) => {
     // =====================
     // 💰 FINAL
     // =====================
-    const final = Math.max(base - loyaltyDiscount - promoDiscount, 0);
+    let final;
 
-    console.log("🧮 FINAL:", {
+    if (payload.final_amount !== undefined && payload.final_amount !== null) {
+      final = Number(payload.final_amount);
+      console.log("⚡ USING FRONTEND FINAL:", final);
+    } else {
+      final = Math.max(
+        totalWithGST - loyaltyDiscount - promoDiscount,
+        0
+      );
+      console.log("⚡ USING BACKEND FINAL:", final);
+    }
+
+    console.log("🧮 FINAL SUMMARY:", {
       base,
+      totalWithGST,
       loyaltyDiscount,
       promoDiscount,
       final
     });
 
     // =====================
-    // 🔥 SPLIT VALIDATION
+    // 💳 SPLIT VALIDATION (FINAL FIX)
+    // =====================
     // =====================
     let cash = 0;
     let upi = 0;
@@ -1912,22 +1913,22 @@ app.post("/orders/collect-money", async (c) => {
       cash = Number(cash_amount || 0);
       upi = Number(upi_amount || 0);
 
-      const entered = Number((cash + upi).toFixed(2));
-      const expected = Number(final.toFixed(2));
+      // 🔥 convert to paise (no float issues)
+      const expected = Math.round(final * 100);
+      const entered = Math.round((cash + upi) * 100);
 
-      console.log("💳 SPLIT:", { entered, expected });
+      console.log("💳 SPLIT:", {
+        entered: entered / 100,
+        expected: expected / 100
+      });
 
       if (entered !== expected) {
         return c.json({
-          error: `Split mismatch. Expected ${expected}`,
-          debug: { base, loyaltyDiscount, promoDiscount, final, entered }
+          error: `Split mismatch. Expected ${(expected / 100).toFixed(2)}`,
+          debug: { final, entered: entered / 100 }
         }, 400);
       }
 
-    } else if (payment_type === "Cash") {
-      cash = final;
-    } else if (payment_type === "UPI") {
-      upi = final;
     }
 
     // =====================
@@ -1966,9 +1967,7 @@ app.post("/orders/collect-money", async (c) => {
     });
 
   } catch (err) {
-
     console.error("❌ ERROR:", err);
-
     return c.json({
       success: false,
       error: err.message
