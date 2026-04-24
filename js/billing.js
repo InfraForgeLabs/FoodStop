@@ -1691,7 +1691,9 @@ async function loadPaymentQueue() {
 
     setTimeout(() => {
       if (!locked && (loyaltyValue || promoValue)) {
-        previewDiscount(order.id);
+        // 🔥 DO NOT CALCULATE IN FRONTEND
+        // Just show backend value
+        updatePreviewFromState(order.id);
       }
     }, 50);
 
