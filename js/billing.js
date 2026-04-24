@@ -1060,7 +1060,9 @@ async function previewDiscount(orderId) {
 
   const previewBox = document.getElementById(`preview-${orderId}`);
   const totalSpan = document.getElementById(`total-${orderId}`);
-  const original = Number(totalSpan?.dataset?.original || 0);
+  let orderObj = paymentOrders.find(o => o.id === orderId);
+
+  const original = Number(orderObj?.total_amount || 0);
 
   const card = totalSpan?.closest(".kot-card");
 
@@ -1082,8 +1084,7 @@ async function previewDiscount(orderId) {
       orderObj.loyalty_error = null;
       orderObj.loyalty_code = null;
       orderObj.promo_code = null;
-      orderObj.final_amount = original;
-      orderObj.total_amount = original; // ✅ important
+      orderObj.final_amount = Number(orderObj.total_amount || 0);
     }
 
     if (card) {
@@ -1698,6 +1699,23 @@ async function loadPaymentQueue() {
     }, 50);
 
   });
+}
+
+function updatePreviewFromState(orderId) {
+  const order = paymentOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  const preview = document.getElementById(`preview-${orderId}`);
+  if (!preview) return;
+
+  preview.innerHTML = `
+    <div style="color:#aaa;">Original: ₹${Number(order.total_amount || 0).toFixed(2)}</div>
+    ${order.promo_discount ? `<div style="color:#ffaa00;">Promo: -₹${order.promo_discount}</div>` : ""}
+    ${order.loyalty_discount ? `<div style="color:#00bcd4;">Loyalty: -₹${order.loyalty_discount}</div>` : ""}
+    <div style="color:#00ff88;font-weight:bold;">
+      Final: ₹${Number(order.final_amount || 0).toFixed(2)}
+    </div>
+  `;
 }
 
 function addMoreItems(orderId) {
