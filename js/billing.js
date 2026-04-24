@@ -1433,7 +1433,6 @@ async function loadPaymentQueue() {
      o.loyalty_discount = existing.loyalty_discount || 0;
     o.promo_discount = existing.promo_discount || 0;
 
-    // 🔥 CRITICAL FIX (LOCK PROTECTION)
     if (paymentLock.has(o.id)) {
       o.final_amount = existing.final_amount;
       o.total_amount = existing.total_amount;
@@ -1464,6 +1463,12 @@ async function loadPaymentQueue() {
 
     const displayTotal = Number(order.final_amount ?? order.total_amount ?? 0);
 
+    // 🔥 GST ADD (ONLY THIS PART ADDED)
+    const gstEnabled = Number(order.gst_enabled) === 1;
+    const gstRate = Number(order.gst_rate || 0);
+    const gstAmount = Number(order.gst_amount || 0);
+    const subtotal = displayTotal - gstAmount;
+
     const orderObj = paymentOrders.find(o => o.id === order.id) || {};
 
     const loyaltyValue = orderObj.loyalty_code || "";
@@ -1476,9 +1481,6 @@ async function loadPaymentQueue() {
       (loyaltyValue && loyaltyValue.length > 0) ||
       (promoValue && promoValue.length > 0);
 
-    // =====================
-    // 🔥 MANAGE MODE (UPDATED WITH SPLIT)
-    // =====================
     const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
 
@@ -1560,9 +1562,6 @@ async function loadPaymentQueue() {
       </div>
     ` : "";
 
-    // =====================
-    // 🔥 ACTION BLOCK
-    // =====================
     const actionBlock = !manageMode
       ? (order.money_collected == 0
           ? `
@@ -1619,6 +1618,7 @@ async function loadPaymentQueue() {
         )
       : "";
 
+    // 🔥 ONLY UI CHANGE HERE
     card.innerHTML = `
       <h3>
         <div>${order.order_mode === "TABLE" ? `🪑 Table: ${order.table_no}` : "⚡ Quick Order"}</div>
@@ -1626,7 +1626,21 @@ async function loadPaymentQueue() {
       </h3>
 
       <div style="margin:10px 0;">
-        <strong>Total: ₹ ${displayTotal.toFixed(2)}</strong>
+        ${
+          gstEnabled
+            ? `
+              <div style="font-size:12px;color:#aaa;">
+                Subtotal: ₹ ${subtotal.toFixed(2)}
+              </div>
+              <div style="font-size:12px;color:#00c853;">
+                GST (${gstRate}%): ₹ ${gstAmount.toFixed(2)}
+              </div>
+              <div style="font-size:16px;font-weight:bold;margin-top:4px;">
+                Total: ₹ ${displayTotal.toFixed(2)}
+              </div>
+            `
+            : `<strong>Total: ₹ ${displayTotal.toFixed(2)}</strong>`
+        }
       </div>
 
       ${manageBlock}
