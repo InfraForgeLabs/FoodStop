@@ -1386,9 +1386,14 @@ async function loadPaymentQueue() {
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
     if (existing) {
+      o.loyalty_error = existing.loyalty_error || null;
       o.loyalty_code = existing.loyalty_code || null;
       o.promo_code = existing.promo_code || null;
       o.discount_locked = existing.discount_locked || false;
+      o.payment_type = existing.payment_type || null;
+
+      o.loyalty_discount = existing.loyalty_discount || 0;
+      o.promo_discount = existing.promo_discount || 0;
     }
   });
 
@@ -1403,100 +1408,200 @@ async function loadPaymentQueue() {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
+    card.dataset.kot = formatKOT(order.kot_number);
+
+    if (user && Number(order.user_id) === Number(user.id)) {
+      card.style.border = "2px solid #00ffaa";
+    }
 
     if (manageMode) {
       card.style.border = "2px solid #ffaa00";
     }
 
-    const total = Number(order.final_amount || order.total_amount || 0);
+    const displayTotal = Number(order.final_amount ?? order.total_amount ?? 0);
 
+    const orderObj = paymentOrders.find(o => o.id === order.id) || {};
+
+    const loyaltyValue = orderObj.loyalty_code || "";
+    const promoValue = orderObj.promo_code || "";
+    const error = orderObj.loyalty_error;
+    const locked = orderObj.discount_locked || false;
+
+    const hasDiscount =
+      (order.points_discount > 0) ||
+      (loyaltyValue && loyaltyValue.length > 0) ||
+      (promoValue && promoValue.length > 0);
+
+    // =====================
+    // 🔥 MANAGE MODE (UPDATED WITH SPLIT)
+    // =====================
     const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
 
-        <div style="color:#ffaa00;font-size:12px;margin-bottom:6px;">
+        <div style="font-size:12px;color:#ffaa00;margin-bottom:6px;font-weight:bold;">
           🛠 Manage Mode
         </div>
 
         ${
-          (order.items || []).map(item => `
+          (order.items || [])
+            .filter(item =>
+              !['cancelled','wasted'].includes(item.status) &&
+              Number(item.price) > 0
+            )
+            .map(item => `
             <div style="
               display:flex;
-              align-items:center;
               justify-content:space-between;
-              padding:6px;
+              align-items:center;
+              padding:6px 8px;
               margin-bottom:4px;
               background:#1a1a1a;
               border-radius:6px;
+              font-size:13px;
             ">
 
-              <div style="display:flex;align-items:center;gap:6px;flex:1;">
-
+              <div style="flex:1;display:flex;align-items:center;gap:6px;">
                 <input 
-                  type="checkbox"
+                  type="checkbox" 
                   id="split-${order.id}-${item.id}"
                   onchange="previewSplit(${order.id})"
                 >
 
-                <div>
+                <div style="flex:1;">
                   ${item.item_name}
-                  <span style="color:#888;">x ${item.quantity}</span>
+                  <span style="color:#888;">x ${item.quantity}</span> 
                 </div>
 
                 ${
-                  !item.combo_group_id ? `
-                    <input
-                      type="number"
-                      min="1"
-                      max="${item.quantity}"
-                      value="${item.quantity}"
-                      id="split-qty-${order.id}-${item.id}"
-                      style="width:55px;"
-                      oninput="previewSplit(${order.id})"
-                    >
-                  ` : `
-                    <span style="color:#ffaa00;font-size:11px;">
-                      Combo
-                    </span>
-                  `
+                   !item.combo_group_id ? `
+                   <input
+                     type="number"
+                     min="1"
+                     max="${item.quantity}"
+                     value="${item.quantity}"
+                     id="split-qty-${order.id}-${item.id}"
+                     style="width:50px;"
+                     oninput="previewSplit(${order.id})"
+                   >
+                ` : `
+                 <span style="color:#ffaa00;font-size:11px;">Combo</span>
+                `
+               }
+              </div>
+
+              <div style="display:flex;gap:5px;">
+
+                ${
+                  item.quantity > 1 ? `
+                    <button onclick="decreaseOrderItem(${order.id}, ${item.id})">-</button>
+                  ` : ""
                 }
 
-              </div>
-
-              <div>
                 <button onclick="removeOrderItem(${order.id}, ${item.id})">✕</button>
-              </div>
 
+              </div>
             </div>
-          `).join("")
+          `).join("") || ""
         }
 
         <div id="split-preview-${order.id}" style="
-          margin-top:6px;
           font-size:12px;
-          padding:6px;
-          background:#111;
-          border-radius:6px;
+          margin-top:6px;
+          color:#ccc;
         "></div>
-
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <button onclick="splitOrder(${order.id})">✂ Split</button>
+          <button onclick="splitOrder(${order.id})">✂ Split Bill</button>
+          <button onclick="deleteOrder(${order.id})">🗑 Delete</button>
         </div>
 
       </div>
     ` : "";
 
-    const actionBlock = !manageMode ? `
-      <button onclick="collectMoney(${order.id})">💰 Collect</button>
-    ` : "";
+    // =====================
+    // 🔥 ACTION BLOCK
+    // =====================
+    const actionBlock = !manageMode
+      ? (order.money_collected == 0
+          ? `
+            <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
+
+            <input 
+              id="loyalty-${order.id}" 
+              value="${loyaltyValue}"
+              placeholder="Loyalty Code"
+              maxlength="10"
+              style="text-transform: uppercase;"
+              onfocus="prefillPrefix(this)"
+              oninput="formatRewardCode(this); previewDiscount(${order.id})"
+            >
+
+            <div id="preview-${order.id}" style="font-size:13px;"></div>
+
+            <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
+              <option value="">Promo</option>
+              ${
+                availablePromos.map(p => `
+                  <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
+                    ${p.title || p.code}
+                  </option>
+                `).join("")
+              }
+            </select>
+
+            <select id="paymode-${order.id}" onchange="toggleSplit(${order.id})">
+              <option value="Cash" ${order.payment_type === "Cash" ? "selected" : ""}>Cash</option>
+              <option value="UPI" ${order.payment_type === "UPI" ? "selected" : ""}>UPI</option>
+              <option value="Split" ${order.payment_type === "Split" ? "selected" : ""}>Split</option>
+           </select>
+
+            <div id="split-${order.id}" style="
+               display:${order.payment_type === 'Split' ? 'flex' : 'none'};
+               gap:5px;
+            ">
+              <input type="number" placeholder="Cash ₹" id="cash-${order.id}" 
+                value="${order.cash_amount || ''}" style="width:48%;">
+
+              <input type="number" placeholder="UPI ₹" id="upi-${order.id}" 
+                value="${order.upi_amount || ''}" style="width:48%;">
+            </div>
+
+            <button onclick="collectMoney(${order.id})">💰 Collect</button>
+          `
+          : !order.all_items_ready
+          ? `<div style="color:#ffaa00;text-align:center;">👨‍🍳 Waiting for KOT</div>`
+          : `
+            ${hasDiscount ? `<div style="color:#00ff88;text-align:center;">🔒 Discount Applied</div>` : ""}
+            <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">✅ Finalize</button>
+          `
+        )
+      : "";
 
     card.innerHTML = `
-      <h3>KOT ${order.kot_number}</h3>
-      <div>Total: ₹${total.toFixed(2)}</div>
+      <h3>
+        <div>${order.order_mode === "TABLE" ? `🪑 Table: ${order.table_no}` : "⚡ Quick Order"}</div>
+        <div>${formatKOT(order.kot_number)}</div>
+      </h3>
+
+      <div style="margin:10px 0;">
+        <strong>Total: ₹ ${displayTotal.toFixed(2)}</strong>
+      </div>
+
       ${manageBlock}
-      ${actionBlock}
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${actionBlock}
+      </div>
     `;
 
     container.appendChild(card);
+
+    setTimeout(() => autoFillSplit(order.id), 100);
+
+    setTimeout(() => {
+      if (!locked && (loyaltyValue || promoValue)) {
+        previewDiscount(order.id);
+      }
+    }, 50);
+
   });
 }
 
