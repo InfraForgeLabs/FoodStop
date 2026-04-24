@@ -4,7 +4,7 @@ import { authenticate } from "./auth.js";
 const app = new Hono();
 
 // =====================
-// REPORTS (FINAL - FULLY FIXED)
+// REPORTS (SPLIT-AWARE FINAL)
 // =====================
 app.get("/reports", async (c) => {
 
@@ -39,7 +39,6 @@ app.get("/reports", async (c) => {
 
         COALESCE(SUM(final_amount - COALESCE(food_cost, 0)), 0) as gross_profit,
 
-        -- ✅ MATCH FRONTEND NAMING
         COALESCE(SUM(COALESCE(loyalty_discount, 0)), 0) as total_loyalty_discount,
         COALESCE(SUM(COALESCE(promo_discount, 0)), 0) as total_promo_discount,
 
@@ -55,12 +54,29 @@ app.get("/reports", async (c) => {
     .first();
 
     // =====================
-    // 🔥 PAYMENT SPLIT (DYNAMIC)
+    // 🔥 PAYMENT SPLIT (FIXED)
     // =====================
     const paymentSplit = await c.env.DB.prepare(`
       SELECT 
-        COALESCE(SUM(CASE WHEN payment_type = 'Cash' THEN final_amount ELSE 0 END), 0) as cash_total,
-        COALESCE(SUM(CASE WHEN payment_type = 'UPI' THEN final_amount ELSE 0 END), 0) as upi_total
+
+        -- CASH
+        COALESCE(SUM(
+          CASE 
+            WHEN payment_type = 'Cash' THEN final_amount
+            WHEN payment_type = 'Split' THEN COALESCE(cash_amount, 0)
+            ELSE 0
+          END
+        ), 0) as cash_total,
+
+        -- UPI
+        COALESCE(SUM(
+          CASE 
+            WHEN payment_type = 'UPI' THEN final_amount
+            WHEN payment_type = 'Split' THEN COALESCE(upi_amount, 0)
+            ELSE 0
+          END
+        ), 0) as upi_total
+
       FROM orders
       WHERE location_id = ?
       AND status IN ('paid','ready')
@@ -108,7 +124,7 @@ app.get("/reports", async (c) => {
     const grossProfit = Number(summary?.gross_profit || 0);
 
     // =====================
-    // OVERHEAD
+    // 🔥 OVERHEAD
     // =====================
     const overhead = await c.env.DB.prepare(`
       SELECT COALESCE(SUM(amount),0) as total_overheads
@@ -122,7 +138,7 @@ app.get("/reports", async (c) => {
     const totalOverheads = Number(overhead?.total_overheads || 0);
 
     // =====================
-    // NET PROFIT
+    // 🔥 NET PROFIT
     // =====================
     const netProfit =
       totalSales -
@@ -131,7 +147,7 @@ app.get("/reports", async (c) => {
       totalOverheads;
 
     // =====================
-    // PERCENTAGES
+    // 🔥 PERCENTAGES
     // =====================
     const foodCostPercent =
       totalSales > 0
@@ -144,7 +160,7 @@ app.get("/reports", async (c) => {
         : "0.00";
 
     // =====================
-    // ORDERS LIST
+    // 🔥 ORDERS LIST (WITH SPLIT DATA)
     // =====================
     const orders = await c.env.DB.prepare(`
       SELECT 
@@ -158,6 +174,9 @@ app.get("/reports", async (c) => {
         (final_amount - COALESCE(food_cost,0)) as profit,
 
         payment_type,
+        cash_amount,
+        upi_amount,
+
         loyalty_discount,
         promo_discount,
         created_at as paid_at
@@ -194,14 +213,18 @@ app.get("/reports", async (c) => {
 
         total_overheads: totalOverheads,
 
-        // ✅ NOW MATCHES UI
         total_loyalty_discount: Number(summary?.total_loyalty_discount || 0),
         total_promo_discount: Number(summary?.total_promo_discount || 0),
 
         loyalty_used: Number(summary?.loyalty_used || 0),
         promo_used: Number(summary?.promo_used || 0)
       },
-      orders: orders?.results || []
+
+      orders: (orders?.results || []).map(o => ({
+        ...o,
+        cash_amount: Number(o.cash_amount || 0),
+        upi_amount: Number(o.upi_amount || 0)
+      }))
     });
 
   } catch (err) {

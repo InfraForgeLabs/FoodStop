@@ -146,7 +146,7 @@ app.post("/shift/open", async (c) => {
 
 
 // =====================
-// CLOSE SHIFT (FINAL PATCH)
+// CLOSE SHIFT (SPLIT SUPPORT - FINAL)
 // =====================
 app.post("/shift/close", async (c) => {
 
@@ -239,15 +239,37 @@ app.post("/shift/close", async (c) => {
     .run();
 
     // =====================
-    // SHIFT SUMMARY (BASED ON PAID)
+    // 💰 SHIFT SUMMARY (SPLIT-AWARE)
     // =====================
     const summary = await c.env.DB.prepare(`
       SELECT
         COUNT(*) as total_kot,
         SUM(final_amount) as total_sales,
-        SUM(CASE WHEN payment_type = 'Cash' THEN final_amount ELSE 0 END) as cash_total,
-        SUM(CASE WHEN payment_type = 'UPI' THEN final_amount ELSE 0 END) as upi_total,
-        SUM(COALESCE(loyalty_discount,0) + COALESCE(promo_discount,0)) as total_discounts
+
+        -- 🔥 CASH (Cash + Split)
+        SUM(
+          CASE 
+            WHEN payment_type = 'Cash' THEN final_amount
+            WHEN payment_type = 'Split' THEN COALESCE(cash_amount, 0)
+            ELSE 0
+          END
+        ) as cash_total,
+
+        -- 🔥 UPI (UPI + Split)
+        SUM(
+          CASE 
+            WHEN payment_type = 'UPI' THEN final_amount
+            WHEN payment_type = 'Split' THEN COALESCE(upi_amount, 0)
+            ELSE 0
+          END
+        ) as upi_total,
+
+        -- 🔥 DISCOUNTS
+        SUM(
+          COALESCE(loyalty_discount,0) + 
+          COALESCE(promo_discount,0)
+        ) as total_discounts
+
       FROM orders
       WHERE shift_id = ?
       AND money_collected = 1
@@ -263,7 +285,7 @@ app.post("/shift/close", async (c) => {
     const totalDiscounts = summary?.total_discounts || 0;
 
     // =====================
-    // CLOSE SHIFT
+    // 🔒 CLOSE SHIFT
     // =====================
     await c.env.DB.prepare(`
       UPDATE shifts
@@ -275,11 +297,11 @@ app.post("/shift/close", async (c) => {
     .run();
 
     // =====================
-    // RESPONSE (WITH RESET FLAG)
+    // ✅ RESPONSE
     // =====================
     return c.json({
       success: true,
-      reset_print_memory: true,   // 🔥 IMPORTANT
+      reset_print_memory: true,
       summary: {
         total_kot: totalKOT,
         total_sales: totalSales,
