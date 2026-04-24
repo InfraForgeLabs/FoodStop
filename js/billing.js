@@ -933,9 +933,11 @@ function renderCart() {
   let subtotal = 0;
 
   // =====================
-  // 🔥 GST FLAG (UI ONLY)
+  // 🔥 GST CONFIG
   // =====================
   const gstEnabled = localStorage.getItem("gst_enabled") === "1";
+  const gstRate = Number(localStorage.getItem("gst_rate") || 5);
+  const gstType = localStorage.getItem("gst_type") || "exclusive";
 
   // =====================
   // 🔥 EMPTY CART
@@ -996,16 +998,22 @@ function renderCart() {
   });
 
   // =====================
-  // 🔥 GST NOTE (CONDITIONAL)
+  // 🔥 GST CALCULATION
   // =====================
-  let gstNote = "";
+  let gstAmount = 0;
+  let finalTotal = subtotal;
 
   if (gstEnabled) {
-    gstNote = `
-      <div style="font-size:12px;color:#00c853;">
-        + GST will be added at billing
-      </div>
-    `;
+
+    if (gstType === "inclusive") {
+      // GST already included in price
+      gstAmount = subtotal - (subtotal / (1 + gstRate / 100));
+      finalTotal = subtotal;
+    } else {
+      // GST added on top
+      gstAmount = (subtotal * gstRate) / 100;
+      finalTotal = subtotal + gstAmount;
+    }
   }
 
   // =====================
@@ -1016,10 +1024,24 @@ function renderCart() {
     totalBox.innerHTML = `
       <div>Subtotal: ₹${subtotal.toFixed(2)}</div>
 
-      ${gstNote}
+      ${
+        gstEnabled
+          ? `<div style="font-size:13px;color:#00c853;">
+               GST (${gstRate}%): ₹${gstAmount.toFixed(2)}
+             </div>`
+          : ""
+      }
+
+      ${
+        gstEnabled && gstType === "inclusive"
+          ? `<div style="font-size:11px;color:#888;">
+               (Inclusive GST)
+             </div>`
+          : ""
+      }
 
       <div style="font-size:18px;font-weight:bold;margin-top:5px;">
-        Estimated Total: ₹${subtotal.toFixed(2)}
+        Estimated Total: ₹${finalTotal.toFixed(2)}
       </div>
     `;
   }
