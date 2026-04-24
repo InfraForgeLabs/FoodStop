@@ -1383,9 +1383,6 @@ async function loadPaymentQueue() {
     });
   }
 
-  // =====================
-  // 🔥 MERGE STATE
-  // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
     if (existing) {
@@ -1413,9 +1410,6 @@ async function loadPaymentQueue() {
 
     const total = Number(order.final_amount || order.total_amount || 0);
 
-    // =====================
-    // 🔥 MANAGE MODE (FULL SPLIT UI)
-    // =====================
     const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
 
@@ -1491,9 +1485,6 @@ async function loadPaymentQueue() {
       </div>
     ` : "";
 
-    // =====================
-    // 🔥 ACTION BLOCK
-    // =====================
     const actionBlock = !manageMode ? `
       <button onclick="collectMoney(${order.id})">💰 Collect</button>
     ` : "";
