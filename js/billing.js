@@ -1078,7 +1078,9 @@ async function previewDiscount(orderId) {
   if (!loyaltyCode && !promoCode) {
 
     if (previewBox) previewBox.innerHTML = "";
-    if (totalSpan) totalSpan.innerText = original;
+    if (totalSpan) {
+      totalSpan.innerText = Number(orderObj.final_amount).toFixed(2);
+    }
 
     if (orderObj) {
       orderObj.loyalty_error = null;
