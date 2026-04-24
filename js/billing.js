@@ -1376,9 +1376,6 @@ async function loadPaymentQueue() {
 
   const user = window.currentUser;
 
-  // =====================
-  // 🔥 MY ORDERS FILTER
-  // =====================
   if (showMyOrdersOnly && user && user.role !== "admin") {
     newOrders = newOrders.filter(order => {
       if (order.customer_mobile) return true;
@@ -1386,9 +1383,6 @@ async function loadPaymentQueue() {
     });
   }
 
-  // =====================
-  // 🔥 MERGE STATE (ONLY UI STATE)
-  // =====================
   newOrders.forEach(o => {
     const existing = paymentOrders.find(p => p.id === o.id);
     if (existing) {
@@ -1410,9 +1404,6 @@ async function loadPaymentQueue() {
 
   container.innerHTML = "";
 
-  // =====================
-  // 🔥 RENDER
-  // =====================
   newOrders.forEach(order => {
 
     const card = document.createElement("div");
@@ -1426,43 +1417,6 @@ async function loadPaymentQueue() {
     if (manageMode) {
       card.style.border = "2px solid #ffaa00";
     }
-
-    if (order.status === "wasted") card.classList.add("kot-wasted");
-    else if (order.all_items_ready) card.classList.add("kot-ready");
-    else if (order.money_collected == 0) card.classList.add("kot-payment");
-    else card.classList.add("kot-waiting");
-
-    if (!seenPaymentOrders.has(order.id)) {
-      card.classList.add("payment-new");
-      seenPaymentOrders.add(order.id);
-      setTimeout(() => card.classList.remove("payment-new"), 6000);
-    }
-
-    let userLabel;
-    if (order.customer_mobile) userLabel = "📱 QR Order";
-    else if (user && Number(order.user_id) === Number(user.id)) userLabel = "👤 You";
-    else userLabel = `👤 ${order.user_name || "Admin"}`;
-
-    // =====================
-    // 🔥 KOT STATUS
-    // =====================
-    let kotStatusHTML = "";
-    if (order.kot_status) {
-      kotStatusHTML = Object.entries(order.kot_status).map(([kot, s]) => {
-        const done = s.ready === s.total;
-        return `
-          <div style="font-size:11px;color:${done ? '#00ff88' : '#ffaa00'};">
-            KOT #${kot} → ${done ? "✅ Ready" : `⏳ ${s.ready}/${s.total}`}
-          </div>
-        `;
-      }).join("");
-    }
-
-    const headerTitle = order.order_mode === "TABLE"
-      ? (order.table_no === "TAKEAWAY"
-          ? `🛍️ Takeaway`
-          : `🪑 Table: ${order.table_no || "N/A"}`)
-      : `⚡ Quick Order`;
 
     const displayTotal = Number(order.final_amount ?? order.total_amount ?? 0);
 
@@ -1479,7 +1433,7 @@ async function loadPaymentQueue() {
       (promoValue && promoValue.length > 0);
 
     // =====================
-    // 🔥 MANAGE MODE (COMBO FIX)
+    // 🔥 MANAGE MODE (UPDATED WITH SPLIT)
     // =====================
     const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
@@ -1492,7 +1446,7 @@ async function loadPaymentQueue() {
           (order.items || [])
             .filter(item =>
               !['cancelled','wasted'].includes(item.status) &&
-              Number(item.price) > 0   // 🔥 ONLY PARENT ITEMS
+              Number(item.price) > 0
             )
             .map(item => `
             <div style="
@@ -1505,9 +1459,13 @@ async function loadPaymentQueue() {
               border-radius:6px;
               font-size:13px;
             ">
-              <div style="flex:1;">
-                ${item.item_name}
-                <span style="color:#888;">x ${item.quantity}</span>
+
+              <div style="flex:1;display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="split-${order.id}-${item.id}">
+                <div>
+                  ${item.item_name}
+                  <span style="color:#888;">x ${item.quantity}</span>
+                </div>
               </div>
 
               <div style="display:flex;gap:5px;">
@@ -1525,7 +1483,10 @@ async function loadPaymentQueue() {
           `).join("") || ""
         }
 
-        <button onclick="deleteOrder(${order.id})">🗑 Delete Order</button>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button onclick="splitOrder(${order.id})">✂ Split Bill</button>
+          <button onclick="deleteOrder(${order.id})">🗑 Delete</button>
+        </div>
 
       </div>
     ` : "";
@@ -1591,29 +1552,12 @@ async function loadPaymentQueue() {
 
     card.innerHTML = `
       <h3>
-        <div>${headerTitle}</div>
+        <div>${order.order_mode === "TABLE" ? `🪑 Table: ${order.table_no}` : "⚡ Quick Order"}</div>
         <div>${formatKOT(order.kot_number)}</div>
-        <div>${userLabel}</div>
       </h3>
 
-      ${kotStatusHTML}
-
       <div style="margin:10px 0;">
-        <strong>
-          Total: ₹ ${displayTotal.toFixed(2)}
-        </strong>
-
-        ${
-          error
-            ? `<div style="color:#ff4444;font-size:12px;">❌ ${error}</div>`
-            : ""
-        }
-
-        ${
-          order.points_discount > 0
-            ? `<div style="color:#00ff88;font-size:12px;">💰 Points: -₹${order.points_discount}</div>`
-            : ""
-        }
+        <strong>Total: ₹ ${displayTotal.toFixed(2)}</strong>
       </div>
 
       ${manageBlock}
@@ -1889,6 +1833,42 @@ Delete entire order?
   }
 }
 
+async function splitOrder(orderId) {
+
+  const order = paymentOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  const selectedItems = [];
+
+  order.items.forEach(item => {
+    const cb = document.getElementById(`split-${orderId}-${item.id}`);
+    if (cb?.checked) {
+      selectedItems.push({
+        item_id: item.id,
+        quantity: item.quantity
+      });
+    }
+  });
+
+  if (selectedItems.length === 0) {
+    alert("Select items to split");
+    return;
+  }
+
+  const res = await api("/api/orders/split", "POST", {
+    order_id: orderId,
+    items: selectedItems
+  });
+
+  if (!res?.success) {
+    alert(res?.error || "Split failed");
+    return;
+  }
+
+  alert(`✅ New Order Created: ${res.new_order_id}`);
+
+  await loadPaymentQueue();
+}
 
 function filterPaymentQueue(){
 
@@ -2716,3 +2696,4 @@ window.decreaseItem = decreaseItem;
 window.removeItem = removeItem;
 window.printKOT = printKOT;
 window.toggleSplit = toggleSplit;
+window.splitOrder = splitOrder;
