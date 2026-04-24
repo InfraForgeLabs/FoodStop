@@ -1439,7 +1439,7 @@ async function loadPaymentQueue() {
       }
     }
 
-    // 🔥 KOT GROUPING LOGIC
+    // 🔥 GROUP ITEMS BY KOT
     const kotMap = {};
     (o.items || []).forEach(item => {
       if (!kotMap[item.kot_number]) {
@@ -1448,17 +1448,18 @@ async function loadPaymentQueue() {
       kotMap[item.kot_number].push(item);
     });
 
+    // 🔥 BUILD KOT STATUS
     o.kot_summary = Object.keys(kotMap).map(kot => {
       const items = kotMap[kot];
       const allReady = items.every(i => i.status === "ready");
       return {
         kot_number: kot,
-        status: allReady ? "ready" : "pending"
+        ready: allReady
       };
     });
 
     // overall order readiness
-    o.all_items_ready = o.kot_summary.every(k => k.status === "ready");
+    o.all_items_ready = o.kot_summary.every(k => k.ready);
   });
 
   paymentOrders = newOrders;
@@ -1500,19 +1501,12 @@ async function loadPaymentQueue() {
       (loyaltyValue && loyaltyValue.length > 0) ||
       (promoValue && promoValue.length > 0);
 
-    // 🔥 KOT UI BLOCK
+    // 🔥 KOT STATUS UI (CLEAN FORMAT)
     const kotBlock = `
       <div style="margin-top:6px;">
         ${(order.kot_summary || []).map(k => `
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            font-size:12px;
-            padding:2px 0;
-            color:${k.status === 'ready' ? '#00e676' : '#ff5252'};
-          ">
-            <span>KOT ${k.kot_number}</span>
-            <span>${k.status === 'ready' ? '✅ ready' : '❌ pending'}</span>
+          <div style="font-size:12px;">
+            KOT #${k.kot_number} ${k.ready ? "✅ ready" : "❌ pending"}
           </div>
         `).join("")}
       </div>
@@ -1546,7 +1540,7 @@ async function loadPaymentQueue() {
               }
             </select>
 
-            <select id="paymode-${order.id}">
+            <select id="paymode-${order.id}" onchange="toggleSplit(${order.id})">
               <option value="Cash">Cash</option>
               <option value="UPI">UPI</option>
               <option value="Split">Split</option>
@@ -1568,7 +1562,9 @@ async function loadPaymentQueue() {
       <h3>
         <div>${order.order_mode === "TABLE" ? `🪑 Table: ${order.table_no}` : "⚡ Quick Order"}</div>
         <div>${formatKOT(order.kot_number)}</div>
-        ${order.user_name ? `<div style="font-size:12px;color:#aaa;">👤 ${order.user_name}</div>` : ""}
+        <div style="font-size:12px;color:#aaa;">
+          👤 ${order.user_name ? order.user_name : "QR Order"}
+        </div>
       </h3>
 
       ${kotBlock}
@@ -1591,6 +1587,8 @@ async function loadPaymentQueue() {
         }
       </div>
 
+      ${manageBlock}
+
       <div style="display:flex;flex-direction:column;gap:6px;">
         ${actionBlock}
       </div>
@@ -1608,7 +1606,6 @@ async function loadPaymentQueue() {
 
   });
 }
-
 function addMoreItems(orderId) {
 
   const order = paymentOrders.find(o => o.id === orderId);
