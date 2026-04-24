@@ -1959,7 +1959,7 @@ Proceed?`
     return;
   }
 
-  alert(`✅ New Order Created: ${res.new_order_id}`);
+  alert(`✅ New Order Created: ${res.kot_number}`);
 
   await loadPaymentQueue();
 }
