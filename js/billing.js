@@ -2791,3 +2791,4 @@ window.removeItem = removeItem;
 window.printKOT = printKOT;
 window.toggleSplit = toggleSplit;
 window.splitOrder = splitOrder;
+window.previewSplit = previewSplit;
