@@ -1893,6 +1893,9 @@ function filterPaymentQueue(){
 // =====================
 // COLLECT MONEY (FINAL - NO CONFIRM)
 // =====================
+// =====================
+// COLLECT MONEY (FINAL FIXED - SPLIT SAFE)
+// =====================
 async function collectMoney(orderId) {
 
   if (!shiftOpen) {
@@ -1902,9 +1905,8 @@ async function collectMoney(orderId) {
 
   let orderObj = paymentOrders.find(o => o.id === orderId);
 
-  // 🔥 NEW MODE SELECT
   const modeEl = document.getElementById(`paymode-${orderId}`);
-  const mode = modeEl ? modeEl.value : "Cash"; // fallback safe
+  const mode = modeEl ? modeEl.value : "Cash";
 
   const loyaltyCode = orderObj?.loyalty_code || null;
   const promoCode = orderObj?.promo_code || null;
@@ -1925,15 +1927,16 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // 🔥 BUILD PAYMENT PAYLOAD
+  // 🔥 BASE PAYLOAD
   // =====================
+  const total = Number(orderObj?.final_amount || orderObj?.total_amount || 0);
+
   let payload = {
     order_id: orderId,
     loyalty_code: loyaltyCode,
-    promo_code: promoCode
+    promo_code: promoCode,
+    payment_type: mode
   };
-
-  const total = Number(orderObj?.final_amount || orderObj?.total_amount || 0);
 
   // =====================
   // 🔥 SPLIT MODE
@@ -1956,16 +1959,27 @@ async function collectMoney(orderId) {
       return;
     }
 
-    payload.payment_type = "Split";
     payload.cash_amount = cash;
     payload.upi_amount = upi;
-
-  } else {
-    // =====================
-    // 🔥 SINGLE MODE
-    // =====================
-    payload.payment_type = mode;
   }
+
+  // =====================
+  // 🔥 SINGLE MODE (CRITICAL FIX)
+  // =====================
+  else if (mode === "Cash") {
+    payload.cash_amount = total;
+    payload.upi_amount = 0;
+  }
+
+  else if (mode === "UPI") {
+    payload.cash_amount = 0;
+    payload.upi_amount = total;
+  }
+
+  // =====================
+  // 🔥 DEBUG (TEMP)
+  // =====================
+  console.log("💰 PAYMENT PAYLOAD:", payload);
 
   // =====================
   // 🔥 API CALL
@@ -1978,7 +1992,7 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // ✅ SAVE FULL STATE
+  // ✅ SAVE STATE
   // =====================
   if (orderObj) {
     orderObj.loyalty_code = loyaltyCode;
@@ -1986,7 +2000,6 @@ async function collectMoney(orderId) {
     orderObj.payment_type = payload.payment_type;
     orderObj.discount_locked = true;
 
-    // 🔥 SPLIT STORAGE
     orderObj.cash_amount = payload.cash_amount || 0;
     orderObj.upi_amount = payload.upi_amount || 0;
 
@@ -2001,7 +2014,6 @@ async function collectMoney(orderId) {
   // =====================
   const loyaltyInput = document.getElementById(`loyalty-${orderId}`);
   const promoSelect = document.getElementById(`promo-${orderId}`);
-
   const payModeSelect = document.getElementById(`paymode-${orderId}`);
   const cashInput = document.getElementById(`cash-${orderId}`);
   const upiInput = document.getElementById(`upi-${orderId}`);
