@@ -2010,7 +2010,7 @@ function filterPaymentQueue(){
 }
   
 // =====================
-// 💰 COLLECT MONEY (FINAL - STABLE)
+// 💰 COLLECT MONEY (FINAL STABLE)
 // =====================
 async function collectMoney(orderId) {
 
@@ -2043,28 +2043,27 @@ async function collectMoney(orderId) {
     return;
   }
 
-// =====================
-// 🔥 TOTAL (FINAL FIX)
-// =====================
-const uiTotal = Number(totalEl?.innerText || 0);
+  // =====================
+  // 🔥 TOTAL (FINAL FIX)
+  // =====================
+  const uiTotal = Number(totalEl?.innerText || 0);
 
-// use state only if it's a valid number
-let total = Number(orderObj?.final_amount);
+  let total = Number(orderObj?.final_amount);
 
-if (isNaN(total)) {
-  total = uiTotal;
-}
+  if (isNaN(total)) {
+    total = uiTotal;
+  }
 
-// 🔥 ONLY fallback when mismatch (NOT when 0 is valid)
-if (total !== uiTotal && uiTotal > 0) {
-  total = uiTotal;
-}
+  // Only fallback when mismatch (not for real ₹0)
+  if (total !== uiTotal && uiTotal > 0) {
+    total = uiTotal;
+  }
 
-console.log("🧾 FINAL TOTAL USED:", {
-  state: orderObj?.final_amount,
-  ui: uiTotal,
-  used: total
-});
+  console.log("🧾 FINAL TOTAL USED:", {
+    state: orderObj?.final_amount,
+    ui: uiTotal,
+    used: total
+  });
 
   // =====================
   // 🎁 ZERO BILL
@@ -2086,6 +2085,9 @@ console.log("🧾 FINAL TOTAL USED:", {
       alert(`❌ ${res?.error || "Payment failed"}`);
       return;
     }
+
+    // 🔥 RELEASE LOCK
+    paymentLock.delete(orderId);
 
     alert(`🎁 Fully Redeemed\nFinal Paid: ₹0`);
     await loadPaymentQueue();
@@ -2172,6 +2174,9 @@ console.log("🧾 FINAL TOTAL USED:", {
   document.getElementById(`paymode-${orderId}`)?.setAttribute("disabled", true);
   document.getElementById(`cash-${orderId}`)?.setAttribute("disabled", true);
   document.getElementById(`upi-${orderId}`)?.setAttribute("disabled", true);
+
+  // 🔥 RELEASE LOCK (CRITICAL FIX)
+  paymentLock.delete(orderId);
 
   // =====================
   // 🔥 SUCCESS
