@@ -1025,9 +1025,6 @@ function renderCart() {
 }
 
 // =====================
-// PREVIEW DISCOUNT (UPDATED)
-// =====================
-// =====================
 // PREVIEW DISCOUNT (FINAL - SPLIT SYNC FIXED)
 // =====================
 async function previewDiscount(orderId) {
@@ -1046,6 +1043,10 @@ async function previewDiscount(orderId) {
 
   let orderObj = paymentOrders.find(o => o.id === orderId);
 
+  const cashEl = document.getElementById(`cash-${orderId}`);
+  const upiEl = document.getElementById(`upi-${orderId}`);
+  const modeEl = document.getElementById(`paymode-${orderId}`);
+
   // =====================
   // RESET STATE
   // =====================
@@ -1059,6 +1060,7 @@ async function previewDiscount(orderId) {
       orderObj.loyalty_error = null;
       orderObj.loyalty_code = null;
       orderObj.promo_code = null;
+      orderObj.final_amount = original;
     }
 
     if (card) {
@@ -1067,12 +1069,16 @@ async function previewDiscount(orderId) {
       if (oldError) oldError.remove();
     }
 
-    // 🔥 RESET SPLIT INPUTS
-    const cashEl = document.getElementById(`cash-${orderId}`);
-    const upiEl = document.getElementById(`upi-${orderId}`);
-
-    if (cashEl) cashEl.value = "";
-    if (upiEl) upiEl.value = "";
+    // reset inputs
+    if (cashEl) {
+      cashEl.value = "";
+      cashEl.disabled = false;
+    }
+    if (upiEl) {
+      upiEl.value = "";
+      upiEl.disabled = false;
+    }
+    if (modeEl) modeEl.disabled = false;
 
     return;
   }
@@ -1097,6 +1103,7 @@ async function previewDiscount(orderId) {
       orderObj.loyalty_error = errorMsg;
       orderObj.loyalty_code = null;
       orderObj.promo_code = null;
+      orderObj.final_amount = original;
     }
 
     if (previewBox)
@@ -1117,53 +1124,25 @@ async function previewDiscount(orderId) {
 
     if (totalSpan) totalSpan.innerText = original;
 
-    if (card) {
-      card.setAttribute("data-loyalty-error", errorMsg);
-
-      let errorBox = card.querySelector(".loyalty-error-box");
-
-      if (!errorBox) {
-        errorBox = document.createElement("div");
-        errorBox.className = "loyalty-error-box";
-        errorBox.style.marginTop = "6px";
-        errorBox.style.padding = "6px";
-        errorBox.style.background = "#2b0000";
-        errorBox.style.border = "1px solid #ff4444";
-        errorBox.style.borderRadius = "6px";
-        errorBox.style.color = "#ff4444";
-        errorBox.style.fontSize = "12px";
-        errorBox.style.textAlign = "center";
-        errorBox.style.fontWeight = "bold";
-
-        totalSpan.parentElement.appendChild(errorBox);
-      }
-
-      errorBox.innerText = `❌ ${errorMsg}`;
-    }
-
     return;
   }
 
   // =====================
   // ✅ SUCCESS CASE
   // =====================
+  const finalAmount = Number(res.final_amount || 0);
+  const isFree = finalAmount === 0;
 
   if (orderObj) {
     orderObj.loyalty_error = null;
     orderObj.loyalty_code = loyaltyCode;
     orderObj.promo_code = promoCode;
-
-    // 🔥 UPDATE FINAL AMOUNT IN STATE (IMPORTANT)
-    orderObj.final_amount = res.final_amount;
+    orderObj.final_amount = finalAmount;
   }
 
-  if (card) {
-    card.removeAttribute("data-loyalty-error");
-
-    const oldError = card.querySelector(".loyalty-error-box");
-    if (oldError) oldError.remove();
-  }
-
+  // =====================
+  // 🎨 UI RENDER
+  // =====================
   const html = `
     <div style="color:#ccc;">
       Original: ₹${res.original_amount}
@@ -1184,33 +1163,64 @@ async function previewDiscount(orderId) {
         Promo: -₹${res.promo_discount}
       </div>` : ""}
 
-    <div style="font-weight:bold;margin-top:6px;color:#00ff88;">
-      Final: ₹${res.final_amount}
+    <div style="font-weight:bold;margin-top:6px;color:${isFree ? "#00ffaa" : "#00ff88"};">
+      Final: ₹${finalAmount}
     </div>
+
+    ${isFree ? `
+      <div style="
+        margin-top:6px;
+        padding:6px;
+        background:#003322;
+        border:1px solid #00ffaa;
+        border-radius:6px;
+        color:#00ffaa;
+        font-weight:bold;
+        text-align:center;
+        font-size:12px;
+      ">
+        🎁 Fully Covered (No Payment Required)
+      </div>
+    ` : ""}
   `;
 
   if (previewBox) previewBox.innerHTML = html;
 
-  if (totalSpan) {
-    totalSpan.innerText = res.final_amount;
+  if (totalSpan) totalSpan.innerText = finalAmount;
+
+  // =====================
+  // 🔥 ZERO BILL UI CONTROL
+  // =====================
+  if (isFree) {
+
+    if (cashEl) {
+      cashEl.value = 0;
+      cashEl.disabled = true;
+    }
+
+    if (upiEl) {
+      upiEl.value = 0;
+      upiEl.disabled = true;
+    }
+
+    if (modeEl) {
+      modeEl.value = "Cash"; // safe default
+      modeEl.disabled = true;
+    }
+
+    return; // 🚀 STOP further logic
   }
 
   // =====================
-  // 🔥 SPLIT SYNC (CRITICAL FIX)
+  // 🔥 NORMAL FLOW (SPLIT SYNC)
   // =====================
-  const cashEl = document.getElementById(`cash-${orderId}`);
-  const upiEl = document.getElementById(`upi-${orderId}`);
-  const modeEl = document.getElementById(`paymode-${orderId}`);
-
   if (modeEl && modeEl.value === "Split") {
 
     if (cashEl && upiEl) {
-      // reset old incorrect values
       cashEl.value = "";
       upiEl.value = "";
     }
 
-    // re-bind auto fill with new total
     setTimeout(() => autoFillSplit(orderId), 50);
   }
 }
@@ -1988,10 +1998,7 @@ function filterPaymentQueue(){
 }
   
 // =====================
-// COLLECT MONEY (FINAL - NO CONFIRM)
-// =====================
-// =====================
-// COLLECT MONEY (FINAL FIXED - SPLIT SAFE)
+// 💰 COLLECT MONEY (FINAL - LOYALTY + PROMO + ZERO SAFE)
 // =====================
 async function collectMoney(orderId) {
 
@@ -2024,10 +2031,67 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // 🔥 BASE PAYLOAD
+  // 🔥 TOTAL
   // =====================
   const total = Number(orderObj?.final_amount || orderObj?.total_amount || 0);
 
+  // =====================
+  // 🎁 ZERO BILL (LOYALTY / PROMO FULL COVER)
+  // =====================
+  if (total === 0) {
+
+    const payload = {
+      order_id: orderId,
+      loyalty_code: loyaltyCode,
+      promo_code: promoCode,
+      payment_type: "FREE",
+      cash_amount: 0,
+      upi_amount: 0
+    };
+
+    console.log("🎁 ZERO BILL AUTO PAYMENT:", payload);
+
+    const res = await api("/api/orders/collect-money", "POST", payload);
+
+    if (!res?.success) {
+      alert(`❌ ${res?.error || "Payment failed"}`);
+      return;
+    }
+
+    // update state
+    if (orderObj) {
+      orderObj.loyalty_code = loyaltyCode;
+      orderObj.promo_code = promoCode;
+      orderObj.payment_type = "FREE";
+      orderObj.discount_locked = true;
+
+      orderObj.cash_amount = 0;
+      orderObj.upi_amount = 0;
+
+      orderObj.loyalty_discount = res.loyalty_discount || 0;
+      orderObj.promo_discount = res.promo_discount || 0;
+
+      orderObj.total_amount = res.original_amount;
+      orderObj.final_amount = res.final_amount;
+    }
+
+    alert(
+`🎁 Fully Redeemed
+
+Subtotal: ₹${res.original_amount}
+Loyalty: -₹${res.loyalty_discount || 0}
+Promo: -₹${res.promo_discount || 0}
+
+Final Paid: ₹0`
+    );
+
+    await loadPaymentQueue();
+    return;
+  }
+
+  // =====================
+  // 🔥 BASE PAYLOAD
+  // =====================
   let payload = {
     order_id: orderId,
     loyalty_code: loyaltyCode,
@@ -2061,20 +2125,23 @@ async function collectMoney(orderId) {
   }
 
   // =====================
-  // 🔥 SINGLE MODE (CRITICAL FIX)
+  // 🔥 CASH
   // =====================
   else if (mode === "Cash") {
     payload.cash_amount = total;
     payload.upi_amount = 0;
   }
 
+  // =====================
+  // 🔥 UPI
+  // =====================
   else if (mode === "UPI") {
     payload.cash_amount = 0;
     payload.upi_amount = total;
   }
 
   // =====================
-  // 🔥 DEBUG (TEMP)
+  // 🔥 DEBUG
   // =====================
   console.log("💰 PAYMENT PAYLOAD:", payload);
 
@@ -2102,6 +2169,7 @@ async function collectMoney(orderId) {
 
     orderObj.loyalty_discount = res.loyalty_discount || 0;
     orderObj.promo_discount = res.promo_discount || 0;
+
     orderObj.total_amount = res.original_amount || orderObj.total_amount;
     orderObj.final_amount = res.final_amount;
   }
@@ -2146,7 +2214,6 @@ Final Paid: ₹${res.final_amount}`
 
   await loadPaymentQueue();
 }
-
 // =====================
 // FINALIZE ORDER (FINAL - NO CONFIRM)
 // =====================
