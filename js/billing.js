@@ -2146,34 +2146,43 @@ Final Paid: ₹${finalAmount}`
 }
 
 function autoFillSplit(orderId) {
+
   const orderObj = paymentOrders.find(o => o.id === orderId);
   if (!orderObj) return;
-
-  const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
 
   const cashEl = document.getElementById(`cash-${orderId}`);
   const upiEl = document.getElementById(`upi-${orderId}`);
 
   if (!cashEl || !upiEl) return;
 
-  if (cashEl.dataset.bound) return;
-  cashEl.dataset.bound = "1";
+  // 🔥 REMOVE OLD LISTENERS (CLONE NODE)
+  const newCash = cashEl.cloneNode(true);
+  const newUpi = upiEl.cloneNode(true);
+
+  cashEl.parentNode.replaceChild(newCash, cashEl);
+  upiEl.parentNode.replaceChild(newUpi, upiEl);
 
   let activeField = null;
 
-  cashEl.addEventListener("focus", () => activeField = "cash");
-  upiEl.addEventListener("focus", () => activeField = "upi");
+  newCash.addEventListener("focus", () => activeField = "cash");
+  newUpi.addEventListener("focus", () => activeField = "upi");
 
-  cashEl.addEventListener("input", () => {
+  newCash.addEventListener("input", () => {
+    const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
+    const cash = Number(newCash.value || 0);
+
     if (activeField !== "cash") return;
-    const cash = Number(cashEl.value || 0);
-    upiEl.value = Math.max(total - cash, 0);
+
+    newUpi.value = Math.max(total - cash, 0);
   });
 
-  upiEl.addEventListener("input", () => {
+  newUpi.addEventListener("input", () => {
+    const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
+    const upi = Number(newUpi.value || 0);
+
     if (activeField !== "upi") return;
-    const upi = Number(upiEl.value || 0);
-    cashEl.value = Math.max(total - upi, 0);
+
+    newCash.value = Math.max(total - upi, 0);
   });
 }
 
