@@ -30,6 +30,7 @@ let orderMode = "QUICK";   // QUICK or TABLE
 let selectedTable = null;
 
 let editingOrderId = null;
+let paymentLock = new Set();
 
 let showMyOrdersOnly = false;
 let manageMode = false;
@@ -1141,6 +1142,8 @@ async function previewDiscount(orderId) {
     // 🔥 CRITICAL FIXES
     orderObj.final_amount = finalAmount;
     orderObj.total_amount = originalAmount;
+
+    paymentLock.add(orderId);
   }
 
   // =====================
@@ -1406,6 +1409,9 @@ async function loadPaymentQueue() {
 
       o.loyalty_discount = existing.loyalty_discount || 0;
       o.promo_discount = existing.promo_discount || 0;
+
+      o.final_amount = existing.final_amount ?? o.final_amount;
+      o.total_amount = existing.total_amount ?? o.total_amount;
     }
   });
 
@@ -2000,9 +2006,6 @@ function filterPaymentQueue(){
 }
   
 // =====================
-// 💰 COLLECT MONEY (FINAL FIXED)
-// =====================
-// =====================
 // 💰 COLLECT MONEY (FINAL - STABLE)
 // =====================
 async function collectMoney(orderId) {
@@ -2036,26 +2039,28 @@ async function collectMoney(orderId) {
     return;
   }
 
-  // =====================
-  // 🔥 TOTAL (FINAL FIX)
-  // =====================
-  const uiTotal = Number(totalEl?.innerText || 0);
+// =====================
+// 🔥 TOTAL (FINAL FIX)
+// =====================
+const uiTotal = Number(totalEl?.innerText || 0);
 
-  let total =
-    orderObj?.final_amount !== undefined && orderObj?.final_amount !== null
-      ? Number(orderObj.final_amount)
-      : uiTotal;
+// use state only if it's a valid number
+let total = Number(orderObj?.final_amount);
 
-  // 🔥 CRITICAL SAFETY (fix mismatch bug)
-  if (!total || total === 0) {
-    total = uiTotal;
-  }
+if (isNaN(total)) {
+  total = uiTotal;
+}
 
-  console.log("🧾 FINAL TOTAL USED:", {
-    orderObj: orderObj?.final_amount,
-    uiTotal,
-    finalUsed: total
-  });
+// 🔥 ONLY fallback when mismatch (NOT when 0 is valid)
+if (total !== uiTotal && uiTotal > 0) {
+  total = uiTotal;
+}
+
+console.log("🧾 FINAL TOTAL USED:", {
+  state: orderObj?.final_amount,
+  ui: uiTotal,
+  used: total
+});
 
   // =====================
   // 🎁 ZERO BILL
@@ -2106,8 +2111,11 @@ async function collectMoney(orderId) {
       return;
     }
 
-    if ((cash + upi) !== total) {
-      alert(`❌ Split mismatch\nTotal: ₹${total}\nEntered: ₹${cash + upi}`);
+    const entered = Number((cash + upi).toFixed(2));
+    const expected = Number(total.toFixed(2));
+
+    if (entered !== expected) {
+      alert(`❌ Split mismatch\nTotal: ₹${expected}\nEntered: ₹${entered}`);
       return;
     }
 
