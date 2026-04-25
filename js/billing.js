@@ -3077,27 +3077,31 @@ async function toggleRecentBills() {
     }
 
     // =====================
-    // 🔥 DEDUPE BY BILL NUMBER
+    // 🔥 DEDUPE (SAFE)
     // =====================
-    const seen = new Set();
-    const uniqueOrders = [];
+    const billMap = new Map();
 
     res.orders.forEach(order => {
-      if (!seen.has(order.bill_number)) {
-        seen.add(order.bill_number);
-        uniqueOrders.push(order);
+      if (!billMap.has(order.bill_number)) {
+        billMap.set(order.bill_number, order);
       }
     });
+
+    const uniqueOrders = Array.from(billMap.values());
 
     // =====================
     // 🔥 SORT LATEST FIRST
     // =====================
-    uniqueOrders.sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
+    uniqueOrders.sort(
+      (a, b) => new Date(b.paid_at) - new Date(a.paid_at)
+    );
 
     // =====================
     // 🔥 RENDER
     // =====================
-    uniqueOrders.forEach(order => {
+    uniqueOrders.forEach((order, index) => {
+
+      const isTop = index === 0;
 
       const billTime = new Date(
         order.paid_at.replace(" ", "T")
@@ -3110,55 +3114,27 @@ async function toggleRecentBills() {
         hour12: true
       });
 
-      // =====================
-      // 🔥 ITEMS HTML
-      // =====================
-      let itemsHTML = "";
-
-      if (order.items && order.items.length > 0) {
-        itemsHTML = `
-          <div style="
-            margin-top:8px;
-            padding:8px;
-            background:#1a1a1a;
-            border-radius:8px;
-            font-size:12px;
-            color:#ccc;
-          ">
-            ${order.items.map(item => `
-              <div style="display:flex;justify-content:space-between;">
-                <span>${item.item_name} x ${item.quantity}</span>
-                <span>₹${item.price * item.quantity}</span>
-              </div>
-            `).join("")}
-          </div>
-        `;
-      }
-
-      // =====================
-      // 🔥 CARD
-      // =====================
       container.innerHTML += `
         <div class="bill-card" style="
-          border:1px solid #333;
+          border:1px solid ${isTop ? '#00ff88' : '#333'};
           border-radius:12px;
-          padding:12px;
+          padding:${isTop ? '16px' : '12px'};
           margin-bottom:10px;
-          background:#111;
+          background:${isTop ? '#151515' : '#111'};
         ">
 
-          <h3 style="margin-bottom:4px;">${order.bill_number}</h3>
-
-          <div style="font-size:13px;color:#aaa;">
-            ${formatKOT(order.kot_number)}
-          </div>
-
-          ${itemsHTML}
-
-          <div style="
-            margin-top:8px;
-            font-weight:bold;
+          <!-- ✅ ONLY ONE BILL NUMBER -->
+          <h3 style="
+            margin-bottom:6px;
+            font-size:${isTop ? '20px' : '16px'};
+            color:${isTop ? '#00ff88' : '#fff'};
           ">
+            ${order.bill_number}
+          </h3>
+
+          <!-- ❌ REMOVED DUPLICATE KOT LINE -->
+
+          <div style="font-weight:bold;">
             Total: ₹${order.total_amount}
           </div>
 
