@@ -1771,35 +1771,40 @@ async function loadPaymentQueue() {
 
     setTimeout(() => autoFillSplit(order.id), 100);
 
-   setTimeout(async () => {
-     const input = document.getElementById(`loyalty-${order.id}`);
+    setTimeout(async () => {
 
-     // 🔥 AUTO APPLY ONLY IF:
-     // - reward exists
-     // - user has not manually edited
-     if (!locked && loyaltyValue && input && !input.dataset.manual) {
+      const input = document.getElementById(`loyalty-${order.id}`);
 
-       // 🔥 CALL BACKEND ONCE
-       const res = await api("/api/orders/preview-discount", "POST", {
-         order_id: order.id,
-         loyalty_code: loyaltyValue,
-         promo_code: promoValue || null
-       });
+      // 🔥 ONLY APPLY FOR ONLINE ORDERS
+      if (!order.customer_mobile) {
+        updatePreviewFromState(order.id);
+        return;
+      }
 
-       if (res?.success) {
-         order.final_amount = res.final_amount;
-         order.total_amount = res.original_amount;
+      // 🔥 AUTO APPLY ONLY IF:
+      // - online order
+      // - reward exists
+      // - not manually edited
+      if (!locked && loyaltyValue && input && !input.dataset.manual) {
+
+        const res = await api("/api/orders/preview-discount", "POST", {
+          order_id: order.id,
+          loyalty_code: loyaltyValue,
+          promo_code: promoValue || null
+        });
+
+        if (res?.success) {
+          order.final_amount = res.final_amount;
+          order.total_amount = res.original_amount;
 
          order.loyalty_discount = res.loyalty_discount || 0;
          order.promo_discount = res.promo_discount || 0;
        }
      }
 
-     // ✅ ALWAYS USE YOUR FUNCTION
      updatePreviewFromState(order.id);
 
-   }, 100);
-
+  }, 100);
   });
 }
 
