@@ -31,9 +31,8 @@ function getBrandCode(brand_name) {
   return code || "FSX";
 }
 
-
 // =====================
-// CREATE ORDER (FINAL FIXED - WITH USER)
+// CREATE ORDER (FINAL FIXED - WITH USER + COMBO SUPPORT)
 // =====================
 
 app.post("/orders/create", async (c) => {
@@ -43,9 +42,6 @@ app.post("/orders/create", async (c) => {
 
   try {
 
-    // =====================
-    // 🔥 LOCATION RESOLVE
-    // =====================
     let locationId = payload?.location_id;
 
     if (!locationId && payload?.location_code) {
@@ -60,9 +56,6 @@ app.post("/orders/create", async (c) => {
       return c.json({ success: false, error: "Invalid location" }, 400);
     }
 
-    // =====================
-    // 🔥 SHIFT CHECK
-    // =====================
     const shift = await c.env.DB.prepare(`
       SELECT id FROM shifts
       WHERE location_id = ? AND is_open = 1
@@ -73,9 +66,6 @@ app.post("/orders/create", async (c) => {
       return c.json({ success: false, error: "Shift is closed" }, 400);
     }
 
-    // =====================
-    // 🔥 REQUEST DATA
-    // =====================
     const body = await c.req.json();
     const tableNo = body?.table_no || null;
     const items = Array.isArray(body?.items) ? body.items : [];
@@ -84,9 +74,6 @@ app.post("/orders/create", async (c) => {
       return c.json({ error: "Cart is empty" }, 400);
     }
 
-    // =====================
-    // 🔥 USER INFO
-    // =====================
     const userId = payload?.user_id || payload?.id || null;
 
     const userName =
@@ -95,9 +82,6 @@ app.post("/orders/create", async (c) => {
       payload?.username ||
       "Staff";
 
-    // =====================
-    // 🔥 GST CONFIG FETCH
-    // =====================
     const tax = await c.env.DB.prepare(`
       SELECT gst_enabled, gst_rate, gst_type
       FROM location_tax_config
@@ -105,23 +89,16 @@ app.post("/orders/create", async (c) => {
       LIMIT 1
     `).bind(locationId).first();
 
-    // =====================
-    // 🔥 SUBTOTAL
-    // =====================
     let subtotal = items.reduce(
       (sum, item) =>
         sum + (Number(item.price || 0) * Number(item.quantity || 1)),
       0
     );
 
-    // =====================
-    // 🔥 GST CALCULATION
-    // =====================
     let gstAmount = 0;
     let finalTotal = subtotal;
 
     if (tax?.gst_enabled) {
-
       if (tax.gst_type === "inclusive") {
         gstAmount = subtotal - (subtotal / (1 + tax.gst_rate / 100));
         finalTotal = subtotal;
@@ -131,9 +108,6 @@ app.post("/orders/create", async (c) => {
       }
     }
 
-    // =====================
-    // 🔥 KOT GENERATION
-    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -143,9 +117,6 @@ app.post("/orders/create", async (c) => {
 
     const nextKot = Number(kotUpdate.kot_counter);
 
-    // =====================
-    // 🔥 INSERT ORDER (WITH GST ✅)
-    // =====================
     const result = await c.env.DB.prepare(`
       INSERT INTO orders (
         location_id,
@@ -185,13 +156,13 @@ app.post("/orders/create", async (c) => {
     const orderId = Number(result.meta.last_row_id);
 
     // =====================
-    // 🔥 INSERT ITEMS (UNCHANGED)
+    // 🔥 INSERT ITEMS (WITH COMBO SUPPORT)
     // =====================
     const queries = [];
 
     for (const item of items) {
 
-      const itemName = item.item_name;
+      const itemName = item.item_name || item.name;
       const itemPrice = Number(item.price || 0);
       const itemQty = Number(item.quantity || 1);
 
@@ -206,13 +177,46 @@ app.post("/orders/create", async (c) => {
 
       const foodCost = Number(recipe?.calculated_cost_per_unit || 0);
 
-      queries.push(
-        c.env.DB.prepare(`
-          INSERT INTO order_items
-          (order_id, item_name, price, quantity, kot_number, status, food_cost)
-          VALUES (?, ?, ?, ?, ?, 'pending', ?)
-        `).bind(orderId, itemName, itemPrice, itemQty, nextKot, foodCost)
-      );
+      if (
+        item?.isCombo &&
+        Array.isArray(item?.items) &&
+        item.items.length > 0
+      ) {
+
+        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+
+        // parent
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
+          `).bind(orderId, itemName, itemPrice, itemQty, nextKot, comboId, foodCost)
+        );
+
+        // children
+        for (const sub of item.items) {
+          const subName = sub.name || sub.item_name || "Item";
+
+          queries.push(
+            c.env.DB.prepare(`
+              INSERT INTO order_items
+              (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
+              VALUES (?, ?, 0, ?, ?, 'pending', ?, 0)
+            `).bind(orderId, "↳ " + subName, itemQty, nextKot, comboId)
+          );
+        }
+
+      } else {
+
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status, food_cost)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?)
+          `).bind(orderId, itemName, itemPrice, itemQty, nextKot, foodCost)
+        );
+      }
     }
 
     await c.env.DB.batch(queries);
@@ -231,7 +235,7 @@ app.post("/orders/create", async (c) => {
 });
 
 // =====================
-// ADD ITEMS (FINAL FIX - ATOMIC GLOBAL KOT)
+// ADD ITEMS (FINAL FIX - ATOMIC GLOBAL KOT + COMBO SUPPORT)
 // =====================
 
 app.post("/orders/add-items", async (c) => {
@@ -244,9 +248,6 @@ app.post("/orders/add-items", async (c) => {
     const body = await c.req.json();
     const { order_id, items } = body;
 
-    // =====================
-    // 🔥 GET ORDER + SHIFT + LOCATION
-    // =====================
     const order = await c.env.DB.prepare(`
       SELECT location_id, shift_id FROM orders WHERE id = ?
     `).bind(order_id).first();
@@ -258,9 +259,6 @@ app.post("/orders/add-items", async (c) => {
     const locationId = order.location_id;
     const shiftId = order.shift_id;
 
-    // =====================
-    // 🔥 GST CONFIG
-    // =====================
     const tax = await c.env.DB.prepare(`
       SELECT gst_enabled, gst_rate, gst_type
       FROM location_tax_config
@@ -268,9 +266,6 @@ app.post("/orders/add-items", async (c) => {
       LIMIT 1
     `).bind(locationId).first();
 
-    // =====================
-    // 🔥 ATOMIC KOT GENERATION (NO RACE CONDITION)
-    // =====================
     const kotUpdate = await c.env.DB.prepare(`
       UPDATE shifts
       SET kot_counter = kot_counter + 1
@@ -283,30 +278,64 @@ app.post("/orders/add-items", async (c) => {
     const queries = [];
 
     // =====================
-    // 🔥 INSERT ITEMS WITH SAME KOT
+    // 🔥 INSERT ITEMS (WITH COMBO SUPPORT)
     // =====================
     for (const item of items) {
 
-      queries.push(
-        c.env.DB.prepare(`
-          INSERT INTO order_items
-          (order_id, item_name, price, quantity, kot_number, status)
-          VALUES (?, ?, ?, ?, ?, 'confirmed')
-        `).bind(
-          order_id,
-          item.item_name,
-          Number(item.price || 0),
-          Number(item.quantity || 1),
-          nextKOT
-        )
-      );
+      const itemName = item.item_name || item.name;
+      const itemPrice = Number(item.price || 0);
+      const itemQty = Number(item.quantity || 1);
+
+      if (
+        item?.isCombo &&
+        Array.isArray(item?.items) &&
+        item.items.length > 0
+      ) {
+
+        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+
+        // parent
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status, combo_group_id)
+            VALUES (?, ?, ?, ?, ?, 'confirmed', ?)
+          `).bind(order_id, itemName, itemPrice, itemQty, nextKOT, comboId)
+        );
+
+        // children
+        for (const sub of item.items) {
+          const subName = sub.name || sub.item_name || "Item";
+
+          queries.push(
+            c.env.DB.prepare(`
+              INSERT INTO order_items
+              (order_id, item_name, price, quantity, kot_number, status, combo_group_id)
+              VALUES (?, ?, 0, ?, ?, 'confirmed', ?)
+            `).bind(order_id, "↳ " + subName, itemQty, nextKOT, comboId)
+          );
+        }
+
+      } else {
+
+        queries.push(
+          c.env.DB.prepare(`
+            INSERT INTO order_items
+            (order_id, item_name, price, quantity, kot_number, status)
+            VALUES (?, ?, ?, ?, ?, 'confirmed')
+          `).bind(
+            order_id,
+            itemName,
+            itemPrice,
+            itemQty,
+            nextKOT
+          )
+        );
+      }
     }
 
     await c.env.DB.batch(queries);
 
-    // =====================
-    // 🔥 RECALCULATE TOTAL
-    // =====================
     const totalResult = await c.env.DB.prepare(`
       SELECT SUM(price * quantity) as total
       FROM order_items
@@ -316,14 +345,10 @@ app.post("/orders/add-items", async (c) => {
 
     let subtotal = Number(totalResult?.total || 0);
 
-    // =====================
-    // 🔥 GST RECALCULATION
-    // =====================
     let gstAmount = 0;
     let finalTotal = subtotal;
 
     if (tax?.gst_enabled) {
-
       if (tax.gst_type === "inclusive") {
         gstAmount = subtotal - (subtotal / (1 + tax.gst_rate / 100));
       } else {
@@ -332,9 +357,6 @@ app.post("/orders/add-items", async (c) => {
       }
     }
 
-    // =====================
-    // 🔥 UPDATE ORDER
-    // =====================
     await c.env.DB.prepare(`
       UPDATE orders
       SET 
@@ -346,7 +368,7 @@ app.post("/orders/add-items", async (c) => {
 
     return c.json({
       success: true,
-      kot_number: nextKOT, // 🔥 useful for UI/logging
+      kot_number: nextKOT,
       total_amount: subtotal,
       final_amount: finalTotal,
       gst_amount: gstAmount
