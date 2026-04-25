@@ -383,7 +383,11 @@ async function loadKOT() {
         const isCentered = !modeLabel;
 
         card.innerHTML = `
-          <h3 style="${isCentered ? 'text-align:center;' : ''}">
+          <h3 style="
+            display:flex;
+            flex-direction:column;
+            align-items:${isCentered ? 'center' : 'flex-start'};
+           ">
     
           ${orderLabel}
 
@@ -395,7 +399,7 @@ async function loadKOT() {
               : ""
           }
 
-         <div style="${isCentered ? 'text-align:center;' : ''}">
+         <div style="display:flex; align-items:center; justify-content:${isCentered ? 'center' : 'flex-start'}; width:100%;">
            KOT #${kotNum}
            ${addonLabel}
            <small style="margin-left:6px;">${orderTime}</small>
