@@ -2344,7 +2344,7 @@ async function collectMoney(orderId) {
 }
 
 // =====================
-// FINALIZE ORDER (FINAL - NO CONFIRM)
+// FINALIZE ORDER (PRODUCTION SAFE)
 // =====================
 async function finalizeOrder(orderId, kotNumber) {
 
@@ -2355,41 +2355,63 @@ async function finalizeOrder(orderId, kotNumber) {
 
   const orderObj = paymentOrders.find(o => o.id === orderId);
 
-  // 🔥 SAFETY
-  if (!orderObj?.discount_locked && !orderObj?.payment_type) {
+  // =====================
+  // 🔥 HARD VALIDATION (CRITICAL FIX)
+  // =====================
+  if (!orderObj || Number(orderObj.money_collected) !== 1) {
     alert("⚠️ Collect payment first");
     return;
   }
 
-  const loyaltyCode = orderObj?.loyalty_code || null;
-  const promoCode = orderObj?.promo_code || null;
-
-  // 🔥 DIRECT API CALL
-  const res = await api("/api/orders/pay", "POST", {
-    order_id: orderId,
-    loyalty_code: loyaltyCode,
-    promo_code: promoCode
-  });
-
-  if (!res || !res.success) {
-    alert(res?.error || "Finalize failed");
+  // =====================
+  // 🔒 PREVENT DOUBLE CALL / SPAM
+  // =====================
+  if (paymentLock.has(orderId)) {
+    console.warn("🚫 Finalize already in progress:", orderId);
     return;
   }
+  paymentLock.add(orderId);
 
-  const finalAmount = res.final_amount;
-  const billNumber = res.bill_number || kotNumber;
+  try {
 
-  if (localStorage.getItem("autoPrint") === "true") {
-    await printBill(billNumber, kotNumber, finalAmount, orderObj);
-  }
+    const loyaltyCode = orderObj?.loyalty_code || null;
+    const promoCode = orderObj?.promo_code || null;
 
-  const subtotal = orderObj?.total_amount || finalAmount;
-  const loyalty = orderObj?.loyalty_discount || 0;
-  const promo = orderObj?.promo_discount || 0;
+    // =====================
+    // 🔥 API CALL
+    // =====================
+    const res = await api("/api/orders/pay", "POST", {
+      order_id: orderId,
+      loyalty_code: loyaltyCode,
+      promo_code: promoCode
+    });
 
-  // 🎁 REWARD CASE
-  if (finalAmount === 0 && loyalty > 0) {
-    alert(
+    if (!res || !res.success) {
+      throw new Error(res?.error || "Finalize failed");
+    }
+
+    const finalAmount = Number(res.final_amount || 0);
+    const billNumber = res.bill_number || kotNumber;
+
+    // =====================
+    // 🖨 PRINT (OPTIONAL)
+    // =====================
+    if (localStorage.getItem("autoPrint") === "true") {
+      await printBill(billNumber, kotNumber, finalAmount, orderObj);
+    }
+
+    // =====================
+    // 📊 SUMMARY DATA
+    // =====================
+    const subtotal = Number(orderObj?.total_amount || finalAmount);
+    const loyalty = Number(orderObj?.loyalty_discount || 0);
+    const promo = Number(orderObj?.promo_discount || 0);
+
+    // =====================
+    // 🎁 RESULT UI
+    // =====================
+    if (finalAmount === 0 && loyalty > 0) {
+      alert(
 `🎁 Reward Redeemed!
 
 Bill ${billNumber}
@@ -2398,9 +2420,9 @@ Subtotal: ₹${subtotal}
 Loyalty: -₹${loyalty}
 
 Final Paid: ₹0`
-    );
-  } else {
-    alert(
+      );
+    } else {
+      alert(
 `Bill ${billNumber} Finalized
 
 Subtotal: ₹${subtotal}
@@ -2408,11 +2430,25 @@ Loyalty: -₹${loyalty}
 Promo: -₹${promo}
 
 Final Paid: ₹${finalAmount}`
-    );
-  }
+      );
+    }
 
-  await loadTodaySales();
-  await loadPaymentQueue();
+    // =====================
+    // 🔄 REFRESH
+    // =====================
+    await loadTodaySales();
+    await loadPaymentQueue();
+
+  } catch (err) {
+
+    console.error("❌ FINALIZE ERROR:", err);
+    alert(err.message || "Finalize failed");
+
+  } finally {
+
+    // 🔓 ALWAYS RELEASE LOCK
+    paymentLock.delete(orderId);
+  }
 }
 
 function autoFillSplit(orderId) {
