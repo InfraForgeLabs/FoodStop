@@ -1288,6 +1288,11 @@ function renderPage(items){
   </div>
   `;
 
+  c.innerHTML += `
+    <div class="sticky-order">
+      <button id="stickyOrderBtn"></button>
+    </div>
+  `;
   loadMenu(items);
 }
 
