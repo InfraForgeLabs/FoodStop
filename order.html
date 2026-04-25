@@ -1902,12 +1902,7 @@ if (!box) return;
 if(customer){
   const valid = await validateCustomerOrLogout();
   if(!valid){
-    box.innerHTML = `
-    <button onclick="openModal()">
-      ${t("loginToOrder")}
-    </button>
-    `;
-    return;
+    return; // 🔥 DON'T TOUCH UI
   }
 }
   
