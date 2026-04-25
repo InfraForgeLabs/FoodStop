@@ -1111,32 +1111,56 @@ function syncPaymentState(orderId) {
     modeEl.value = "Cash";
     modeEl.disabled = true;
 
+    // 🔥 STORE STATE
+    order.cash_amount = 0;
+    order.upi_amount = 0;
+    order.payment_type = "FREE";
+
     return;
   }
 
-  // enable
+  // enable inputs
   if (cashEl) cashEl.disabled = false;
   if (upiEl) upiEl.disabled = false;
   modeEl.disabled = false;
 
   // 💵 CASH
   if (mode === "Cash") {
+
     if (cashEl) cashEl.value = total;
     if (upiEl) upiEl.value = "";
+
+    // 🔥 STORE STATE (CRITICAL)
+    order.cash_amount = total;
+    order.upi_amount = 0;
+    order.payment_type = "Cash";
   }
 
   // 📱 UPI
   else if (mode === "UPI") {
+
     if (upiEl) upiEl.value = total;
     if (cashEl) cashEl.value = "";
+
+    // 🔥 STORE STATE (CRITICAL)
+    order.upi_amount = total;
+    order.cash_amount = 0;
+    order.payment_type = "UPI";
   }
 
   // 🔀 SPLIT
   else if (mode === "Split") {
+
     if (cashEl && upiEl) {
       cashEl.value = "";
       upiEl.value = "";
     }
+
+    // 🔥 RESET STATE
+    order.cash_amount = 0;
+    order.upi_amount = 0;
+    order.payment_type = "Split";
+
     setTimeout(() => autoFillSplit(orderId), 50);
   }
 }
@@ -2446,8 +2470,8 @@ async function collectMoney(orderId) {
       // 🔥 RESYNC BEFORE READ
       syncPaymentState(orderId);
 
-      const cash = Number(document.getElementById(`cash-${orderId}`)?.value || 0);
-      const upi = Number(document.getElementById(`upi-${orderId}`)?.value || 0);
+      const cash = Number(orderObj.cash_amount || 0);
+      const upi = Number(orderObj.upi_amount || 0);
 
       if (cash <= 0 && upi <= 0) {
         throw new Error("Enter payment amounts");
@@ -2662,7 +2686,7 @@ function autoFillSplit(orderId) {
 
   if (!cashEl || !upiEl) return;
 
-  // 🔥 REMOVE OLD LISTENERS (CLONE NODE)
+  // 🔥 REMOVE OLD LISTENERS
   const newCash = cashEl.cloneNode(true);
   const newUpi = upiEl.cloneNode(true);
 
@@ -2674,23 +2698,64 @@ function autoFillSplit(orderId) {
   newCash.addEventListener("focus", () => activeField = "cash");
   newUpi.addEventListener("focus", () => activeField = "upi");
 
+  // =====================
+  // 💵 CASH INPUT
+  // =====================
   newCash.addEventListener("input", () => {
+
     const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
-    const cash = Number(newCash.value || 0);
+    let cash = Number(newCash.value || 0);
 
     if (activeField !== "cash") return;
 
-    newUpi.value = Math.max(total - cash, 0);
+    // clamp
+    if (cash > total) cash = total;
+    if (cash < 0) cash = 0;
+
+    const upi = Number((total - cash).toFixed(2));
+
+    newCash.value = cash;
+    newUpi.value = upi;
+
+    // 🔥 STORE STATE (CRITICAL FIX)
+    orderObj.cash_amount = cash;
+    orderObj.upi_amount = upi;
   });
 
+  // =====================
+  // 📱 UPI INPUT
+  // =====================
   newUpi.addEventListener("input", () => {
+
     const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
-    const upi = Number(newUpi.value || 0);
+    let upi = Number(newUpi.value || 0);
 
     if (activeField !== "upi") return;
 
-    newCash.value = Math.max(total - upi, 0);
+    // clamp
+    if (upi > total) upi = total;
+    if (upi < 0) upi = 0;
+
+    const cash = Number((total - upi).toFixed(2));
+
+    newUpi.value = upi;
+    newCash.value = cash;
+
+    // 🔥 STORE STATE (CRITICAL FIX)
+    orderObj.cash_amount = cash;
+    orderObj.upi_amount = upi;
   });
+
+  // =====================
+  // 🔥 INITIAL SYNC
+  // =====================
+  const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
+
+  newCash.value = total;
+  newUpi.value = 0;
+
+  orderObj.cash_amount = total;
+  orderObj.upi_amount = 0;
 }
 
 // =====================
