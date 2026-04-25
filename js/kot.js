@@ -277,12 +277,14 @@ async function loadKOT() {
         : `<span style="background:#ff5252;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">POS</span>`;
 
       const modeLabel =
-        order.order_mode === "TABLE"
-          ? (order.table_no === "TAKEAWAY"
-              ? "🛍️ Takeaway"
-              : `🪑 Table: ${order.table_no || "N/A"}`)
+        order.table_no
+          ? order.table_no === "TAKEAWAY"
+            ? "🥡 Takeaway"
+            : order.table_no === "DELIVERY"
+              ? "🚚 Delivery"
+              : `🪑 Table: ${order.table_no}`
           : "⚡ Quick Order";
-
+      
       kotNumbers.sort((a, b) => a - b).forEach(kotNum => {
 
         const items = kotGroups[kotNum];
