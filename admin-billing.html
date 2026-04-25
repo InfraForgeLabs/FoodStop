@@ -655,13 +655,32 @@ input:checked + .slider:before { transform: translateX(20px); }
 
       </div>
 
-      <!-- 🔥 TABLE INPUT -->
+      <!-- 🔥 TABLE SECTION (UPDATED) -->
       <div id="tableSection" style="display:none; margin-bottom:10px;">
+
+        <!-- TABLE NUMBER -->
         <input
-          placeholder="Enter Table / TAKEAWAY"
-          oninput="selectedTable = this.value.toUpperCase()"
-          style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#111;color:#fff;"
+          id="tableInput"
+          placeholder="Enter Table Number"
+          oninput="selectedTable = this.value.toUpperCase().trim()"
+          style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#111;color:#fff;margin-bottom:8px;"
         >
+
+        <!-- 🔥 ORDER TYPE INSIDE TABLE -->
+        <select id="orderType" style="
+          width:100%;
+          padding:10px;
+          border-radius:8px;
+          background:#1a1a1a;
+          color:#fff;
+          border:1px solid #444;
+          font-weight:bold;
+        ">
+          <option value="DINE_IN">🪑 Dine In</option>
+          <option value="TAKEAWAY">🥡 Takeaway</option>
+          <option value="DELIVERY">🚚 Delivery</option>
+        </select>
+
       </div>
 
       <!-- CATEGORY BAR -->
