@@ -3047,9 +3047,14 @@ async function toggleRecentBills() {
     const res = await api(`/api/reports?from=${today}&to=${today}`);
     if (!res || !res.orders) return;
 
+    // =====================
+    // 🔥 RESET UI
+    // =====================
     container.innerHTML = "";
 
-    // ✅ EMPTY STATE PATCH (ONLY ADDITION)
+    // =====================
+    // 🔥 EMPTY STATE
+    // =====================
     if (res.orders.length === 0) {
       container.innerHTML = `
         <div style="
@@ -3068,11 +3073,31 @@ async function toggleRecentBills() {
       container.style.display = "block";
       icon.innerText = "▼";
       recentBillsVisible = true;
-
       return;
     }
 
+    // =====================
+    // 🔥 DEDUPE BY BILL NUMBER
+    // =====================
+    const seen = new Set();
+    const uniqueOrders = [];
+
     res.orders.forEach(order => {
+      if (!seen.has(order.bill_number)) {
+        seen.add(order.bill_number);
+        uniqueOrders.push(order);
+      }
+    });
+
+    // =====================
+    // 🔥 SORT LATEST FIRST
+    // =====================
+    uniqueOrders.sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at));
+
+    // =====================
+    // 🔥 RENDER
+    // =====================
+    uniqueOrders.forEach(order => {
 
       const billTime = new Date(
         order.paid_at.replace(" ", "T")
@@ -3085,15 +3110,70 @@ async function toggleRecentBills() {
         hour12: true
       });
 
+      // =====================
+      // 🔥 ITEMS HTML
+      // =====================
+      let itemsHTML = "";
+
+      if (order.items && order.items.length > 0) {
+        itemsHTML = `
+          <div style="
+            margin-top:8px;
+            padding:8px;
+            background:#1a1a1a;
+            border-radius:8px;
+            font-size:12px;
+            color:#ccc;
+          ">
+            ${order.items.map(item => `
+              <div style="display:flex;justify-content:space-between;">
+                <span>${item.item_name} x ${item.quantity}</span>
+                <span>₹${item.price * item.quantity}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+
+      // =====================
+      // 🔥 CARD
+      // =====================
       container.innerHTML += `
-        <div class="bill-card">
-          <h3>${order.bill_number}</h3>
-          <div><strong>${formatKOT(order.kot_number)}</strong></div>
-          <div>Total: ₹${order.total_amount}</div>
-          <div style="color:#00ff88;">${order.payment_type}</div>
-          <div style="font-size:12px;color:#aaa;margin-top:6px;">
+        <div class="bill-card" style="
+          border:1px solid #333;
+          border-radius:12px;
+          padding:12px;
+          margin-bottom:10px;
+          background:#111;
+        ">
+
+          <h3 style="margin-bottom:4px;">${order.bill_number}</h3>
+
+          <div style="font-size:13px;color:#aaa;">
+            ${formatKOT(order.kot_number)}
+          </div>
+
+          ${itemsHTML}
+
+          <div style="
+            margin-top:8px;
+            font-weight:bold;
+          ">
+            Total: ₹${order.total_amount}
+          </div>
+
+          <div style="color:#00ff88;">
+            ${order.payment_type}
+          </div>
+
+          <div style="
+            font-size:11px;
+            color:#777;
+            margin-top:6px;
+          ">
             ${billTime}
           </div>
+
         </div>
       `;
     });
