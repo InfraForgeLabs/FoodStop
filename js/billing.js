@@ -2708,7 +2708,6 @@ function autoFillSplit(orderId) {
 
     if (activeField !== "cash") return;
 
-    // clamp
     if (cash > total) cash = total;
     if (cash < 0) cash = 0;
 
@@ -2717,7 +2716,6 @@ function autoFillSplit(orderId) {
     newCash.value = cash;
     newUpi.value = upi;
 
-    // 🔥 STORE STATE (CRITICAL FIX)
     orderObj.cash_amount = cash;
     orderObj.upi_amount = upi;
   });
@@ -2732,7 +2730,6 @@ function autoFillSplit(orderId) {
 
     if (activeField !== "upi") return;
 
-    // clamp
     if (upi > total) upi = total;
     if (upi < 0) upi = 0;
 
@@ -2741,21 +2738,26 @@ function autoFillSplit(orderId) {
     newUpi.value = upi;
     newCash.value = cash;
 
-    // 🔥 STORE STATE (CRITICAL FIX)
     orderObj.cash_amount = cash;
     orderObj.upi_amount = upi;
   });
 
   // =====================
-  // 🔥 INITIAL SYNC
+  // 🔥 SAFE INITIAL SYNC (FIXED)
   // =====================
   const total = Number(orderObj.final_amount || orderObj.total_amount || 0);
 
-  newCash.value = total;
-  newUpi.value = 0;
+  // 👉 ONLY set default if EMPTY
+  if (!orderObj.cash_amount && !orderObj.upi_amount) {
+    newCash.value = total;
+    newUpi.value = 0;
 
-  orderObj.cash_amount = total;
-  orderObj.upi_amount = 0;
+    orderObj.cash_amount = total;
+    orderObj.upi_amount = 0;
+  } else {
+    newCash.value = orderObj.cash_amount || 0;
+    newUpi.value = orderObj.upi_amount || 0;
+  }
 }
 
 // =====================
