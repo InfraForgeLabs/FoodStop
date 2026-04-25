@@ -273,7 +273,7 @@ async function loadKOT() {
       const isPublic = !!order.customer_mobile;
 
       const orderLabel = isPublic
-        ? `<span style="background:#00bcd4;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">📱 Online</span>`
+        ? `<span style="background:#00bcd4;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">Online</span>`
         : `<span style="background:#ff5252;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">POS</span>`;
 
       const modeLabel =
