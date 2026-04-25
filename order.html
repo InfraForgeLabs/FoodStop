@@ -356,17 +356,36 @@ pointer-events:none;
 }
   
 .menu-item{
-background:#141414;
-border:1px solid #2c2c2c;
-border-radius:12px;
-padding:18px;
-min-height:100px;
-display:flex;
-flex-direction:column;
-justify-content:center;
-text-align:center;
+  background:#141414;
+  border:1px solid #2c2c2c;
+  border-radius:14px;
+
+  padding:14px;                 /* tighter = cleaner */
+  min-height:100px;
+
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between; /* 🔥 better spacing */
+
+  text-align:left;              /* ✅ fixed (removed duplicate center) */
+
+  transition: all 0.2s ease;    /* smooth interaction */
+  position:relative;
+  overflow:hidden;              /* prevents overflow glitches */
 }
 
+/* hover / tap feel */
+.menu-item:hover{
+  transform: translateY(-3px);
+  border-color:#e50914;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+}
+
+/* mobile tap feedback */
+.menu-item:active{
+  transform: scale(0.98);
+}
+  
 .badge{
 display:inline-block;
 font-size:11px;
