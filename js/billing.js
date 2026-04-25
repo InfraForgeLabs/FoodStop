@@ -1483,7 +1483,9 @@ async function loadPaymentQueue() {
     if (existing) {
 
       o.loyalty_error = existing.loyalty_error || null;
-      o.loyalty_code = existing.loyalty_code || null;
+      if (!o.loyalty_code && o.reward_code) {
+        o.loyalty_code = o.reward_code;
+      }
       o.promo_code = existing.promo_code || null;
       o.discount_locked = existing.discount_locked || false;
       o.payment_type = existing.payment_type || null;
@@ -1662,7 +1664,7 @@ async function loadPaymentQueue() {
               maxlength="10"
               style="text-transform: uppercase;"
               onfocus="prefillPrefix(this)"
-              oninput="formatRewardCode(this); previewDiscount(${order.id})"
+              oninput="this.dataset.manual='1'; formatRewardCode(this); previewDiscount(${order.id})"
             >
 
             <div id="preview-${order.id}" style="font-size:13px;"></div>
@@ -1769,13 +1771,34 @@ async function loadPaymentQueue() {
 
     setTimeout(() => autoFillSplit(order.id), 100);
 
-    setTimeout(() => {
-      if (!locked && (loyaltyValue || promoValue)) {
-        // 🔥 DO NOT CALCULATE IN FRONTEND
-        // Just show backend value
-        updatePreviewFromState(order.id);
-      }
-    }, 50);
+   setTimeout(async () => {
+     const input = document.getElementById(`loyalty-${order.id}`);
+
+     // 🔥 AUTO APPLY ONLY IF:
+     // - reward exists
+     // - user has not manually edited
+     if (!locked && loyaltyValue && input && !input.dataset.manual) {
+
+       // 🔥 CALL BACKEND ONCE
+       const res = await api("/api/orders/preview-discount", "POST", {
+         order_id: order.id,
+         loyalty_code: loyaltyValue,
+         promo_code: promoValue || null
+       });
+
+       if (res?.success) {
+         order.final_amount = res.final_amount;
+         order.total_amount = res.original_amount;
+
+         order.loyalty_discount = res.loyalty_discount || 0;
+         order.promo_discount = res.promo_discount || 0;
+       }
+     }
+
+     // ✅ ALWAYS USE YOUR FUNCTION
+     updatePreviewFromState(order.id);
+
+   }, 100);
 
   });
 }
