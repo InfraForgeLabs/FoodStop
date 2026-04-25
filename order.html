@@ -494,10 +494,31 @@ button {
 <div id="modalText" style="margin-top:10px"></div>
 
 <button id="modalOkBtn" onclick="closeMessageModal()">OK</button>
-
-</div>
-</div>
   
+</div>
+</div>
+
+ <!-- Loyalty Modal -->
+<div class="modal" id="loyaltyModal">...</div>
+
+<!-- Message Modal -->
+<div class="modal" id="messageModal">...</div>
+
+<!-- ✅ ADD HERE -->
+<div class="modal" id="qrScannerModal">
+  <div class="modal-box">
+    <h3>Scan QR Code</h3>
+
+    <div id="qr-reader" style="width:100%"></div>
+
+    <button onclick="closeQRScanner()" style="margin-top:10px;background:#444">
+      Cancel
+    </button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode"></script>  
+<!-- ⬇️ THEN your script starts -->
 <script>
 
 /* SINGLE TAB CONTROL */
@@ -900,6 +921,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             ${t("previewExplain")}
           </p>
 
+          <button onclick="startQRScanner()" style="margin-top:15px;width:100%">
+             ${t("scanShopQR")}
+          </button>
+
         </div>
       `);
      }
@@ -1191,6 +1216,10 @@ function renderPage(items){
     <p style="margin-top:10px;color:#bbb">
       ${t("previewExplain")}
     </p>
+
+    <button onclick="startQRScanner()" style="margin-top:15px;width:100%">
+       ${t("scanShopQR")}
+    </button>
 
   </div>
   ` : ``}
@@ -4139,6 +4168,46 @@ startPolling()
 
 })
 
+let qrScanner;
+
+function startQRScanner(){
+
+  const modal = document.getElementById("qrScannerModal");
+  modal.style.display = "flex";
+
+  qrScanner = new Html5Qrcode("qr-reader");
+
+  qrScanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: 250 },
+
+    (decodedText) => {
+      console.log("QR detected:", decodedText);
+
+      qrScanner.stop();
+      closeQRScanner();
+
+      // 🔥 redirect
+      window.location.href = decodedText;
+    },
+
+    (error) => {
+      // ignore scan errors
+    }
+  );
+}
+
+function closeQRScanner(){
+
+  const modal = document.getElementById("qrScannerModal");
+
+  if(qrScanner){
+    qrScanner.stop().catch(()=>{});
+  }
+
+  modal.style.display = "none";
+}
+  
 </script>
 <div class="sticky-order">
 <button id="stickyOrderBtn" onclick="openModal()">
