@@ -530,6 +530,21 @@ function applyLicenseRestrictions() {
 
 }
 
+function handleOrderTypeChange() {
+  const orderType = document.getElementById("orderType")?.value;
+  const tableInput = document.getElementById("tableInput");
+
+  if (!tableInput) return;
+
+  if (orderType === "DINE_IN") {
+    tableInput.style.display = "block";
+  } else {
+    tableInput.style.display = "none";
+    tableInput.value = "";
+    selectedTable = null;
+  }
+}
+
 function setOrderMode(mode){
   orderMode = mode;
 
@@ -549,6 +564,11 @@ function setOrderMode(mode){
 
   if (mode === "QUICK") {
     selectedTable = null;
+  }
+
+  // 🔥 NEW: handle dropdown behavior
+  if (mode === "TABLE") {
+    setTimeout(handleOrderTypeChange, 0);
   }
 }
 
