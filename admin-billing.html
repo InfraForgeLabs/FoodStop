@@ -667,7 +667,7 @@ input:checked + .slider:before { transform: translateX(20px); }
         >
 
         <!-- 🔥 ORDER TYPE INSIDE TABLE -->
-        <select id="orderType" style="
+        <select id="orderType" onchange="handleOrderTypeChange()" style="
           width:100%;
           padding:10px;
           border-radius:8px;
