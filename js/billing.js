@@ -620,6 +620,13 @@ async function loadMenu() {
   const res = await api("/api/menu");
   if (!res || !res.items) return;
 
+  // ✅ NORMALIZE DATA (prevents random bugs)
+  res.items.forEach(i => {
+    if (!Array.isArray(i.combo_items)) {
+      i.combo_items = [];
+    }
+  });
+
   const modalGrid = document.getElementById("modalMenuGrid");
   const modalCategoryBar = document.getElementById("modalCategoryBar");
 
@@ -711,8 +718,10 @@ function renderSection(section) {
     const div = document.createElement("div");
     div.className = "menu-item";
 
-    const isCombo = item.combo_items && item.combo_items.length;
-
+    const isCombo =
+      Array.isArray(item.combo_items) &&
+      item.combo_items.length > 0;
+    
     let comboHTML = "";
 
     if (isCombo) {
@@ -802,7 +811,9 @@ function renderSection(section) {
       const div = document.createElement("div");
       div.className = "menu-item";
 
-      const isCombo = item.combo_items && item.combo_items.length;
+      const isCombo =
+        Array.isArray(item.combo_items) &&
+        item.combo_items.length > 0;
 
       let comboHTML = "";
 
@@ -879,12 +890,21 @@ async function loadPromos() {
 
 function addToCart(item) {
 
-  const isCombo = item.combo_items && item.combo_items.length;
+  const isCombo =
+    Array.isArray(item.combo_items) &&
+    item.combo_items.length > 0;
 
   // =====================
-  // 🔥 COMBO (NEW STRUCTURE)
+  // 🔥 COMBO (SAFE VERSION)
   // =====================
   if (isCombo) {
+
+    // 🚨 HARD VALIDATION
+    if (!item.combo_items || item.combo_items.length === 0) {
+      alert("❌ Combo misconfigured. Please refresh or contact admin.");
+      console.error("Broken combo detected:", item);
+      return;
+    }
 
     const existing = cart.find(i => i.combo_id === item.id);
 
@@ -901,7 +921,7 @@ function addToCart(item) {
         section: item.section,
         isExisting: false,
 
-        // 🔥 IMPORTANT: send sub items
+        // ✅ GUARANTEED STRUCTURE
         items: item.combo_items.map(c => ({
           id: c.id,
           name: c.item_name,
@@ -910,12 +930,14 @@ function addToCart(item) {
       });
     }
 
+    console.log("✅ Combo added:", item.item_name);
+
     renderCart();
     return;
   }
 
   // =====================
-  // NORMAL ITEM
+  // 🔥 NORMAL ITEM
   // =====================
   const existing = cart.find(i => i.id === item.id && !i.combo_id);
 
@@ -932,9 +954,10 @@ function addToCart(item) {
     });
   }
 
+  console.log("🧾 Normal item added:", item.item_name);
+
   renderCart();
 }
-
 
 function increaseItem(index) {
   cart[index].quantity++;
