@@ -1722,10 +1722,11 @@ async function loadPaymentQueue() {
                  : "⚡ Quick Order")
           }
         </div>
-        <div>${formatKOT(order.kot_number)}</div>
-        <div style="font-size:12px;color:#aaa;">
-          👤 ${order.user_name}
-        </div>
+        ${order.user_name ? `
+          <div style="font-size:12px;color:#aaa;">
+            👤 ${order.user_name}
+          </div>
+        ` : ""}
       </h3>
 
       ${kotBlock}
