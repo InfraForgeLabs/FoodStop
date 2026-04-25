@@ -1924,35 +1924,46 @@ async function loadPaymentQueue() {
         return;
       }
 
-      if (!locked && (loyaltyValue || promoValue)) {
+      // =====================
+      // 🎁 AUTO / MANUAL PREVIEW (FINAL FIX)
+      // =====================
+      const loyaltyCode = order.loyalty_code || loyaltyValue || null;
+      const promoCode = promoValue || null;
 
-       try {
+      if (!locked && (loyaltyCode || promoCode)) {
 
-         const res = await api("/api/orders/preview-discount", "POST", {
-           order_id: order.id,
-           loyalty_code: loyaltyValue,
-           promo_code: promoValue || null
-         });
+        try {
 
-         if (res?.success) {
+          const res = await api("/api/orders/preview-discount", "POST", {
+            order_id: order.id,
+            loyalty_code: loyaltyCode,
+            promo_code: promoCode
+          });
 
-           // 🔥 UPDATE STATE
-           order.final_amount = res.final_amount;
-           order.total_amount = res.original_amount;
+          if (res?.success) {
 
-           order.loyalty_discount = res.loyalty_discount || 0;
-           order.promo_discount = res.promo_discount || 0;
-  
-           // 🔥 LOCK THIS ORDER (IMPORTANT)
-           loyaltyCheckedMap.add(order.id);
-           syncPaymentState(order.id);
-          }
+            // 🔥 UPDATE STATE
+            order.final_amount = Number(res.final_amount || 0);
+            order.total_amount = Number(res.original_amount || 0);
 
-        } catch (e) {
-           console.warn("Preview failed:", e);
-        }
+            order.loyalty_discount = res.loyalty_discount || 0;
+            order.promo_discount = res.promo_discount || 0;
+
+            // 🔥 SAVE BACK (CRITICAL)
+            order.loyalty_code = loyaltyCode;
+            order.promo_code = promoCode;
+
+            // 🔥 LOCK
+            loyaltyCheckedMap.add(order.id);
+
+           // 🔥 SYNC UI
+          syncPaymentState(order.id);
+         }
+
+       } catch (e) {
+          console.warn("Preview failed:", e);
+       }
       }
-
       // =====================
       // ✅ ALWAYS RENDER FROM STATE
       // =====================
