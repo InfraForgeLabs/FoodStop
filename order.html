@@ -1661,6 +1661,8 @@ function renderCart(){
 
   const discount = appliedPointsDiscount || 0;
 
+  const sticky = document.getElementById("stickyOrderBtn"); // 🔥 NEW
+
   // =====================
   // 🔥 EMPTY CART
   // =====================
@@ -1671,28 +1673,8 @@ function renderCart(){
     const finalTotal = Math.max(0 - discount, 0);
     document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
-    const sticky = document.getElementById("stickyOrderBtn");
-
     if(sticky){
-
-      if(!customer){
-
-        sticky.innerText = t("loginOrder");
-        sticky.disabled = false;
-
-        sticky.onclick = () => {
-          showMessage(getBrandTitle(), t("startOrderingExplain"));
-          openModal();
-        };
-
-      } else {
-
-        sticky.innerText = `${t("place")} ₹${finalTotal}`;
-        sticky.disabled = true;
-        sticky.onclick = placeOrder;
-
-      }
-
+      sticky.style.display = "none"; // 🔥 NEW (HIDE BUTTON)
     }
 
     localStorage.setItem("foodstop_cart", JSON.stringify(cart));
@@ -1708,7 +1690,6 @@ function renderCart(){
     const itemTotal = item.price * item.quantity;
     total += itemTotal;
 
-    // COMBO ITEM
     if(item.isCombo){
 
       list.innerHTML += `
@@ -1747,8 +1728,6 @@ function renderCart(){
         </div>
       `;
     }
-
-    // NORMAL ITEM
     else {
 
       list.innerHTML += `
@@ -1782,9 +1761,6 @@ function renderCart(){
 
   });
 
-  // =====================
-  // 🔥 APPLY DISCOUNT
-  // =====================
   const finalTotal = Math.max(total - discount, 0);
 
   if(discount > 0){
@@ -1805,17 +1781,14 @@ function renderCart(){
     `;
   }
 
-  // =====================
-  // 🔥 TOTAL
-  // =====================
   document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
   // =====================
   // 🔥 STICKY BUTTON
   // =====================
-  const sticky = document.getElementById("stickyOrderBtn");
-
   if(sticky){
+
+    sticky.style.display = "flex"; // 🔥 NEW (SHOW ONLY WHEN CART HAS ITEMS)
 
     if(!customer){
 
@@ -1837,9 +1810,6 @@ function renderCart(){
 
   }
 
-  // =====================
-  // 🔥 SAVE CART
-  // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 
   refreshMenuUI();
