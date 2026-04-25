@@ -1675,6 +1675,23 @@ async function loadPaymentQueue() {
 
   container.innerHTML = "";
 
+  if (paymentOrders.length === 0) {
+    container.innerHTML = `
+      <div style="
+        text-align:center;
+        padding:30px;
+        color:#777;
+        border:1px dashed #333;
+        border-radius:12px;
+        margin-top:10px;
+        font-size:14px;
+      ">
+        No bills yet
+      </div>
+    `;
+    return;
+   }
+
   paymentOrders.forEach(order => {
 
     const card = document.createElement("div");
