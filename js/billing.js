@@ -1717,12 +1717,14 @@ async function loadPaymentQueue() {
                 : order.table_no === "DELIVERY"
                   ? "🚚 Delivery"
                   : `🪑 Table: ${order.table_no}`
-             : "⚡ Quick Order"
+             : (order.customer_mobile
+                 ? "📱 Online Order"
+                 : "⚡ Quick Order")
           }
         </div>
         <div>${formatKOT(order.kot_number)}</div>
         <div style="font-size:12px;color:#aaa;">
-          ${order.user_name ? `👤 ${order.user_name}` : "📱 Online Order"}
+          👤 ${order.user_name}
         </div>
       </h3>
 
