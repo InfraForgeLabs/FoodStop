@@ -536,10 +536,11 @@ function handleOrderTypeChange() {
 
   if (!tableInput) return;
 
+  // 🔥 BEST: toggle using visibility + height
   if (orderType === "DINE_IN") {
-    tableInput.classList.remove("hide-input");
+    tableInput.style.display = "block";
   } else {
-    tableInput.classList.add("hide-input");
+    tableInput.style.display = "none";
     tableInput.value = "";
     selectedTable = null;
   }
@@ -577,26 +578,32 @@ function startOrder(){
   cart = [];
   renderCart();
 
-  // ✅ NEW: reset mode + table
+  // reset state
   orderMode = "QUICK";
   selectedTable = null;
 
   const modal = document.getElementById("cartModal");
   if (modal) modal.style.display = "flex";
 
-  // ✅ NEW: default UI state
+  // default mode
   if(typeof setOrderMode === "function"){
     setOrderMode("QUICK");
   }
 
+  // 🔥 IMPORTANT: reset dropdown + input visibility
+  const orderTypeEl = document.getElementById("orderType");
+  if (orderTypeEl) {
+    orderTypeEl.value = "DINE_IN";   // default
+  }
+
+  handleOrderTypeChange(); // 🔥 FORCE APPLY
+
   document.getElementById("modalMenuGrid")?.scrollTo(0,0);
 
-  // wait for categories to exist
   setTimeout(() => {
     const firstCategory = document.querySelector(".category-btn");
     if (firstCategory) firstCategory.click();
   }, 100);
-
 }
 
 // =====================
