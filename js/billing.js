@@ -1384,6 +1384,7 @@ async function generateKOT() {
           if (item.combo_id) {
             return {
               combo_id: item.combo_id,
+              isCombo: true,
               item_name: item.item_name,
               price: Number(item.price || 0),
               quantity: Number(item.quantity || 1),
