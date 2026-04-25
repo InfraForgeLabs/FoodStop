@@ -1542,7 +1542,30 @@ async function loadPaymentQueue() {
     o.all_items_ready = o.kot_summary.every(k => k.ready);
   });
 
-  paymentOrders = newOrders;
+  paymentOrders = newOrders.map(o => {
+    const existing = paymentOrders.find(p => p.id === o.id);
+
+    if (!existing) return o;
+
+    return {
+      ...o,
+
+      // 🔥 PRESERVE CRITICAL STATE
+      money_collected: existing.money_collected || o.money_collected,
+      payment_type: existing.payment_type || o.payment_type,
+      cash_amount: existing.cash_amount || o.cash_amount,
+      upi_amount: existing.upi_amount || o.upi_amount,
+
+      loyalty_code: existing.loyalty_code || o.loyalty_code,
+      promo_code: existing.promo_code || o.promo_code,
+  
+      final_amount: existing.final_amount || o.final_amount,
+      total_amount: existing.total_amount || o.total_amount,
+
+      loyalty_discount: existing.loyalty_discount || o.loyalty_discount,
+      promo_discount: existing.promo_discount || o.promo_discount
+    };
+  });
 
   const container = document.getElementById("paymentQueue");
   if (!container) return;
