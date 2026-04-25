@@ -1164,6 +1164,15 @@ function renderPage(items){
 
   c.innerHTML = `
 
+  ${isExpired ? `
+  <div class="panel" style="text-align:center">
+    <h2>${t("browseMenu")}</h2>
+    <p style="margin-top:10px">
+      ${t("previewExplain")}
+    </p>
+  </div>
+  ` : ``}
+
   ${!isExpired ? `
   <div class="panel">
 
@@ -1251,7 +1260,6 @@ function renderPage(items){
       ${reviewURL
         ? `<a class="review-btn" href="${reviewURL}" target="_blank">
       
-            <!-- Google Star Icon -->
             <img src="https://cdn-icons-png.flaticon.com/512/300/300221.png" 
                style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
       
@@ -1262,7 +1270,6 @@ function renderPage(items){
      ${mapURL
        ? `<a class="map-btn" href="${mapURL}" target="_blank">
       
-          <!-- Google Maps Icon -->
           <img src="https://cdn-icons-png.flaticon.com/512/684/684908.png" 
              style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
       
@@ -1275,7 +1282,6 @@ function renderPage(items){
           href="https://instagram.com/${instagramHandle.replace("@","")}"
           target="_blank">
        
-          <!-- Instagram Icon -->
           <img src="https://cdn-icons-png.flaticon.com/512/2111/2111463.png" 
              style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
        
@@ -1293,9 +1299,10 @@ function renderPage(items){
       <button id="stickyOrderBtn"></button>
     </div>
   `;
+
   loadMenu(items);
 }
-
+  
 function loadMenu(items){
 
   console.log("MENU ITEMS:", items)
