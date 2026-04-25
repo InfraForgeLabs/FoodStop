@@ -1652,10 +1652,16 @@ async function loadPaymentQueue() {
     // 🔥 ONLY MODIFIED UI BLOCK
     card.innerHTML = `
       <h3>
-        <div>${order.order_mode === "TABLE" ? `🪑 Table: ${order.table_no}` : "⚡ Quick Order"}</div>
+        <div>
+          ${
+            order.order_mode === "TABLE" && order.table_no
+              ? `🪑 Table: ${order.table_no}`
+              : "⚡ Quick Order"
+           }
+        </div>
         <div>${formatKOT(order.kot_number)}</div>
         <div style="font-size:12px;color:#aaa;">
-          👤 ${order.user_name ? order.user_name : "QR Order"}
+          ${order.user_name ? `👤 ${order.user_name}` : "📱 Online Order"}
         </div>
       </h3>
 
