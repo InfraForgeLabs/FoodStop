@@ -1776,7 +1776,7 @@ async function loadPaymentQueue() {
       const input = document.getElementById(`loyalty-${order.id}`);
 
       // 🔥 ONLY APPLY FOR ONLINE ORDERS
-      if (!order.is_qr_order) {
+      if (!order.customer_mobile) {
         updatePreviewFromState(order.id);
         return;
       }
