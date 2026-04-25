@@ -311,20 +311,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   setInterval(() => {
 
-    // ❌ STOP refresh during editing or manage mode
+    // ❌ STOP during editing
     if (editingOrderId || manageMode) return;
 
+    // ❌ STOP during search
     if (searching) return;
 
+    // ❌ STOP during payment / finalize / preview
+    if (paymentLock.size > 0) return;
+  
+    // ❌ STOP if user typing/selecting
     const interacting = [...document.querySelectorAll("#paymentQueue input, #paymentQueue select")]
       .some(el => el === document.activeElement);
 
-    if (!interacting) {
-      loadPaymentQueue();
-    }
+    if (interacting) return;
+
+    // ✅ SAFE TO REFRESH
+    loadPaymentQueue();
 
   }, 3000);
-
 });
 
 
@@ -1572,7 +1577,7 @@ async function loadPaymentQueue() {
 
   container.innerHTML = "";
 
-  newOrders.forEach(order => {
+  paymentOrders.forEach(order => {
 
     const card = document.createElement("div");
     card.classList.add("kot-card");
@@ -1820,38 +1825,63 @@ async function loadPaymentQueue() {
 
       const input = document.getElementById(`loyalty-${order.id}`);
 
-      // ❌ Skip non-online
-      if (!order.customer_mobile) return;
+      // =====================
+      // ❌ HARD STOPS (CRITICAL)
+      // =====================
+      if (!order.customer_mobile) return;          // only online
+      if (order.money_collected == 1) return;      // already paid
+      if (paymentLock.has(order.id)) return;       // in progress
 
-      // ❌ Prevent repeated API calls
+      // =====================
+      // ❌ PREVENT RECHECK
+      // =====================
       if (loyaltyCheckedMap.has(order.id)) {
         updatePreviewFromState(order.id);
         return;
       }
 
-      if (!locked && loyaltyValue && input && !input.dataset.manual) {
+      // =====================
+      // ❌ INVALID STATE
+      // =====================
+      if (!input || input.dataset.manual === "1") {
+        updatePreviewFromState(order.id);
+        return;
+      }
 
-        const res = await api("/api/orders/preview-discount", "POST", {
-          order_id: order.id,
-          loyalty_code: loyaltyValue,
-          promo_code: promoValue || null
-        });
+      if (!locked && loyaltyValue) {
 
-       if (res?.success) {
-         order.final_amount = res.final_amount;
-         order.total_amount = res.original_amount;
+       try {
 
-         order.loyalty_discount = res.loyalty_discount || 0;
-         order.promo_discount = res.promo_discount || 0;
+         const res = await api("/api/orders/preview-discount", "POST", {
+           order_id: order.id,
+           loyalty_code: loyaltyValue,
+           promo_code: promoValue || null
+         });
 
-         // ✅ MARK AS DONE
-         loyaltyCheckedMap.add(order.id);
+         if (res?.success) {
+
+           // 🔥 UPDATE STATE
+           order.final_amount = res.final_amount;
+           order.total_amount = res.original_amount;
+
+           order.loyalty_discount = res.loyalty_discount || 0;
+           order.promo_discount = res.promo_discount || 0;
+  
+           // 🔥 LOCK THIS ORDER (IMPORTANT)
+           loyaltyCheckedMap.add(order.id);
+          }
+
+        } catch (e) {
+           console.warn("Preview failed:", e);
         }
       }
 
+      // =====================
+      // ✅ ALWAYS RENDER FROM STATE
+      // =====================
       updatePreviewFromState(order.id);
 
-   }, 100);
+    }, 100);
   });
 }
 
