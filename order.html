@@ -1181,6 +1181,20 @@ function renderPage(items){
 
   c.innerHTML = `
 
+  ${isExpired ? `
+  <div id="previewBanner" class="panel preview-card" style="text-align:center">
+
+    <h2 style="margin-bottom:6px">
+      ${t("browseMenu")}
+    </h2>
+
+    <p style="margin-top:10px;color:#bbb">
+      ${t("previewExplain")}
+    </p>
+
+  </div>
+  ` : ``}
+
   ${!isExpired ? `
   <div class="panel">
 
@@ -1267,22 +1281,16 @@ function renderPage(items){
 
       ${reviewURL
         ? `<a class="review-btn" href="${reviewURL}" target="_blank">
-      
-            <!-- Google Star Icon -->
             <img src="https://cdn-icons-png.flaticon.com/512/300/300221.png" 
                style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
-      
             ${t("reviewBtn")}
           </a>`
        : ""}
 
      ${mapURL
        ? `<a class="map-btn" href="${mapURL}" target="_blank">
-      
-          <!-- Google Maps Icon -->
           <img src="https://cdn-icons-png.flaticon.com/512/684/684908.png" 
              style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
-      
           ${t("mapBtn")}
          </a>`
      : ""}
@@ -1291,11 +1299,8 @@ function renderPage(items){
       ? `<a class="insta-btn"
           href="https://instagram.com/${instagramHandle.replace("@","")}"
           target="_blank">
-       
-          <!-- Instagram Icon -->
           <img src="https://cdn-icons-png.flaticon.com/512/2111/2111463.png" 
              style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
-       
           ${t("instaFollow")} ${instagramHandle}
         </a>`
       : ""}
