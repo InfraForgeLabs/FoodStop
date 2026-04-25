@@ -1483,21 +1483,42 @@ async function loadPaymentQueue() {
     const existing = paymentOrders.find(p => p.id === o.id);
     if (existing) {
 
-      o.loyalty_error = existing.loyalty_error || null;
-      if (!o.loyalty_code && o.reward_code) {
-        o.loyalty_code = o.reward_code;
-      }
-      o.promo_code = existing.promo_code || null;
-      o.discount_locked = existing.discount_locked || false;
-      o.payment_type = existing.payment_type || null;
+      // 🔥 DETECT ORDER CHANGE → RESET LOYALTY CACHE
+      const oldTotal = Number(existing.total_amount || 0);
+      const newTotal = Number(o.total_amount || 0);
 
-      o.loyalty_discount = existing.loyalty_discount || 0;
-      o.promo_discount = existing.promo_discount || 0;
+      const oldItems = existing.items?.length || 0;
+      const newItems = o.items?.length || 0;
 
-      if (paymentLock.has(o.id)) {
-        o.final_amount = existing.final_amount;
-        o.total_amount = existing.total_amount;
-      }
+      if (
+        oldTotal !== newTotal ||
+        oldItems !== newItems ||
+        existing.reward_code !== o.reward_code
+      ) {
+        loyaltyCheckedMap.delete(o.id);
+     }
+
+     // =====================
+     // EXISTING MERGE LOGIC
+     // =====================
+
+     o.loyalty_error = existing.loyalty_error || null;
+
+     if (!o.loyalty_code && o.reward_code) {
+       o.loyalty_code = o.reward_code;
+     }
+
+     o.promo_code = existing.promo_code || null;
+     o.discount_locked = existing.discount_locked || false;
+     o.payment_type = existing.payment_type || null;
+
+     o.loyalty_discount = existing.loyalty_discount || 0;
+     o.promo_discount = existing.promo_discount || 0;
+
+     if (paymentLock.has(o.id)) {
+       o.final_amount = existing.final_amount;
+       o.total_amount = existing.total_amount;
+     }
     }
 
     // 🔥 ADD: KOT GROUPING
