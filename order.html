@@ -1142,6 +1142,9 @@ async function loadLocation(code){
 
 function renderPage(items){
 
+  // 🔥 FIX: always sync customer from localStorage
+  customer = JSON.parse(localStorage.getItem("loyaltyUser")) || null;
+
   const c = document.getElementById("mainContainer");
 
   const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
@@ -1208,7 +1211,22 @@ function renderPage(items){
       : ""
     }
 
-    <div id="loyaltyBox"></div>
+    <div id="loyaltyBox">
+      ${
+        customer
+        ? `
+          <div>
+            👋 <strong>${customer.name}</strong><br>
+          <span style="font-size:13px;color:#aaa">${customer.mobile}</span>
+          </div>
+        `
+        : `
+          <button onclick="openModal()">
+            ${t("loginToOrder")}
+          </button>
+        `
+        }
+     </div>
 
   </div>
   ` : ``}
@@ -1910,12 +1928,17 @@ if(customer){
 // NOT LOGGED IN
 // =====================
 if (!customer){
-box.innerHTML = `
-<button onclick="openModal()">
-  ${t("loginToOrder")}
-</button>
-`;
-return;
+
+  // 🔥 FIX: only update if empty (avoid flicker / delay overwrite)
+  if(!box.innerHTML.trim()){
+    box.innerHTML = `
+      <button onclick="openModal()">
+        ${t("loginToOrder")}
+      </button>
+    `;
+  }
+
+  return;
 }
 
 let html = `
