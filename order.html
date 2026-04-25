@@ -919,6 +919,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ✅ NORMAL FLOW
   // =====================
   updateLoginModal();
+
+  const sticky = document.getElementById("stickyOrderBtn");
+  if(sticky){
+    sticky.style.display = "none";
+  }
+  
   renderCart();
 
   await loadCustomerOrders();
