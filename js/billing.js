@@ -2384,9 +2384,6 @@ async function collectMoney(orderId) {
 
   try {
 
-    // 🔥 ALWAYS SYNC BEFORE ANYTHING
-    syncPaymentState(orderId);
-
     const modeEl = document.getElementById(`paymode-${orderId}`);
     const mode = modeEl ? modeEl.value : "Cash";
 
@@ -2395,6 +2392,7 @@ async function collectMoney(orderId) {
 
     const previewBox = document.getElementById(`preview-${orderId}`);
 
+    // ❌ VALIDATIONS
     if (orderObj?.loyalty_error) {
       throw new Error("Invalid loyalty code");
     }
@@ -2406,7 +2404,7 @@ async function collectMoney(orderId) {
     // =====================
     // 🔥 TRUST FINAL AMOUNT
     // =====================
-    let total = Number(
+    const total = Number(
       orderObj?.final_amount ??
       orderObj?.total_amount ??
       0
@@ -2463,15 +2461,19 @@ async function collectMoney(orderId) {
     };
 
     // =====================
-    // 🔀 SPLIT
+    // 🔀 SPLIT (FIXED CORE)
     // =====================
     if (mode === "Split") {
 
-      // 🔥 RESYNC BEFORE READ
-      syncPaymentState(orderId);
+      const cashInput = document.getElementById(`cash-${orderId}`);
+      const upiInput = document.getElementById(`upi-${orderId}`);
 
-      const cash = Number(orderObj.cash_amount || 0);
-      const upi = Number(orderObj.upi_amount || 0);
+      const cash = Number(cashInput?.value || 0);
+      const upi = Number(upiInput?.value || 0);
+
+      // 🔥 SAVE STATE
+      orderObj.cash_amount = cash;
+      orderObj.upi_amount = upi;
 
       if (cash <= 0 && upi <= 0) {
         throw new Error("Enter payment amounts");
@@ -2494,6 +2496,9 @@ async function collectMoney(orderId) {
     else if (mode === "Cash") {
       payload.cash_amount = total;
       payload.upi_amount = 0;
+
+      orderObj.cash_amount = total;
+      orderObj.upi_amount = 0;
     }
 
     // =====================
@@ -2502,6 +2507,9 @@ async function collectMoney(orderId) {
     else if (mode === "UPI") {
       payload.cash_amount = 0;
       payload.upi_amount = total;
+
+      orderObj.cash_amount = 0;
+      orderObj.upi_amount = total;
     }
 
     // =====================
@@ -2526,6 +2534,7 @@ async function collectMoney(orderId) {
       orderObj.discount_locked = true;
     }
 
+    // 🔥 PREVENT RE-PREVIEW
     loyaltyCheckedMap.add(orderId);
 
     // 🔒 LOCK INPUTS
