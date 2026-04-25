@@ -872,9 +872,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (main) {
       main.insertAdjacentHTML("afterbegin", `
         <div class="panel" style="text-align:center">
-          <h2>📷 ${t("pleaseScanQR")}</h2>
+          <h2>${t("browseMenu")}</h2>
           <p style="margin-top:10px">
-            ${t("pleaseScanQR")}
+            ${t("previewExplain")}
           </p>
         </div>
       `);
@@ -899,7 +899,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 🔒 disable add buttons
     document.querySelectorAll(".add-btn").forEach(btn => {
       btn.disabled = true;
-      btn.innerText = t("scanShopQR");
+      btn.innerText = scan 
+        ? t("add") 
+        : t("scanToOrder");
       btn.onclick = () => alert(t("pleaseScanQR"));
     });
 
