@@ -870,14 +870,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     const main = document.getElementById("mainContainer");
 
     if (main) {
-      main.insertAdjacentHTML("afterbegin", `
+      main.innerHTML = `
         <div class="panel" style="text-align:center">
-          <h2>📷 ${t("pleaseScanQR")}</h2>
+
+          <!-- 🔥 NEW -->
+          <h3 style="margin-bottom:10px;color:#00ffaa">
+            ${t("browseMenu")}
+          </h3>
+
+          <h2>👁️ ${t("previewMode")}</h2>
+
           <p style="margin-top:10px">
-            ${t("pleaseScanQR")}
+            ${t("previewExplain")}
           </p>
-        </div>
-      `);
+
+          <button onclick="location.reload()" style="margin-top:15px">
+            ${t("scanToOrder")}
+          </button>
+
+       </div>
+     `;
     }
 
     document.body.classList.add("session-expired");
