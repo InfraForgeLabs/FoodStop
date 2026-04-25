@@ -1886,7 +1886,7 @@ async function loadPaymentQueue() {
         return;
       }
 
-      if (!locked && loyaltyValue) {
+      if (!locked && (loyaltyValue || promoValue)) {
 
        try {
 
