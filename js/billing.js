@@ -1722,7 +1722,7 @@ async function loadPaymentQueue() {
                  : "⚡ Quick Order")
           }
         </div>
-        ${order.user_name ? `
+        ${order.user_name && order.user_name !== "null" ? `
           <div style="font-size:12px;color:#aaa;">
             👤 ${order.user_name}
           </div>
