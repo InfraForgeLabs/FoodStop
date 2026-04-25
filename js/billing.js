@@ -34,6 +34,7 @@ let paymentLock = new Set();
 
 let showMyOrdersOnly = false;
 let manageMode = false;
+const loyaltyCheckedMap = new Set();
 
 async function loadLocationData() {
   const res = await api("/api/location/get");
@@ -1779,7 +1780,7 @@ async function loadPaymentQueue() {
       if (!order.customer_mobile) return;
 
       // ❌ Prevent repeated API calls
-      if (order._loyaltyChecked) {
+      if (loyaltyCheckedMap.has(order.id)) {
         updatePreviewFromState(order.id);
         return;
       }
@@ -1800,7 +1801,7 @@ async function loadPaymentQueue() {
          order.promo_discount = res.promo_discount || 0;
 
          // ✅ MARK AS DONE
-         order._loyaltyChecked = true;
+         loyaltyCheckedMap.add(order.id);
         }
       }
 
