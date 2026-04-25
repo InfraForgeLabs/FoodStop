@@ -1775,16 +1775,15 @@ async function loadPaymentQueue() {
 
       const input = document.getElementById(`loyalty-${order.id}`);
 
-      // 🔥 ONLY APPLY FOR ONLINE ORDERS
-      if (!order.customer_mobile) {
+      // ❌ Skip non-online
+      if (!order.customer_mobile) return;
+
+      // ❌ Prevent repeated API calls
+      if (order._loyaltyChecked) {
         updatePreviewFromState(order.id);
         return;
       }
 
-      // 🔥 AUTO APPLY ONLY IF:
-      // - online order
-      // - reward exists
-      // - not manually edited
       if (!locked && loyaltyValue && input && !input.dataset.manual) {
 
         const res = await api("/api/orders/preview-discount", "POST", {
@@ -1793,18 +1792,21 @@ async function loadPaymentQueue() {
           promo_code: promoValue || null
         });
 
-        if (res?.success) {
-          order.final_amount = res.final_amount;
-          order.total_amount = res.original_amount;
+       if (res?.success) {
+         order.final_amount = res.final_amount;
+         order.total_amount = res.original_amount;
 
          order.loyalty_discount = res.loyalty_discount || 0;
          order.promo_discount = res.promo_discount || 0;
-       }
-     }
 
-     updatePreviewFromState(order.id);
+         // ✅ MARK AS DONE
+         order._loyaltyChecked = true;
+        }
+      }
 
-  }, 100);
+      updatePreviewFromState(order.id);
+
+   }, 100);
   });
 }
 
