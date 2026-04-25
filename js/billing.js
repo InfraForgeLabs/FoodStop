@@ -1717,7 +1717,7 @@ async function loadPaymentQueue() {
                 : order.table_no === "DELIVERY"
                   ? "🚚 Delivery"
                   : `🪑 Table: ${order.table_no}`
-              : (order.customer_mobile ? "Online" : "POS")
+              : (order.customer_mobile ? "📱 Online" : "💻 POS")
           } 
         </div>
         ${order.user_name && order.user_name !== "null" ? `
