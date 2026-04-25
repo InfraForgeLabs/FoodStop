@@ -384,35 +384,37 @@ async function loadKOT() {
 
         card.innerHTML = `
           <h3 style="
-            display:flex;
-            flex-direction:column;
-            align-items:${isCentered ? 'center' : 'flex-start'};
-           ">
-    
-          ${orderLabel}
+             display:flex;
+             align-items:center;
+             justify-content:space-between;
+             gap:10px;
+          ">
 
-          ${
-            modeLabel
-              ? `<div style="font-size:13px;font-weight:bold;margin-bottom:2px;">
-                  ${modeLabel}
-                 </div>`
-              : ""
-          }
+          <!-- LEFT: POS + MODE -->
+          <div style="display:flex; align-items:center; gap:8px;">
+            ${orderLabel}
+            ${modeLabel ? `<span style="font-size:13px;">${modeLabel}</span>` : ""}
+          </div>
 
-         <div style="display:flex; align-items:center; justify-content:${isCentered ? 'center' : 'flex-start'}; width:100%;">
-           KOT #${kotNum}
-           ${addonLabel}
-           <small style="margin-left:6px;">${orderTime}</small>
-         </div>
+         <!-- CENTER: KOT -->
+        <div style="font-weight:bold;">
+          KOT #${kotNum}
+          ${addonLabel}
+        </div>
 
-         </h3>
+        <!-- RIGHT: TIME -->
+       <div style="font-size:12px;color:#aaa;">
+         ${orderTime}
+       </div>
 
-         ${itemsHtml}
+     </h3>
 
-         <div style="margin-top:10px;">
-           ${actionButton}
-         </div>
-       `;
+     ${itemsHtml}
+
+     <div style="margin-top:10px;">
+       ${actionButton}
+     </div>
+  `;
 
         div.appendChild(card);
 
