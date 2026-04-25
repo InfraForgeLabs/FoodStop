@@ -1867,6 +1867,7 @@ async function loadPaymentQueue() {
     `;
 
     container.appendChild(card);
+    syncPaymentState(order.id);
 
     if (order.payment_type === "Split") {
       setTimeout(() => autoFillSplit(order.id), 100);
