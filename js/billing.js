@@ -1720,11 +1720,22 @@ async function loadPaymentQueue() {
               : (order.customer_mobile ? "📱 Online" : "💻 POS")
           } 
         </div>
-        ${order.user_name && order.user_name !== "null" ? `
-          <div style="font-size:12px;color:#aaa;">
-            👤 ${order.user_name}
-          </div>
-        ` : ""}
+        ${
+          (order.user_name && order.user_name !== "null")
+            ? `
+              <div style="font-size:12px;color:#aaa;">
+                👤 ${order.user_name}
+              </div>
+             `
+             : (order.customer_mobile
+                 ? `
+                   <div style="font-size:12px;color:#aaa;">
+                    📱 ${order.customer_mobile}
+                   </div>
+                 `
+                 : ""
+               )
+         }
       </h3>
 
       ${kotBlock}
