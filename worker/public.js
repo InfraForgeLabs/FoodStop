@@ -318,6 +318,7 @@ app.post("/public/order", async (c) => {
   const location_code = String(body?.location_code || "").trim();
   const items = Array.isArray(body?.items) ? body.items : [];
   const mobile = String(body?.mobile || "").replace(/\D/g, "");
+  const tableNo = body?.table_no || null;
 
   if (!location_code || items.length === 0) {
     return c.json({ success: false, error: "Invalid request" }, 400);
@@ -384,10 +385,12 @@ app.post("/public/order", async (c) => {
         location_id, shift_id, kot_number,
         total_amount, final_amount,
         gst_enabled, gst_rate, gst_amount,
-        customer_mobile, status, created_at
+        customer_mobile, status, created_at,
+        table_no
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending',
-        datetime('now','+5 hours','+30 minutes'))
+         datetime('now','+5 hours','+30 minutes'), ?
+      )
     `)
     .bind(
       locationId,
@@ -398,7 +401,8 @@ app.post("/public/order", async (c) => {
       tax?.gst_enabled ? 1 : 0,
       tax?.gst_rate || 0,
       gstAmount,
-      mobile || null
+      mobile || null,
+      tableNo
     )
     .run();
 
