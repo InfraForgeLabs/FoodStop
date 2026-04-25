@@ -870,18 +870,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   if (sessionExpired) {
 
-    const main = document.getElementById("mainContainer");
-
-    if (main) {
-      main.insertAdjacentHTML("afterbegin", `
-        <div class="panel" style="text-align:center">
-          <h2>${t("browseMenu")}</h2>
-          <p style="margin-top:10px">
-            ${t("previewExplain")}
-          </p>
-        </div>
-      `);
-    }
+    // ❌ REMOVED DUPLICATE PANEL INJECTION HERE
 
     document.body.classList.add("session-expired");
 
