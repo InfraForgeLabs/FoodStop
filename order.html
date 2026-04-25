@@ -115,8 +115,14 @@ font-weight:bold;
 touch-action:manipulation;  
 }
 
-.session-expired{
-  opacity:0.6;
+/* Only affect buttons, not whole UI */
+.session-expired .small-btn {
+  opacity: 0.5;
+}
+
+/* Hide sticky order button */
+.session-expired .sticky-order {
+  display: none !important;
 }
   
 .status-card{
