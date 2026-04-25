@@ -904,6 +904,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     cart = [];
     localStorage.removeItem("foodstop_cart");
 
+     // 🔥 HIDE STICKY ORDER BUTTON (THIS WAS MISSING)
+     const sticky = document.querySelector(".sticky-order");
+     if (sticky) sticky.style.display = "none";  
+
     // 🔥 SAFE DOM FIX (NO ?. assignment)
     const cartEl = document.getElementById("cartContainer");
     if (cartEl) cartEl.style.display = "none";
