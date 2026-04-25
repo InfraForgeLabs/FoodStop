@@ -882,27 +882,27 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const main = document.getElementById("mainContainer");
 
-    if (main) {
-      main.innerHTML = `
-        <div class="panel preview-card" onclick="location.reload()" style="text-align:center;cursor:pointer">
+    if (!document.getElementById("previewBanner")) {
+      main.insertAdjacentHTML("afterbegin", `
+        <div id="previewBanner" class="panel preview-card" style="text-align:center">
 
-        <h3 style="margin-bottom:6px;color:#aaa;font-size:14px">
-           ${t("browseMenu")}
-        </h3>
+          <h2 style="margin-bottom:6px">
+            👁️ ${t("browseMenu")}
+          </h2>
 
-        <h2 style="margin-top:6px">👁️ ${t("previewMode")}</h2>
+          <p style="margin-top:10px;color:#bbb">
+            ${t("previewExplain")}
+          </p>
 
-        <p style="margin-top:10px">
-          ${t("previewExplain")}
-        </p>
+          <button 
+             style="margin-top:15px"
+             onclick="location.href='?loc=${locationCode}&scan=1'">
+             ${t("scanToOrder")}
+          </button>
 
-        <button style="margin-top:15px">
-          ${t("scanToOrder")}
-        </button>
-
-      </div>
-    `;
-    }
+        </div>
+      `);
+     }
 
     document.body.classList.add("session-expired");
 
