@@ -1083,10 +1083,8 @@ function renderCart() {
 // =====================
 // PREVIEW DISCOUNT (FINAL - SPLIT SYNC FIXED)
 // =====================
-// =====================
-// PREVIEW DISCOUNT (SAFE)
-// =====================
-const previewLock = new Set(); // 🔥 separate lock (top of file)
+// 🔥 GLOBAL (make sure this exists once)
+const previewLock = new Set();
 
 async function previewDiscount(orderId) {
 
@@ -1096,7 +1094,8 @@ async function previewDiscount(orderId) {
   // ❌ STOP CONDITIONS
   // =====================
   if (!orderObj) return;
-  if (orderObj.money_collected == 1) return;        // 🔥 no preview after payment
+  if (orderObj.money_collected == 1) return;     // no preview after payment
+  if (orderObj.discount_locked) return;          // 🔥 lock after collect
 
   const loyaltyCode =
     document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
@@ -1120,7 +1119,7 @@ async function previewDiscount(orderId) {
   // =====================
   if (!loyaltyCode && !promoCode) {
 
-    loyaltyCheckedMap.delete(orderId); // 🔥 allow re-check again
+    loyaltyCheckedMap.delete(orderId);
 
     if (previewBox) previewBox.innerHTML = "";
     if (totalSpan) totalSpan.innerText = original.toFixed(2);
@@ -1128,6 +1127,8 @@ async function previewDiscount(orderId) {
     orderObj.loyalty_error = null;
     orderObj.loyalty_code = null;
     orderObj.promo_code = null;
+    orderObj.loyalty_discount = 0;
+    orderObj.promo_discount = 0;
     orderObj.final_amount = original;
 
     if (card) {
@@ -1151,7 +1152,7 @@ async function previewDiscount(orderId) {
   }
 
   // =====================
-  // ❌ PREVENT SPAM CALLS
+  // ❌ PREVENT SPAM
   // =====================
   if (previewLock.has(orderId)) return;
   previewLock.add(orderId);
@@ -1175,7 +1176,7 @@ async function previewDiscount(orderId) {
   // =====================
   if (!res || !res.success) {
 
-    const errorMsg = res?.error || "Invalid loyalty code";
+    const errorMsg = res?.error || "Invalid code";
 
     orderObj.loyalty_error = errorMsg;
     orderObj.final_amount = original;
@@ -1209,12 +1210,19 @@ async function previewDiscount(orderId) {
   const originalAmount = Number(res.original_amount ?? original);
   const isFree = finalAmount === 0;
 
+  // 🔥 STORE FULL STATE (IMPORTANT)
   orderObj.loyalty_error = null;
   orderObj.loyalty_code = loyaltyCode;
   orderObj.promo_code = promoCode;
 
+  orderObj.loyalty_discount = res.loyalty_discount || 0;
+  orderObj.promo_discount = res.promo_discount || 0;
+
   orderObj.final_amount = finalAmount;
   orderObj.total_amount = originalAmount;
+
+  // 🔥 PREVENT RE-TRIGGER
+  loyaltyCheckedMap.add(orderId);
 
   // =====================
   // 🎨 UI
@@ -1264,7 +1272,7 @@ async function previewDiscount(orderId) {
   if (totalSpan) totalSpan.innerText = finalAmount.toFixed(2);
 
   // =====================
-  // 🎁 ZERO BILL CONTROL
+  // 🎁 ZERO BILL
   // =====================
   if (isFree) {
 
@@ -1290,10 +1298,12 @@ async function previewDiscount(orderId) {
   // 🔄 SPLIT SYNC
   // =====================
   if (modeEl?.value === "Split") {
+
     if (cashEl && upiEl) {
       cashEl.value = "";
       upiEl.value = "";
     }
+
     setTimeout(() => autoFillSplit(orderId), 50);
   }
 }
@@ -2304,7 +2314,7 @@ async function collectMoney(orderId) {
     return;
   }
 
-  // 🔒 PREVENT DOUBLE CLICK + STOP INTERVAL
+  // 🔒 PREVENT DOUBLE CLICK
   if (paymentLock.has(orderId)) {
     console.warn("🚫 Payment already in progress:", orderId);
     return;
@@ -2331,7 +2341,14 @@ async function collectMoney(orderId) {
       throw new Error("Add reward item to apply loyalty");
     }
 
-    let total = Number(orderObj?.final_amount || 0);
+    // =====================
+    // 🔥 CRITICAL FIX: ALWAYS TRUST FINAL
+    // =====================
+    let total = Number(
+      orderObj?.final_amount ??
+      orderObj?.total_amount ??
+      0
+    );
 
     if (total < 0) {
       throw new Error("Invalid total. Try refreshing.");
@@ -2360,11 +2377,13 @@ async function collectMoney(orderId) {
         throw new Error(res?.error || "Payment failed");
       }
 
-      // 🔥 UPDATE LOCAL STATE
       if (orderObj) {
         orderObj.money_collected = 1;
         orderObj.payment_type = "FREE";
+        orderObj.discount_locked = true; // 🔥 ADD
       }
+
+      loyaltyCheckedMap.add(orderId); // 🔥 ADD
 
       alert(`🎁 Fully Redeemed\nFinal Paid: ₹0`);
       return;
@@ -2418,16 +2437,22 @@ async function collectMoney(orderId) {
     }
 
     // =====================
-    // 🔥 UPDATE LOCAL STATE (CRITICAL)
+    // 🔥 CRITICAL STATE FIX (PROMO + LOYALTY LOCK)
     // =====================
     if (orderObj) {
-      orderObj.money_collected = 1; // 🔥 THIS FIXES UI RESET
+      orderObj.money_collected = 1;
       orderObj.total_amount = Number(res.original_amount ?? total);
       orderObj.final_amount = Number(res.final_amount ?? total);
       orderObj.payment_type = payload.payment_type;
       orderObj.cash_amount = payload.cash_amount || 0;
       orderObj.upi_amount = payload.upi_amount || 0;
+
+      // 🔥 THIS IS WHAT YOU WERE MISSING
+      orderObj.discount_locked = true;
     }
+
+    // 🔥 PREVENT RE-PREVIEW (VERY IMPORTANT)
+    loyaltyCheckedMap.add(orderId);
 
     // 🔒 LOCK INPUTS
     document.getElementById(`loyalty-${orderId}`)?.setAttribute("disabled", true);
@@ -2438,9 +2463,6 @@ async function collectMoney(orderId) {
 
     alert(`✅ Payment Done\nFinal Paid: ₹${res.final_amount}`);
 
-    // ❌ DON'T refresh immediately → avoids flicker
-    // await loadPaymentQueue();
-
   } catch (err) {
 
     console.error("❌ PAYMENT ERROR:", err);
@@ -2448,7 +2470,6 @@ async function collectMoney(orderId) {
 
   } finally {
 
-    // 🔓 ALWAYS RELEASE LOCK
     paymentLock.delete(orderId);
   }
 }
