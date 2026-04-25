@@ -284,7 +284,7 @@ async function loadKOT() {
               ? "🚚 Delivery"
               : `🪑 Table: ${order.table_no}`
            : (!order.customer_mobile
-               ? "⚡ Quick Order"
+               ? ""
                : "");
       
       kotNumbers.sort((a, b) => a - b).forEach(kotNum => {
@@ -380,23 +380,35 @@ async function loadKOT() {
         if (isPaid) card.style.opacity = "0.5";
         if (isAddon) card.style.border = "1px solid #ff9800";
 
+        const isCentered = !modeLabel;
+
         card.innerHTML = `
-          <h3>
-            ${orderLabel}
-            <div style="font-size:13px;font-weight:bold;margin-bottom:2px;">
-              ${modeLabel}
-            </div>
-            <div>
-              KOT #${kotNum}
-              ${addonLabel}
-              <small style="margin-left:6px;">${orderTime}</small>
-            </div>
-          </h3>
-          ${itemsHtml}
-          <div style="margin-top:10px;">
-            ${actionButton}
-          </div>
-        `;
+          <h3 style="${isCentered ? 'text-align:center;' : ''}">
+    
+          ${orderLabel}
+
+          ${
+            modeLabel
+              ? `<div style="font-size:13px;font-weight:bold;margin-bottom:2px;">
+                  ${modeLabel}
+                 </div>`
+              : ""
+          }
+
+         <div style="${isCentered ? 'text-align:center;' : ''}">
+           KOT #${kotNum}
+           ${addonLabel}
+           <small style="margin-left:6px;">${orderTime}</small>
+         </div>
+
+         </h3>
+
+         ${itemsHtml}
+
+         <div style="margin-top:10px;">
+           ${actionButton}
+         </div>
+       `;
 
         div.appendChild(card);
 
