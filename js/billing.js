@@ -537,9 +537,9 @@ function handleOrderTypeChange() {
   if (!tableInput) return;
 
   if (orderType === "DINE_IN") {
-    tableInput.style.display = "block";
+    tableInput.classList.remove("hide-input");
   } else {
-    tableInput.style.display = "none";
+    tableInput.classList.add("hide-input");
     tableInput.value = "";
     selectedTable = null;
   }
