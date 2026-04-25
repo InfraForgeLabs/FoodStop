@@ -1673,7 +1673,10 @@ async function loadPaymentQueue() {
 
     const orderObj = paymentOrders.find(o => o.id === order.id) || {};
 
-    const loyaltyValue = orderObj.loyalty_code || "";
+    const loyaltyValue =
+      order.loyalty_code ||
+      (order.reward_status === "available" ? order.reward_code : "") ||
+      "";
     const promoValue = orderObj.promo_code || "";
     const error = orderObj.loyalty_error;
     const locked = orderObj.discount_locked || false;
