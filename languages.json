@@ -114,7 +114,11 @@
     "rewardAvailableCount": "{count} rewards available",
     "badge_most_loved": "👑 Most Loved",
     "badge_bestseller": "🔥 Bestseller",
-    "badge_popular": "⭐ Popular"
+    "badge_popular": "⭐ Popular",
+    "browseMenu": "Browse Menu",
+    "previewMode": "Preview Mode",
+    "previewExplain": "Scan shop QR to place order & track status",
+    "scanToOrder": "Scan QR to Order"
   },
 
 "mr": {
@@ -231,7 +235,11 @@
   "rewardAvailableCount": "{count} रिवॉर्ड उपलब्ध",
   "badge_most_loved": "👑 सर्वात आवडता",
   "badge_bestseller": "🔥 सर्वाधिक विक्री",
-  "badge_popular": "⭐ लोकप्रिय"
+  "badge_popular": "⭐ लोकप्रिय",
+  "browseMenu": "मेनू पाहा",
+  "previewMode": "प्रिव्ह्यू मोड",
+  "previewExplain": "ऑर्डर करण्यासाठी QR स्कॅन करा",
+  "scanToOrder": "ऑर्डरसाठी QR स्कॅन करा"  
 },
 
 "hi":{
@@ -348,7 +356,11 @@
   "rewardAvailableCount": "{count} रिवॉर्ड उपलब्ध",
   "badge_most_loved": "👑 सबसे पसंदीदा",
   "badge_bestseller": "🔥 बेस्टसेलर",
-  "badge_popular": "⭐ लोकप्रिय"
+  "badge_popular": "⭐ लोकप्रिय",
+  "browseMenu": "मेनू देखें",
+  "previewMode": "प्रिव्यू मोड",
+  "previewExplain": "ऑर्डर करने के लिए QR स्कैन करें",
+  "scanToOrder": "ऑर्डर करने के लिए QR स्कैन करें"  
  },
 
  "bn": {
@@ -465,7 +477,11 @@
     "rewardAvailableCount": "{count} রিওয়ার্ড উপলব্ধ",
     "badge_most_loved": "👑 সবচেয়ে পছন্দের",
     "badge_bestseller": "🔥 বেস্টসেলার",
-    "badge_popular": "⭐ জনপ্রিয়"
+    "badge_popular": "⭐ জনপ্রিয়",
+    "browseMenu": "মেনু দেখুন",
+    "previewMode": "প্রিভিউ মোড",
+    "previewExplain": "অর্ডার করতে QR স্ক্যান করুন",
+    "scanToOrder": "অর্ডার করতে QR স্ক্যান করুন" 
   },
 
   "ta": {
@@ -582,7 +598,11 @@
     "rewardAvailableCount": "{count} ரிவார்டுகள் கிடைக்கின்றன",
     "badge_most_loved": "👑 மிகவும் விருப்பமானது",
     "badge_bestseller": "🔥 அதிகம் விற்பனையானது",
-    "badge_popular": "⭐ பிரபலமானது"
+    "badge_popular": "⭐ பிரபலமானது",
+    "browseMenu": "மெனுவைப் பாருங்கள்",
+    "previewMode": "முன்னோட்ட முறை",
+    "previewExplain": "ஆர்டர் செய்ய QR-ஐ ஸ்கேன் செய்யவும்",
+    "scanToOrder": "ஆர்டர் செய்ய QR-ஐ ஸ்கேன் செய்யவும்"   
   },
 
   "te": {
@@ -699,7 +719,11 @@
     "rewardAvailableCount": "{count} రివార్డ్స్ అందుబాటులో ఉన్నాయి",
     "badge_most_loved": "👑 అత్యంత ప్రియమైనది",
     "badge_bestseller": "🔥 అత్యధికంగా అమ్ముడైనది",
-    "badge_popular": "⭐ ప్రజాదరణ పొందినది"
+    "badge_popular": "⭐ ప్రజాదరణ పొందినది",
+    "browseMenu": "మెనూను చూడండి",
+    "previewMode": "ప్రివ్యూ మోడ్",
+    "previewExplain": "ఆర్డర్ చేయడానికి QR స్కాన్ చేయండి",
+    "scanToOrder": "ఆర్డర్ చేయడానికి QR స్కాన్ చేయండి"   
   },
 
   "kn": {
@@ -816,7 +840,11 @@
     "rewardAvailableCount": "{count} ಬಹುಮಾನಗಳು ಲಭ್ಯವಿವೆ",
     "badge_most_loved": "👑 ಅತ್ಯಂತ ಮೆಚ್ಚಿನದು",
     "badge_bestseller": "🔥 ಅತ್ಯಂತ ಮಾರಾಟವಾದುದು",
-    "badge_popular": "⭐ ಜನಪ್ರಿಯ"
+    "badge_popular": "⭐ ಜನಪ್ರಿಯ",
+    "browseMenu": "ಮೆನು ನೋಡಿ",
+    "previewMode": "ಪ್ರೀವ್ಯೂ ಮೋಡ್",
+    "previewExplain": "ಆರ್ಡರ್ ಮಾಡಲು QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
+    "scanToOrder": "ಆರ್ಡರ್ ಮಾಡಲು QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ"  
   },
 
   "ml": {
@@ -933,7 +961,11 @@
     "rewardAvailableCount": "{count} റിവാർഡുകൾ ലഭ്യമാണ്",
     "badge_most_loved": "👑 ഏറ്റവും പ്രിയപ്പെട്ടത്",
     "badge_bestseller": "🔥 ഏറ്റവും കൂടുതൽ വിറ്റത്",
-    "badge_popular": "⭐ ജനപ്രിയം"
+    "badge_popular": "⭐ ജനപ്രിയം",
+    "browseMenu": "മെനു കാണുക",
+    "previewMode": "പ്രിവ്യൂ മോഡ്",
+    "previewExplain": "ഓർഡർ ചെയ്യാൻ QR സ്കാൻ ചെയ്യുക",
+    "scanToOrder": "ഓർഡർ ചെയ്യാൻ QR സ്കാൻ ചെയ്യുക"  
   },
 
   "gu": {
@@ -1050,7 +1082,11 @@
     "rewardAvailableCount": "{count} રિવોર્ડ ઉપલબ્ધ",
     "badge_most_loved": "👑 સૌથી પસંદીદા",
     "badge_bestseller": "🔥 બેસ્ટસેલર",
-    "badge_popular": "⭐ લોકપ્રિય"
+    "badge_popular": "⭐ લોકપ્રિય",
+    "browseMenu": "મેનુ જુઓ",
+    "previewMode": "પ્રિવ્યુ મોડ",
+    "previewExplain": "ઓર્ડર કરવા માટે QR સ્કેન કરો",
+    "scanToOrder": "ઓર્ડર કરવા માટે QR સ્કેન કરો"  
   },
 
   "pa": {
@@ -1167,7 +1203,11 @@
     "rewardAvailableCount": "{count} ਰਿਵਾਰਡ ਉਪਲਬਧ",
     "badge_most_loved": "👑 ਸਭ ਤੋਂ ਪਸੰਦੀਦਾ",
     "badge_bestseller": "🔥 ਬੈਸਟਸੈਲਰ",
-    "badge_popular": "⭐ ਲੋਕਪ੍ਰਿਯ"
+    "badge_popular": "⭐ ਲੋਕਪ੍ਰਿਯ",
+    "browseMenu": "ਮੈਨੂ ਵੇਖੋ",
+    "previewMode": "ਪ੍ਰੀਵਿਊ ਮੋਡ",
+    "previewExplain": "ਆਰਡਰ ਕਰਨ ਲਈ QR ਸਕੈਨ ਕਰੋ",
+    "scanToOrder": "ਆਰਡਰ ਕਰਨ ਲਈ QR ਸਕੈਨ ਕਰੋ"  
   },
 
   "or": {
@@ -1284,7 +1324,11 @@
     "rewardAvailableCount": "{count} ରିୱାର୍ଡ ଉପଲବ୍ଧ",
     "badge_most_loved": "👑 ସବୁଠୁ ପ୍ରିୟ",
     "badge_bestseller": "🔥 ସର୍ବଶ୍ରେଷ୍ଠ ବିକ୍ରିତ",
-    "badge_popular": "⭐ ଲୋକପ୍ରିୟ"
+    "badge_popular": "⭐ ଲୋକପ୍ରିୟ",
+    "browseMenu": "ମେନୁ ଦେଖନ୍ତୁ",
+    "previewMode": "ପ୍ରିଭ୍ୟୁ ମୋଡ୍",
+    "previewExplain": "ଅର୍ଡର କରିବା ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ",
+    "scanToOrder": "ଅର୍ଡର କରିବା ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ"  
   },
 
   "as": {
@@ -1401,7 +1445,11 @@
     "rewardAvailableCount": "{count} ৰিৱাৰ্ড উপলব্ধ",
     "badge_most_loved": "👑 আটাইতকৈ প্ৰিয়",
     "badge_bestseller": "🔥 সৰ্বাধিক বিক্ৰী হোৱা",
-    "badge_popular": "⭐ জনপ্ৰিয়"
+    "badge_popular": "⭐ জনপ্ৰিয়",
+    "browseMenu": "মেনু চাওক",
+    "previewMode": "প্ৰিভিউ মোড",
+    "previewExplain": "অৰ্ডাৰ কৰিবলৈ QR স্কেন কৰক",
+    "scanToOrder": "অৰ্ডাৰ কৰিবলৈ QR স্কেন কৰক"  
   }
   
 }
