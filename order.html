@@ -498,12 +498,6 @@ button {
 </div>
 </div>
 
- <!-- Loyalty Modal -->
-<div class="modal" id="loyaltyModal">...</div>
-
-<!-- Message Modal -->
-<div class="modal" id="messageModal">...</div>
-
 <!-- ✅ ADD HERE -->
 <div class="modal" id="qrScannerModal">
   <div class="modal-box">
@@ -4168,12 +4162,19 @@ startPolling()
 
 })
 
-let qrScanner;
+let qrScanner = null;
 
 function startQRScanner(){
 
   const modal = document.getElementById("qrScannerModal");
   modal.style.display = "flex";
+
+  // 🔥 FIX: prevent duplicate instances
+  if(qrScanner){
+    qrScanner.stop().catch(()=>{});
+    qrScanner.clear().catch(()=>{});
+    qrScanner = null;
+  }
 
   qrScanner = new Html5Qrcode("qr-reader");
 
@@ -4182,19 +4183,25 @@ function startQRScanner(){
     { fps: 10, qrbox: 250 },
 
     (decodedText) => {
-      console.log("QR detected:", decodedText);
 
-      qrScanner.stop();
-      closeQRScanner();
+      console.log("QR scanned:", decodedText);
 
-      // 🔥 redirect
-      window.location.href = decodedText;
-    },
+      qrScanner.stop().then(() => {
+        closeQRScanner();
+      });
 
-    (error) => {
-      // ignore scan errors
+      // 🔥 SAFE redirect
+      if(decodedText.startsWith("http")){
+        window.location.href = decodedText;
+      } else {
+        alert("Invalid QR");
+      }
     }
-  );
+  ).catch(err => {
+    console.error("Camera start failed:", err);
+    alert("Camera permission required");
+    closeQRScanner();
+  });
 }
 
 function closeQRScanner(){
@@ -4203,10 +4210,12 @@ function closeQRScanner(){
 
   if(qrScanner){
     qrScanner.stop().catch(()=>{});
+    qrScanner.clear().catch(()=>{}); // 🔥 important
+    qrScanner = null;
   }
 
   modal.style.display = "none";
-}
+}  
   
 </script>
 <div class="sticky-order">
