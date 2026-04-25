@@ -418,7 +418,7 @@ function showLicenseBanner(message, color="#ffaa00") {
   if (renewBtn) {
     renewBtn.onclick = () => {
       window.open(
-        `https://foodstop.infraforgelabs.in/?action=renew&loc=${locationCode}`,
+        `https://foodstop.infraforgelabs.in/?action=buy&loc=${locationCode}`,
         "_blank"
       );
     };
