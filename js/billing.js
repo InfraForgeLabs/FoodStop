@@ -23,7 +23,7 @@ let recentBillsVisible = false;
 let shiftOpen = false;
 let creatingOrder = false;
 let availablePromos = [];
-let paymentOrders = [];
+window.paymentOrders = [];
 let searching = false;
 
 let orderMode = "QUICK";   // QUICK or TABLE
