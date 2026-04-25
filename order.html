@@ -116,7 +116,8 @@ touch-action:manipulation;
 }
 
 .session-expired{
-  opacity:0.9; /* optional */
+  opacity:0.6;
+  pointer-events:none;
 }
   
 .status-card{
@@ -429,10 +430,6 @@ button {
   background:#e50914;
   color:white;
 }  
-
-.sticky-order {
-  display: none;
-}
   
 </style>
 </head>
@@ -870,7 +867,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   if (sessionExpired) {
 
-    // ❌ REMOVED DUPLICATE PANEL INJECTION HERE
+    const main = document.getElementById("mainContainer");
+
+    if (main) {
+      main.insertAdjacentHTML("afterbegin", `
+        <div class="panel" style="text-align:center">
+          <h2>📷 ${t("pleaseScanQR")}</h2>
+          <p style="margin-top:10px">
+            ${t("pleaseScanQR")}
+          </p>
+        </div>
+      `);
+    }
 
     document.body.classList.add("session-expired");
 
@@ -891,9 +899,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 🔒 disable add buttons
     document.querySelectorAll(".add-btn").forEach(btn => {
       btn.disabled = true;
-      btn.innerText = scan 
-        ? t("add") 
-        : t("scanToOrder");
+      btn.innerText = t("scanShopQR");
       btn.onclick = () => alert(t("pleaseScanQR"));
     });
 
@@ -912,12 +918,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ✅ NORMAL FLOW
   // =====================
   updateLoginModal();
-
-  const stickyContainer = document.querySelector(".sticky-order");
-  if(stickyContainer){
-    stickyContainer.style.display = "none";
-  }
-  
   renderCart();
 
   await loadCustomerOrders();
@@ -1142,9 +1142,6 @@ async function loadLocation(code){
 
 function renderPage(items){
 
-  // 🔥 FIX: always sync customer from localStorage
-  customer = JSON.parse(localStorage.getItem("loyaltyUser")) || null;
-
   const c = document.getElementById("mainContainer");
 
   const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
@@ -1155,15 +1152,6 @@ function renderPage(items){
   const isExpired = window.sessionExpired === true;
 
   c.innerHTML = `
-
-  ${isExpired ? `
-  <div class="panel" style="text-align:center">
-    <h2>${t("browseMenu")}</h2>
-    <p style="margin-top:10px">
-      ${t("previewExplain")}
-    </p>
-  </div>
-  ` : ``}
 
   ${!isExpired ? `
   <div class="panel">
@@ -1211,22 +1199,7 @@ function renderPage(items){
       : ""
     }
 
-    <div id="loyaltyBox">
-      ${
-        customer
-        ? `
-          <div>
-            👋 <strong>${customer.name}</strong><br>
-          <span style="font-size:13px;color:#aaa">${customer.mobile}</span>
-          </div>
-        `
-        : `
-          <button onclick="openModal()">
-            ${t("loginToOrder")}
-          </button>
-        `
-        }
-     </div>
+    <div id="loyaltyBox"></div>
 
   </div>
   ` : ``}
@@ -1267,6 +1240,7 @@ function renderPage(items){
       ${reviewURL
         ? `<a class="review-btn" href="${reviewURL}" target="_blank">
       
+            <!-- Google Star Icon -->
             <img src="https://cdn-icons-png.flaticon.com/512/300/300221.png" 
                style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
       
@@ -1277,6 +1251,7 @@ function renderPage(items){
      ${mapURL
        ? `<a class="map-btn" href="${mapURL}" target="_blank">
       
+          <!-- Google Maps Icon -->
           <img src="https://cdn-icons-png.flaticon.com/512/684/684908.png" 
              style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
       
@@ -1289,6 +1264,7 @@ function renderPage(items){
           href="https://instagram.com/${instagramHandle.replace("@","")}"
           target="_blank">
        
+          <!-- Instagram Icon -->
           <img src="https://cdn-icons-png.flaticon.com/512/2111/2111463.png" 
              style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
        
@@ -1301,15 +1277,9 @@ function renderPage(items){
   </div>
   `;
 
-  c.innerHTML += `
-    <div class="sticky-order">
-      <button id="stickyOrderBtn"></button>
-    </div>
-  `;
-
   loadMenu(items);
 }
-  
+
 function loadMenu(items){
 
   console.log("MENU ITEMS:", items)
@@ -1690,10 +1660,6 @@ function renderCart(){
 
   const discount = appliedPointsDiscount || 0;
 
-  // 🔥 FIX: target container + button separately
-  const stickyContainer = document.querySelector(".sticky-order");
-  const sticky = document.getElementById("stickyOrderBtn");
-
   // =====================
   // 🔥 EMPTY CART
   // =====================
@@ -1704,9 +1670,28 @@ function renderCart(){
     const finalTotal = Math.max(0 - discount, 0);
     document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
-    // 🔥 FIX: hide container (NOT button)
-    if(stickyContainer){
-      stickyContainer.style.display = "none";
+    const sticky = document.getElementById("stickyOrderBtn");
+
+    if(sticky){
+
+      if(!customer){
+
+        sticky.innerText = t("loginOrder");
+        sticky.disabled = false;
+
+        sticky.onclick = () => {
+          showMessage(getBrandTitle(), t("startOrderingExplain"));
+          openModal();
+        };
+
+      } else {
+
+        sticky.innerText = `${t("place")} ₹${finalTotal}`;
+        sticky.disabled = true;
+        sticky.onclick = placeOrder;
+
+      }
+
     }
 
     localStorage.setItem("foodstop_cart", JSON.stringify(cart));
@@ -1722,6 +1707,7 @@ function renderCart(){
     const itemTotal = item.price * item.quantity;
     total += itemTotal;
 
+    // COMBO ITEM
     if(item.isCombo){
 
       list.innerHTML += `
@@ -1760,6 +1746,8 @@ function renderCart(){
         </div>
       `;
     }
+
+    // NORMAL ITEM
     else {
 
       list.innerHTML += `
@@ -1793,6 +1781,9 @@ function renderCart(){
 
   });
 
+  // =====================
+  // 🔥 APPLY DISCOUNT
+  // =====================
   const finalTotal = Math.max(total - discount, 0);
 
   if(discount > 0){
@@ -1813,14 +1804,15 @@ function renderCart(){
     `;
   }
 
+  // =====================
+  // 🔥 TOTAL
+  // =====================
   document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
   // =====================
   // 🔥 STICKY BUTTON
   // =====================
-  if(stickyContainer){
-    stickyContainer.style.display = "flex"; // 🔥 FIX: show container
-  }
+  const sticky = document.getElementById("stickyOrderBtn");
 
   if(sticky){
 
@@ -1844,9 +1836,44 @@ function renderCart(){
 
   }
 
+  // =====================
+  // 🔥 SAVE CART
+  // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 
   refreshMenuUI();
+}
+  
+function refreshMenuUI(){
+
+  cart.forEach(item => {
+
+    const btn = document.querySelector(
+      `button[data-id="${item.id}"]`
+    );
+
+    if(btn){
+      btn.innerText = t("added") + " (" + item.quantity + ")";
+      btn.style.background = "#00aa55";
+    }
+
+  });
+
+  // reset buttons not in cart
+  document.querySelectorAll(".menu-item button").forEach(btn => {
+
+    const id = Number(btn.dataset.id);
+    if(!id) return;
+
+    const item = cart.find(i => i.id === id);
+
+    if(!item){
+      btn.innerText = t("add");
+      btn.style.background = "#e50914";
+    }
+
+  });
+
 }
   
 function updateLoginModal(){
@@ -1920,7 +1947,12 @@ if (!box) return;
 if(customer){
   const valid = await validateCustomerOrLogout();
   if(!valid){
-    return; // 🔥 DON'T TOUCH UI
+    box.innerHTML = `
+    <button onclick="openModal()">
+      ${t("loginToOrder")}
+    </button>
+    `;
+    return;
   }
 }
   
@@ -1928,17 +1960,12 @@ if(customer){
 // NOT LOGGED IN
 // =====================
 if (!customer){
-
-  // 🔥 FIX: only update if empty (avoid flicker / delay overwrite)
-  if(!box.innerHTML.trim()){
-    box.innerHTML = `
-      <button onclick="openModal()">
-        ${t("loginToOrder")}
-      </button>
-    `;
-  }
-
-  return;
+box.innerHTML = `
+<button onclick="openModal()">
+  ${t("loginToOrder")}
+</button>
+`;
+return;
 }
 
 let html = `
