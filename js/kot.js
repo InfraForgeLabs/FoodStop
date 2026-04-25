@@ -283,9 +283,9 @@ async function loadKOT() {
             : order.table_no === "DELIVERY"
               ? "🚚 Delivery"
               : `🪑 Table: ${order.table_no}`
-          : (order.customer_mobile
-              ? "📱 Online Order"
-              : "⚡ Quick Order");
+           : (!order.customer_mobile
+               ? "⚡ Quick Order"
+               : "");
       
       kotNumbers.sort((a, b) => a - b).forEach(kotNum => {
 
