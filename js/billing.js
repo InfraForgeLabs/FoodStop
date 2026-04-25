@@ -1083,7 +1083,20 @@ function renderCart() {
 // =====================
 // PREVIEW DISCOUNT (FINAL - SPLIT SYNC FIXED)
 // =====================
+// =====================
+// PREVIEW DISCOUNT (SAFE)
+// =====================
+const previewLock = new Set(); // 🔥 separate lock (top of file)
+
 async function previewDiscount(orderId) {
+
+  let orderObj = paymentOrders.find(o => o.id === orderId);
+
+  // =====================
+  // ❌ STOP CONDITIONS
+  // =====================
+  if (!orderObj) return;
+  if (orderObj.money_collected == 1) return;        // 🔥 no preview after payment
 
   const loyaltyCode =
     document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
@@ -1093,7 +1106,6 @@ async function previewDiscount(orderId) {
 
   const previewBox = document.getElementById(`preview-${orderId}`);
   const totalSpan = document.getElementById(`total-${orderId}`);
-  let orderObj = paymentOrders.find(o => o.id === orderId);
 
   const original = Number(orderObj?.total_amount || 0);
 
@@ -1108,17 +1120,15 @@ async function previewDiscount(orderId) {
   // =====================
   if (!loyaltyCode && !promoCode) {
 
-    if (previewBox) previewBox.innerHTML = "";
-    if (totalSpan) {
-      totalSpan.innerText = Number(orderObj.final_amount).toFixed(2);
-    }
+    loyaltyCheckedMap.delete(orderId); // 🔥 allow re-check again
 
-    if (orderObj) {
-      orderObj.loyalty_error = null;
-      orderObj.loyalty_code = null;
-      orderObj.promo_code = null;
-      orderObj.final_amount = Number(orderObj.total_amount || 0);
-    }
+    if (previewBox) previewBox.innerHTML = "";
+    if (totalSpan) totalSpan.innerText = original.toFixed(2);
+
+    orderObj.loyalty_error = null;
+    orderObj.loyalty_code = null;
+    orderObj.promo_code = null;
+    orderObj.final_amount = original;
 
     if (card) {
       card.removeAttribute("data-loyalty-error");
@@ -1141,13 +1151,24 @@ async function previewDiscount(orderId) {
   }
 
   // =====================
-  // 📡 API CALL
+  // ❌ PREVENT SPAM CALLS
   // =====================
-  const res = await api("/api/orders/preview-discount", "POST", {
-    order_id: orderId,
-    loyalty_code: loyaltyCode,
-    promo_code: promoCode
-  });
+  if (previewLock.has(orderId)) return;
+  previewLock.add(orderId);
+
+  let res;
+
+  try {
+    res = await api("/api/orders/preview-discount", "POST", {
+      order_id: orderId,
+      loyalty_code: loyaltyCode,
+      promo_code: promoCode
+    });
+  } catch (err) {
+    console.warn("Preview API failed:", err);
+  } finally {
+    previewLock.delete(orderId);
+  }
 
   // =====================
   // ❌ ERROR
@@ -1156,11 +1177,9 @@ async function previewDiscount(orderId) {
 
     const errorMsg = res?.error || "Invalid loyalty code";
 
-    if (orderObj) {
-      orderObj.loyalty_error = errorMsg;
-      orderObj.final_amount = original;
-      orderObj.total_amount = original;
-    }
+    orderObj.loyalty_error = errorMsg;
+    orderObj.final_amount = original;
+    orderObj.total_amount = original;
 
     if (previewBox) {
       previewBox.innerHTML = `
@@ -1178,29 +1197,24 @@ async function previewDiscount(orderId) {
       `;
     }
 
-    if (totalSpan) totalSpan.innerText = original;
+    if (totalSpan) totalSpan.innerText = original.toFixed(2);
 
     return;
   }
 
   // =====================
-  // ✅ SUCCESS (FIXED CORE)
+  // ✅ SUCCESS
   // =====================
   const finalAmount = Number(res.final_amount ?? original);
   const originalAmount = Number(res.original_amount ?? original);
   const isFree = finalAmount === 0;
 
-  if (orderObj) {
-    orderObj.loyalty_error = null;
-    orderObj.loyalty_code = loyaltyCode;
-    orderObj.promo_code = promoCode;
+  orderObj.loyalty_error = null;
+  orderObj.loyalty_code = loyaltyCode;
+  orderObj.promo_code = promoCode;
 
-    // 🔥 CRITICAL FIXES
-    orderObj.final_amount = finalAmount;
-    orderObj.total_amount = originalAmount;
-
-    paymentLock.add(orderId);
-  }
+  orderObj.final_amount = finalAmount;
+  orderObj.total_amount = originalAmount;
 
   // =====================
   // 🎨 UI
@@ -1247,7 +1261,7 @@ async function previewDiscount(orderId) {
   `;
 
   if (previewBox) previewBox.innerHTML = html;
-  if (totalSpan) totalSpan.innerText = finalAmount;
+  if (totalSpan) totalSpan.innerText = finalAmount.toFixed(2);
 
   // =====================
   // 🎁 ZERO BILL CONTROL
@@ -1276,12 +1290,10 @@ async function previewDiscount(orderId) {
   // 🔄 SPLIT SYNC
   // =====================
   if (modeEl?.value === "Split") {
-
     if (cashEl && upiEl) {
       cashEl.value = "";
       upiEl.value = "";
     }
-
     setTimeout(() => autoFillSplit(orderId), 50);
   }
 }
@@ -2290,132 +2302,153 @@ async function collectMoney(orderId) {
     return;
   }
 
+  // 🔒 PREVENT DOUBLE CLICK + STOP INTERVAL
+  if (paymentLock.has(orderId)) {
+    console.warn("🚫 Payment already in progress:", orderId);
+    return;
+  }
+  paymentLock.add(orderId);
+
   let orderObj = paymentOrders.find(o => o.id === orderId);
 
-  const modeEl = document.getElementById(`paymode-${orderId}`);
-  const mode = modeEl ? modeEl.value : "Cash";
+  try {
 
-  const loyaltyCode = orderObj?.loyalty_code || null;
-  const promoCode = orderObj?.promo_code || null;
+    const modeEl = document.getElementById(`paymode-${orderId}`);
+    const mode = modeEl ? modeEl.value : "Cash";
 
-  const previewBox = document.getElementById(`preview-${orderId}`);
+    const loyaltyCode = orderObj?.loyalty_code || null;
+    const promoCode = orderObj?.promo_code || null;
 
-  if (orderObj?.loyalty_error) {
-    alert("⚠️ Invalid loyalty code");
-    return;
-  }
+    const previewBox = document.getElementById(`preview-${orderId}`);
 
-  if (previewBox && previewBox.innerText.includes("Add")) {
-    alert("⚠️ Add reward item to apply loyalty");
-    return;
-  }
+    if (orderObj?.loyalty_error) {
+      throw new Error("Invalid loyalty code");
+    }
 
-  let total = Number(orderObj?.final_amount || 0);
+    if (previewBox && previewBox.innerText.includes("Add")) {
+      throw new Error("Add reward item to apply loyalty");
+    }
 
-  if (total < 0) {
-    alert("❌ Invalid total. Try refreshing.");
-    return;
-  }
+    let total = Number(orderObj?.final_amount || 0);
 
-  console.log("🧾 USING FINAL TOTAL:", total);
+    if (total < 0) {
+      throw new Error("Invalid total. Try refreshing.");
+    }
 
-  // =====================
-  // 🎁 ZERO BILL
-  // =====================
-  if (total === 0) {
+    console.log("🧾 USING FINAL TOTAL:", total);
 
-    const payload = {
+    // =====================
+    // 🎁 ZERO BILL
+    // =====================
+    if (total === 0) {
+
+      const payload = {
+        order_id: orderId,
+        loyalty_code: loyaltyCode,
+        promo_code: promoCode,
+        payment_type: "FREE",
+        cash_amount: 0,
+        upi_amount: 0,
+        final_amount: 0
+      };
+
+      const res = await api("/api/orders/collect-money", "POST", payload);
+
+      if (!res?.success) {
+        throw new Error(res?.error || "Payment failed");
+      }
+
+      // 🔥 UPDATE LOCAL STATE
+      if (orderObj) {
+        orderObj.money_collected = 1;
+        orderObj.payment_type = "FREE";
+      }
+
+      alert(`🎁 Fully Redeemed\nFinal Paid: ₹0`);
+      return;
+    }
+
+    // =====================
+    // 🔥 BASE PAYLOAD
+    // =====================
+    let payload = {
       order_id: orderId,
       loyalty_code: loyaltyCode,
       promo_code: promoCode,
-      payment_type: "FREE",
-      cash_amount: 0,
-      upi_amount: 0,
-      final_amount: 0
+      payment_type: mode,
+      final_amount: total
     };
+
+    if (mode === "Split") {
+
+      const cash = Number(document.getElementById(`cash-${orderId}`)?.value || 0);
+      const upi = Number(document.getElementById(`upi-${orderId}`)?.value || 0);
+
+      if (cash <= 0 && upi <= 0) {
+        throw new Error("Enter payment amounts");
+      }
+
+      const entered = Number((cash + upi).toFixed(2));
+      const expected = Number(total.toFixed(2));
+
+      if (entered !== expected) {
+        throw new Error(`Split mismatch\nTotal: ₹${expected}\nEntered: ₹${entered}`);
+      }
+
+      payload.cash_amount = cash;
+      payload.upi_amount = upi;
+    }
+
+    else if (mode === "Cash") {
+      payload.cash_amount = total;
+      payload.upi_amount = 0;
+    }
+
+    else if (mode === "UPI") {
+      payload.cash_amount = 0;
+      payload.upi_amount = total;
+    }
 
     const res = await api("/api/orders/collect-money", "POST", payload);
 
     if (!res?.success) {
-      alert(`❌ ${res?.error || "Payment failed"}`);
-      return;
+      throw new Error(res?.error || "Money collection failed");
     }
 
+    // =====================
+    // 🔥 UPDATE LOCAL STATE (CRITICAL)
+    // =====================
+    if (orderObj) {
+      orderObj.money_collected = 1; // 🔥 THIS FIXES UI RESET
+      orderObj.total_amount = Number(res.original_amount ?? total);
+      orderObj.final_amount = Number(res.final_amount ?? total);
+      orderObj.payment_type = payload.payment_type;
+      orderObj.cash_amount = payload.cash_amount || 0;
+      orderObj.upi_amount = payload.upi_amount || 0;
+    }
+
+    // 🔒 LOCK INPUTS
+    document.getElementById(`loyalty-${orderId}`)?.setAttribute("disabled", true);
+    document.getElementById(`promo-${orderId}`)?.setAttribute("disabled", true);
+    document.getElementById(`paymode-${orderId}`)?.setAttribute("disabled", true);
+    document.getElementById(`cash-${orderId}`)?.setAttribute("disabled", true);
+    document.getElementById(`upi-${orderId}`)?.setAttribute("disabled", true);
+
+    alert(`✅ Payment Done\nFinal Paid: ₹${res.final_amount}`);
+
+    // ❌ DON'T refresh immediately → avoids flicker
+    // await loadPaymentQueue();
+
+  } catch (err) {
+
+    console.error("❌ PAYMENT ERROR:", err);
+    alert(err.message || "Payment failed");
+
+  } finally {
+
+    // 🔓 ALWAYS RELEASE LOCK
     paymentLock.delete(orderId);
-    alert(`🎁 Fully Redeemed\nFinal Paid: ₹0`);
-    await loadPaymentQueue();
-    return;
   }
-
-  // =====================
-  // 🔥 BASE PAYLOAD
-  // =====================
-  let payload = {
-    order_id: orderId,
-    loyalty_code: loyaltyCode,
-    promo_code: promoCode,
-    payment_type: mode,
-    final_amount: total // 🔥 FIX
-  };
-
-  if (mode === "Split") {
-
-    const cash = Number(document.getElementById(`cash-${orderId}`)?.value || 0);
-    const upi = Number(document.getElementById(`upi-${orderId}`)?.value || 0);
-
-    if (cash <= 0 && upi <= 0) {
-      alert("❌ Enter payment amounts");
-      return;
-    }
-
-    const entered = Number((cash + upi).toFixed(2));
-    const expected = Number(total.toFixed(2));
-
-    if (entered !== expected) {
-      alert(`❌ Split mismatch\nTotal: ₹${expected}\nEntered: ₹${entered}`);
-      return;
-    }
-
-    payload.cash_amount = cash;
-    payload.upi_amount = upi;
-  }
-
-  else if (mode === "Cash") {
-    payload.cash_amount = total;
-    payload.upi_amount = 0;
-  }
-
-  else if (mode === "UPI") {
-    payload.cash_amount = 0;
-    payload.upi_amount = total;
-  }
-
-  const res = await api("/api/orders/collect-money", "POST", payload);
-
-  if (!res?.success) {
-    alert(`❌ ${res?.error || "Money collection failed"}`);
-    return;
-  }
-
-  if (orderObj) {
-    orderObj.total_amount = Number(res.original_amount ?? total);
-    orderObj.final_amount = Number(res.final_amount ?? total);
-    orderObj.payment_type = payload.payment_type;
-    orderObj.cash_amount = payload.cash_amount || 0;
-    orderObj.upi_amount = payload.upi_amount || 0;
-  }
-
-  document.getElementById(`loyalty-${orderId}`)?.setAttribute("disabled", true);
-  document.getElementById(`promo-${orderId}`)?.setAttribute("disabled", true);
-  document.getElementById(`paymode-${orderId}`)?.setAttribute("disabled", true);
-  document.getElementById(`cash-${orderId}`)?.setAttribute("disabled", true);
-  document.getElementById(`upi-${orderId}`)?.setAttribute("disabled", true);
-
-  paymentLock.delete(orderId);
-
-  alert(`✅ Payment Done\nFinal Paid: ₹${res.final_amount}`);
-
-  await loadPaymentQueue();
 }
 
 // =====================
