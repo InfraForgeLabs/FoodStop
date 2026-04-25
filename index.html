@@ -150,14 +150,15 @@
 
   <!-- 🔥 ACTION BUTTONS -->
 
-  <button onclick="contactSales()">💬 Get Pricing</button>
+  <button id="btnPricing" onclick="contactSales()">💬 Get Pricing</button>
 
-  <button class="highlight" onclick="renewLicense()">🔄 Renew License</button>
+  <button id="btnRenew" class="highlight" onclick="renewLicense()">🔄 Renew License</button>
 
-  <button class="secondary" onclick="openDemo()">
+  <button id="btnDemo" class="secondary" onclick="openDemo()">
     Try Live Demo
   </button>
 
+  
   <!-- 💡 TRUST / URGENCY -->
   <div class="small">
     ⚡ Setup in under 10 minutes • No hardware required
@@ -168,44 +169,87 @@
 <script>
 
 const params = new URLSearchParams(window.location.search);
+
+// Get params safely
 const loc = params.get("loc");
-const action = params.get("action");
+const action = (params.get("action") || "").toLowerCase();
+
+// Encode location for URL safety
+const encodedLoc = encodeURIComponent(loc || "my outlet");
+
+// Elements
+const message = document.getElementById("dynamicMessage");
+const btnPricing = document.getElementById("btnPricing");
+const btnRenew = document.getElementById("btnRenew");
+const btnDemo = document.getElementById("btnDemo");
+const heading = document.querySelector("h2");
 
 // =====================
-if (loc) {
-  document.getElementById("dynamicMessage").innerText =
-    `Outlet: ${loc}`;
+// Hide all buttons first
+btnPricing.style.display = "none";
+btnRenew.style.display = "none";
+btnDemo.style.display = "none";
+
+// =====================
+// ACTION LOGIC
+
+if (action === "buy") {
+
+  // Show only pricing
+  btnPricing.style.display = "block";
+
+  message.innerText = `💰 Get pricing for ${loc || "your outlet"}`;
+  heading.innerText = "Start FoodStop for Your Outlet";
+
 }
 
-if (action === "renew") {
-  document.getElementById("dynamicMessage").innerText =
-    `⚠ Renew license for ${loc || "your outlet"}`;
+else if (action === "contact") {
+
+  // Show pricing + renew
+  btnPricing.style.display = "block";
+  btnRenew.style.display = "block";
+
+  message.innerText = `📞 Manage your FoodStop for ${loc || "your outlet"}`;
+  heading.innerText = "Manage Your FoodStop Account";
+
+}
+
+else {
+
+  // Default page
+  btnPricing.style.display = "block";
+  btnRenew.style.display = "block";
+  btnDemo.style.display = "block";
+
+  if (loc) {
+    message.innerText = `Outlet: ${loc}`;
+  }
 }
 
 // =====================
+// BUTTON ACTIONS
+
 function contactSales(){
   window.open(
-    "https://wa.me/919082705835?text=Hi%20I%20want%20FoodStop%20billing%20system%20for%20my%20outlet.%20Please%20share%20pricing.",
+    `https://wa.me/919082705835?text=Hi%20I%20want%20FoodStop%20billing%20system%20for%20${encodedLoc}.%20Please%20share%20pricing.`,
     "_blank"
   );
 }
 
-// =====================
 function renewLicense(){
   window.open(
-    `https://wa.me/919082705835?text=Hi%20I%20want%20to%20renew%20FoodStop%20license%20for%20${loc || "my outlet"}.`,
+    `https://wa.me/919082705835?text=Hi%20I%20want%20to%20renew%20FoodStop%20license%20for%20${encodedLoc}.`,
     "_blank"
   );
 }
 
-// =====================
 function openDemo(){
   window.open(
     "https://foodstop.infraforgelabs.in/admin-login.html?demo=1",
     "_blank"
   );
 }
-
+  
 </script>
 
 </body>
