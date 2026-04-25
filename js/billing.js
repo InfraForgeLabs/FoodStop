@@ -3061,7 +3061,7 @@ async function toggleRecentBills() {
           margin-top:10px;
           font-size:14px;
         ">
-          🧾 No bills yet
+          No bills yet
         </div>
       `;
 
