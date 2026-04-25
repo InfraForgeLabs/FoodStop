@@ -1588,11 +1588,25 @@ async function loadPaymentQueue() {
       loyalty_code: existing.loyalty_code || o.loyalty_code,
       promo_code: existing.promo_code || o.promo_code,
   
-      final_amount: existing.final_amount || o.final_amount,
-      total_amount: existing.total_amount || o.total_amount,
+      final_amount:
+        existing.final_amount !== undefined
+          ? existing.final_amount
+          : o.final_amount,
 
-      loyalty_discount: existing.loyalty_discount || o.loyalty_discount,
-      promo_discount: existing.promo_discount || o.promo_discount
+     total_amount:
+       existing.total_amount !== undefined
+         ? existing.total_amount
+         : o.total_amount,
+
+    loyalty_discount:
+      existing.loyalty_discount !== undefined
+        ? existing.loyalty_discount
+        : o.loyalty_discount,
+
+    promo_discount:
+      existing.promo_discount !== undefined
+        ? existing.promo_discount
+        : o.promo_discount
     };
   });
 
