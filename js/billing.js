@@ -1080,10 +1080,68 @@ function renderCart() {
   }
 }
 
-// =====================
-// PREVIEW DISCOUNT (FINAL - SPLIT SYNC FIXED)
-// =====================
-// 🔥 GLOBAL (make sure this exists once)
+function syncPaymentState(orderId) {
+
+  const order = paymentOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  const total = Number(order.final_amount || order.total_amount || 0);
+
+  const modeEl = document.getElementById(`paymode-${orderId}`);
+  const cashEl = document.getElementById(`cash-${orderId}`);
+  const upiEl = document.getElementById(`upi-${orderId}`);
+
+  if (!modeEl) return;
+
+  const mode = modeEl.value;
+
+  // 🎁 ZERO BILL
+  if (total === 0) {
+
+    if (cashEl) {
+      cashEl.value = 0;
+      cashEl.disabled = true;
+    }
+
+    if (upiEl) {
+      upiEl.value = 0;
+      upiEl.disabled = true;
+    }
+
+    modeEl.value = "Cash";
+    modeEl.disabled = true;
+
+    return;
+  }
+
+  // enable
+  if (cashEl) cashEl.disabled = false;
+  if (upiEl) upiEl.disabled = false;
+  modeEl.disabled = false;
+
+  // 💵 CASH
+  if (mode === "Cash") {
+    if (cashEl) cashEl.value = total;
+    if (upiEl) upiEl.value = "";
+  }
+
+  // 📱 UPI
+  else if (mode === "UPI") {
+    if (upiEl) upiEl.value = total;
+    if (cashEl) cashEl.value = "";
+  }
+
+  // 🔀 SPLIT
+  else if (mode === "Split") {
+    if (cashEl && upiEl) {
+      cashEl.value = "";
+      upiEl.value = "";
+    }
+    setTimeout(() => autoFillSplit(orderId), 50);
+  }
+}
+
+
 const previewLock = new Set();
 
 async function previewDiscount(orderId) {
@@ -1094,8 +1152,8 @@ async function previewDiscount(orderId) {
   // ❌ STOP CONDITIONS
   // =====================
   if (!orderObj) return;
-  if (orderObj.money_collected == 1) return;     // no preview after payment
-  if (orderObj.discount_locked) return;          // 🔥 lock after collect
+  if (orderObj.money_collected == 1) return;
+  if (orderObj.discount_locked) return;
 
   const loyaltyCode =
     document.getElementById(`loyalty-${orderId}`)?.value.trim() || null;
@@ -1147,6 +1205,9 @@ async function previewDiscount(orderId) {
     }
 
     if (modeEl) modeEl.disabled = false;
+
+    // 🔥 IMPORTANT → sync reset
+    syncPaymentState(orderId);
 
     return;
   }
@@ -1200,6 +1261,9 @@ async function previewDiscount(orderId) {
 
     if (totalSpan) totalSpan.innerText = original.toFixed(2);
 
+    // 🔥 IMPORTANT → reset payment sync
+    syncPaymentState(orderId);
+
     return;
   }
 
@@ -1208,9 +1272,7 @@ async function previewDiscount(orderId) {
   // =====================
   const finalAmount = Number(res.final_amount ?? original);
   const originalAmount = Number(res.original_amount ?? original);
-  const isFree = finalAmount === 0;
 
-  // 🔥 STORE FULL STATE (IMPORTANT)
   orderObj.loyalty_error = null;
   orderObj.loyalty_code = loyaltyCode;
   orderObj.promo_code = promoCode;
@@ -1221,7 +1283,6 @@ async function previewDiscount(orderId) {
   orderObj.final_amount = finalAmount;
   orderObj.total_amount = originalAmount;
 
-  // 🔥 PREVENT RE-TRIGGER
   loyaltyCheckedMap.add(orderId);
 
   // =====================
@@ -1247,65 +1308,18 @@ async function previewDiscount(orderId) {
         Promo: -₹${res.promo_discount}
       </div>` : ""}
 
-    <div style="font-weight:bold;margin-top:6px;color:${isFree ? "#00ffaa" : "#00ff88"};">
+    <div style="font-weight:bold;margin-top:6px;color:#00ff88;">
       Final: ₹${finalAmount}
     </div>
-
-    ${isFree ? `
-      <div style="
-        margin-top:6px;
-        padding:6px;
-        background:#003322;
-        border:1px solid #00ffaa;
-        border-radius:6px;
-        color:#00ffaa;
-        font-weight:bold;
-        text-align:center;
-        font-size:12px;
-      ">
-        🎁 Fully Covered (No Payment Required)
-      </div>
-    ` : ""}
   `;
 
   if (previewBox) previewBox.innerHTML = html;
   if (totalSpan) totalSpan.innerText = finalAmount.toFixed(2);
 
   // =====================
-  // 🎁 ZERO BILL
+  // 🔥 CRITICAL FIX
   // =====================
-  if (isFree) {
-
-    if (cashEl) {
-      cashEl.value = 0;
-      cashEl.disabled = true;
-    }
-
-    if (upiEl) {
-      upiEl.value = 0;
-      upiEl.disabled = true;
-    }
-
-    if (modeEl) {
-      modeEl.value = "Cash";
-      modeEl.disabled = true;
-    }
-
-    return;
-  }
-
-  // =====================
-  // 🔄 SPLIT SYNC
-  // =====================
-  if (modeEl?.value === "Split") {
-
-    if (cashEl && upiEl) {
-      cashEl.value = "";
-      upiEl.value = "";
-    }
-
-    setTimeout(() => autoFillSplit(orderId), 50);
-  }
+  syncPaymentState(orderId);
 }
 
 // =====================
@@ -1487,6 +1501,7 @@ async function generateKOT() {
     creatingOrder = false;
   }
 }
+
 // =====================
 // LOAD PAYMENT QUEUE
 // =====================
@@ -1530,10 +1545,6 @@ async function loadPaymentQueue() {
      // =====================
 
      o.loyalty_error = existing.loyalty_error || null;
-
-     if (!o.loyalty_code && o.reward_code) {
-       o.loyalty_code = o.reward_code;
-     }
 
      o.promo_code = existing.promo_code || null;
      o.discount_locked = existing.discount_locked || false;
@@ -1857,7 +1868,9 @@ async function loadPaymentQueue() {
 
     container.appendChild(card);
 
-    setTimeout(() => autoFillSplit(order.id), 100);
+    if (order.payment_type === "Split") {
+      setTimeout(() => autoFillSplit(order.id), 100);
+    }
 
     setTimeout(async () => {
 
@@ -1907,6 +1920,7 @@ async function loadPaymentQueue() {
   
            // 🔥 LOCK THIS ORDER (IMPORTANT)
            loyaltyCheckedMap.add(order.id);
+           syncPaymentState(order.id);
           }
 
         } catch (e) {
@@ -2097,6 +2111,7 @@ function updateOrderUI(orderId) {
 }
 
 function toggleSplit(orderId){
+
   const mode = document.getElementById(`paymode-${orderId}`).value;
   const div = document.getElementById(`split-${orderId}`);
 
@@ -2112,6 +2127,11 @@ function toggleSplit(orderId){
     if (cashEl) cashEl.value = "";
     if (upiEl) upiEl.value = "";
   }
+
+  // =====================
+  // 🔥 CRITICAL FIX
+  // =====================
+  syncPaymentState(orderId);
 }
 
 async function decreaseOrderItem(orderId, itemId) {
@@ -2339,6 +2359,9 @@ async function collectMoney(orderId) {
 
   try {
 
+    // 🔥 ALWAYS SYNC BEFORE ANYTHING
+    syncPaymentState(orderId);
+
     const modeEl = document.getElementById(`paymode-${orderId}`);
     const mode = modeEl ? modeEl.value : "Cash";
 
@@ -2356,7 +2379,7 @@ async function collectMoney(orderId) {
     }
 
     // =====================
-    // 🔥 CRITICAL FIX: ALWAYS TRUST FINAL
+    // 🔥 TRUST FINAL AMOUNT
     // =====================
     let total = Number(
       orderObj?.final_amount ??
@@ -2394,10 +2417,10 @@ async function collectMoney(orderId) {
       if (orderObj) {
         orderObj.money_collected = 1;
         orderObj.payment_type = "FREE";
-        orderObj.discount_locked = true; // 🔥 ADD
+        orderObj.discount_locked = true;
       }
 
-      loyaltyCheckedMap.add(orderId); // 🔥 ADD
+      loyaltyCheckedMap.add(orderId);
 
       alert(`🎁 Fully Redeemed\nFinal Paid: ₹0`);
       return;
@@ -2414,7 +2437,13 @@ async function collectMoney(orderId) {
       final_amount: total
     };
 
+    // =====================
+    // 🔀 SPLIT
+    // =====================
     if (mode === "Split") {
+
+      // 🔥 RESYNC BEFORE READ
+      syncPaymentState(orderId);
 
       const cash = Number(document.getElementById(`cash-${orderId}`)?.value || 0);
       const upi = Number(document.getElementById(`upi-${orderId}`)?.value || 0);
@@ -2434,16 +2463,25 @@ async function collectMoney(orderId) {
       payload.upi_amount = upi;
     }
 
+    // =====================
+    // 💵 CASH
+    // =====================
     else if (mode === "Cash") {
       payload.cash_amount = total;
       payload.upi_amount = 0;
     }
 
+    // =====================
+    // 📱 UPI
+    // =====================
     else if (mode === "UPI") {
       payload.cash_amount = 0;
       payload.upi_amount = total;
     }
 
+    // =====================
+    // 🚀 API CALL
+    // =====================
     const res = await api("/api/orders/collect-money", "POST", payload);
 
     if (!res?.success) {
@@ -2451,7 +2489,7 @@ async function collectMoney(orderId) {
     }
 
     // =====================
-    // 🔥 CRITICAL STATE FIX (PROMO + LOYALTY LOCK)
+    // 🔥 FINAL STATE LOCK
     // =====================
     if (orderObj) {
       orderObj.money_collected = 1;
@@ -2460,12 +2498,9 @@ async function collectMoney(orderId) {
       orderObj.payment_type = payload.payment_type;
       orderObj.cash_amount = payload.cash_amount || 0;
       orderObj.upi_amount = payload.upi_amount || 0;
-
-      // 🔥 THIS IS WHAT YOU WERE MISSING
       orderObj.discount_locked = true;
     }
 
-    // 🔥 PREVENT RE-PREVIEW (VERY IMPORTANT)
     loyaltyCheckedMap.add(orderId);
 
     // 🔒 LOCK INPUTS
