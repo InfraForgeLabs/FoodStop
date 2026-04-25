@@ -924,9 +924,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   updateLoginModal();
 
-  const sticky = document.getElementById("stickyOrderBtn");
-  if(sticky){
-    sticky.style.display = "none";
+  const stickyContainer = document.querySelector(".sticky-order");
+  if(stickyContainer){
+    stickyContainer.style.display = "none";
   }
   
   renderCart();
@@ -1676,7 +1676,9 @@ function renderCart(){
 
   const discount = appliedPointsDiscount || 0;
 
-  const sticky = document.getElementById("stickyOrderBtn"); // 🔥 NEW
+  // 🔥 FIX: target container + button separately
+  const stickyContainer = document.querySelector(".sticky-order");
+  const sticky = document.getElementById("stickyOrderBtn");
 
   // =====================
   // 🔥 EMPTY CART
@@ -1688,8 +1690,9 @@ function renderCart(){
     const finalTotal = Math.max(0 - discount, 0);
     document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
-    if(sticky){
-      sticky.style.display = "none"; // 🔥 NEW (HIDE BUTTON)
+    // 🔥 FIX: hide container (NOT button)
+    if(stickyContainer){
+      stickyContainer.style.display = "none";
     }
 
     localStorage.setItem("foodstop_cart", JSON.stringify(cart));
@@ -1801,9 +1804,11 @@ function renderCart(){
   // =====================
   // 🔥 STICKY BUTTON
   // =====================
-  if(sticky){
+  if(stickyContainer){
+    stickyContainer.style.display = "flex"; // 🔥 FIX: show container
+  }
 
-    sticky.style.display = "flex"; // 🔥 NEW (SHOW ONLY WHEN CART HAS ITEMS)
+  if(sticky){
 
     if(!customer){
 
@@ -1828,38 +1833,6 @@ function renderCart(){
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 
   refreshMenuUI();
-}
-  
-function refreshMenuUI(){
-
-  cart.forEach(item => {
-
-    const btn = document.querySelector(
-      `button[data-id="${item.id}"]`
-    );
-
-    if(btn){
-      btn.innerText = t("added") + " (" + item.quantity + ")";
-      btn.style.background = "#00aa55";
-    }
-
-  });
-
-  // reset buttons not in cart
-  document.querySelectorAll(".menu-item button").forEach(btn => {
-
-    const id = Number(btn.dataset.id);
-    if(!id) return;
-
-    const item = cart.find(i => i.id === id);
-
-    if(!item){
-      btn.innerText = t("add");
-      btn.style.background = "#e50914";
-    }
-
-  });
-
 }
   
 function updateLoginModal(){
