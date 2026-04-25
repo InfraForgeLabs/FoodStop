@@ -1277,7 +1277,7 @@ async function generateKOT() {
     let res;
 
     // =====================
-    // 🔥 ADD ITEMS FLOW (FIXED)
+    // 🔥 ADD ITEMS FLOW
     // =====================
     if (editingOrderId) {
 
@@ -1328,18 +1328,12 @@ async function generateKOT() {
         await printKOT(res.kot_number, newItems, true);
       }
 
-      // =====================
-      // 🔥 🔥 INSTANT UI UPDATE (MAIN FIX)
-      // =====================
       const order = paymentOrders.find(o => o.id === orderId);
 
       if (order) {
-
-        // ✅ update totals
         order.total_amount = res.total_amount || res.new_total;
         order.final_amount = res.final_amount;
 
-        // ✅ add new items instantly
         newItems.forEach(item => {
           order.items.push({
             id: Date.now() + Math.random(),
@@ -1357,18 +1351,32 @@ async function generateKOT() {
     } else {
 
       // =====================
-      // 🆕 NEW ORDER FLOW
+      // 🆕 NEW ORDER FLOW (UPDATED)
       // =====================
-      if (orderMode === "TABLE" && !selectedTable) {
-        alert("Please enter table or TAKEAWAY");
-        creatingOrder = false;
-        return;
+
+      let tableValue = null;
+
+      // ✅ HANDLE TABLE INPUT
+      if (orderMode === "TABLE") {
+        const input = document.getElementById("tableInput");
+        tableValue = input?.value.trim();
+
+        if (!tableValue) {
+          alert("Please enter table number");
+          creatingOrder = false;
+          return;
+        }
       }
+
+      // ✅ ORDER TYPE (NEW)
+      const orderTypeEl = document.getElementById("orderType");
+      const orderType = orderTypeEl?.value || "DINE_IN";
 
       res = await api("/api/orders/create", "POST", {
         items: cart,
-        order_mode: orderMode,
-        table_no: orderMode === "TABLE" ? selectedTable : null
+        order_mode: orderMode,          // TABLE / QUICK
+        order_type: orderType,          // DINE_IN / TAKEAWAY / DELIVERY
+        table_no: orderMode === "TABLE" ? tableValue : null
       });
 
       if (!res?.success) {
@@ -1381,7 +1389,6 @@ async function generateKOT() {
         await printKOT(res.kot_number, cart);
       }
 
-      // ✅ for new order → reload is OK
       await loadPaymentQueue();
     }
 
