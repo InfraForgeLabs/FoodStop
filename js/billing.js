@@ -894,6 +894,7 @@ function addToCart(item) {
 
       cart.push({
         combo_id: item.id,
+        isCombo: true,
         item_name: item.item_name,
         price: Number(item.price || 0),
         quantity: 1,
