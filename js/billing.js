@@ -1535,6 +1535,7 @@ async function loadPaymentQueue() {
      if (paymentLock.has(o.id)) {
        o.final_amount = existing.final_amount;
        o.total_amount = existing.total_amount;
+       o.money_collected = existing.money_collected;
      }
     }
 
@@ -1568,7 +1569,8 @@ async function loadPaymentQueue() {
       ...o,
 
       // 🔥 PRESERVE CRITICAL STATE
-      money_collected: existing.money_collected || o.money_collected,
+      money_collected:
+        existing.money_collected === 1 ? 1 : o.money_collected,
       payment_type: existing.payment_type || o.payment_type,
       cash_amount: existing.cash_amount || o.cash_amount,
       upi_amount: existing.upi_amount || o.upi_amount,
