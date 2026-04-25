@@ -1351,32 +1351,56 @@ async function generateKOT() {
     } else {
 
       // =====================
-      // 🆕 NEW ORDER FLOW (UPDATED)
+      // 🆕 NEW ORDER FLOW (FINAL FIX)
       // =====================
 
       let tableValue = null;
 
-      // ✅ HANDLE TABLE INPUT
-      if (orderMode === "TABLE") {
-        const input = document.getElementById("tableInput");
-        tableValue = input?.value.trim();
-
-        if (!tableValue) {
-          alert("Please enter table number");
-          creatingOrder = false;
-          return;
-        }
-      }
-
-      // ✅ ORDER TYPE (NEW)
       const orderTypeEl = document.getElementById("orderType");
       const orderType = orderTypeEl?.value || "DINE_IN";
 
+      // =====================
+      // 🪑 TABLE MODE
+      // =====================
+      if (orderMode === "TABLE") {
+
+        const input = document.getElementById("tableInput");
+        const tableInputValue = input?.value.trim();
+
+        if (orderType === "DINE_IN") {
+
+          if (!tableInputValue) {
+            alert("Please enter table number");
+            creatingOrder = false;
+            return;
+          }
+
+          tableValue = tableInputValue; // 🪑 Table number
+        }
+
+        else if (orderType === "TAKEAWAY") {
+          tableValue = "TAKEAWAY"; // 🥡
+        }
+
+        else if (orderType === "DELIVERY") {
+          tableValue = "DELIVERY"; // 🚚
+        }
+      }
+
+      // =====================
+      // ⚡ QUICK MODE
+      // =====================
+      else {
+        tableValue = null;
+      }
+
+      // =====================
+      // 🚀 API CALL
+      // =====================
       res = await api("/api/orders/create", "POST", {
         items: cart,
-        order_mode: orderMode,          // TABLE / QUICK
-        order_type: orderType,          // DINE_IN / TAKEAWAY / DELIVERY
-        table_no: orderMode === "TABLE" ? tableValue : null
+        order_mode: orderMode,
+        table_no: tableValue
       });
 
       if (!res?.success) {
@@ -1408,7 +1432,6 @@ async function generateKOT() {
     creatingOrder = false;
   }
 }
-
 // =====================
 // LOAD PAYMENT QUEUE
 // =====================
@@ -1661,10 +1684,14 @@ async function loadPaymentQueue() {
       <h3>
         <div>
           ${
-            order.order_mode === "TABLE" && order.table_no
-              ? `🪑 Table: ${order.table_no}`
-              : "⚡ Quick Order"
-           }
+            order.table_no
+              ? order.table_no === "TAKEAWAY"
+                ? "🥡 Takeaway"
+                : order.table_no === "DELIVERY"
+                  ? "🚚 Delivery"
+                  : `🪑 Table: ${order.table_no}`
+             : "⚡ Quick Order"
+          }
         </div>
         <div>${formatKOT(order.kot_number)}</div>
         <div style="font-size:12px;color:#aaa;">
