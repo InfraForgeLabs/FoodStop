@@ -17,7 +17,6 @@ if (storedUser) {
 
 
 let cart = [];
-let selectedCartIndex = null;
 let lastSalesValue = 0;
 let seenPaymentOrders = new Set();
 let recentBillsVisible = false;
@@ -896,44 +895,11 @@ function addToCart(item) {
     item.combo_items.length > 0;
 
   // =====================
-  // 🔥 ADD-ON CLICK (FIXED + SAFE)
-  // =====================
-  if (item.section === "AddOns") {
-
-    const targetItem = cart[selectedCartIndex];
-
-    if (selectedCartIndex === null || !targetItem) {
-      alert("⚠ Select item to add add-on");
-      return;
-    }
-
-    console.log("🎯 Adding addon to:", targetItem.item_name);
-
-    // ❌ prevent combo
-    if (targetItem.isCombo) {
-      alert("Cannot add add-ons to combo");
-      return;
-    }
-
-    if (!targetItem.addons) {
-      targetItem.addons = [];
-    }
-
-    targetItem.addons.push({
-      id: item.id,
-      name: item.item_name,
-      price: Number(item.price || 0)
-    });
-
-    renderCart();
-    return;
-  }
-
-  // =====================
-  // 🔥 COMBO
+  // 🔥 COMBO (SAFE VERSION)
   // =====================
   if (isCombo) {
 
+    // 🚨 HARD VALIDATION
     if (!item.combo_items || item.combo_items.length === 0) {
       alert("❌ Combo misconfigured. Please refresh or contact admin.");
       console.error("Broken combo detected:", item);
@@ -944,7 +910,6 @@ function addToCart(item) {
 
     if (existing) {
       existing.quantity++;
-      selectedCartIndex = cart.indexOf(existing);
     } else {
 
       cart.push({
@@ -955,15 +920,14 @@ function addToCart(item) {
         quantity: 1,
         section: item.section,
         isExisting: false,
+
+        // ✅ GUARANTEED STRUCTURE
         items: item.combo_items.map(c => ({
           id: c.id,
           name: c.item_name,
           section: c.section || item.section
         }))
       });
-
-      // ✅ ALWAYS select newly added
-      selectedCartIndex = cart.length - 1;
     }
 
     console.log("✅ Combo added:", item.item_name);
@@ -973,34 +937,24 @@ function addToCart(item) {
   }
 
   // =====================
-  // 🔥 NORMAL ITEM (FIXED)
+  // 🔥 NORMAL ITEM
   // =====================
   const existing = cart.find(i => i.id === item.id && !i.combo_id);
 
   if (existing) {
     existing.quantity++;
-
-    // ✅ IMPORTANT: force selection on increment
-    selectedCartIndex = cart.indexOf(existing);
-
   } else {
-
     cart.push({
       id: item.id,
       item_name: item.item_name,
       price: Number(item.price || 0),
       quantity: 1,
       section: item.section,
-      isExisting: false,
-      addons: []
+      isExisting: false
     });
-
-    // ✅ ALWAYS select new item
-    selectedCartIndex = cart.length - 1;
   }
 
   console.log("🧾 Normal item added:", item.item_name);
-  console.log("🎯 Current selected index:", selectedCartIndex);
 
   renderCart();
 }
@@ -1024,25 +978,6 @@ function removeItem(index) {
   renderCart();
 }
 
-// =====================
-// 🔥 REMOVE ADD-ON
-// =====================
-function removeAddon(cartIndex, addonIndex) {
-
-  const item = cart[cartIndex];
-  if (!item || !item.addons) return;
-
-  item.addons.splice(addonIndex, 1);
-
-  console.log("❌ Add-on removed");
-
-  renderCart();
-}
-
-
-// =====================
-// 🔥 RENDER CART (FINAL)
-// =====================
 function renderCart() {
 
   const cartList = document.getElementById("cartList");
@@ -1084,109 +1019,35 @@ function renderCart() {
   // =====================
   cart.forEach((item, index) => {
 
-    // =====================
-    // 🔥 ADD-ON PRICE
-    // =====================
-    let addonTotal = 0;
-
-    if (item.addons && item.addons.length > 0) {
-      addonTotal = item.addons.reduce((sum, a) => sum + a.price, 0);
-    }
-
-    const itemTotal = (item.price + addonTotal) * item.quantity;
+    const itemTotal = item.price * item.quantity;
     subtotal += itemTotal;
 
     const div = document.createElement("div");
     div.classList.add("cart-row");
 
-    // =====================
-    // 🔥 SELECTED ITEM HIGHLIGHT
-    // =====================
-    if (index === selectedCartIndex) {
-      div.style.border = "2px solid #00ffaa";
-      div.style.boxShadow = "0 0 6px #00ffaa55";
-    }
-
-    // =====================
-    // 🔥 CLICK TO SELECT ITEM (FIXED)
-    // =====================
-    div.onclick = () => {
-      selectedCartIndex = index;
-
-      console.log("✅ Selected:", cart[index].item_name);
-
-      renderCart();
-    };
-
-    // =====================
-    // 🔥 COMBO DISPLAY
-    // =====================
-    let comboHTML = "";
-    if (item.combo_id && item.items) {
-      comboHTML = `
-        <div style="font-size:12px;color:#aaa;margin-top:4px;">
-          ${item.items.map(i => `↳ ${i.name}`).join("<br>")}
-        </div>
-      `;
-    }
-
-    // =====================
-    // 🔥 ADD-ON DISPLAY (WITH REMOVE BUTTON)
-    // =====================
-    let addonHTML = "";
-    if (item.addons && item.addons.length > 0) {
-      addonHTML = `
-        <div style="font-size:12px;color:#00ffaa;margin-top:4px;">
-          ${item.addons.map((a, ai) => `
-            <div style="
-              display:flex;
-              justify-content:space-between;
-              align-items:center;
-              margin-bottom:2px;
-            ">
-              <span>↳ ${a.name} ₹${a.price}</span>
-
-              <button 
-                onclick="event.stopPropagation(); removeAddon(${index}, ${ai})"
-                style="
-                  background:#ff4444;
-                  border:none;
-                  color:#fff;
-                  padding:2px 6px;
-                  border-radius:4px;
-                  cursor:pointer;
-                  font-size:10px;
-                "
-              >
-                ✕
-              </button>
-            </div>
-          `).join("")}
-        </div>
-      `;
-    }
-
-    // =====================
-    // 🔥 ITEM UI
-    // =====================
     div.innerHTML = `
       <div>
-        ${item.item_name} x ${item.quantity}
-        ${comboHTML}
-        ${addonHTML}
+       ${item.item_name} x ${item.quantity}
+
+       ${
+         item.combo_id && item.items
+          ? `<div style="font-size:12px;color:#aaa;margin-top:4px;">
+              ${item.items.map(i => `↳ ${i.name}`).join("<br>")}
+             </div>`
+          : ""
+      }
         <br>₹${itemTotal}
       </div>
-
       <div class="cart-actions">
         ${
           item.isExisting
             ? `<span style="color:#888;font-size:12px;padding:6px;">Locked</span>`
             : `
-              <button onclick="event.stopPropagation(); decreaseItem(${index})">-</button>
-              <button onclick="event.stopPropagation(); increaseItem(${index})">+</button>
-              <button onclick="event.stopPropagation(); removeItem(${index})">🗑</button>
-            `
-        }
+             <button onclick="decreaseItem(${index})">-</button>
+             <button onclick="increaseItem(${index})">+</button>
+             <button onclick="removeItem(${index})">🗑</button>
+      `
+         }
       </div>
     `;
 
@@ -1200,10 +1061,13 @@ function renderCart() {
   let finalTotal = subtotal;
 
   if (gstEnabled) {
+
     if (gstType === "inclusive") {
+      // GST already included in price
       gstAmount = subtotal - (subtotal / (1 + gstRate / 100));
       finalTotal = subtotal;
     } else {
+      // GST added on top
       gstAmount = (subtotal * gstRate) / 100;
       finalTotal = subtotal + gstAmount;
     }
@@ -1215,11 +1079,7 @@ function renderCart() {
   if (totalBox) {
 
     totalBox.innerHTML = `
-      ${
-        gstEnabled
-          ? `<div>Subtotal: ₹${subtotal.toFixed(2)}</div>`
-          : ""
-      }
+      <div>Subtotal: ₹${subtotal.toFixed(2)}</div>
 
       ${
         gstEnabled
@@ -1238,7 +1098,7 @@ function renderCart() {
       }
 
       <div style="font-size:18px;font-weight:bold;margin-top:5px;">
-        Total: ₹${finalTotal.toFixed(2)}
+        Estimated Total: ₹${finalTotal.toFixed(2)}
       </div>
     `;
   }
@@ -1534,42 +1394,6 @@ async function generateKOT() {
     let res;
 
     // =====================
-    // 🔥 HELPER: NORMALIZE ITEM
-    // =====================
-    const normalizeItem = (item) => {
-
-      // COMBO
-      if (item.combo_id) {
-        return {
-          combo_id: item.combo_id,
-          isCombo: true,
-          item_name: item.item_name,
-          price: Number(item.price || 0),
-          quantity: Number(item.quantity || 1),
-          section: item.section,
-          items: item.items || []
-        };
-      }
-
-      // NORMAL ITEM
-      return {
-        id: item.id,
-        item_name: item.item_name,
-        price: Number(item.price || 0),
-        quantity: Number(item.quantity || 1),
-        section: item.section,
-
-        // ✅ always safe array
-        addons: Array.isArray(item.addons)
-          ? item.addons.map(a => ({
-              name: a.name,
-              price: Number(a.price || 0)
-            }))
-          : []
-      };
-    };
-
-    // =====================
     // 🔥 ADD ITEMS FLOW
     // =====================
     if (editingOrderId) {
@@ -1578,15 +1402,34 @@ async function generateKOT() {
 
       const newItems = cart
         .filter(i => !i.isExisting)
-        .map(normalizeItem);
+        .map(item => {
+
+          if (item.combo_id) {
+            return {
+              combo_id: item.combo_id,
+              isCombo: true,
+              item_name: item.item_name,
+              price: Number(item.price || 0),
+              quantity: Number(item.quantity || 1),
+              section: item.section,
+              items: item.items || []
+            };
+          }
+
+          return {
+            id: item.id,
+            item_name: item.item_name,
+            price: Number(item.price || 0),
+            quantity: Number(item.quantity || 1),
+            section: item.section
+          };
+        });
 
       if (newItems.length === 0) {
         alert("No new items added");
         creatingOrder = false;
         return;
       }
-
-      console.log("🚀 ADD ITEMS PAYLOAD:", JSON.stringify(newItems, null, 2));
 
       res = await api("/api/orders/add-items", "POST", {
         order_id: orderId,
@@ -1599,12 +1442,10 @@ async function generateKOT() {
         return;
       }
 
-      // 🔥 PRINT
       if (localStorage.getItem("autoPrint") === "true") {
         await printKOT(res.kot_number, newItems, true);
       }
 
-      // 🔥 UPDATE LOCAL ORDER CACHE
       const order = paymentOrders.find(o => o.id === orderId);
 
       if (order) {
@@ -1628,48 +1469,54 @@ async function generateKOT() {
     } else {
 
       // =====================
-      // 🆕 NEW ORDER FLOW
+      // 🆕 NEW ORDER FLOW (FINAL FIX)
       // =====================
 
       let tableValue = null;
 
-      const orderType = document.getElementById("orderType")?.value || "DINE_IN";
+      const orderTypeEl = document.getElementById("orderType");
+      const orderType = orderTypeEl?.value || "DINE_IN";
 
+      // =====================
+      // 🪑 TABLE MODE
+      // =====================
       if (orderMode === "TABLE") {
 
         const input = document.getElementById("tableInput");
         const tableInputValue = input?.value.trim();
 
         if (orderType === "DINE_IN") {
+
           if (!tableInputValue) {
             alert("Please enter table number");
             creatingOrder = false;
             return;
           }
-          tableValue = tableInputValue;
+
+          tableValue = tableInputValue; // 🪑 Table number
         }
 
         else if (orderType === "TAKEAWAY") {
-          tableValue = "TAKEAWAY";
+          tableValue = "TAKEAWAY"; // 🥡
         }
 
         else if (orderType === "DELIVERY") {
-          tableValue = "DELIVERY";
+          tableValue = "DELIVERY"; // 🚚
         }
       }
 
       // =====================
-      // 🔥 PREPARE ITEMS
+      // ⚡ QUICK MODE
       // =====================
-      const payloadItems = cart.map(normalizeItem);
-
-      console.log("🚀 CREATE ORDER PAYLOAD:", JSON.stringify(payloadItems, null, 2));
+      else {
+        tableValue = null;
+      }
 
       // =====================
       // 🚀 API CALL
       // =====================
       res = await api("/api/orders/create", "POST", {
-        items: payloadItems,
+        items: cart,
         order_mode: orderMode,
         table_no: tableValue
       });
@@ -1680,9 +1527,8 @@ async function generateKOT() {
         return;
       }
 
-      // 🔥 PRINT
       if (localStorage.getItem("autoPrint") === "true") {
-        await printKOT(res.kot_number, payloadItems);
+        await printKOT(res.kot_number, cart);
       }
 
       await loadPaymentQueue();
@@ -1692,7 +1538,6 @@ async function generateKOT() {
     // ✅ CLEANUP
     // =====================
     cart = [];
-    selectedCartIndex = null;
     renderCart();
     closeCart();
 
@@ -1877,7 +1722,7 @@ async function loadPaymentQueue() {
       </div>
     `;
 
-const manageBlock = manageMode ? `
+    const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
 
         <div style="font-size:12px;color:#ffaa00;margin-bottom:6px;font-weight:bold;">
@@ -1885,37 +1730,12 @@ const manageBlock = manageMode ? `
         </div>
 
         ${
-          (() => {
-
-            const groupedItems = {};
-
-            (order.items || [])
-              .filter(item =>
-                !['cancelled','wasted'].includes(item.status) &&
-                Number(item.price) > 0
-              )
-              .forEach(item => {
-
-                const key =
-                  item.combo_group_id ||
-                  item.addon_group_id ||
-                  `single_${item.id}`;
-
-                if (!groupedItems[key]) {
-                  groupedItems[key] = [];
-                }
-
-                groupedItems[key].push(item);
-              });
-
-            return Object.values(groupedItems).map(group => {
-
-              const main = group[0];
-
-              const isCombo = !!main.combo_group_id;
-              const isAddon = !!main.addon_group_id;
-
-              return `
+          (order.items || [])
+            .filter(item =>
+              !['cancelled','wasted'].includes(item.status) &&
+              Number(item.price) > 0
+            )
+            .map(item => `
             <div style="
               display:flex;
               justify-content:space-between;
@@ -1930,64 +1750,45 @@ const manageBlock = manageMode ? `
               <div style="flex:1;display:flex;align-items:center;gap:6px;">
                 <input 
                   type="checkbox" 
-                  id="split-${order.id}-${main.id}"
+                  id="split-${order.id}-${item.id}"
                   onchange="previewSplit(${order.id})"
                 >
 
                 <div style="flex:1;">
-                  ${main.item_name}
-                  <span style="color:#888;">x ${main.quantity}</span>
-
-                  ${
-                    group.length > 1
-                      ? `
-                        <div style="font-size:11px;color:#00ffaa;margin-top:2px;">
-                          ${group.slice(1).map(i => `↳ ${i.item_name}`).join("<br>")}
-                        </div>
-                      `
-                      : ""
-                  }
+                  ${item.item_name}
+                  <span style="color:#888;">x ${item.quantity}</span> 
                 </div>
 
                 ${
-                  (!isCombo && !isAddon)
-                    ? `
-                      <input
-                        type="number"
-                        min="1"
-                        max="${main.quantity}"
-                        value="${main.quantity}"
-                        id="split-qty-${order.id}-${main.id}"
-                        style="width:50px;"
-                        oninput="previewSplit(${order.id})"
-                      >
-                    `
-                    : `
-                      <span style="color:#ffaa00;font-size:11px;">
-                        ${isCombo ? "Combo" : "With Add-ons"}
-                      </span>
-                    `
-                }
+                   !item.combo_group_id ? `
+                   <input
+                     type="number"
+                     min="1"
+                     max="${item.quantity}"
+                     value="${item.quantity}"
+                     id="split-qty-${order.id}-${item.id}"
+                     style="width:50px;"
+                     oninput="previewSplit(${order.id})"
+                   >
+                ` : `
+                 <span style="color:#ffaa00;font-size:11px;">Combo</span>
+                `
+               }
               </div>
 
               <div style="display:flex;gap:5px;">
 
                 ${
-                  main.quantity > 1 && !isCombo && !isAddon
-                    ? `
-                      <button onclick="decreaseOrderItem(${order.id}, ${main.id})">-</button>
-                    `
-                    : ""
+                  item.quantity > 1 ? `
+                    <button onclick="decreaseOrderItem(${order.id}, ${item.id})">-</button>
+                  ` : ""
                 }
 
-                <button onclick="removeOrderItem(${order.id}, ${main.id})">✕</button>
+                <button onclick="removeOrderItem(${order.id}, ${item.id})">✕</button>
 
               </div>
             </div>
-          `;
-            }).join("");
-
-          })()
+          `).join("") || ""
         }
 
         <div id="split-preview-${order.id}" style="
@@ -1995,11 +1796,68 @@ const manageBlock = manageMode ? `
           margin-top:6px;
           color:#ccc;
         "></div>
+          <button onclick="splitOrder(${order.id})">✂ Split Bill</button>
+          <button onclick="deleteOrder(${order.id})">🗑 Delete</button>
+        </div>
 
-        <button onclick="splitOrder(${order.id})">✂ Split Bill</button>
-        <button onclick="deleteOrder(${order.id})">🗑 Delete</button>
       </div>
     ` : "";
+
+    const actionBlock = !manageMode
+      ? (order.money_collected == 0
+          ? `
+            <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
+
+            <input 
+              id="loyalty-${order.id}" 
+              value="${loyaltyValue}"
+              placeholder="Loyalty Code"
+              maxlength="10"
+              style="text-transform: uppercase;"
+              onfocus="prefillPrefix(this)"
+              oninput="this.dataset.manual='1'; formatRewardCode(this); previewDiscount(${order.id})"
+            >
+
+            <div id="preview-${order.id}" style="font-size:13px;"></div>
+
+            <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
+              <option value="">Promo</option>
+              ${
+                availablePromos.map(p => `
+                  <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
+                    ${p.title || p.code}
+                  </option>
+                `).join("")
+              }
+            </select>
+
+            <select id="paymode-${order.id}" onchange="toggleSplit(${order.id})">
+              <option value="Cash" ${order.payment_type === "Cash" ? "selected" : ""}>Cash</option>
+              <option value="UPI" ${order.payment_type === "UPI" ? "selected" : ""}>UPI</option>
+              <option value="Split" ${order.payment_type === "Split" ? "selected" : ""}>Split</option>
+           </select>
+
+            <div id="split-${order.id}" style="
+               display:${order.payment_type === 'Split' ? 'flex' : 'none'};
+               gap:5px;
+            ">
+              <input type="number" placeholder="Cash ₹" id="cash-${order.id}" 
+                value="${order.cash_amount || ''}" style="width:48%;">
+
+              <input type="number" placeholder="UPI ₹" id="upi-${order.id}" 
+                value="${order.upi_amount || ''}" style="width:48%;">
+            </div>
+
+            <button onclick="collectMoney(${order.id})">💰 Collect</button>
+          `
+          : !order.all_items_ready
+          ? `<div style="color:#ffaa00;text-align:center;">👨‍🍳 Waiting for KOT</div>`
+          : `
+            ${hasDiscount ? `<div style="color:#00ff88;text-align:center;">🔒 Discount Applied</div>` : ""}
+            <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">✅ Finalize</button>
+          `
+        )
+      : "";
 
     // 🔥 ONLY MODIFIED UI BLOCK
     card.innerHTML = `
@@ -2426,37 +2284,21 @@ function previewSplit(orderId) {
 
   let newTotal = 0;
 
-  const processed = new Set();
-
   order.items.forEach(item => {
 
-    const key =
-      item.combo_group_id ||
-      item.addon_group_id ||
-      `single_${item.id}`;
-
-    if (processed.has(key)) return;
-    processed.add(key);
-
-    const group = order.items.filter(i =>
-      (i.combo_group_id || i.addon_group_id || `single_${i.id}`) === key
-    );
-
-    const main = group[0];
-
-    const cb = document.getElementById(`split-${orderId}-${main.id}`);
+    const cb = document.getElementById(`split-${orderId}-${item.id}`);
     if (!cb?.checked) return;
 
     let qty = Number(
-      document.getElementById(`split-qty-${orderId}-${main.id}`)?.value || main.quantity
+      document.getElementById(`split-qty-${orderId}-${item.id}`)?.value || item.quantity
     );
 
-    // 🔥 FORCE FULL MOVE for combo + addon
-    if (main.combo_group_id || main.addon_group_id) {
-      qty = main.quantity;
+    // combo = force full
+    if (item.combo_group_id) {
+      qty = item.quantity;
     }
 
-    newTotal += qty * Number(main.price || 0);
+    newTotal += qty * Number(item.price || 0);
   });
 
   const original = Number(order.final_amount || order.total_amount || 0);
@@ -2479,46 +2321,26 @@ async function splitOrder(orderId) {
   const selectedItems = [];
   let totalSelected = 0;
 
-  const processed = new Set();
-
   for (const item of order.items) {
 
-    const key =
-      item.combo_group_id ||
-      item.addon_group_id ||
-      `single_${item.id}`;
-
-    if (processed.has(key)) continue;
-    processed.add(key);
-
-    const group = order.items.filter(i =>
-      (i.combo_group_id || i.addon_group_id || `single_${i.id}`) === key
-    );
-
-    const main = group[0];
-
-    const cb = document.getElementById(`split-${orderId}-${main.id}`);
-    const qtyEl = document.getElementById(`split-qty-${orderId}-${main.id}`);
+    const cb = document.getElementById(`split-${orderId}-${item.id}`);
+    const qtyEl = document.getElementById(`split-qty-${orderId}-${item.id}`);
 
     if (!cb?.checked) continue;
 
-    const maxQty = Number(main.quantity || 1);
+    const maxQty = Number(item.quantity || 1);
     let qty = Number(qtyEl?.value || maxQty);
 
+    // 🔥 clamp safety
     if (qty <= 0) continue;
     if (qty > maxQty) qty = maxQty;
 
-    // 🔥 FORCE FULL MOVE for combo + addon
-    if (main.combo_group_id || main.addon_group_id) {
-      qty = main.quantity;
-    }
-
     selectedItems.push({
-      item_id: main.id,
+      item_id: item.id,
       quantity: qty
     });
 
-    totalSelected += qty * Number(main.price || 0);
+    totalSelected += qty * Number(item.price || 0);
   }
 
   if (selectedItems.length === 0) {
@@ -2526,6 +2348,9 @@ async function splitOrder(orderId) {
     return;
   }
 
+  // =====================
+  // 🔥 PREVIEW CONFIRM
+  // =====================
   const originalTotal = Number(order.final_amount || order.total_amount || 0);
   const remaining = originalTotal - totalSelected;
 
@@ -2540,6 +2365,9 @@ Proceed?`
 
   if (!confirmSplit) return;
 
+  // =====================
+  // 🔥 API CALL
+  // =====================
   const res = await api("/api/orders/split", "POST", {
     order_id: orderId,
     items: selectedItems
@@ -3338,7 +3166,6 @@ async function toggleRecentBills() {
   }
 }
 
-
 function formatKOT(num) {
   let prefix = localStorage.getItem("location_code");
 
@@ -3593,4 +3420,3 @@ window.toggleSplit = toggleSplit;
 window.splitOrder = splitOrder;
 window.previewSplit = previewSplit;
 window.handleOrderTypeChange = handleOrderTypeChange;
-window.removeAddon = removeAddon;
