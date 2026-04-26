@@ -184,7 +184,7 @@ async function addMenuItem() {
 
   if (section === "Combos") {
 
-    const selected = document.querySelectorAll(".combo-item-checkbox:checked");
+    const selected = document.querySelectorAll(".comboItem:checked");
 
     comboItems = Array.from(selected).map(el => Number(el.value));
 
@@ -350,15 +350,21 @@ function toggleComboUI() {
   }
 }
 
-async function loadAddOns() {
+async function loadAddOns(){
 
   const res = await api("/api/menu");
-  if (!res?.items) return;
 
+  if(!res?.items){
+    console.error("Failed to load add-ons");
+    return;
+  }
+
+  // store only Add-On items
   addOnItems = res.items.filter(item => item.section === "AddOns");
+
 }
 
-function loadAddOnItems() {
+function loadAddOnItems(){
 
   const container = document.getElementById("addonItemList");
   container.innerHTML = "";
@@ -377,6 +383,7 @@ function loadAddOnItems() {
     container.appendChild(div);
   });
 }
+
 // =====================
 // INIT
 // =====================
