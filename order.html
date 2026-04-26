@@ -1748,6 +1748,7 @@ function increaseQty(id, name, price){
     cart.push({
       id,
       name,
+      item_name: name,
       price,
       quantity:1,
 
@@ -1841,7 +1842,6 @@ function handleAddonClick(addon){
 
   const target = cart[selectedCartIndex];
 
-  // ❌ block combo
   if(target.isCombo){
     alert("Add-ons not allowed on combo");
     return;
@@ -1851,10 +1851,20 @@ function handleAddonClick(addon){
     target.addons = [];
   }
 
+  if(!target.addon_group_id){
+    target.addon_group_id =
+      "adn_" + Date.now() + "_" + Math.random().toString(36).slice(2,6);
+  }
+
   target.addons.push({
     id: addon.id,
-    name: addon.item_name,
-    price: Number(addon.price || 0)
+
+    // ✅ FIX HERE
+    item_name: addon.item_name,
+
+    price: Number(addon.price || 0),
+
+    addon_group_id: target.addon_group_id
   });
 
   renderCart();
@@ -3134,7 +3144,7 @@ async function placeOrder(){
   )
 
   // =====================
-  // 🔥 BUILD PAYLOAD (FIXED)
+  // 🔥 BUILD PAYLOAD (FINAL FIX)
   // =====================
   const payload = {
     location_code: locationCode,
@@ -3146,31 +3156,39 @@ async function placeOrder(){
     order_mode: orderMode,
     table_no: orderMode === "TABLE" ? selectedTable : null,
 
-    // ✅ FINAL FIX HERE
     items: cart.map(i => {
 
       // =====================
-      // 🔥 COMBO FIX (CRITICAL)
+      // 🔥 COMBO
       // =====================
       if(i.isCombo){
         return {
-          isCombo: true,                      // ✅ REQUIRED FOR BACKEND
+          isCombo: true,
           item_name: i.name,
           price: i.price,
           quantity: i.quantity,
           items: (i.items || []).map(sub => ({
-            name: sub.name                   // ✅ CLEAN CHILD STRUCTURE
+            name: sub.name
           }))
         }
       }
 
       // =====================
-      // 🔹 NORMAL ITEM
+      // 🔥 NORMAL ITEM WITH ADD-ONS
       // =====================
       return {
         item_name: i.name,
         price: i.price,
-        quantity: i.quantity
+        quantity: i.quantity,
+
+        // ✅ CRITICAL FIX
+        addon_group_id: i.addon_group_id || null,
+
+        addons: (i.addons || []).map(a => ({
+          item_name: a.item_name || a.name,
+          price: Number(a.price || 0),
+          addon_group_id: i.addon_group_id || null
+        }))
       }
 
     })
@@ -3180,11 +3198,10 @@ async function placeOrder(){
 
     let url = API_BASE + "/public/order"
     let body = payload
-
     let isAddon = false
 
     // =====================
-    // ➕ ADD-ON FLOW
+    // ➕ ADD ITEMS FLOW
     // =====================
     if(activeOrder && activeOrder.order_id){
 
@@ -3197,7 +3214,7 @@ async function placeOrder(){
 
       isAddon = true
 
-      console.log("➕ ADD-ON ORDER", body)
+      console.log("➕ ADD-ITEMS FLOW", body)
 
     } else {
 
@@ -3205,7 +3222,9 @@ async function placeOrder(){
 
     }
 
-    // 🔥 DEBUG (IMPORTANT)
+    // =====================
+    // 🔥 DEBUG
+    // =====================
     console.log("🚀 FINAL PAYLOAD:", JSON.stringify(body, null, 2));
 
     const res = await fetch(url,{
