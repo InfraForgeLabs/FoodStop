@@ -1879,16 +1879,26 @@ async function loadPaymentQueue() {
               <div style="font-size:12px;color:#aaa;">
                 👤 ${order.user_name}
               </div>
-             `
-             : (order.customer_mobile
-                 ? `
-                   <div style="font-size:12px;color:#aaa;">
-                    📱 ${order.customer_mobile}
-                   </div>
-                 `
-                 : ""
-               )
-         }
+            `
+           : (order.customer_name
+               ? `
+                 <div style="font-size:12px;color:#aaa;">
+                   👤 ${order.customer_name}
+                 </div>
+                 <div style="font-size:11px;color:#666;">
+                   📱 ${order.customer_mobile}
+                 </div>
+        `
+                 : (order.customer_mobile
+                     ? `
+                       <div style="font-size:12px;color:#aaa;">
+                         📱 ${order.customer_mobile}
+                       </div>
+                     `
+                     : ""
+                    )
+                 )
+            }
       </h3>
 
       ${kotBlock}
