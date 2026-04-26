@@ -895,11 +895,44 @@ function addToCart(item) {
     item.combo_items.length > 0;
 
   // =====================
+  // 🔥 ADD-ON CLICK (ATTACH TO LAST ITEM)
+  // =====================
+  if (item.section === "AddOns") {
+
+    if (cart.length === 0) {
+      alert("Select item first");
+      return;
+    }
+
+    const lastItem = cart[cart.length - 1];
+
+    // ❌ prevent attaching to combo
+    if (lastItem.isCombo) {
+      alert("Cannot add add-ons to combo");
+      return;
+    }
+
+    if (!lastItem.addons) {
+      lastItem.addons = [];
+    }
+
+    lastItem.addons.push({
+      id: item.id,
+      name: item.item_name,
+      price: Number(item.price || 0)
+    });
+
+    console.log("➕ Add-on attached:", item.item_name);
+
+    renderCart();
+    return;
+  }
+
+  // =====================
   // 🔥 COMBO (SAFE VERSION)
   // =====================
   if (isCombo) {
 
-    // 🚨 HARD VALIDATION
     if (!item.combo_items || item.combo_items.length === 0) {
       alert("❌ Combo misconfigured. Please refresh or contact admin.");
       console.error("Broken combo detected:", item);
@@ -921,7 +954,6 @@ function addToCart(item) {
         section: item.section,
         isExisting: false,
 
-        // ✅ GUARANTEED STRUCTURE
         items: item.combo_items.map(c => ({
           id: c.id,
           name: c.item_name,
@@ -937,7 +969,7 @@ function addToCart(item) {
   }
 
   // =====================
-  // 🔥 NORMAL ITEM
+  // 🔥 NORMAL ITEM (WITH ADD-ON SUPPORT)
   // =====================
   const existing = cart.find(i => i.id === item.id && !i.combo_id);
 
@@ -950,7 +982,10 @@ function addToCart(item) {
       price: Number(item.price || 0),
       quantity: 1,
       section: item.section,
-      isExisting: false
+      isExisting: false,
+
+      // ✅ ADD-ON SUPPORT
+      addons: []
     });
   }
 
@@ -958,6 +993,7 @@ function addToCart(item) {
 
   renderCart();
 }
+
 
 function increaseItem(index) {
   cart[index].quantity++;
@@ -1019,35 +1055,63 @@ function renderCart() {
   // =====================
   cart.forEach((item, index) => {
 
-    const itemTotal = item.price * item.quantity;
+    // =====================
+    // 🔥 ADD-ON PRICE CALCULATION
+    // =====================
+    let addonTotal = 0;
+
+    if (item.addons && item.addons.length > 0) {
+      addonTotal = item.addons.reduce((sum, a) => sum + a.price, 0);
+    }
+
+    const itemTotal = (item.price + addonTotal) * item.quantity;
     subtotal += itemTotal;
 
     const div = document.createElement("div");
     div.classList.add("cart-row");
 
+    // =====================
+    // 🔥 COMBO DISPLAY
+    // =====================
+    let comboHTML = "";
+    if (item.combo_id && item.items) {
+      comboHTML = `
+        <div style="font-size:12px;color:#aaa;margin-top:4px;">
+          ${item.items.map(i => `↳ ${i.name}`).join("<br>")}
+        </div>
+      `;
+    }
+
+    // =====================
+    // 🔥 ADD-ON DISPLAY (NEW)
+    // =====================
+    let addonHTML = "";
+    if (item.addons && item.addons.length > 0) {
+      addonHTML = `
+        <div style="font-size:12px;color:#00ffaa;margin-top:4px;">
+          ${item.addons.map(a => `↳ ${a.name} ₹${a.price}`).join("<br>")}
+        </div>
+      `;
+    }
+
     div.innerHTML = `
       <div>
-       ${item.item_name} x ${item.quantity}
-
-       ${
-         item.combo_id && item.items
-          ? `<div style="font-size:12px;color:#aaa;margin-top:4px;">
-              ${item.items.map(i => `↳ ${i.name}`).join("<br>")}
-             </div>`
-          : ""
-      }
+        ${item.item_name} x ${item.quantity}
+        ${comboHTML}
+        ${addonHTML}
         <br>₹${itemTotal}
       </div>
+
       <div class="cart-actions">
         ${
           item.isExisting
             ? `<span style="color:#888;font-size:12px;padding:6px;">Locked</span>`
             : `
-             <button onclick="decreaseItem(${index})">-</button>
-             <button onclick="increaseItem(${index})">+</button>
-             <button onclick="removeItem(${index})">🗑</button>
-      `
-         }
+              <button onclick="decreaseItem(${index})">-</button>
+              <button onclick="increaseItem(${index})">+</button>
+              <button onclick="removeItem(${index})">🗑</button>
+            `
+        }
       </div>
     `;
 
@@ -1063,11 +1127,9 @@ function renderCart() {
   if (gstEnabled) {
 
     if (gstType === "inclusive") {
-      // GST already included in price
       gstAmount = subtotal - (subtotal / (1 + gstRate / 100));
       finalTotal = subtotal;
     } else {
-      // GST added on top
       gstAmount = (subtotal * gstRate) / 100;
       finalTotal = subtotal + gstAmount;
     }
