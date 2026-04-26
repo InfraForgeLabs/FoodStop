@@ -1877,7 +1877,7 @@ async function loadPaymentQueue() {
       </div>
     `;
 
-    const manageBlock = manageMode ? `
+const manageBlock = manageMode ? `
       <div style="margin-top:10px;border-top:1px solid #333;padding-top:8px;">
 
         <div style="font-size:12px;color:#ffaa00;margin-bottom:6px;font-weight:bold;">
@@ -1885,12 +1885,37 @@ async function loadPaymentQueue() {
         </div>
 
         ${
-          (order.items || [])
-            .filter(item =>
-              !['cancelled','wasted'].includes(item.status) &&
-              Number(item.price) > 0
-            )
-            .map(item => `
+          (() => {
+
+            const groupedItems = {};
+
+            (order.items || [])
+              .filter(item =>
+                !['cancelled','wasted'].includes(item.status) &&
+                Number(item.price) > 0
+              )
+              .forEach(item => {
+
+                const key =
+                  item.combo_group_id ||
+                  item.addon_group_id ||
+                  `single_${item.id}`;
+
+                if (!groupedItems[key]) {
+                  groupedItems[key] = [];
+                }
+
+                groupedItems[key].push(item);
+              });
+
+            return Object.values(groupedItems).map(group => {
+
+              const main = group[0];
+
+              const isCombo = !!main.combo_group_id;
+              const isAddon = !!main.addon_group_id;
+
+              return `
             <div style="
               display:flex;
               justify-content:space-between;
@@ -1905,45 +1930,64 @@ async function loadPaymentQueue() {
               <div style="flex:1;display:flex;align-items:center;gap:6px;">
                 <input 
                   type="checkbox" 
-                  id="split-${order.id}-${item.id}"
+                  id="split-${order.id}-${main.id}"
                   onchange="previewSplit(${order.id})"
                 >
 
                 <div style="flex:1;">
-                  ${item.item_name}
-                  <span style="color:#888;">x ${item.quantity}</span> 
+                  ${main.item_name}
+                  <span style="color:#888;">x ${main.quantity}</span>
+
+                  ${
+                    group.length > 1
+                      ? `
+                        <div style="font-size:11px;color:#00ffaa;margin-top:2px;">
+                          ${group.slice(1).map(i => `↳ ${i.item_name}`).join("<br>")}
+                        </div>
+                      `
+                      : ""
+                  }
                 </div>
 
                 ${
-                   !item.combo_group_id ? `
-                   <input
-                     type="number"
-                     min="1"
-                     max="${item.quantity}"
-                     value="${item.quantity}"
-                     id="split-qty-${order.id}-${item.id}"
-                     style="width:50px;"
-                     oninput="previewSplit(${order.id})"
-                   >
-                ` : `
-                 <span style="color:#ffaa00;font-size:11px;">Combo</span>
-                `
-               }
+                  (!isCombo && !isAddon)
+                    ? `
+                      <input
+                        type="number"
+                        min="1"
+                        max="${main.quantity}"
+                        value="${main.quantity}"
+                        id="split-qty-${order.id}-${main.id}"
+                        style="width:50px;"
+                        oninput="previewSplit(${order.id})"
+                      >
+                    `
+                    : `
+                      <span style="color:#ffaa00;font-size:11px;">
+                        ${isCombo ? "Combo" : "With Add-ons"}
+                      </span>
+                    `
+                }
               </div>
 
               <div style="display:flex;gap:5px;">
 
                 ${
-                  item.quantity > 1 ? `
-                    <button onclick="decreaseOrderItem(${order.id}, ${item.id})">-</button>
-                  ` : ""
+                  main.quantity > 1 && !isCombo && !isAddon
+                    ? `
+                      <button onclick="decreaseOrderItem(${order.id}, ${main.id})">-</button>
+                    `
+                    : ""
                 }
 
-                <button onclick="removeOrderItem(${order.id}, ${item.id})">✕</button>
+                <button onclick="removeOrderItem(${order.id}, ${main.id})">✕</button>
 
               </div>
             </div>
-          `).join("") || ""
+          `;
+            }).join("");
+
+          })()
         }
 
         <div id="split-preview-${order.id}" style="
@@ -1951,68 +1995,11 @@ async function loadPaymentQueue() {
           margin-top:6px;
           color:#ccc;
         "></div>
-          <button onclick="splitOrder(${order.id})">✂ Split Bill</button>
-          <button onclick="deleteOrder(${order.id})">🗑 Delete</button>
-        </div>
 
+        <button onclick="splitOrder(${order.id})">✂ Split Bill</button>
+        <button onclick="deleteOrder(${order.id})">🗑 Delete</button>
       </div>
     ` : "";
-
-    const actionBlock = !manageMode
-      ? (order.money_collected == 0
-          ? `
-            <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
-
-            <input 
-              id="loyalty-${order.id}" 
-              value="${loyaltyValue}"
-              placeholder="Loyalty Code"
-              maxlength="10"
-              style="text-transform: uppercase;"
-              onfocus="prefillPrefix(this)"
-              oninput="this.dataset.manual='1'; formatRewardCode(this); previewDiscount(${order.id})"
-            >
-
-            <div id="preview-${order.id}" style="font-size:13px;"></div>
-
-            <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
-              <option value="">Promo</option>
-              ${
-                availablePromos.map(p => `
-                  <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
-                    ${p.title || p.code}
-                  </option>
-                `).join("")
-              }
-            </select>
-
-            <select id="paymode-${order.id}" onchange="toggleSplit(${order.id})">
-              <option value="Cash" ${order.payment_type === "Cash" ? "selected" : ""}>Cash</option>
-              <option value="UPI" ${order.payment_type === "UPI" ? "selected" : ""}>UPI</option>
-              <option value="Split" ${order.payment_type === "Split" ? "selected" : ""}>Split</option>
-           </select>
-
-            <div id="split-${order.id}" style="
-               display:${order.payment_type === 'Split' ? 'flex' : 'none'};
-               gap:5px;
-            ">
-              <input type="number" placeholder="Cash ₹" id="cash-${order.id}" 
-                value="${order.cash_amount || ''}" style="width:48%;">
-
-              <input type="number" placeholder="UPI ₹" id="upi-${order.id}" 
-                value="${order.upi_amount || ''}" style="width:48%;">
-            </div>
-
-            <button onclick="collectMoney(${order.id})">💰 Collect</button>
-          `
-          : !order.all_items_ready
-          ? `<div style="color:#ffaa00;text-align:center;">👨‍🍳 Waiting for KOT</div>`
-          : `
-            ${hasDiscount ? `<div style="color:#00ff88;text-align:center;">🔒 Discount Applied</div>` : ""}
-            <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">✅ Finalize</button>
-          `
-        )
-      : "";
 
     // 🔥 ONLY MODIFIED UI BLOCK
     card.innerHTML = `
