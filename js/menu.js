@@ -1,7 +1,7 @@
+
 let finalRecipes = [];
 let menuItems = [];
 let comboItems = [];
-let addOnItems = [];
 let editingItemId = null;
 
 // =====================
@@ -177,14 +177,12 @@ async function addMenuItem() {
   const recipeId = document.getElementById("menuRecipeSelect").value;
   const section = document.getElementById("itemSection").value;
 
-  // =====================
-  // COMBO ITEMS
-  // =====================
+  // combo items selector (optional)
   let comboItems = [];
 
-  if (section === "Combos") {
+  if (section === "Combo") {
 
-    const selected = document.querySelectorAll(".comboItem:checked");
+    const selected = document.querySelectorAll(".combo-item-checkbox:checked");
 
     comboItems = Array.from(selected).map(el => Number(el.value));
 
@@ -194,32 +192,17 @@ async function addMenuItem() {
     }
   }
 
-  // =====================
-  // ADD-ON ITEMS (🔥 NEW)
-  // =====================
-  let addonItems = [];
-
-  const selectedAddOns = document.querySelectorAll(".addonItem:checked");
-  addonItems = Array.from(selectedAddOns).map(el => Number(el.value));
-
-  // =====================
-  // VALIDATION
-  // =====================
   if (!name || isNaN(price)) {
     alert("Valid item name and price required");
     return;
   }
 
-  // =====================
-  // API CALL
-  // =====================
   const res = await api("/api/menu/add", "POST", {
     name,
     price,
     section,
     recipe_id: recipeId ? Number(recipeId) : null,
-    combo_items: section === "Combos" ? comboItems : null,
-    addon_items: addonItems.length ? addonItems : null   // ✅ ADD THIS
+    combo_items: section === "Combo" ? comboItems : null
   });
 
   if (!res || !res.success) {
@@ -227,23 +210,19 @@ async function addMenuItem() {
     return;
   }
 
-  // =====================
-  // RESET FORM
-  // =====================
+  // reset inputs
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
   document.getElementById("menuRecipeSelect").value = "";
   document.getElementById("itemSection").value = "";
 
   // reset combo selections
-  document.querySelectorAll(".combo-item-checkbox").forEach(c => c.checked = false);
+  const checkboxes = document.querySelectorAll(".combo-item-checkbox");
 
-  // reset add-ons
-  document.querySelectorAll(".addonItem").forEach(a => a.checked = false);
+  if (checkboxes.length) {
+    checkboxes.forEach(c => c.checked = false);
+  }
 
-  // =====================
-  // RELOAD
-  // =====================
   await loadRecipeOptions();
   await loadMenu();
 }
@@ -320,68 +299,14 @@ function toggleComboUI() {
 
   const recipeSelect = document.getElementById("menuRecipeSelect");
   const comboBuilder = document.getElementById("comboBuilder");
-  const addonBuilder = document.getElementById("addonBuilder");
 
-  // reset checkboxes
-  document.querySelectorAll(".comboItem, .addonItem").forEach(el => {
-    el.checked = false;
-  });
-
-  // ✅ COMBO MODE
-  if (section === "Combos") {
+  if (section === "Combo") {
     recipeSelect.style.display = "none";
     comboBuilder.style.display = "block";
-    addonBuilder.style.display = "none";
-
-    loadComboItems();   // already exists
-    return;
-  }
-
-  // ✅ NORMAL MODE
-  recipeSelect.style.display = "block";
-  comboBuilder.style.display = "none";
-
-  // ✅ SHOW ADD-ONS ONLY FOR FOOD ITEMS
-  if (section !== "AddOns" && section !== "Beverages") {
-    addonBuilder.style.display = "block";
-    loadAddOnItems();   // your function
   } else {
-    addonBuilder.style.display = "none";
+    recipeSelect.style.display = "block";
+    comboBuilder.style.display = "none";
   }
-}
-
-async function loadAddOns(){
-
-  const res = await api("/api/menu");
-
-  if(!res?.items){
-    console.error("Failed to load add-ons");
-    return;
-  }
-
-  // store only Add-On items
-  addOnItems = res.items.filter(item => item.section === "AddOns");
-
-}
-
-function loadAddOnItems(){
-
-  const container = document.getElementById("addonItemList");
-  container.innerHTML = "";
-
-  addOnItems.forEach(item => {
-
-    const div = document.createElement("div");
-
-    div.innerHTML = `
-      <label>
-        <input type="checkbox" class="addonItem" value="${item.id}">
-        ${item.item_name} (+₹${item.price})
-      </label>
-    `;
-
-    container.appendChild(div);
-  });
 }
 
 // =====================
@@ -389,6 +314,5 @@ function loadAddOnItems(){
 // =====================
 (async function() {
   await loadRecipeOptions();
-  await loadAddOns();
   await loadMenu();
 })();
