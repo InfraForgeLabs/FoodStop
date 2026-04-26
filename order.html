@@ -1835,40 +1835,42 @@ function getItemQty(id){
 
 function handleAddonClick(addon){
 
-  if(selectedCartIndex === null || !cart[selectedCartIndex]){
-    alert("Select item first");
-    return;
-  }
-
-  const target = cart[selectedCartIndex];
-
-  if(target.isCombo){
-    alert("Add-ons not allowed on combo");
-    return;
-  }
-
-  if(!target.addons){
-    target.addons = [];
-  }
-
-  if(!target.addon_group_id){
-    target.addon_group_id =
-      "adn_" + Date.now() + "_" + Math.random().toString(36).slice(2,6);
-  }
-
-  target.addons.push({
-    id: addon.id,
-
-    // ✅ FIX HERE
-    item_name: addon.item_name,
-
-    price: Number(addon.price || 0),
-
-    addon_group_id: target.addon_group_id
-  });
-
-  renderCart();
+if(selectedCartIndex === null || !cart[selectedCartIndex]){
+alert("Select item first");
+return;
 }
+
+const target = cart[selectedCartIndex];
+
+// ❌ block combo
+if(target.isCombo){
+alert("Add-ons not allowed on combo");
+return;
+}
+
+if(!target.addons){
+target.addons = [];
+}
+
+// ✅ CREATE GROUP ID ONCE
+if(!target.addon_group_id){
+target.addon_group_id =
+"adn_" + Date.now() + "_" + Math.random().toString(36).slice(2,6);
+}
+
+target.addons.push({
+id: addon.id,
+name: addon.item_name,
+item_name: addon.item_name,
+price: Number(addon.price || 0),
+addon_group_id: target.addon_group_id
+});
+
+console.log("✅ ADD-ON ATTACHED:", target.name, addon.item_name);
+
+renderCart();
+}
+
   
 function renderCart(){
 
@@ -1936,7 +1938,7 @@ function renderCart(){
       addonHTML = `
         <div style="font-size:12px;color:#00ffaa;margin-top:6px;">
           ${item.addons.map((a,i)=>`
-            ↳ ${a.name} ₹${a.price}
+            ↳ ${a.item_name} ₹${a.price}
             <button 
               onclick="event.stopPropagation(); removeAddon(${index}, ${i})"
               style="margin-left:6px;font-size:10px;background:#333;border:none;color:white;border-radius:4px;padding:2px 6px;cursor:pointer;">
@@ -1947,7 +1949,9 @@ function renderCart(){
       `;
     }
 
-    const itemTotal = (item.price + addonTotal) * item.quantity;
+    const itemTotal =
+      (item.price * item.quantity) +
+      (addonTotal * item.quantity);
     total += itemTotal;
 
     // =====================
