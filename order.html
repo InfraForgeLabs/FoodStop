@@ -1925,26 +1925,26 @@ function renderCart(){
   // =====================
   cart.forEach((item, index) => {
 
-    // =====================
-    // 🔥 ADD-ON CALCULATION
-    // =====================
     let addonTotal = 0;
     let addonHTML = "";
 
+    // =====================
+    // 🔥 CLEAN ADD-ON UI (LIKE BILLING)
+    // =====================
     if(item.addons && item.addons.length){
 
       addonTotal = item.addons.reduce((sum,a)=>sum+a.price,0);
 
       addonHTML = `
-        <div style="font-size:12px;color:#00ffaa;margin-top:6px;">
-          ${item.addons.map((a,i)=>`
-            ↳ ${a.item_name} ₹${a.price}
-            <button 
-              onclick="event.stopPropagation(); removeAddon(${index}, ${i})"
-              style="margin-left:6px;font-size:10px;background:#333;border:none;color:white;border-radius:4px;padding:2px 6px;cursor:pointer;">
-              x
-            </button>
-          `).join("<br>")}
+        <div style="
+          font-size:13px;
+          color:#00ffaa;
+          margin-top:6px;
+          padding-left:8px;
+        ">
+          ${item.addons.map(a => `
+            <div>↳ ${a.item_name} ₹${a.price}</div>
+          `).join("")}
         </div>
       `;
     }
@@ -1952,6 +1952,7 @@ function renderCart(){
     const itemTotal =
       (item.price * item.quantity) +
       (addonTotal * item.quantity);
+
     total += itemTotal;
 
     // =====================
@@ -1997,7 +1998,7 @@ function renderCart(){
     }
 
     // =====================
-    // 🔥 NORMAL ITEM (WITH ADD-ONS + SELECTION)
+    // 🔥 NORMAL ITEM
     // =====================
     else {
 
