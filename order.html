@@ -623,7 +623,7 @@ let lang = localStorage.getItem("foodstop_lang") || "en"
   
 let currentVisits = 0
 
-const processedKOT = new Set()  
+const processedKOT = new Set();  
 
 function getBrandTitle(){
   return currentBrandName || "FoodStop";
@@ -634,13 +634,13 @@ function getOrderPrefix() {
   return locationCode.split("-")[0]; // STR-CHI → STR
 }
 
-function formatOrderNo(kot) {
+function formatOrderNo(order_id, kot) {
   const prefix = getOrderPrefix();
-  return `${prefix}-${String(kot).padStart(4, "0")}`;
-}  
+  return `${prefix}-${order_id}-${String(kot).padStart(2, "0")}`;
+}
 
-const orderState = new Map();   // kot -> lastStatus
-const readyHandled = new Set(); // kot already scrolled
+const orderState = new Map();
+const readyHandled = new Set();
 const kotItemsCache = new Map(); // 🔥 isolate items per KOT  
   
 
@@ -3564,40 +3564,51 @@ async function renderKOTBlocks(order){
   return html
 }
   
-async function createOrderCard(kot, status = "pending", order_id = null, parent_kot = null){
+async function createOrderCard(
+  kot,
+  status = "pending",
+  order_id = null,
+  parent_kot = null
+) {
 
   const safeKot = Number(kot);
 
-  if(isNaN(safeKot) || safeKot <= 0){
-    console.warn("🚫 INVALID KOT:", kot);
+  if (isNaN(safeKot) || safeKot <= 0 || !order_id) {
+    console.warn("🚫 INVALID KOT / ORDER:", kot, order_id);
     return null;
   }
 
   const container = document.getElementById("ordersContainer");
-  if(!container) return null;
+  if (!container) return null;
 
-  let card = document.getElementById("order-" + safeKot);
-  const displayNo = formatOrderNo(safeKot);
+  // =====================
+  // 🔥 UNIQUE KEY (FIX)
+  // =====================
+  const key = `${order_id}-${safeKot}`;
+
+  let card = document.getElementById("order-" + key);
+  const displayNo = formatOrderNo(order_id, safeKot);
   const isNew = !card;
 
   // =====================
   // 🆕 CREATE
   // =====================
-  if(!card){
+  if (!card) {
     card = document.createElement("div");
-    card.id = "order-" + safeKot;
+    card.id = "order-" + key;   // ✅ FIXED
   }
 
   // =====================
   // 🔥 ENSURE IN DOM
   // =====================
-  if(!card.parentElement){
+  if (!card.parentElement) {
     container.appendChild(card);
   }
 
   // =====================
-  // 🔥 DATASET
+  // 🔥 DATASET (FIXED)
   // =====================
+  card.dataset.key = key;
   card.dataset.status = status;
   card.dataset.kot = safeKot;
   card.dataset.orderId = order_id;
@@ -3622,34 +3633,37 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
     : "";
 
   // =====================
-  // 🔥 FETCH ITEMS
+  // 🔥 FETCH ITEMS (FIXED)
   // =====================
   let items = [];
 
-  try{
-    const res = await fetch(API_BASE + "/public/order-items/" + safeKot);
+  try {
+    const res = await fetch(
+      API_BASE + "/public/order-items/" + order_id + "/" + safeKot
+    );
+
     const data = await res.json();
 
-    if(data.success){
+    if (data.success) {
       items = data.items || [];
-      kotItemsCache.set(safeKot, items);
-    }else{
-      items = kotItemsCache.get(safeKot) || [];
+      kotItemsCache.set(key, items);   // ✅ FIXED
+    } else {
+      items = kotItemsCache.get(key) || [];
     }
 
-  }catch(e){
+  } catch (e) {
     console.error("❌ item fetch failed", e);
-    items = kotItemsCache.get(safeKot) || [];
+    items = kotItemsCache.get(key) || [];
   }
 
   // =====================
   // 🔥 MESSAGE
   // =====================
   let message = "";
-  if(status === "pending") message = t("pendingMsg");
-  if(status === "confirmed") message = t("preparingMsg");
-  if(status === "ready") message = t("readyMsg");
-  if(status === "paid") message = t("paymentMsg");
+  if (status === "pending") message = t("pendingMsg");
+  if (status === "confirmed") message = t("preparingMsg");
+  if (status === "ready") message = t("readyMsg");
+  if (status === "paid") message = t("paymentMsg");
 
   // =====================
   // 🔥 ITEMS UI
@@ -3664,11 +3678,10 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
     `).join("");
 
   // =====================
-  // 🔥 CENTERED HEADER FIX
+  // 🔥 UI
   // =====================
   const newHTML = `
     <div style="text-align:center;">
-
       <div style="
         display:inline-flex;
         align-items:center;
@@ -3678,7 +3691,6 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
         <h2 style="margin:0;">${displayNo}</h2>
         ${addonLabel}
       </div>
-
     </div>
 
     <div style="
@@ -3701,23 +3713,23 @@ async function createOrderCard(kot, status = "pending", order_id = null, parent_
   `;
 
   // =====================
-  // 🔥 STABLE RENDER (NO FLICKER)
+  // 🔥 STABLE RENDER
   // =====================
-  if(card.innerHTML !== newHTML){
+  if (card.innerHTML !== newHTML) {
     card.innerHTML = newHTML;
   }
 
   // =====================
-  // 🔥 KDS POSITION FIX
+  // 🔥 ORDER GROUPING FIX
   // =====================
-  if(isNew){
+  if (isNew) {
 
     const sameOrderCards = Array.from(container.children)
-      .filter(el => el.dataset.orderId == order_id);
+      .filter(el => String(el.dataset.orderId) === String(order_id));
 
-    if(sameOrderCards.length === 0){
+    if (sameOrderCards.length === 0) {
       container.appendChild(card);
-    }else{
+    } else {
       const last = sameOrderCards[sameOrderCards.length - 1];
       last.after(card);
     }
