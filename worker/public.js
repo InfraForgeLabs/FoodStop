@@ -609,14 +609,18 @@ app.post("/public/add-items", async (c) => {
 });
 
 // =====================
-// GET ITEMS BY KOT (UPDATED WITH TABLE INFO)
+// GET ITEMS BY ORDER + KOT (FIXED)
 // =====================
-app.get("/public/order-items/:kot", async (c) => {
+app.get("/public/order-items/:order_id/:kot", async (c) => {
 
+  const order_id = Number(c.req.param("order_id"));
   const kot = Number(c.req.param("kot"));
 
-  if (!kot) {
-    return c.json({ success: false, error: "Invalid KOT" }, 400);
+  if (!order_id || !kot) {
+    return c.json(
+      { success: false, error: "Invalid order_id or KOT" },
+      400
+    );
   }
 
   try {
@@ -627,29 +631,29 @@ app.get("/public/order-items/:kot", async (c) => {
     const order = await c.env.DB.prepare(`
       SELECT id, order_mode, table_no
       FROM orders
-      WHERE kot_number = ?
+      WHERE id = ?
       LIMIT 1
     `)
-    .bind(kot)
+    .bind(order_id)
     .first();
 
     // =====================
-    // 🔥 GET ITEMS
+    // 🔥 GET ITEMS (FIXED)
     // =====================
     const items = await c.env.DB.prepare(`
       SELECT item_name, quantity, status, kot_number
       FROM order_items
-      WHERE kot_number = ?
+      WHERE order_id = ? AND kot_number = ?
       ORDER BY id ASC
     `)
-    .bind(kot)
+    .bind(order_id, kot)
     .all();
 
     return c.json({
       success: true,
+      order_id,
       kot_number: kot,
 
-      // 🔥 IMPORTANT FIX
       order_mode: order?.order_mode || "QUICK",
       table_no: order?.table_no || null,
 
@@ -803,11 +807,10 @@ app.get("/public/customer-orders/:mobile/:code", async (c) => {
     JOIN orders o ON o.id = oi.order_id
 
     WHERE o.customer_mobile = ?
-    AND o.location_id = ?
+      AND o.location_id = ?
 
-    GROUP BY oi.kot_number
-
-    ORDER BY oi.kot_number ASC   -- ✅ CRITICAL FIX
+    GROUP BY oi.order_id, oi.kot_number   -- ✅ FIX
+    ORDER BY oi.order_id DESC, oi.kot_number ASC
   `)
   .bind(mobile, location.id)
   .all();
@@ -815,7 +818,7 @@ app.get("/public/customer-orders/:mobile/:code", async (c) => {
   const result = [];
 
   // =====================
-  // 🔥 TRACK LAST KOT PER ORDER (ADD-ON LOGIC)
+  // 🔥 TRACK LAST KOT PER ORDER
   // =====================
   const lastKotPerOrder = {};
 
@@ -823,18 +826,14 @@ app.get("/public/customer-orders/:mobile/:code", async (c) => {
 
     let parent_kot = null;
 
-    // =====================
-    // ➕ ADD-ON DETECTION
-    // =====================
     if (lastKotPerOrder[kot.order_id]) {
       parent_kot = lastKotPerOrder[kot.order_id];
     }
 
-    // update last seen kot
     lastKotPerOrder[kot.order_id] = kot.kot_number;
 
     // =====================
-    // 🔥 FETCH ITEMS FOR THIS KOT
+    // 🔥 FETCH ITEMS (FIXED)
     // =====================
     const items = await c.env.DB.prepare(`
       SELECT 
@@ -843,9 +842,9 @@ app.get("/public/customer-orders/:mobile/:code", async (c) => {
         price, 
         status
       FROM order_items
-      WHERE kot_number = ?
+      WHERE order_id = ? AND kot_number = ?   -- ✅ FIX
     `)
-    .bind(kot.kot_number)
+    .bind(kot.order_id, kot.kot_number)
     .all();
 
     result.push({
@@ -853,19 +852,15 @@ app.get("/public/customer-orders/:mobile/:code", async (c) => {
       kot_number: kot.kot_number,
       status: kot.status,
       created_at: kot.created_at,
-      parent_kot: parent_kot,   // ✅ GENERATED ADD-ON LINK
+      parent_kot,
       items: items.results || []
     });
   }
 
-  // =====================
-  // 🔁 OPTIONAL: REVERSE FOR UI (LATEST ON TOP)
-  // =====================
   result.reverse();
 
   return c.json({ orders: result });
 });
-
 
 app.get("/public/customer-order-history/:mobile/:code", async (c) => {
 
