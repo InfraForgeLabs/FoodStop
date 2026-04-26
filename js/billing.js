@@ -1536,6 +1536,9 @@ async function generateKOT() {
         .filter(i => !i.isExisting)
         .map(item => {
 
+          // =====================
+          // 🔥 COMBO
+          // =====================
           if (item.combo_id) {
             return {
               combo_id: item.combo_id,
@@ -1548,12 +1551,18 @@ async function generateKOT() {
             };
           }
 
+          // =====================
+          // 🔥 NORMAL ITEM (WITH ADD-ONS ✅)
+          // =====================
           return {
             id: item.id,
             item_name: item.item_name,
             price: Number(item.price || 0),
             quantity: Number(item.quantity || 1),
-            section: item.section
+            section: item.section,
+
+            // ✅ CRITICAL FIX
+            addons: Array.isArray(item.addons) ? item.addons : []
           };
         });
 
@@ -1562,6 +1571,8 @@ async function generateKOT() {
         creatingOrder = false;
         return;
       }
+
+      console.log("🚀 ADD ITEMS PAYLOAD:", newItems);
 
       res = await api("/api/orders/add-items", "POST", {
         order_id: orderId,
@@ -1601,7 +1612,7 @@ async function generateKOT() {
     } else {
 
       // =====================
-      // 🆕 NEW ORDER FLOW (FINAL FIX)
+      // 🆕 NEW ORDER FLOW
       // =====================
 
       let tableValue = null;
@@ -1609,46 +1620,67 @@ async function generateKOT() {
       const orderTypeEl = document.getElementById("orderType");
       const orderType = orderTypeEl?.value || "DINE_IN";
 
-      // =====================
-      // 🪑 TABLE MODE
-      // =====================
       if (orderMode === "TABLE") {
 
         const input = document.getElementById("tableInput");
         const tableInputValue = input?.value.trim();
 
         if (orderType === "DINE_IN") {
-
           if (!tableInputValue) {
             alert("Please enter table number");
             creatingOrder = false;
             return;
           }
-
-          tableValue = tableInputValue; // 🪑 Table number
+          tableValue = tableInputValue;
         }
 
         else if (orderType === "TAKEAWAY") {
-          tableValue = "TAKEAWAY"; // 🥡
+          tableValue = "TAKEAWAY";
         }
 
         else if (orderType === "DELIVERY") {
-          tableValue = "DELIVERY"; // 🚚
+          tableValue = "DELIVERY";
         }
       }
 
       // =====================
-      // ⚡ QUICK MODE
+      // 🔥 PREPARE ITEMS (WITH ADD-ONS ✅)
       // =====================
-      else {
-        tableValue = null;
-      }
+      const payloadItems = cart.map(item => {
+
+        // COMBO
+        if (item.combo_id) {
+          return {
+            combo_id: item.combo_id,
+            isCombo: true,
+            item_name: item.item_name,
+            price: Number(item.price || 0),
+            quantity: Number(item.quantity || 1),
+            section: item.section,
+            items: item.items || []
+          };
+        }
+
+        // NORMAL ITEM
+        return {
+          id: item.id,
+          item_name: item.item_name,
+          price: Number(item.price || 0),
+          quantity: Number(item.quantity || 1),
+          section: item.section,
+
+          // ✅ CRITICAL FIX
+          addons: Array.isArray(item.addons) ? item.addons : []
+        };
+      });
+
+      console.log("🚀 CREATE ORDER PAYLOAD:", payloadItems);
 
       // =====================
       // 🚀 API CALL
       // =====================
       res = await api("/api/orders/create", "POST", {
-        items: cart,
+        items: payloadItems,
         order_mode: orderMode,
         table_no: tableValue
       });
@@ -1660,7 +1692,7 @@ async function generateKOT() {
       }
 
       if (localStorage.getItem("autoPrint") === "true") {
-        await printKOT(res.kot_number, cart);
+        await printKOT(res.kot_number, payloadItems);
       }
 
       await loadPaymentQueue();
@@ -1670,6 +1702,7 @@ async function generateKOT() {
     // ✅ CLEANUP
     // =====================
     cart = [];
+    selectedCartIndex = null;
     renderCart();
     closeCart();
 
