@@ -3587,7 +3587,7 @@ async function createOrderCard(
   const key = `${order_id}-${safeKot}`;
 
   let card = document.getElementById("order-" + key);
-  const displayNo = formatOrderNo(order_id, safeKot);
+  const displayNo = formatOrderNo(safeKot);
   const isNew = !card;
 
   // =====================
