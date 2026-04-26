@@ -600,7 +600,6 @@ if(sessionStorage.getItem("qr_used")){
 }
   
 let cart=[]
-let selectedCartIndex = null;  
 let activeOrders=[]
 let polling=null
 let lastMenu = []
@@ -1358,116 +1357,65 @@ function renderPage(items){
 
 function loadMenu(items){
 
-  console.log("MENU ITEMS:", items);
+  console.log("MENU ITEMS:", items)
+  
+  const grid = document.getElementById("menuGrid")
+  const bar  = document.getElementById("categoryBar")
 
-  const grid = document.getElementById("menuGrid");
-  const bar  = document.getElementById("categoryBar");
+  grid.innerHTML = ""
+  if(bar) bar.innerHTML = ""
 
-  grid.innerHTML = "";
-  if(bar) bar.innerHTML = "";
+  // GROUP SECTIONS
+  const sections = {}
 
-  // =====================
-  // 🔥 SPLIT ITEMS
-  // =====================
-  const normalItems = items.filter(i => !i.is_addon && i.type !== "addon");
-  const addons      = items.filter(i => i.is_addon || i.type === "addon");
+  items
+    .filter(i => !i.is_addon && i.type !== "addon")
+    .forEach(i => {
 
-  // =====================
-  // 🔥 GROUP SECTIONS (NORMAL ITEMS)
-  // =====================
-  const sections = {};
+      const section =
+        (i.section && i.section.trim()) ||
+        (i.category && i.category.trim()) ||
+        (i.type && i.type.trim()) ||
+        "Menu"
 
-  normalItems.forEach(i => {
+      if(!sections[section]) sections[section] = []
 
-    const section =
-      (i.section && i.section.trim()) ||
-      (i.category && i.category.trim()) ||
-      (i.type && i.type.trim()) ||
-      "Menu";
+      sections[section].push(i)
 
-    if(!sections[section]) sections[section] = [];
+    })
 
-    sections[section].push(i);
-  });
+  let first = true
 
-  let first = true;
-
-  // =====================
-  // 🔥 NORMAL CATEGORY BUTTONS
-  // =====================
   Object.keys(sections).forEach(section => {
 
-    const btn = document.createElement("div");
-    btn.className = "category-btn";
-    btn.innerText = section;
+    const btn = document.createElement("div")
+    btn.className = "category-btn"
+    btn.innerText = section
 
     btn.onclick = () => {
 
       document.querySelectorAll(".category-btn")
-        .forEach(b => b.classList.remove("active"));
+        .forEach(b => b.classList.remove("active"))
 
-      btn.classList.add("active");
+      btn.classList.add("active")
 
-      renderSection(section, sections, grid);
-    };
+      renderSection(section, sections, grid) // ✅ PASS DEPENDENCIES
 
-    if(bar) bar.appendChild(btn);
+    }
+
+    if(bar) bar.appendChild(btn)
 
     if(first){
-      btn.classList.add("active");
-      renderSection(section, sections, grid);
-      first = false;
+      btn.classList.add("active")
+      renderSection(section, sections, grid) // ✅ PASS DEPENDENCIES
+      first = false
     }
-  });
 
-  // =====================
-  // 🔥 ADD-ON CATEGORY BUTTON
-  // =====================
-  if(addons.length){
+  })
 
-    const addonBtn = document.createElement("div");
-    addonBtn.className = "category-btn";
-    addonBtn.innerText = "Add-ons";
-
-    addonBtn.onclick = () => {
-
-      document.querySelectorAll(".category-btn")
-        .forEach(b => b.classList.remove("active"));
-
-      addonBtn.classList.add("active");
-
-      renderAddons(addons, grid);
-    };
-
-    if(bar) bar.appendChild(addonBtn);
-  }
 }
 
-function renderAddons(addons, grid){
 
-  grid.innerHTML = "";
-
-  addons.forEach(a => {
-
-    const div = document.createElement("div");
-    div.className = "menu-item";
-
-    div.innerHTML = `
-      <div class="menu-name">${a.item_name}</div>
-      <div class="price">₹${a.price}</div>
-
-      <button 
-        class="small-btn"
-        onclick='handleAddonClick(${JSON.stringify(a)})'
-        style="margin-top:10px;width:100%">
-        + Add
-      </button>
-    `;
-
-    grid.appendChild(div);
-  });
-}
-  
 function renderSection(section, sections, grid){
 
   grid.innerHTML = ""
@@ -1688,15 +1636,15 @@ function renderSection(section, sections, grid){
 /* cart */
 
 function increaseQty(id, name, price){
-
-  appliedPointsDiscount = 0;
-
+   
+  appliedPointsDiscount = 0; 
+  
   const menuItem = lastMenu.find(i => i.id === id);
 
   const isCombo = menuItem?.type === "combo" && menuItem?.combo_items;
 
   // =====================
-  // 🔥 COMBO ITEM
+  // 🔥 NEW COMBO LOGIC (SINGLE ITEM)
   // =====================
   if (isCombo) {
 
@@ -1704,27 +1652,18 @@ function increaseQty(id, name, price){
 
     if(combo){
       combo.quantity++;
-
-      // ✅ SELECT THIS ITEM
-      selectedCartIndex = cart.indexOf(combo);
-
     } else {
-
       cart.push({
         id: menuItem.id,
         name: menuItem.item_name,
         price: menuItem.price,
         quantity: 1,
         isCombo: true,
-
         items: menuItem.combo_items.map(c => ({
           id: c.id,
           name: c.item_name
         }))
       });
-
-      // ✅ AUTO SELECT NEW ITEM
-      selectedCartIndex = cart.length - 1;
     }
 
     renderCart();
@@ -1732,44 +1671,24 @@ function increaseQty(id, name, price){
   }
 
   // =====================
-  // 🔥 NORMAL ITEM
+  // NORMAL ITEM (UNCHANGED)
   // =====================
   let item = cart.find(x => x.id === id && !x.isCombo);
 
   if(item){
-
     item.quantity++;
-
-    // ✅ SELECT EXISTING ITEM
-    selectedCartIndex = cart.indexOf(item);
-
   } else {
-
-    cart.push({
-      id,
-      name,
-      item_name: name,
-      price,
-      quantity:1,
-
-      // ✅ ADD-ON SUPPORT
-      addons: []
-    });
-
-    // ✅ AUTO SELECT NEW ITEM
-    selectedCartIndex = cart.length - 1;
+    cart.push({ id, name, price, quantity:1 });
   }
 
   renderCart();
 }
   
 function decreaseQty(id){
-
-  appliedPointsDiscount = 0;
-
-  // =====================
-  // 🔥 COMBO ITEM
-  // =====================
+  
+  appliedPointsDiscount = 0; 
+  
+  // FIRST: try combo
   let comboIndex = cart.findIndex(x => x.id === id && x.isCombo);
 
   if(comboIndex !== -1){
@@ -1777,28 +1696,14 @@ function decreaseQty(id){
     cart[comboIndex].quantity--;
 
     if(cart[comboIndex].quantity <= 0){
-
       cart.splice(comboIndex, 1);
-
-      // ✅ FIX SELECTION AFTER DELETE
-      if(selectedCartIndex === comboIndex){
-        selectedCartIndex = null;
-      } else if(selectedCartIndex > comboIndex){
-        selectedCartIndex--;
-      }
-
-    } else {
-      // ✅ KEEP SELECTED
-      selectedCartIndex = comboIndex;
     }
 
     renderCart();
     return;
   }
 
-  // =====================
-  // 🔥 NORMAL ITEM
-  // =====================
+  // NORMAL ITEM
   let index = cart.findIndex(x => x.id === id && !x.isCombo);
 
   if(index === -1) return;
@@ -1806,19 +1711,7 @@ function decreaseQty(id){
   cart[index].quantity--;
 
   if(cart[index].quantity <= 0){
-
     cart.splice(index, 1);
-
-    // ✅ FIX SELECTION AFTER DELETE
-    if(selectedCartIndex === index){
-      selectedCartIndex = null;
-    } else if(selectedCartIndex > index){
-      selectedCartIndex--;
-    }
-
-  } else {
-    // ✅ KEEP SELECTED ITEM
-    selectedCartIndex = index;
   }
 
   renderCart();
@@ -1832,68 +1725,6 @@ function getItemQty(id){
   const item = cart.find(i => i.id === id);
   return item ? item.quantity : 0;
 }
-
-function handleAddonClick(addon){
-
-  // =====================
-  // 🔥 AUTO SELECT LAST ITEM (SAFE FALLBACK)
-  // =====================
-  if(selectedCartIndex === null || !cart[selectedCartIndex]){
-    if(cart.length === 0){
-      alert("Add item first");
-      return;
-    }
-    selectedCartIndex = cart.length - 1;
-  }
-
-  const target = cart[selectedCartIndex];
-
-  // =====================
-  // ❌ BLOCK COMBO
-  // =====================
-  if(target.isCombo){
-    alert("Add-ons not allowed on combo");
-    return;
-  }
-
-  // =====================
-  // 🔥 ENSURE ARRAY
-  // =====================
-  if(!target.addons){
-    target.addons = [];
-  }
-
-  // =====================
-  // 🔥 CREATE GROUP ID (ONCE PER ITEM)
-  // =====================
-  if(!target.addon_group_id){
-    target.addon_group_id =
-      "adn_" + Date.now() + "_" + Math.random().toString(36).slice(2,6);
-  }
-
-  // =====================
-  // 🔥 MERGE SAME ADDON (CRITICAL FIX)
-  // =====================
-  const existing = target.addons.find(a => a.id === addon.id);
-
-  if(existing){
-    // 👉 increase quantity instead of duplicate entry
-    existing.quantity = (existing.quantity || 1) + 1;
-  } else {
-    target.addons.push({
-      id: addon.id,
-      name: addon.item_name,
-      item_name: addon.item_name,
-      price: Number(addon.price || 0),
-      quantity: 1,
-      addon_group_id: target.addon_group_id
-    });
-  }
-
-  console.log("✅ ADD-ON ATTACHED:", target.name, "→", addon.item_name);
-
-  renderCart();
-}
   
 function renderCart(){
 
@@ -1905,34 +1736,37 @@ function renderCart(){
   const discount = appliedPointsDiscount || 0;
 
   // =====================
-  // 🔥 HARD FILTER (CRITICAL FIX)
-  // Remove any stray addon-only items
-  // =====================
-  cart = cart.filter(item => {
-    // ❌ if item looks like addon (no id or has ↳ prefix)
-    if(
-      item.item_name?.startsWith("↳") ||
-      item.name?.startsWith("↳")
-    ){
-      console.warn("⚠️ Removing stray addon from cart:", item);
-      return false;
-    }
-    return true;
-  });
-
-  // =====================
   // 🔥 EMPTY CART
   // =====================
   if(cart.length === 0){
 
     list.innerHTML = `<i>${t("cartEmpty")}</i>`;
-    document.getElementById("cartTotal").innerText = "₹0";
+
+    const finalTotal = Math.max(0 - discount, 0);
+    document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
     const sticky = document.getElementById("stickyOrderBtn");
 
     if(sticky){
-      sticky.innerText = t("loginOrder");
-      sticky.disabled = false;
+
+      if(!customer){
+
+        sticky.innerText = t("loginOrder");
+        sticky.disabled = false;
+
+        sticky.onclick = () => {
+          showMessage(getBrandTitle(), t("startOrderingExplain"));
+          openModal();
+        };
+
+      } else {
+
+        sticky.innerText = `${t("place")} ₹${finalTotal}`;
+        sticky.disabled = true;
+        sticky.onclick = placeOrder;
+
+      }
+
     }
 
     localStorage.setItem("foodstop_cart", JSON.stringify(cart));
@@ -1943,123 +1777,111 @@ function renderCart(){
   // =====================
   // 🔥 CART ITEMS
   // =====================
-  cart.forEach((item, index) => {
+  cart.forEach(item => {
 
-    // 🔥 SAFETY: ensure addons array
-    if(!item.addons) item.addons = [];
+    const itemTotal = item.price * item.quantity;
+    total += itemTotal;
 
-    let addonTotal = 0;
+    // COMBO ITEM
+    if(item.isCombo){
 
-    // =====================
-    // 🔥 ADDON UI (BILLING STYLE)
-    // =====================
-    let addonHTML = "";
-
-    if(item.addons.length){
-
-      addonTotal = item.addons.reduce((sum,a)=>sum + Number(a.price || 0), 0);
-
-      addonHTML = `
+      list.innerHTML += `
         <div style="
-          margin-top:8px;
-          padding-left:14px;
-          border-left:2px solid #00ffaa;
-          display:flex;
-          flex-direction:column;
-          gap:6px;
+          margin-bottom:14px;
+          padding:14px;
+          border:1px solid #2c2c2c;
+          border-radius:12px;
+          background:#161616;
         ">
-          ${item.addons.map((a, ai) => `
-            <div style="
-              font-size:13px;
-              color:#00ffaa;
-              display:flex;
-              justify-content:space-between;
-              align-items:center;
-            ">
-              <span>↳ ${a.item_name}</span>
 
-              <div style="display:flex;gap:6px;align-items:center">
-                <span>₹${a.price}</span>
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            font-weight:bold;
+            color:#00ffaa;
+          ">
+            <span>${item.name}</span>
 
-                <button 
-                  onclick="event.stopPropagation(); removeAddon(${index}, ${ai})"
-                  style="
-                    background:#333;
-                    border:none;
-                    color:#ff6666;
-                    border-radius:6px;
-                    padding:2px 6px;
-                    cursor:pointer;
-                  ">
-                  ✕
-                </button>
-              </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
+              <span>${item.quantity}</span>
+              <button class="small-btn" onclick="increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
             </div>
-          `).join("")}
+          </div>
+
+          <div style="margin-top:6px;font-size:14px;font-weight:bold">
+            ₹${itemTotal}
+          </div>
+
+          <div style="margin-top:6px;font-size:13px;color:#aaa">
+            ${item.items.map(i => `• ${i.name}`).join("<br>")}
+          </div>
+
         </div>
       `;
     }
 
-    const itemTotal =
-      (item.price * item.quantity) +
-      (addonTotal * item.quantity);
+    // NORMAL ITEM
+    else {
 
-    total += itemTotal;
-
-    // =====================
-    // 🔥 MAIN ITEM UI
-    // =====================
-    list.innerHTML += `
-      <div 
-        onclick="selectedCartIndex=${index}; renderCart();"
-        style="
+      list.innerHTML += `
+        <div style="
           margin-bottom:14px;
-          padding:14px;
-          border:${selectedCartIndex === index ? "2px solid #00ffaa" : "1px solid #2c2c2c"};
-          border-radius:12px;
-          background:#161616;
-          cursor:pointer;
-        "
-      >
-
-        <div style="
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
+          padding-bottom:10px;
+          border-bottom:1px solid #2c2c2c;
         ">
+          
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+          ">
+            <span style="font-weight:bold">${item.name}</span>
 
-          <div style="font-weight:bold">
-            ${item.name}
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
+              <span>${item.quantity}</span>
+              <button class="small-btn" onclick="increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
+            </div>
           </div>
 
-          <div style="display:flex;gap:8px">
-            <button onclick="event.stopPropagation(); decreaseQty(${item.id})">−</button>
-            <span>${item.quantity}</span>
-            <button onclick="event.stopPropagation(); increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
+          <div style="margin-top:6px;font-size:14px;color:#ccc">
+            ₹${itemTotal}
           </div>
 
         </div>
+      `;
+    }
 
-        ${addonHTML}
+  });
 
-        <div style="
-          margin-top:8px;
-          font-size:14px;
-          color:#ccc;
-          font-weight:bold;
-        ">
-          ₹${itemTotal}
-        </div>
+  // =====================
+  // 🔥 APPLY DISCOUNT
+  // =====================
+  const finalTotal = Math.max(total - discount, 0);
 
+  if(discount > 0){
+
+    list.innerHTML += `
+      <div style="
+        margin-top:10px;
+        padding:10px;
+        background:#002b1a;
+        border:1px solid #00ff88;
+        border-radius:8px;
+        color:#00ff88;
+        font-weight:bold;
+        text-align:center;
+      ">
+        💰 ${t("discountApplied")}: -₹${discount}
       </div>
     `;
-  });
+  }
 
   // =====================
   // 🔥 TOTAL
   // =====================
-  const finalTotal = Math.max(total - discount, 0);
-
   document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
   // =====================
@@ -2072,6 +1894,8 @@ function renderCart(){
     if(!customer){
 
       sticky.innerText = t("loginOrder");
+      sticky.disabled = false;
+
       sticky.onclick = () => {
         showMessage(getBrandTitle(), t("startOrderingExplain"));
         openModal();
@@ -2080,20 +1904,20 @@ function renderCart(){
     } else {
 
       sticky.innerText = `${t("place")} ₹${finalTotal}`;
+      sticky.disabled = false;
       sticky.onclick = placeOrder;
+
     }
 
-    sticky.disabled = false;
   }
 
+  // =====================
+  // 🔥 SAVE CART
+  // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 
   refreshMenuUI();
 }
-function removeAddon(itemIndex, addonIndex){
-  cart[itemIndex].addons.splice(addonIndex, 1);
-  renderCart();
-}  
   
 function refreshMenuUI(){
 
@@ -3134,7 +2958,7 @@ async function placeOrder(){
   )
 
   // =====================
-  // 🔥 BUILD PAYLOAD (FINAL FIX)
+  // 🔥 BUILD PAYLOAD (FIXED)
   // =====================
   const payload = {
     location_code: locationCode,
@@ -3146,37 +2970,31 @@ async function placeOrder(){
     order_mode: orderMode,
     table_no: orderMode === "TABLE" ? selectedTable : null,
 
-    // ✅ CORRECT STRUCTURE (NO FLATMAP)
+    // ✅ FINAL FIX HERE
     items: cart.map(i => {
 
       // =====================
-      // 🔥 COMBO
+      // 🔥 COMBO FIX (CRITICAL)
       // =====================
       if(i.isCombo){
         return {
-          isCombo: true,
+          isCombo: true,                      // ✅ REQUIRED FOR BACKEND
           item_name: i.name,
           price: i.price,
           quantity: i.quantity,
           items: (i.items || []).map(sub => ({
-            name: sub.name
+            name: sub.name                   // ✅ CLEAN CHILD STRUCTURE
           }))
         }
       }
 
       // =====================
-      // 🔥 NORMAL ITEM + ADDONS
+      // 🔹 NORMAL ITEM
       // =====================
       return {
         item_name: i.name,
         price: i.price,
-        quantity: i.quantity,
-
-        // ✅ THIS IS CRITICAL
-        addons: (i.addons || []).map(a => ({
-          name: a.item_name || a.name,
-          price: a.price
-        }))
+        quantity: i.quantity
       }
 
     })
@@ -3186,10 +3004,11 @@ async function placeOrder(){
 
     let url = API_BASE + "/public/order"
     let body = payload
+
     let isAddon = false
 
     // =====================
-    // ➕ ADD ITEMS FLOW
+    // ➕ ADD-ON FLOW
     // =====================
     if(activeOrder && activeOrder.order_id){
 
@@ -3202,7 +3021,7 @@ async function placeOrder(){
 
       isAddon = true
 
-      console.log("➕ ADD-ITEMS FLOW", body)
+      console.log("➕ ADD-ON ORDER", body)
 
     } else {
 
@@ -3210,6 +3029,7 @@ async function placeOrder(){
 
     }
 
+    // 🔥 DEBUG (IMPORTANT)
     console.log("🚀 FINAL PAYLOAD:", JSON.stringify(body, null, 2));
 
     const res = await fetch(url,{
