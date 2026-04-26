@@ -1835,42 +1835,63 @@ function getItemQty(id){
 
 function handleAddonClick(addon){
 
-if(selectedCartIndex === null || !cart[selectedCartIndex]){
-alert("Select item first");
-return;
+  // =====================
+  // 🔥 AUTO-FALLBACK SELECT (IMPORTANT FIX)
+  // =====================
+  if(selectedCartIndex === null || !cart[selectedCartIndex]){
+
+    // 👉 fallback: select last item automatically
+    if(cart.length > 0){
+      selectedCartIndex = cart.length - 1;
+    } else {
+      alert("Add item first");
+      return;
+    }
+  }
+
+  const target = cart[selectedCartIndex];
+
+  // =====================
+  // ❌ BLOCK COMBO
+  // =====================
+  if(target.isCombo){
+    alert("Add-ons not allowed on combo");
+    return;
+  }
+
+  // =====================
+  // 🔥 ENSURE ADDON ARRAY
+  // =====================
+  if(!target.addons){
+    target.addons = [];
+  }
+
+  // =====================
+  // 🔥 CREATE GROUP ID (CRITICAL FOR BACKEND)
+  // =====================
+  if(!target.addon_group_id){
+    target.addon_group_id =
+      "adn_" + Date.now() + "_" + Math.random().toString(36).slice(2,6);
+  }
+
+  // =====================
+  // 🔥 PUSH ADDON
+  // =====================
+  target.addons.push({
+    id: addon.id,
+    name: addon.item_name,
+    item_name: addon.item_name,
+    price: Number(addon.price || 0),
+    addon_group_id: target.addon_group_id
+  });
+
+  console.log("✅ ADD-ON ATTACHED:", target.name, "→", addon.item_name);
+
+  // =====================
+  // 🔥 UI REFRESH
+  // =====================
+  renderCart();
 }
-
-const target = cart[selectedCartIndex];
-
-// ❌ block combo
-if(target.isCombo){
-alert("Add-ons not allowed on combo");
-return;
-}
-
-if(!target.addons){
-target.addons = [];
-}
-
-// ✅ CREATE GROUP ID ONCE
-if(!target.addon_group_id){
-target.addon_group_id =
-"adn_" + Date.now() + "_" + Math.random().toString(36).slice(2,6);
-}
-
-target.addons.push({
-id: addon.id,
-name: addon.item_name,
-item_name: addon.item_name,
-price: Number(addon.price || 0),
-addon_group_id: target.addon_group_id
-});
-
-console.log("✅ ADD-ON ATTACHED:", target.name, addon.item_name);
-
-renderCart();
-}
-
   
 function renderCart(){
 
@@ -1888,31 +1909,13 @@ function renderCart(){
 
     list.innerHTML = `<i>${t("cartEmpty")}</i>`;
 
-    const finalTotal = Math.max(0 - discount, 0);
-    document.getElementById("cartTotal").innerText = "₹" + finalTotal;
+    document.getElementById("cartTotal").innerText = "₹0";
 
     const sticky = document.getElementById("stickyOrderBtn");
 
     if(sticky){
-
-      if(!customer){
-
-        sticky.innerText = t("loginOrder");
-        sticky.disabled = false;
-
-        sticky.onclick = () => {
-          showMessage(getBrandTitle(), t("startOrderingExplain"));
-          openModal();
-        };
-
-      } else {
-
-        sticky.innerText = `${t("place")} ₹${finalTotal}`;
-        sticky.disabled = true;
-        sticky.onclick = placeOrder;
-
-      }
-
+      sticky.innerText = t("loginOrder");
+      sticky.disabled = false;
     }
 
     localStorage.setItem("foodstop_cart", JSON.stringify(cart));
@@ -1926,24 +1929,53 @@ function renderCart(){
   cart.forEach((item, index) => {
 
     let addonTotal = 0;
-    let addonHTML = "";
 
     // =====================
-    // 🔥 CLEAN ADD-ON UI (LIKE BILLING)
+    // 🔥 ADDON UI (NESTED LIKE BILLING)
     // =====================
+    let addonHTML = "";
+
     if(item.addons && item.addons.length){
 
       addonTotal = item.addons.reduce((sum,a)=>sum+a.price,0);
 
       addonHTML = `
         <div style="
-          font-size:13px;
-          color:#00ffaa;
           margin-top:6px;
-          padding-left:8px;
+          padding-left:14px;
+          border-left:2px solid #00ffaa;
+          display:flex;
+          flex-direction:column;
+          gap:4px;
         ">
-          ${item.addons.map(a => `
-            <div>↳ ${a.item_name} ₹${a.price}</div>
+          ${item.addons.map((a, ai) => `
+            <div style="
+              font-size:13px;
+              color:#00ffaa;
+              display:flex;
+              justify-content:space-between;
+              align-items:center;
+            ">
+              <span>↳ ${a.item_name}</span>
+
+              <div style="display:flex;gap:6px;align-items:center">
+                <span>₹${a.price}</span>
+
+                <!-- ❌ REMOVE ADDON -->
+                <button 
+                  onclick="event.stopPropagation(); removeAddon(${index}, ${ai})"
+                  style="
+                    background:#333;
+                    border:none;
+                    color:#ff6666;
+                    border-radius:6px;
+                    padding:2px 6px;
+                    cursor:pointer;
+                  ">
+                  ✕
+                </button>
+              </div>
+            </div>
           `).join("")}
         </div>
       `;
@@ -1956,118 +1988,59 @@ function renderCart(){
     total += itemTotal;
 
     // =====================
-    // 🔥 COMBO ITEM
+    // 🔥 NORMAL ITEM UI
     // =====================
-    if(item.isCombo){
-
-      list.innerHTML += `
-        <div style="
+    list.innerHTML += `
+      <div 
+        onclick="selectedCartIndex=${index}; renderCart();"
+        style="
           margin-bottom:14px;
           padding:14px;
-          border:1px solid #2c2c2c;
+          border:${selectedCartIndex === index ? "2px solid #00ffaa" : "1px solid #2c2c2c"};
           border-radius:12px;
           background:#161616;
+          cursor:pointer;
+        "
+      >
+
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
         ">
 
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-            font-weight:bold;
-            color:#00ffaa;
-          ">
-            <span>${item.name}</span>
-
-            <div style="display:flex;align-items:center;gap:8px">
-              <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
-              <span>${item.quantity}</span>
-              <button class="small-btn" onclick="increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
-            </div>
+          <div style="font-weight:bold">
+            ${item.name}
           </div>
 
-          <div style="margin-top:6px;font-size:14px;font-weight:bold">
-            ₹${itemTotal}
-          </div>
-
-          <div style="margin-top:6px;font-size:13px;color:#aaa">
-            ${item.items.map(i => `• ${i.name}`).join("<br>")}
+          <div style="display:flex;gap:8px">
+            <button onclick="event.stopPropagation(); decreaseQty(${item.id})">−</button>
+            <span>${item.quantity}</span>
+            <button onclick="event.stopPropagation(); increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
           </div>
 
         </div>
-      `;
-    }
 
-    // =====================
-    // 🔥 NORMAL ITEM
-    // =====================
-    else {
+        ${addonHTML}
 
-      list.innerHTML += `
-        <div 
-          onclick="selectedCartIndex=${index}; renderCart();"
-          style="
-            margin-bottom:14px;
-            padding:12px;
-            border:${selectedCartIndex === index ? "2px solid #00ffaa" : "1px solid #2c2c2c"};
-            border-radius:10px;
-            background:#161616;
-            cursor:pointer;
-            transition:0.2s;
-          "
-        >
-          
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-          ">
-            <span style="font-weight:bold">${item.name}</span>
-
-            <div style="display:flex;align-items:center;gap:8px">
-              <button onclick="event.stopPropagation(); decreaseQty(${item.id})">−</button>
-              <span>${item.quantity}</span>
-              <button onclick="event.stopPropagation(); increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
-            </div>
-          </div>
-
-          ${addonHTML}
-
-          <div style="margin-top:6px;font-size:14px;color:#ccc">
-            ₹${itemTotal}
-          </div>
-
+        <div style="
+          margin-top:8px;
+          font-size:14px;
+          color:#ccc;
+          font-weight:bold;
+        ">
+          ₹${itemTotal}
         </div>
-      `;
-    }
 
-  });
-
-  // =====================
-  // 🔥 APPLY DISCOUNT
-  // =====================
-  const finalTotal = Math.max(total - discount, 0);
-
-  if(discount > 0){
-
-    list.innerHTML += `
-      <div style="
-        margin-top:10px;
-        padding:10px;
-        background:#002b1a;
-        border:1px solid #00ff88;
-        border-radius:8px;
-        color:#00ff88;
-        font-weight:bold;
-        text-align:center;
-      ">
-        💰 ${t("discountApplied")}: -₹${discount}
       </div>
     `;
-  }
+  });
 
   // =====================
   // 🔥 TOTAL
   // =====================
+  const finalTotal = Math.max(total - discount, 0);
+
   document.getElementById("cartTotal").innerText = "₹" + finalTotal;
 
   // =====================
@@ -2080,8 +2053,6 @@ function renderCart(){
     if(!customer){
 
       sticky.innerText = t("loginOrder");
-      sticky.disabled = false;
-
       sticky.onclick = () => {
         showMessage(getBrandTitle(), t("startOrderingExplain"));
         openModal();
@@ -2090,16 +2061,12 @@ function renderCart(){
     } else {
 
       sticky.innerText = `${t("place")} ₹${finalTotal}`;
-      sticky.disabled = false;
       sticky.onclick = placeOrder;
-
     }
 
+    sticky.disabled = false;
   }
 
-  // =====================
-  // 🔥 SAVE CART
-  // =====================
   localStorage.setItem("foodstop_cart", JSON.stringify(cart));
 
   refreshMenuUI();
