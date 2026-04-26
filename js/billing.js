@@ -2439,21 +2439,37 @@ function previewSplit(orderId) {
 
   let newTotal = 0;
 
+  const processed = new Set();
+
   order.items.forEach(item => {
 
-    const cb = document.getElementById(`split-${orderId}-${item.id}`);
+    const key =
+      item.combo_group_id ||
+      item.addon_group_id ||
+      `single_${item.id}`;
+
+    if (processed.has(key)) return;
+    processed.add(key);
+
+    const group = order.items.filter(i =>
+      (i.combo_group_id || i.addon_group_id || `single_${i.id}`) === key
+    );
+
+    const main = group[0];
+
+    const cb = document.getElementById(`split-${orderId}-${main.id}`);
     if (!cb?.checked) return;
 
     let qty = Number(
-      document.getElementById(`split-qty-${orderId}-${item.id}`)?.value || item.quantity
+      document.getElementById(`split-qty-${orderId}-${main.id}`)?.value || main.quantity
     );
 
-    // combo = force full
-    if (item.combo_group_id) {
-      qty = item.quantity;
+    // 🔥 FORCE FULL MOVE for combo + addon
+    if (main.combo_group_id || main.addon_group_id) {
+      qty = main.quantity;
     }
 
-    newTotal += qty * Number(item.price || 0);
+    newTotal += qty * Number(main.price || 0);
   });
 
   const original = Number(order.final_amount || order.total_amount || 0);
@@ -2476,26 +2492,46 @@ async function splitOrder(orderId) {
   const selectedItems = [];
   let totalSelected = 0;
 
+  const processed = new Set();
+
   for (const item of order.items) {
 
-    const cb = document.getElementById(`split-${orderId}-${item.id}`);
-    const qtyEl = document.getElementById(`split-qty-${orderId}-${item.id}`);
+    const key =
+      item.combo_group_id ||
+      item.addon_group_id ||
+      `single_${item.id}`;
+
+    if (processed.has(key)) continue;
+    processed.add(key);
+
+    const group = order.items.filter(i =>
+      (i.combo_group_id || i.addon_group_id || `single_${i.id}`) === key
+    );
+
+    const main = group[0];
+
+    const cb = document.getElementById(`split-${orderId}-${main.id}`);
+    const qtyEl = document.getElementById(`split-qty-${orderId}-${main.id}`);
 
     if (!cb?.checked) continue;
 
-    const maxQty = Number(item.quantity || 1);
+    const maxQty = Number(main.quantity || 1);
     let qty = Number(qtyEl?.value || maxQty);
 
-    // 🔥 clamp safety
     if (qty <= 0) continue;
     if (qty > maxQty) qty = maxQty;
 
+    // 🔥 FORCE FULL MOVE for combo + addon
+    if (main.combo_group_id || main.addon_group_id) {
+      qty = main.quantity;
+    }
+
     selectedItems.push({
-      item_id: item.id,
+      item_id: main.id,
       quantity: qty
     });
 
-    totalSelected += qty * Number(item.price || 0);
+    totalSelected += qty * Number(main.price || 0);
   }
 
   if (selectedItems.length === 0) {
@@ -2503,9 +2539,6 @@ async function splitOrder(orderId) {
     return;
   }
 
-  // =====================
-  // 🔥 PREVIEW CONFIRM
-  // =====================
   const originalTotal = Number(order.final_amount || order.total_amount || 0);
   const remaining = originalTotal - totalSelected;
 
@@ -2520,9 +2553,6 @@ Proceed?`
 
   if (!confirmSplit) return;
 
-  // =====================
-  // 🔥 API CALL
-  // =====================
   const res = await api("/api/orders/split", "POST", {
     order_id: orderId,
     items: selectedItems
