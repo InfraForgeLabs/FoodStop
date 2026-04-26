@@ -1836,17 +1836,14 @@ function getItemQty(id){
 function handleAddonClick(addon){
 
   // =====================
-  // 🔥 AUTO-FALLBACK SELECT (IMPORTANT FIX)
+  // 🔥 AUTO SELECT LAST ITEM (SAFE FALLBACK)
   // =====================
   if(selectedCartIndex === null || !cart[selectedCartIndex]){
-
-    // 👉 fallback: select last item automatically
-    if(cart.length > 0){
-      selectedCartIndex = cart.length - 1;
-    } else {
+    if(cart.length === 0){
       alert("Add item first");
       return;
     }
+    selectedCartIndex = cart.length - 1;
   }
 
   const target = cart[selectedCartIndex];
@@ -1860,14 +1857,14 @@ function handleAddonClick(addon){
   }
 
   // =====================
-  // 🔥 ENSURE ADDON ARRAY
+  // 🔥 ENSURE ARRAY
   // =====================
   if(!target.addons){
     target.addons = [];
   }
 
   // =====================
-  // 🔥 CREATE GROUP ID (CRITICAL FOR BACKEND)
+  // 🔥 CREATE GROUP ID (ONCE PER ITEM)
   // =====================
   if(!target.addon_group_id){
     target.addon_group_id =
@@ -1875,21 +1872,26 @@ function handleAddonClick(addon){
   }
 
   // =====================
-  // 🔥 PUSH ADDON
+  // 🔥 MERGE SAME ADDON (CRITICAL FIX)
   // =====================
-  target.addons.push({
-    id: addon.id,
-    name: addon.item_name,
-    item_name: addon.item_name,
-    price: Number(addon.price || 0),
-    addon_group_id: target.addon_group_id
-  });
+  const existing = target.addons.find(a => a.id === addon.id);
+
+  if(existing){
+    // 👉 increase quantity instead of duplicate entry
+    existing.quantity = (existing.quantity || 1) + 1;
+  } else {
+    target.addons.push({
+      id: addon.id,
+      name: addon.item_name,
+      item_name: addon.item_name,
+      price: Number(addon.price || 0),
+      quantity: 1,
+      addon_group_id: target.addon_group_id
+    });
+  }
 
   console.log("✅ ADD-ON ATTACHED:", target.name, "→", addon.item_name);
 
-  // =====================
-  // 🔥 UI REFRESH
-  // =====================
   renderCart();
 }
   
@@ -1903,12 +1905,27 @@ function renderCart(){
   const discount = appliedPointsDiscount || 0;
 
   // =====================
+  // 🔥 HARD FILTER (CRITICAL FIX)
+  // Remove any stray addon-only items
+  // =====================
+  cart = cart.filter(item => {
+    // ❌ if item looks like addon (no id or has ↳ prefix)
+    if(
+      item.item_name?.startsWith("↳") ||
+      item.name?.startsWith("↳")
+    ){
+      console.warn("⚠️ Removing stray addon from cart:", item);
+      return false;
+    }
+    return true;
+  });
+
+  // =====================
   // 🔥 EMPTY CART
   // =====================
   if(cart.length === 0){
 
     list.innerHTML = `<i>${t("cartEmpty")}</i>`;
-
     document.getElementById("cartTotal").innerText = "₹0";
 
     const sticky = document.getElementById("stickyOrderBtn");
@@ -1928,25 +1945,28 @@ function renderCart(){
   // =====================
   cart.forEach((item, index) => {
 
+    // 🔥 SAFETY: ensure addons array
+    if(!item.addons) item.addons = [];
+
     let addonTotal = 0;
 
     // =====================
-    // 🔥 ADDON UI (NESTED LIKE BILLING)
+    // 🔥 ADDON UI (BILLING STYLE)
     // =====================
     let addonHTML = "";
 
-    if(item.addons && item.addons.length){
+    if(item.addons.length){
 
-      addonTotal = item.addons.reduce((sum,a)=>sum+a.price,0);
+      addonTotal = item.addons.reduce((sum,a)=>sum + Number(a.price || 0), 0);
 
       addonHTML = `
         <div style="
-          margin-top:6px;
+          margin-top:8px;
           padding-left:14px;
           border-left:2px solid #00ffaa;
           display:flex;
           flex-direction:column;
-          gap:4px;
+          gap:6px;
         ">
           ${item.addons.map((a, ai) => `
             <div style="
@@ -1961,7 +1981,6 @@ function renderCart(){
               <div style="display:flex;gap:6px;align-items:center">
                 <span>₹${a.price}</span>
 
-                <!-- ❌ REMOVE ADDON -->
                 <button 
                   onclick="event.stopPropagation(); removeAddon(${index}, ${ai})"
                   style="
@@ -1988,7 +2007,7 @@ function renderCart(){
     total += itemTotal;
 
     // =====================
-    // 🔥 NORMAL ITEM UI
+    // 🔥 MAIN ITEM UI
     // =====================
     list.innerHTML += `
       <div 
@@ -2071,7 +2090,6 @@ function renderCart(){
 
   refreshMenuUI();
 }
-
 function removeAddon(itemIndex, addonIndex){
   cart[itemIndex].addons.splice(addonIndex, 1);
   renderCart();
