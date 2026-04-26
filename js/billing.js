@@ -3553,3 +3553,4 @@ window.toggleSplit = toggleSplit;
 window.splitOrder = splitOrder;
 window.previewSplit = previewSplit;
 window.handleOrderTypeChange = handleOrderTypeChange;
+window.removeAddon = removeAddon;
