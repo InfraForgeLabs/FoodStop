@@ -896,18 +896,20 @@ function addToCart(item) {
     item.combo_items.length > 0;
 
   // =====================
-  // 🔥 ADD-ON CLICK (ATTACH TO SELECTED ITEM)
+  // 🔥 ADD-ON CLICK (FIXED + SAFE)
   // =====================
   if (item.section === "AddOns") {
 
-    if (selectedCartIndex === null || !cart[selectedCartIndex]) {
-      alert("Select item to add add-on");
+    const targetItem = cart[selectedCartIndex];
+
+    if (selectedCartIndex === null || !targetItem) {
+      alert("⚠ Select item to add add-on");
       return;
     }
 
-    const targetItem = cart[selectedCartIndex];
+    console.log("🎯 Adding addon to:", targetItem.item_name);
 
-    // ❌ prevent attaching to combo
+    // ❌ prevent combo
     if (targetItem.isCombo) {
       alert("Cannot add add-ons to combo");
       return;
@@ -922,8 +924,6 @@ function addToCart(item) {
       name: item.item_name,
       price: Number(item.price || 0)
     });
-
-    console.log("➕ Add-on attached to:", targetItem.item_name);
 
     renderCart();
     return;
@@ -962,7 +962,7 @@ function addToCart(item) {
         }))
       });
 
-      // ✅ auto select newly added item
+      // ✅ ALWAYS select newly added
       selectedCartIndex = cart.length - 1;
     }
 
@@ -973,14 +973,18 @@ function addToCart(item) {
   }
 
   // =====================
-  // 🔥 NORMAL ITEM
+  // 🔥 NORMAL ITEM (FIXED)
   // =====================
   const existing = cart.find(i => i.id === item.id && !i.combo_id);
 
   if (existing) {
     existing.quantity++;
+
+    // ✅ IMPORTANT: force selection on increment
     selectedCartIndex = cart.indexOf(existing);
+
   } else {
+
     cart.push({
       id: item.id,
       item_name: item.item_name,
@@ -991,11 +995,12 @@ function addToCart(item) {
       addons: []
     });
 
-    // ✅ auto select newly added item
+    // ✅ ALWAYS select new item
     selectedCartIndex = cart.length - 1;
   }
 
   console.log("🧾 Normal item added:", item.item_name);
+  console.log("🎯 Current selected index:", selectedCartIndex);
 
   renderCart();
 }
@@ -1103,10 +1108,13 @@ function renderCart() {
     }
 
     // =====================
-    // 🔥 CLICK TO SELECT ITEM
+    // 🔥 CLICK TO SELECT ITEM (FIXED)
     // =====================
     div.onclick = () => {
       selectedCartIndex = index;
+
+      console.log("✅ Selected:", cart[index].item_name);
+
       renderCart();
     };
 
@@ -1526,6 +1534,42 @@ async function generateKOT() {
     let res;
 
     // =====================
+    // 🔥 HELPER: NORMALIZE ITEM
+    // =====================
+    const normalizeItem = (item) => {
+
+      // COMBO
+      if (item.combo_id) {
+        return {
+          combo_id: item.combo_id,
+          isCombo: true,
+          item_name: item.item_name,
+          price: Number(item.price || 0),
+          quantity: Number(item.quantity || 1),
+          section: item.section,
+          items: item.items || []
+        };
+      }
+
+      // NORMAL ITEM
+      return {
+        id: item.id,
+        item_name: item.item_name,
+        price: Number(item.price || 0),
+        quantity: Number(item.quantity || 1),
+        section: item.section,
+
+        // ✅ always safe array
+        addons: Array.isArray(item.addons)
+          ? item.addons.map(a => ({
+              name: a.name,
+              price: Number(a.price || 0)
+            }))
+          : []
+      };
+    };
+
+    // =====================
     // 🔥 ADD ITEMS FLOW
     // =====================
     if (editingOrderId) {
@@ -1534,37 +1578,7 @@ async function generateKOT() {
 
       const newItems = cart
         .filter(i => !i.isExisting)
-        .map(item => {
-
-          // =====================
-          // 🔥 COMBO
-          // =====================
-          if (item.combo_id) {
-            return {
-              combo_id: item.combo_id,
-              isCombo: true,
-              item_name: item.item_name,
-              price: Number(item.price || 0),
-              quantity: Number(item.quantity || 1),
-              section: item.section,
-              items: item.items || []
-            };
-          }
-
-          // =====================
-          // 🔥 NORMAL ITEM (WITH ADD-ONS ✅)
-          // =====================
-          return {
-            id: item.id,
-            item_name: item.item_name,
-            price: Number(item.price || 0),
-            quantity: Number(item.quantity || 1),
-            section: item.section,
-
-            // ✅ CRITICAL FIX
-            addons: Array.isArray(item.addons) ? item.addons : []
-          };
-        });
+        .map(normalizeItem);
 
       if (newItems.length === 0) {
         alert("No new items added");
@@ -1572,7 +1586,7 @@ async function generateKOT() {
         return;
       }
 
-      console.log("🚀 ADD ITEMS PAYLOAD:", newItems);
+      console.log("🚀 ADD ITEMS PAYLOAD:", JSON.stringify(newItems, null, 2));
 
       res = await api("/api/orders/add-items", "POST", {
         order_id: orderId,
@@ -1585,10 +1599,12 @@ async function generateKOT() {
         return;
       }
 
+      // 🔥 PRINT
       if (localStorage.getItem("autoPrint") === "true") {
         await printKOT(res.kot_number, newItems, true);
       }
 
+      // 🔥 UPDATE LOCAL ORDER CACHE
       const order = paymentOrders.find(o => o.id === orderId);
 
       if (order) {
@@ -1617,8 +1633,7 @@ async function generateKOT() {
 
       let tableValue = null;
 
-      const orderTypeEl = document.getElementById("orderType");
-      const orderType = orderTypeEl?.value || "DINE_IN";
+      const orderType = document.getElementById("orderType")?.value || "DINE_IN";
 
       if (orderMode === "TABLE") {
 
@@ -1644,37 +1659,11 @@ async function generateKOT() {
       }
 
       // =====================
-      // 🔥 PREPARE ITEMS (WITH ADD-ONS ✅)
+      // 🔥 PREPARE ITEMS
       // =====================
-      const payloadItems = cart.map(item => {
+      const payloadItems = cart.map(normalizeItem);
 
-        // COMBO
-        if (item.combo_id) {
-          return {
-            combo_id: item.combo_id,
-            isCombo: true,
-            item_name: item.item_name,
-            price: Number(item.price || 0),
-            quantity: Number(item.quantity || 1),
-            section: item.section,
-            items: item.items || []
-          };
-        }
-
-        // NORMAL ITEM
-        return {
-          id: item.id,
-          item_name: item.item_name,
-          price: Number(item.price || 0),
-          quantity: Number(item.quantity || 1),
-          section: item.section,
-
-          // ✅ CRITICAL FIX
-          addons: Array.isArray(item.addons) ? item.addons : []
-        };
-      });
-
-      console.log("🚀 CREATE ORDER PAYLOAD:", payloadItems);
+      console.log("🚀 CREATE ORDER PAYLOAD:", JSON.stringify(payloadItems, null, 2));
 
       // =====================
       // 🚀 API CALL
@@ -1691,6 +1680,7 @@ async function generateKOT() {
         return;
       }
 
+      // 🔥 PRINT
       if (localStorage.getItem("autoPrint") === "true") {
         await printKOT(res.kot_number, payloadItems);
       }
