@@ -1980,6 +1980,7 @@ app.post("/orders/collect-money", async (c) => {
   }
 });
 
+
 // =====================
 // GET FOR PAYMENT (FINAL - WITH LOYALTY AUTO-FILL)
 // =====================
@@ -2018,6 +2019,9 @@ app.get("/orders/for-payment", async (c) => {
         o.user_id,
         o.user_name,
         o.customer_mobile,
+
+        -- 🔥 NEW (ONLY CHANGE)
+        lc.name AS customer_name,
 
         -- 🔥 LOYALTY DATA
         CASE 
@@ -2106,7 +2110,6 @@ app.get("/orders/for-payment", async (c) => {
       let gstAmount = Number(order.gst_amount || 0);
       let finalAmount = Number(order.final_amount);
 
-      // fallback if DB missing
       if (finalAmount == null || isNaN(finalAmount)) {
         if (gstEnabled) {
           gstAmount = (baseAmount * gstRate) / 100;
@@ -2117,16 +2120,10 @@ app.get("/orders/for-payment", async (c) => {
         }
       }
 
-      // =====================
-      // 🔥 READY CHECK
-      // =====================
       const allItemsReady =
         activeItems.length > 0 &&
         activeItems.every(i => i.status === "ready");
 
-      // =====================
-      // 🔥 KOT STATUS
-      // =====================
       const kotStatus = {};
       activeItems.forEach(i => {
         if (!kotStatus[i.kot_number]) {
@@ -2138,9 +2135,6 @@ app.get("/orders/for-payment", async (c) => {
         }
       });
 
-      // =====================
-      // 🔥 SPLIT NORMALIZATION
-      // =====================
       let cash = Number(order.cash_amount || 0);
       let upi = Number(order.upi_amount || 0);
 
@@ -2152,26 +2146,19 @@ app.get("/orders/for-payment", async (c) => {
         upi = finalAmount;
       }
 
-      // =====================
-      // 🔥 FINAL OBJECT
-      // =====================
       return {
         ...order,
 
-        // 🔥 IMPORTANT (FOR FRONTEND AUTO-FILL)
         reward_code: order.reward_code || null,
         reward_status: order.reward_status || null,
 
-        // 🔥 ALWAYS TRUST ITEMS
         total_amount: baseAmount,
 
-        // 🔥 SAFE FINAL
         gst_amount: gstAmount,
         final_amount: finalAmount,
         gst_enabled: gstEnabled ? 1 : 0,
         gst_rate: gstRate,
 
-        // 🔥 SPLIT
         cash_amount: cash,
         upi_amount: upi,
 
@@ -2194,6 +2181,7 @@ app.get("/orders/for-payment", async (c) => {
     }, 500);
   }
 });
+
 
 // =====================
 // PAYMENT FINALIZE (SPLIT + GST SAFE - FINAL)
