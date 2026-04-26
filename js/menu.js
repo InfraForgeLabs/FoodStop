@@ -1,6 +1,7 @@
 let finalRecipes = [];
 let menuItems = [];
 let comboItems = [];
+let addOnItems = [];
 let editingItemId = null;
 
 // =====================
@@ -176,10 +177,12 @@ async function addMenuItem() {
   const recipeId = document.getElementById("menuRecipeSelect").value;
   const section = document.getElementById("itemSection").value;
 
-  // combo items selector (optional)
+  // =====================
+  // COMBO ITEMS
+  // =====================
   let comboItems = [];
 
-  if (section === "Combo") {
+  if (section === "Combos") {
 
     const selected = document.querySelectorAll(".combo-item-checkbox:checked");
 
@@ -191,17 +194,32 @@ async function addMenuItem() {
     }
   }
 
+  // =====================
+  // ADD-ON ITEMS (🔥 NEW)
+  // =====================
+  let addonItems = [];
+
+  const selectedAddOns = document.querySelectorAll(".addonItem:checked");
+  addonItems = Array.from(selectedAddOns).map(el => Number(el.value));
+
+  // =====================
+  // VALIDATION
+  // =====================
   if (!name || isNaN(price)) {
     alert("Valid item name and price required");
     return;
   }
 
+  // =====================
+  // API CALL
+  // =====================
   const res = await api("/api/menu/add", "POST", {
     name,
     price,
     section,
     recipe_id: recipeId ? Number(recipeId) : null,
-    combo_items: section === "Combo" ? comboItems : null
+    combo_items: section === "Combos" ? comboItems : null,
+    addon_items: addonItems.length ? addonItems : null   // ✅ ADD THIS
   });
 
   if (!res || !res.success) {
@@ -209,19 +227,23 @@ async function addMenuItem() {
     return;
   }
 
-  // reset inputs
+  // =====================
+  // RESET FORM
+  // =====================
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
   document.getElementById("menuRecipeSelect").value = "";
   document.getElementById("itemSection").value = "";
 
   // reset combo selections
-  const checkboxes = document.querySelectorAll(".combo-item-checkbox");
+  document.querySelectorAll(".combo-item-checkbox").forEach(c => c.checked = false);
 
-  if (checkboxes.length) {
-    checkboxes.forEach(c => c.checked = false);
-  }
+  // reset add-ons
+  document.querySelectorAll(".addonItem").forEach(a => a.checked = false);
 
+  // =====================
+  // RELOAD
+  // =====================
   await loadRecipeOptions();
   await loadMenu();
 }
@@ -298,20 +320,68 @@ function toggleComboUI() {
 
   const recipeSelect = document.getElementById("menuRecipeSelect");
   const comboBuilder = document.getElementById("comboBuilder");
+  const addonBuilder = document.getElementById("addonBuilder");
 
-  if (section === "Combo") {
+  // reset checkboxes
+  document.querySelectorAll(".comboItem, .addonItem").forEach(el => {
+    el.checked = false;
+  });
+
+  // ✅ COMBO MODE
+  if (section === "Combos") {
     recipeSelect.style.display = "none";
     comboBuilder.style.display = "block";
+    addonBuilder.style.display = "none";
+
+    loadComboItems();   // already exists
+    return;
+  }
+
+  // ✅ NORMAL MODE
+  recipeSelect.style.display = "block";
+  comboBuilder.style.display = "none";
+
+  // ✅ SHOW ADD-ONS ONLY FOR FOOD ITEMS
+  if (section !== "AddOns" && section !== "Beverages") {
+    addonBuilder.style.display = "block";
+    loadAddOnItems();   // your function
   } else {
-    recipeSelect.style.display = "block";
-    comboBuilder.style.display = "none";
+    addonBuilder.style.display = "none";
   }
 }
 
+async function loadAddOns() {
+
+  const res = await api("/api/menu");
+  if (!res?.items) return;
+
+  addOnItems = res.items.filter(item => item.section === "AddOns");
+}
+
+function loadAddOnItems() {
+
+  const container = document.getElementById("addonItemList");
+  container.innerHTML = "";
+
+  addOnItems.forEach(item => {
+
+    const div = document.createElement("div");
+
+    div.innerHTML = `
+      <label>
+        <input type="checkbox" class="addonItem" value="${item.id}">
+        ${item.item_name} (+₹${item.price})
+      </label>
+    `;
+
+    container.appendChild(div);
+  });
+}
 // =====================
 // INIT
 // =====================
 (async function() {
   await loadRecipeOptions();
+  await loadAddOns();
   await loadMenu();
 })();
