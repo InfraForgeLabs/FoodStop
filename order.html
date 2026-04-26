@@ -3106,256 +3106,244 @@ initLoyalty()
 /* order */
 async function placeOrder(){
 
-if(!customer){
-showMessage(getBrandTitle(), t("startOrderingExplain"))
-openModal()
-return
-}
+  if(!customer){
+    showMessage(getBrandTitle(), t("startOrderingExplain"))
+    openModal()
+    return
+  }
 
-if(!isSessionValid()){
-showMessage(getBrandTitle(), t("sessionExpired"))
-return
-}
+  if(!isSessionValid()){
+    showMessage(getBrandTitle(), t("sessionExpired"))
+    return
+  }
 
-if(placingOrder){
-showMessage(getBrandTitle(), t("orderProcessing"))
-return
-}
+  if(placingOrder){
+    showMessage(getBrandTitle(), t("orderProcessing"))
+    return
+  }
 
-if(!shiftOpen){
-showMessage(getBrandTitle(), t("ordersClosed"))
-return
-}
+  if(!shiftOpen){
+    showMessage(getBrandTitle(), t("ordersClosed"))
+    return
+  }
 
-if(cart.length === 0) return
+  if(cart.length === 0) return
 
-placingOrder = true
+  placingOrder = true
 
-const stickyBtn = document.getElementById("stickyOrderBtn")
+  const stickyBtn = document.getElementById("stickyOrderBtn")
 
-if(stickyBtn){
-stickyBtn.disabled = true
-stickyBtn.innerText = t("sendingOrder")
-}
+  if(stickyBtn){
+    stickyBtn.disabled = true
+    stickyBtn.innerText = t("sendingOrder")
+  }
 
-const discount = appliedPointsDiscount || 0;
-
-// =====================
-// 🔥 FIND ACTIVE ORDER
-// =====================
-const activeOrder = activeOrders.find(o =>
-["pending","confirmed","ready"].includes(o.status)
-)
-
-// =====================
-// 🔥 BUILD PAYLOAD (FINAL FIX)
-// =====================
-const payload = {
-location_code: locationCode,
-mobile: customer?.mobile || null,
-session_token: sessionToken,
-lang: lang,
-discount: discount,
-
-order_mode: orderMode,
-table_no: orderMode === "TABLE" ? selectedTable : null,
-
-// 🔥 CRITICAL FIX HERE
-items: cart.flatMap(i => {
+  const discount = appliedPointsDiscount || 0;
 
   // =====================
-  // 🔥 COMBO
+  // 🔥 FIND ACTIVE ORDER
   // =====================
-  if(i.isCombo){
-    return [{
-      isCombo: true,
-      item_name: i.name,
-      price: i.price,
-      quantity: i.quantity,
-      items: (i.items || []).map(sub => ({
-        name: sub.name
-      }))
-    }]
-  }
+  const activeOrder = activeOrders.find(o =>
+    ["pending","confirmed","ready"].includes(o.status)
+  )
 
   // =====================
-  // 🔥 NORMAL ITEM
+  // 🔥 BUILD PAYLOAD (FINAL FIX)
   // =====================
-  const mainItem = {
-    item_name: i.name,
-    price: i.price,
-    quantity: i.quantity,
-    addon_group_id: i.addon_group_id || null
+  const payload = {
+    location_code: locationCode,
+    mobile: customer?.mobile || null,
+    session_token: sessionToken,
+    lang: lang,
+    discount: discount,
+
+    order_mode: orderMode,
+    table_no: orderMode === "TABLE" ? selectedTable : null,
+
+    // ✅ CORRECT STRUCTURE (NO FLATMAP)
+    items: cart.map(i => {
+
+      // =====================
+      // 🔥 COMBO
+      // =====================
+      if(i.isCombo){
+        return {
+          isCombo: true,
+          item_name: i.name,
+          price: i.price,
+          quantity: i.quantity,
+          items: (i.items || []).map(sub => ({
+            name: sub.name
+          }))
+        }
+      }
+
+      // =====================
+      // 🔥 NORMAL ITEM + ADDONS
+      // =====================
+      return {
+        item_name: i.name,
+        price: i.price,
+        quantity: i.quantity,
+
+        // ✅ THIS IS CRITICAL
+        addons: (i.addons || []).map(a => ({
+          name: a.item_name || a.name,
+          price: a.price
+        }))
+      }
+
+    })
   }
 
-  // =====================
-  // 🔥 ADD-ONS → CONVERT TO CHILD ITEMS
-  // =====================
-  const addonItems = (i.addons || []).map(a => ({
-    item_name: "↳ " + (a.item_name || a.name),
-    price: a.price,
-    quantity: i.quantity,
-    addon_group_id: i.addon_group_id || null
-  }))
+  try{
 
-  return [mainItem, ...addonItems]
+    let url = API_BASE + "/public/order"
+    let body = payload
+    let isAddon = false
 
-})
+    // =====================
+    // ➕ ADD ITEMS FLOW
+    // =====================
+    if(activeOrder && activeOrder.order_id){
 
-}
+      url = API_BASE + "/public/add-items"
 
-try{
+      body = {
+        ...payload,
+        order_id: activeOrder.order_id
+      }
 
-let url = API_BASE + "/public/order"
-let body = payload
-let isAddon = false
+      isAddon = true
 
-// =====================
-// ➕ ADD ITEMS FLOW
-// =====================
-if(activeOrder && activeOrder.order_id){
+      console.log("➕ ADD-ITEMS FLOW", body)
 
-  url = API_BASE + "/public/add-items"
+    } else {
 
-  body = {
-    ...payload,
-    order_id: activeOrder.order_id
+      console.log("🆕 NEW ORDER", payload)
+
+    }
+
+    console.log("🚀 FINAL PAYLOAD:", JSON.stringify(body, null, 2));
+
+    const res = await fetch(url,{
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify(body)
+    })
+
+    const data = await res.json()
+
+    console.log("🧾 ORDER RESPONSE:", data)
+
+    if(!data.success){
+
+      placingOrder = false
+
+      let msg = t("ordersClosed")
+
+      if(data.error_code === "INVALID_SESSION"){  
+        localStorage.removeItem("foodstop_session")
+        localStorage.removeItem("visitSession")  
+        sessionToken = null
+        msg = t("sessionExpired")
+      }
+      else if(data.error_code === "CART_CLOSED"){
+        msg = t("cartClosedNow")
+      }
+      else if(data.error_code === "INVALID_ITEMS"){
+        msg = "Invalid items in cart"
+      }
+      else if(data.error_code === "SERVER_ERROR"){
+        msg = "Server error. Please try again."
+      }
+
+      showMessage(getBrandTitle(), msg)
+      resetOrderButton()
+      return
+    }
+
+    // =====================
+    // ✅ KOT VALIDATION
+    // =====================
+    const kot = Number(data.kot ?? data.kot_number)
+
+    if(isNaN(kot) || kot <= 0){
+      console.error("❌ INVALID KOT:", data)
+      resetOrderButton()
+      return
+    }
+
+    console.log("🆕 CREATE KOT CARD:", kot)
+
+    // =====================
+    // 🔥 UPDATE STATE
+    // =====================
+    const newOrderObj = {
+      kot: kot,
+      status: "pending",
+      order_id: data.order_id || activeOrder?.order_id || null,
+      order_mode: payload.order_mode,
+      table_no: payload.table_no
+    }
+
+    activeOrders.push(newOrderObj)
+    orderState.set(kot, "pending")
+
+    // =====================
+    // 🔥 CREATE UI
+    // =====================
+    await createOrderCard(kot, "pending")
+
+    // =====================
+    // 🧹 CLEAR CART
+    // =====================
+    cart = []
+    appliedPointsDiscount = 0
+    localStorage.removeItem("foodstop_cart")
+
+    renderCart()
+    initLoyalty()
+
+    showMessage(
+      getBrandTitle(),
+      isAddon
+        ? t("addonAdded")
+        : t("orderReceived")
+    )
+
+    // =====================
+    // 🔄 SYNC
+    // =====================
+    setTimeout(()=>{
+      loadCustomerOrders()
+    }, 500)
+
+    if(!polling) startPolling()
+
+    setTimeout(()=>{
+      resetOrderButton()
+    }, 200)
+
+  } catch(err){
+
+    console.error("💥 ORDER ERROR:", err)
+
+    resetOrderButton()
+
+    localStorage.setItem(
+      "foodstop_pending_order",
+      JSON.stringify(payload)
+    )
+
+    showMessage(
+      getBrandTitle(),
+      t("orderSavedOffline")
+    )
+
   }
 
-  isAddon = true
-
-  console.log("➕ ADD-ITEMS FLOW", body)
-
-} else {
-
-  console.log("🆕 NEW ORDER", payload)
-
 }
-
-console.log("🚀 FINAL PAYLOAD:", JSON.stringify(body, null, 2));
-
-const res = await fetch(url,{
-  method:"POST",
-  headers:{ "Content-Type":"application/json" },
-  body: JSON.stringify(body)
-})
-
-const data = await res.json()
-
-console.log("🧾 ORDER RESPONSE:", data)
-
-if(!data.success){
-
-  placingOrder = false
-
-  let msg = t("ordersClosed")
-
-  if(data.error_code === "INVALID_SESSION"){  
-    localStorage.removeItem("foodstop_session")
-    localStorage.removeItem("visitSession")  
-    sessionToken = null
-    msg = t("sessionExpired")
-  }
-  else if(data.error_code === "CART_CLOSED"){
-    msg = t("cartClosedNow")
-  }
-  else if(data.error_code === "INVALID_ITEMS"){
-    msg = "Invalid items in cart"
-  }
-  else if(data.error_code === "SERVER_ERROR"){
-    msg = "Server error. Please try again."
-  }
-
-  showMessage(getBrandTitle(), msg)
-  resetOrderButton()
-  return
-}
-
-// =====================
-// ✅ KOT VALIDATION
-// =====================
-const kot = Number(data.kot ?? data.kot_number)
-
-if(isNaN(kot) || kot <= 0){
-  console.error("❌ INVALID KOT:", data)
-  resetOrderButton()
-  return
-}
-
-console.log("🆕 CREATE KOT CARD:", kot)
-
-// =====================
-// 🔥 UPDATE STATE
-// =====================
-const newOrderObj = {
-  kot: kot,
-  status: "pending",
-  order_id: data.order_id || activeOrder?.order_id || null,
-  order_mode: payload.order_mode,
-  table_no: payload.table_no
-}
-
-activeOrders.push(newOrderObj)
-orderState.set(kot, "pending")
-
-// =====================
-// 🔥 CREATE UI
-// =====================
-await createOrderCard(kot, "pending")
-
-// =====================
-// 🧹 CLEAR CART
-// =====================
-cart = []
-appliedPointsDiscount = 0
-localStorage.removeItem("foodstop_cart")
-
-renderCart()
-initLoyalty()
-
-showMessage(
-  getBrandTitle(),
-  isAddon
-    ? t("addonAdded")
-    : t("orderReceived")
-)
-
-// =====================
-// 🔄 SYNC
-// =====================
-setTimeout(()=>{
-  loadCustomerOrders()
-}, 500)
-
-if(!polling) startPolling()
-
-setTimeout(()=>{
-  resetOrderButton()
-}, 200)
-
-
-} catch(err){
-
-
-console.error("💥 ORDER ERROR:", err)
-
-resetOrderButton()
-
-localStorage.setItem(
-  "foodstop_pending_order",
-  JSON.stringify(payload)
-)
-
-showMessage(
-  getBrandTitle(),
-  t("orderSavedOffline")
-)
-
-
-}
-
-}
-
   
 async function loadCustomerOrders(){
 
