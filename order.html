@@ -634,10 +634,10 @@ function getOrderPrefix() {
   return locationCode.split("-")[0]; // STR-CHI → STR
 }
 
-function formatOrderNo(order_id, kot) {
+function formatOrderNo(kot) {
   const prefix = getOrderPrefix();
-  return `${prefix}-${order_id}-${String(kot).padStart(2, "0")}`;
-}
+  return `${prefix}-${String(kot).padStart(4, "0")}`;
+}  
 
 const orderState = new Map();
 const readyHandled = new Set();
