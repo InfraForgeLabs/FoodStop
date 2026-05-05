@@ -192,7 +192,6 @@ function renderReports(data, from, to) {
       <p>Loyalty Discount Total: ₹${Number(summary.total_loyalty_discount || 0).toFixed(2)}</p>
       <p>Promo Used: ${summary.promo_used || 0}</p>
       <p>Promo Discount Total: ₹${Number(summary.total_promo_discount || 0).toFixed(2)}</p>
-      
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
@@ -202,21 +201,20 @@ function renderReports(data, from, to) {
 
       <div style="color:#ff4444;">
         <strong>Wastage:</strong> ₹${wastage.toFixed(2)}
-  
         <div style="font-size:12px; margin-top:4px; color:#aaa;">
-          ↳ <span style="color:#e67e22;">Orders:</span> ₹${orderWastage.toFixed(2)}<br>
-          ↳ <span style="color:#3498db;">Inventory:</span> ₹${inventoryWastage.toFixed(2)}
+          ↳ Orders: ₹${orderWastage.toFixed(2)}<br>
+          ↳ Inventory: ₹${inventoryWastage.toFixed(2)}
         </div>
       </div>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
       <p style="font-size:16px;">
-      <strong>Net Profit:</strong> ₹${netProfit.toFixed(2)}
+        <strong>Net Profit:</strong> ₹${netProfit.toFixed(2)}
       </p>
 
-     <p><strong>Food Cost %:</strong> ${foodCostPercent.toFixed(2)}%</p>
-     <p><strong>Gross Margin %:</strong> ${grossMarginPercent.toFixed(2)}%</p>
+      <p><strong>Food Cost %:</strong> ${foodCostPercent.toFixed(2)}%</p>
+      <p><strong>Gross Margin %:</strong> ${grossMarginPercent.toFixed(2)}%</p>
     </div>
 
     <div class="card">
@@ -259,7 +257,7 @@ function renderReports(data, from, to) {
     }
 
     const row = `
-       <tr onclick='openModal("${encodeURIComponent(JSON.stringify(o))}")' style="cursor:pointer;">
+      <tr onclick="toggleItems('${o.id}')" style="cursor:pointer;">
         <td>${o.bill_number}</td>
         <td>${o.kot_number}</td>
         <td>₹${Number(o.total_amount || 0).toFixed(2)}</td>
@@ -267,6 +265,12 @@ function renderReports(data, from, to) {
         <td>${o.promo_discount > 0 ? "Yes" : "No"}</td>
         <td>${o.payment_type}</td>
         <td>${paidTime}</td>
+      </tr>
+
+      <tr id="items-${o.id}" style="display:none;">
+        <td colspan="7">
+          ${renderItems(o)}
+        </td>
       </tr>
     `;
 
@@ -292,13 +296,12 @@ async function downloadPDF() {
 
   const doc = new jsPDF("p", "mm", "a4");
 
-  // ✅ HEADER + LOGO
+  // ✅ HEADER
   await createPDF(doc, brand, "Sales Report", from, to);
 
   // =========================
   // SUMMARY TABLE
   // =========================
-
   const summaryRows = [
     ["Total Orders", summary.total_orders || 0],
     ["Total Sales", "₹" + Number(summary.total_sales || 0).toFixed(2)],
@@ -320,10 +323,12 @@ async function downloadPDF() {
   });
 
   // =========================
-  // ORDERS TABLE
+  // ORDERS + ITEMS TABLE
   // =========================
 
-  const rows = orders.map(o => {
+  const rows = [];
+
+  orders.forEach(o => {
 
     let paidTime = "";
 
@@ -339,7 +344,8 @@ async function downloadPDF() {
         });
     }
 
-    return [
+    // 🔹 Main Order Row
+    rows.push([
       o.bill_number,
       o.kot_number,
       "₹" + Number(o.total_amount || 0).toFixed(2),
@@ -347,13 +353,51 @@ async function downloadPDF() {
       o.loyalty_discount > 0 ? "Yes" : "No",
       o.promo_discount > 0 ? "Yes" : "No",
       paidTime
-    ];
+    ]);
+
+    // 🔹 Item Rows
+    if (o.items && o.items.length > 0) {
+
+      let itemTotal = 0;
+
+      o.items.forEach(i => {
+        const amount = i.price * i.qty;
+        itemTotal += amount;
+
+        rows.push([
+          { content: "   ↳ " + i.name, styles: { textColor: [120,120,120] } },
+          "",
+          { content: "₹" + amount.toFixed(2), styles: { textColor: [120,120,120] } },
+          "",
+          "",
+          "",
+          { content: "x" + i.qty, styles: { textColor: [120,120,120] } }
+        ]);
+      });
+
+      // 🔹 Item Total Row
+      rows.push([
+        { content: "   Total", styles: { fontStyle: "bold" } },
+        "",
+        { content: "₹" + itemTotal.toFixed(2), styles: { fontStyle: "bold" } },
+        "",
+        "",
+        "",
+        ""
+      ]);
+    }
+
+    // 🔹 Spacer
+    rows.push(["", "", "", "", "", "", ""]);
   });
 
   doc.autoTable({
     startY: doc.lastAutoTable.finalY + 10,
     head: [["Bill #","KOT #","Amount","Payment","Loyalty","Promo","Time"]],
-    body: rows
+    body: rows,
+    styles: {
+      fontSize: 9
+    }
   });
 
   const finalY = doc.lastAutoTable.finalY + 10;
@@ -417,6 +461,46 @@ window.openModal = function(orderData) {
 window.closeModal = function() {
   document.getElementById("orderModal").style.display = "none";
 };  
+
+function renderItems(order) {
+
+  if (!order.items || order.items.length === 0) {
+    return `<div style="color:#aaa;">No items</div>`;
+  }
+
+  let total = 0;
+
+  const itemsHTML = order.items.map(i => {
+    const amount = i.price * i.qty;
+    total += amount;
+
+    return `
+      <div style="display:flex; justify-content:space-between; font-size:13px; padding:4px 0;">
+        <span>${i.name} x${i.qty}</span>
+        <span>₹${amount.toFixed(2)}</span>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div style="padding:10px; background:#0f0f0f; border-radius:6px;">
+      ${itemsHTML}
+      <hr style="border-color:#333;">
+      <div style="display:flex; justify-content:space-between; font-weight:bold;">
+        <span>Total</span>
+        <span>₹${total.toFixed(2)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function toggleItems(orderId) {
+  const row = document.getElementById(`items-${orderId}`);
+  if (!row) return;
+
+  row.style.display =
+    row.style.display === "none" ? "table-row" : "none";
+}  
 </script>
 
 <script type="module">
