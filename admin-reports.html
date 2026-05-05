@@ -494,7 +494,7 @@ function renderItems(order) {
   `;
 }
 
-function toggleItems(orderId) {
+window.toggleItems = function(orderId) {
   const row = document.getElementById(`items-${orderId}`);
   if (!row) return;
 
