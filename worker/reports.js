@@ -4,7 +4,7 @@ import { authenticate } from "./auth.js";
 const app = new Hono();
 
 // =====================
-// REPORTS (SPLIT-AWARE FINAL)
+// REPORTS (FINAL - WITH ITEMS, NO JOIN BUG)
 // =====================
 app.get("/reports", async (c) => {
 
@@ -27,24 +27,18 @@ app.get("/reports", async (c) => {
   try {
 
     // =====================
-    // 🔥 SALES + FOOD COST
+    // 🔥 SUMMARY
     // =====================
     const summary = await c.env.DB.prepare(`
       SELECT 
         COUNT(*) as total_orders,
-
         COALESCE(SUM(final_amount), 0) as total_sales,
-
         COALESCE(SUM(COALESCE(food_cost, 0)), 0) as total_food_cost,
-
         COALESCE(SUM(final_amount - COALESCE(food_cost, 0)), 0) as gross_profit,
-
         COALESCE(SUM(COALESCE(loyalty_discount, 0)), 0) as total_loyalty_discount,
         COALESCE(SUM(COALESCE(promo_discount, 0)), 0) as total_promo_discount,
-
         SUM(CASE WHEN loyalty_discount > 0 THEN 1 ELSE 0 END) as loyalty_used,
         SUM(CASE WHEN promo_discount > 0 THEN 1 ELSE 0 END) as promo_used
-
       FROM orders
       WHERE location_id = ?
       AND status IN ('paid','ready')
@@ -54,12 +48,10 @@ app.get("/reports", async (c) => {
     .first();
 
     // =====================
-    // 🔥 PAYMENT SPLIT (FIXED)
+    // 🔥 PAYMENT SPLIT
     // =====================
     const paymentSplit = await c.env.DB.prepare(`
       SELECT 
-
-        -- CASH
         COALESCE(SUM(
           CASE 
             WHEN payment_type = 'Cash' THEN final_amount
@@ -68,7 +60,6 @@ app.get("/reports", async (c) => {
           END
         ), 0) as cash_total,
 
-        -- UPI
         COALESCE(SUM(
           CASE 
             WHEN payment_type = 'UPI' THEN final_amount
@@ -86,7 +77,7 @@ app.get("/reports", async (c) => {
     .first();
 
     // =====================
-    // 🔥 ORDER WASTAGE
+    // 🔥 WASTAGE
     // =====================
     const orderWastage = await c.env.DB.prepare(`
       SELECT 
@@ -100,9 +91,6 @@ app.get("/reports", async (c) => {
     .bind(payload.location_id, from, to)
     .first();
 
-    // =====================
-    // 🔥 INVENTORY WASTAGE
-    // =====================
     const invWastage = await c.env.DB.prepare(`
       SELECT 
         COALESCE(SUM(quantity * cost_per_unit), 0) as total
@@ -116,11 +104,9 @@ app.get("/reports", async (c) => {
 
     const totalSales = Number(summary?.total_sales || 0);
     const totalFoodCost = Number(summary?.total_food_cost || 0);
-
     const totalWastage =
       Number(orderWastage?.total || 0) +
       Number(invWastage?.total || 0);
-
     const grossProfit = Number(summary?.gross_profit || 0);
 
     // =====================
@@ -160,27 +146,22 @@ app.get("/reports", async (c) => {
         : "0.00";
 
     // =====================
-    // 🔥 ORDERS LIST (WITH SPLIT DATA)
+    // 🔥 ORDERS
     // =====================
-    const orders = await c.env.DB.prepare(`
+    const ordersRes = await c.env.DB.prepare(`
       SELECT 
         id,
         bill_number,
         kot_number,
         final_amount as total_amount,
-
         COALESCE(food_cost, 0) as food_cost,
-
         (final_amount - COALESCE(food_cost,0)) as profit,
-
         payment_type,
         cash_amount,
         upi_amount,
-
         loyalty_discount,
         promo_discount,
         created_at as paid_at
-
       FROM orders
       WHERE location_id = ?
       AND status IN ('paid','ready')
@@ -190,8 +171,48 @@ app.get("/reports", async (c) => {
     .bind(payload.location_id, from, to)
     .all();
 
+    const orders = ordersRes?.results || [];
+
+    // =====================
+    // 🔥 ITEMS (NO JOIN - CORRECT)
+    // =====================
+    const orderItemsRes = await c.env.DB.prepare(`
+      SELECT 
+        order_id,
+        item_name as name,
+        quantity,
+        price
+      FROM order_items
+      WHERE order_id IN (
+        SELECT id FROM orders
+        WHERE location_id = ?
+        AND status IN ('paid','ready')
+        AND DATE(created_at) BETWEEN ? AND ?
+      )
+    `)
+    .bind(payload.location_id, from, to)
+    .all();
+
+    const itemsMap = {};
+
+    (orderItemsRes.results || []).forEach(i => {
+      if (!itemsMap[i.order_id]) {
+        itemsMap[i.order_id] = [];
+      }
+
+      itemsMap[i.order_id].push({
+        name: i.name,
+        qty: Number(i.quantity),
+        price: Number(i.price)
+      });
+    });
+
+    // =====================
+    // 🔥 FINAL RESPONSE
+    // =====================
     return c.json({
       success: true,
+
       summary: {
         total_orders: summary?.total_orders || 0,
         total_sales: totalSales,
@@ -220,10 +241,11 @@ app.get("/reports", async (c) => {
         promo_used: Number(summary?.promo_used || 0)
       },
 
-      orders: (orders?.results || []).map(o => ({
+      orders: orders.map(o => ({
         ...o,
         cash_amount: Number(o.cash_amount || 0),
-        upi_amount: Number(o.upi_amount || 0)
+        upi_amount: Number(o.upi_amount || 0),
+        items: itemsMap[o.id] || []
       }))
     });
 
