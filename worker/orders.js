@@ -932,217 +932,367 @@ app.get("/orders/today", async (c) => {
 // =====================
 // KOT MARK READY (FIXED - SAFE STATUS + INVENTORY)
 // =====================
+
 app.post("/orders/mark-kot-ready", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const { order_id, kot_number } = await c.req.json();
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  const {
+    order_id,
+    kot_number
+  } = await c.req.json();
 
   console.log("\n====================");
-  console.log("🔥 MARK KOT READY + INVENTORY (SAFE)");
-  console.log("Order:", order_id, "KOT:", kot_number);
+  console.log("🔥 MARK KOT READY");
+  console.log("Order:", order_id);
+  console.log("KOT:", kot_number);
   console.log("====================\n");
 
-  // =====================
-  // VALIDATE ORDER
-  // =====================
-  const order = await c.env.DB.prepare(`
-    SELECT *
-    FROM orders
-    WHERE id = ?
-    AND location_id = ?
-  `)
-  .bind(order_id, payload.location_id)
-  .first();
+  try {
 
-  if (!order)
-    return c.json({ error: "Order not found" }, 404);
+    /* ======================================================
+       VALIDATE ORDER
+    ====================================================== */
 
-  if (order.status === "cancelled")
-    return c.json({ error: "Order is cancelled" }, 400);
-
-  // =====================
-  // GET KOT ITEMS
-  // =====================
-  const items = await c.env.DB.prepare(`
-    SELECT *
-    FROM order_items
-    WHERE order_id = ?
-    AND kot_number = ?
-  `)
-  .bind(order_id, Number(kot_number))
-  .all();
-
-  if (!items.results.length) {
-    return c.json({ error: "No items found for this KOT" }, 404);
-  }
-
-  // =====================
-  // PREVENT DOUBLE PROCESS
-  // =====================
-  const alreadyReady = items.results.every(i =>
-    i.status === "ready" || i.status === "cancelled" || i.status === "wasted"
-  );
-
-  if (alreadyReady) {
-    console.log("⚠️ KOT already processed");
-    return c.json({ success: true });
-  }
-
-  let kotFoodCost = 0;
-
-  // =====================
-  // PROCESS ONLY ACTIVE ITEMS
-  // =====================
-  for (const item of items.results) {
-
-    // 🔥 SKIP cancelled/wasted
-    if (["cancelled", "wasted"].includes(item.status)) continue;
-
-    let cleanName = String(item.item_name || "").trim();
-
-    // skip combo child rows
-    if (
-      cleanName.startsWith("↳") ||
-      cleanName.startsWith("  ↳")
-    ) continue;
-
-    cleanName = cleanName.replace(/^↳\s*/, "").trim();
-
-    const menuItem = await c.env.DB.prepare(`
-      SELECT id, recipe_id, combo_items
-      FROM menu_items
-      WHERE item_name = ?
-      AND location_id = ?
-    `)
-    .bind(cleanName, payload.location_id)
-    .first();
-
-    if (!menuItem) continue;
-
-    // =====================
-    // COMBO
-    // =====================
-    if (menuItem.combo_items) {
-
-      let comboIds = [];
-
-      try {
-        comboIds = JSON.parse(menuItem.combo_items);
-      } catch {
-        continue;
-      }
-
-      const placeholders = comboIds.map(() => "?").join(",");
-
-      const comboItems = await c.env.DB.prepare(`
-        SELECT id, item_name, recipe_id
-        FROM menu_items
-        WHERE id IN (${placeholders})
-        AND location_id = ?
-      `)
-      .bind(...comboIds, payload.location_id)
-      .all();
-
-      for (const comboItem of comboItems.results) {
-
-        if (!comboItem.recipe_id) continue;
-
-        const cost = await processRecipe(
-          c,
-          comboItem.recipe_id,
-          payload.location_id,
-          Number(item.quantity || 1),
-          "SALE",
-          order_id
-        );
-
-        kotFoodCost += Number(cost || 0);
-      }
-
-    }
-
-    // =====================
-    // NORMAL ITEM
-    // =====================
-    else if (menuItem.recipe_id) {
-
-      const cost = await processRecipe(
-        c,
-        menuItem.recipe_id,
-        payload.location_id,
-        Number(item.quantity || 1),
-        "SALE",
-        order_id
-      );
-
-      kotFoodCost += Number(cost || 0);
-    }
-
-  }
-
-  kotFoodCost = Number(kotFoodCost.toFixed(2));
-
-  console.log("💰 KOT FOOD COST:", kotFoodCost);
-
-  // =====================
-  // MARK ONLY ACTIVE ITEMS READY
-  // =====================
-  await c.env.DB.prepare(`
-    UPDATE order_items
-    SET status = 'ready'
-    WHERE order_id = ?
-    AND kot_number = ?
-    AND status NOT IN ('cancelled', 'wasted')
-  `)
-  .bind(order_id, Number(kot_number))
-  .run();
-
-  // =====================
-  // ADD COST TO ORDER
-  // =====================
-  await c.env.DB.prepare(`
-    UPDATE orders
-    SET food_cost = COALESCE(food_cost, 0) + ?
-    WHERE id = ?
-    AND location_id = ?
-  `)
-  .bind(kotFoodCost, order_id, payload.location_id)
-  .run();
-
-  // =====================
-  // FINAL ORDER STATUS CHECK (FIXED)
-  // =====================
-  const pending = await c.env.DB.prepare(`
-    SELECT COUNT(*) as count
-    FROM order_items
-    WHERE order_id = ?
-    AND status NOT IN ('ready', 'cancelled', 'wasted')
-  `)
-  .bind(order_id)
-  .first();
-
-  if (pending.count === 0) {
-
-    await c.env.DB.prepare(`
-      UPDATE orders
-      SET status = 'ready'
+    const order = await c.env.DB.prepare(`
+      SELECT *
+      FROM orders
       WHERE id = ?
       AND location_id = ?
     `)
-    .bind(order_id, payload.location_id)
+    .bind(
+      order_id,
+      payload.location_id
+    )
+    .first();
+
+    if (!order) {
+      return c.json({
+        error: "Order not found"
+      }, 404);
+    }
+
+    if (order.status === "cancelled") {
+      return c.json({
+        error: "Order cancelled"
+      }, 400);
+    }
+
+    /* ======================================================
+       GET KOT ITEMS
+    ====================================================== */
+
+    const items = await c.env.DB.prepare(`
+      SELECT *
+      FROM order_items
+      WHERE order_id = ?
+      AND kot_number = ?
+    `)
+    .bind(
+      order_id,
+      Number(kot_number)
+    )
+    .all();
+
+    if (!items.results.length) {
+      return c.json({
+        error: "No items found"
+      }, 404);
+    }
+
+    /* ======================================================
+       PREVENT DOUBLE INVENTORY DEDUCTION
+    ====================================================== */
+
+    const alreadyReady =
+      items.results.every(i =>
+        ["ready", "cancelled", "wasted"]
+        .includes(i.status)
+      );
+
+    if (alreadyReady) {
+
+      console.log(
+        "⚠️ KOT already processed"
+      );
+
+      return c.json({
+        success: true,
+        already_processed: true
+      });
+    }
+
+    let kotFoodCost = 0;
+
+    /* ======================================================
+       PROCESS ITEMS
+    ====================================================== */
+
+    for (const item of items.results) {
+
+      // Skip cancelled/wasted
+      if (
+        ["cancelled", "wasted"]
+        .includes(item.status)
+      ) {
+        continue;
+      }
+
+      let cleanName =
+        String(item.item_name || "")
+        .trim();
+
+      // Skip combo child display rows
+      if (
+        cleanName.startsWith("↳") ||
+        cleanName.startsWith("  ↳")
+      ) {
+        continue;
+      }
+
+      cleanName =
+        cleanName
+        .replace(/^↳\s*/, "")
+        .trim();
+
+      const menuItem =
+        await c.env.DB.prepare(`
+          SELECT
+            id,
+            item_name,
+            recipe_id,
+            combo_items
+          FROM menu_items
+          WHERE item_name = ?
+          AND location_id = ?
+        `)
+        .bind(
+          cleanName,
+          payload.location_id
+        )
+        .first();
+
+      if (!menuItem) {
+        continue;
+      }
+
+      const qty =
+        Number(item.quantity || 1);
+
+      /* ==================================================
+         COMBO ITEM
+      ================================================== */
+
+      if (menuItem.combo_items) {
+
+        let comboIds = [];
+
+        try {
+
+          comboIds =
+            JSON.parse(menuItem.combo_items);
+
+        } catch {
+
+          console.warn(
+            "⚠️ Invalid combo JSON"
+          );
+
+          continue;
+        }
+
+        if (!comboIds.length) {
+          continue;
+        }
+
+        const placeholders =
+          comboIds.map(() => "?").join(",");
+
+        const comboItems =
+          await c.env.DB.prepare(`
+            SELECT
+              id,
+              item_name,
+              recipe_id
+            FROM menu_items
+            WHERE id IN (${placeholders})
+            AND location_id = ?
+          `)
+          .bind(
+            ...comboIds,
+            payload.location_id
+          )
+          .all();
+
+        for (const comboItem of comboItems.results) {
+
+          if (!comboItem.recipe_id) {
+            continue;
+          }
+
+          /* ----------------------------------------------
+             🔥 RECURSIVE RAW DEDUCTION
+          ---------------------------------------------- */
+
+          const cost =
+            await processRecipe(
+              c,
+              comboItem.recipe_id,
+              payload.location_id,
+              qty,
+              "SALE",
+              order_id
+            );
+
+          kotFoodCost +=
+            Number(cost || 0);
+        }
+      }
+
+      /* ==================================================
+         NORMAL ITEM
+      ================================================== */
+
+      else if (menuItem.recipe_id) {
+
+        const cost =
+          await processRecipe(
+            c,
+            menuItem.recipe_id,
+            payload.location_id,
+            qty,
+            "SALE",
+            order_id
+          );
+
+        kotFoodCost +=
+          Number(cost || 0);
+      }
+    }
+
+    /* ======================================================
+       NORMALIZE FOOD COST
+    ====================================================== */
+
+    kotFoodCost =
+      Number(kotFoodCost.toFixed(4));
+
+    console.log(
+      "💰 KOT FOOD COST:",
+      kotFoodCost
+    );
+
+    /* ======================================================
+       MARK ITEMS READY
+    ====================================================== */
+
+    await c.env.DB.prepare(`
+      UPDATE order_items
+      SET status = 'ready'
+      WHERE order_id = ?
+      AND kot_number = ?
+      AND status NOT IN (
+        'ready',
+        'cancelled',
+        'wasted'
+      )
+    `)
+    .bind(
+      order_id,
+      Number(kot_number)
+    )
     .run();
 
-    console.log("🎉 ORDER FULLY READY");
+    /* ======================================================
+       UPDATE ORDER FOOD COST
+    ====================================================== */
+
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET food_cost =
+        ROUND(
+          COALESCE(food_cost, 0) + ?, 4
+        )
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(
+      kotFoodCost,
+      order_id,
+      payload.location_id
+    )
+    .run();
+
+    /* ======================================================
+       FINAL ORDER STATUS
+    ====================================================== */
+
+    const pending =
+      await c.env.DB.prepare(`
+        SELECT COUNT(*) as count
+        FROM order_items
+        WHERE order_id = ?
+        AND status NOT IN (
+          'ready',
+          'cancelled',
+          'wasted'
+        )
+      `)
+      .bind(order_id)
+      .first();
+
+    const orderReady =
+      Number(pending.count || 0) === 0;
+
+    if (orderReady) {
+
+      await c.env.DB.prepare(`
+        UPDATE orders
+        SET status = 'ready'
+        WHERE id = ?
+        AND location_id = ?
+      `)
+      .bind(
+        order_id,
+        payload.location_id
+      )
+      .run();
+
+      console.log(
+        "🎉 ORDER FULLY READY"
+      );
+    }
+
+    /* ======================================================
+       SUCCESS
+    ====================================================== */
+
+    return c.json({
+      success: true,
+      kot_food_cost: kotFoodCost,
+      order_status:
+        orderReady
+          ? "ready"
+          : "pending"
+    });
+
+  } catch (err) {
+
+    console.error(
+      "🔥 mark-kot-ready crash:",
+      err
+    );
+
+    return c.json({
+      error:
+        err.message ||
+        "KOT processing failed"
+    }, 500);
   }
-
-  return c.json({
-    success: true,
-    kot_food_cost: kotFoodCost,
-    order_status: pending.count === 0 ? "ready" : "pending"
-  });
-
 });
 
 // =====================
