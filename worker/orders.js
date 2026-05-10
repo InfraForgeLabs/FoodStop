@@ -1135,21 +1135,43 @@ app.post("/orders/mark-kot-ready", async (c) => {
           }
 
           /* ----------------------------------------------
-             🔥 RECURSIVE RAW DEDUCTION
+             🔥 INVENTORY DEDUCTION ONLY
           ---------------------------------------------- */
 
-          const cost =
-            await processRecipe(
-              c,
+          await processRecipe(
+            c,
+            comboItem.recipe_id,
+            payload.location_id,
+            qty,
+            "SALE",
+            order_id
+          );
+
+          /* ----------------------------------------------
+             💰 USE STORED RECIPE COST
+          ---------------------------------------------- */
+
+          const recipeCost =
+            await c.env.DB.prepare(`
+              SELECT
+                calculated_cost_per_unit
+              FROM production_recipes
+              WHERE id = ?
+              AND location_id = ?
+            `)
+            .bind(
               comboItem.recipe_id,
-              payload.location_id,
-              qty,
-              "SALE",
-              order_id
-            );
+              payload.location_id
+            )
+            .first();
 
           kotFoodCost +=
-            Number(cost || 0);
+            (
+              Number(
+                recipeCost?.calculated_cost_per_unit || 0
+              ) *
+              qty
+            );
         }
       }
 
@@ -1159,18 +1181,44 @@ app.post("/orders/mark-kot-ready", async (c) => {
 
       else if (menuItem.recipe_id) {
 
-        const cost =
-          await processRecipe(
-            c,
+        /* ----------------------------------------------
+           🔥 INVENTORY DEDUCTION ONLY
+        ---------------------------------------------- */
+
+        await processRecipe(
+          c,
+          menuItem.recipe_id,
+          payload.location_id,
+          qty,
+          "SALE",
+          order_id
+        );
+
+        /* ----------------------------------------------
+           💰 USE STORED RECIPE COST
+        ---------------------------------------------- */
+
+        const recipeCost =
+          await c.env.DB.prepare(`
+            SELECT
+              calculated_cost_per_unit
+            FROM production_recipes
+            WHERE id = ?
+            AND location_id = ?
+          `)
+          .bind(
             menuItem.recipe_id,
-            payload.location_id,
-            qty,
-            "SALE",
-            order_id
-          );
+            payload.location_id
+          )
+          .first();
 
         kotFoodCost +=
-          Number(cost || 0);
+          (
+            Number(
+              recipeCost?.calculated_cost_per_unit || 0
+            ) *
+            qty
+          );
       }
     }
 

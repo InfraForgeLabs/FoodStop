@@ -561,7 +561,6 @@ async function calculateRecipeCost(
    - Negative stock allowed
    - Movement logged
 ============================================================ */
-
 async function processRecipe(
   c,
   recipeId,
@@ -593,7 +592,7 @@ async function processRecipe(
         recipeId
       );
 
-      return 0;
+      return true;
     }
 
     visited.add(recipeId);
@@ -616,10 +615,8 @@ async function processRecipe(
 
       visited.delete(recipeId);
 
-      return 0;
+      return true;
     }
-
-    let totalCost = 0;
 
     /* ======================================================
        PROCESS INGREDIENTS
@@ -679,11 +676,6 @@ async function processRecipe(
 
         const unitCost =
           Number(raw.avg_cost_per_unit || 0);
-
-        const ingredientCost =
-          requiredQty * unitCost;
-
-        totalCost += ingredientCost;
 
         /* ----------------------------------------------
            DEDUCT RAW INVENTORY
@@ -771,8 +763,7 @@ async function processRecipe(
                 id,
                 name,
                 inventory_item_id,
-                output_quantity,
-                calculated_cost_per_unit
+                output_quantity
               FROM production_recipes
               WHERE id = ?
               AND location_id = ?
@@ -860,25 +851,39 @@ async function processRecipe(
              RECURSIVELY PRODUCE FROM RAW
           ------------------------------------------ */
 
-          const productionCost =
-            await processRecipe(
-              c,
-              ing.ingredient_id,
-              locationId,
-              productionMultiplier,
-              "PRODUCTION",
-              referenceId,
-              visited,
-              inventoryCache,
-              recipeCache
-            );
+          await processRecipe(
+            c,
+            ing.ingredient_id,
+            locationId,
+            productionMultiplier,
+            "PRODUCTION",
+            referenceId,
+            visited,
+            inventoryCache,
+            recipeCache
+          );
 
           /* ------------------------------------------
-             PRODUCED UNIT COST
+             GET UPDATED RECIPE COST
           ------------------------------------------ */
 
+          const recipeCost =
+            await c.env.DB.prepare(`
+              SELECT calculated_cost_per_unit
+              FROM production_recipes
+              WHERE id = ?
+              AND location_id = ?
+            `)
+            .bind(
+              ing.ingredient_id,
+              locationId
+            )
+            .first();
+
           const producedUnitCost =
-            productionCost / produceAmount;
+            Number(
+              recipeCost?.calculated_cost_per_unit || 0
+            );
 
           /* ------------------------------------------
              NEW STOCK
@@ -944,25 +949,6 @@ async function processRecipe(
           .run();
 
           /* ------------------------------------------
-             UPDATE RECIPE COST
-          ------------------------------------------ */
-
-          await c.env.DB.prepare(`
-            UPDATE production_recipes
-            SET calculated_cost_per_unit = ?
-            WHERE id = ?
-            AND location_id = ?
-          `)
-          .bind(
-            Number(
-              producedUnitCost.toFixed(6)
-            ),
-            ing.ingredient_id,
-            locationId
-          )
-          .run();
-
-          /* ------------------------------------------
              PRODUCTION MOVEMENT
           ------------------------------------------ */
 
@@ -1001,6 +987,8 @@ async function processRecipe(
           .run();
 
           currentStock = newStock;
+
+          currentAvgCost = newAvgCost;
 
           console.log(
             "✅ AUTO PRODUCTION COMPLETE:",
@@ -1062,25 +1050,11 @@ async function processRecipe(
           locationId,
           subRecipe.inventory_item_id,
           Number(requiredQty.toFixed(4)),
-          Number(
-            Number(
-              subRecipe.calculated_cost_per_unit || 0
-            ).toFixed(6)
-          ),
+          Number(currentAvgCost.toFixed(6)),
           referenceType,
           referenceId
         )
         .run();
-
-        /* ----------------------------------------------
-           COST
-        ---------------------------------------------- */
-
-        totalCost +=
-          requiredQty *
-          Number(
-            subRecipe.calculated_cost_per_unit || 0
-          );
 
         console.log(
           "🔻 SUB recipe deducted:",
@@ -1095,11 +1069,10 @@ async function processRecipe(
     visited.delete(recipeId);
 
     console.log("⬅ processRecipe END:", {
-      recipeId,
-      totalCost
+      recipeId
     });
 
-    return Number(totalCost.toFixed(6));
+    return true;
 
   } catch (err) {
 
@@ -1108,7 +1081,7 @@ async function processRecipe(
       err
     );
 
-    return 0;
+    return false;
   }
 }
 
