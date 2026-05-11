@@ -368,12 +368,15 @@ async function loadInventory() {
 
       if (wasteSelect) {
         wasteSelect.innerHTML += `
-          <option value="${item.id}">
+          <option
+            value="${item.id}"
+            data-recipe="${item.recipe_id || 0}"
+          >
+            ${item.recipe_id ? "🧪 " : ""}
             ${item.name} (${item.unit})
           </option>
         `;
       }
-
     } else {
 
       // 🔒 SUB-RECIPE ITEMS
@@ -970,7 +973,13 @@ async function loadMovements() {
         <td>${qty}</td>
         <td>₹${costPerUnit.toFixed(3)}</td>
         <td>₹${totalCost.toFixed(2)}</td>
-        <td>${m.reference_type}</td>
+        <td>
+           ${
+             m.reference_type === "WASTAGE_SUB_RECIPE"
+               ? '<span class="sub-recipe">SUB-RECIPE WASTAGE</span>'
+               : m.reference_type
+           }
+        </td>
         <td>${dateTime}</td>
       </tr>
     `;
