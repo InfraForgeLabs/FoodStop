@@ -460,40 +460,121 @@ async function downloadPDF() {
   const from = document.getElementById("fromDate").value;
   const to = document.getElementById("toDate").value;
 
-  if (!from || !to) return alert("Select date range");
+  if (!from || !to) {
+    return alert("Select date range");
+  }
 
   const res = await api(`/api/reports?from=${from}&to=${to}`);
+
   if (!res) return;
 
   const summary = res.summary || {};
   const orders = res.orders || [];
+  const analytics = res.analytics || [];
 
   const doc = new jsPDF("p", "mm", "a4");
 
-  // ✅ HEADER
-  await createPDF(doc, brand, "Sales Report", from, to);
+  // =========================
+  // HEADER
+  // =========================
+  await createPDF(
+    doc,
+    brand,
+    "Sales Report",
+    from,
+    to
+  );
 
   // =========================
   // SUMMARY TABLE
   // =========================
   const summaryRows = [
-    ["Total Orders", summary.total_orders || 0],
-    ["Total Sales", "₹" + Number(summary.total_sales || 0).toFixed(2)],
-    ["Cash", "₹" + Number(summary.cash_total || 0).toFixed(2)],
-    ["UPI", "₹" + Number(summary.upi_total || 0).toFixed(2)],
-    ["Loyalty Used", summary.loyalty_used || 0],
-    ["Promo Used", summary.promo_used || 0],
-    ["Food Cost", "₹" + Number(summary.total_food_cost || 0).toFixed(2)],
-    ["Gross Profit", "₹" + Number(summary.gross_profit || 0).toFixed(2)],
-    ["Overheads", "₹" + Number(summary.total_overheads || 0).toFixed(2)],
-    ["Wastage", "₹" + Number(summary.total_wastage || 0).toFixed(2)],
-    ["Net Profit", "₹" + Number(summary.net_profit || 0).toFixed(2)]
+
+    ["Total Orders",
+      summary.total_orders || 0
+    ],
+
+    ["Total Sales",
+      "₹" + Number(summary.total_sales || 0).toFixed(2)
+    ],
+
+    ["Cash",
+      "₹" + Number(summary.cash_total || 0).toFixed(2)
+    ],
+
+    ["UPI",
+      "₹" + Number(summary.upi_total || 0).toFixed(2)
+    ],
+
+    ["Loyalty Used",
+      summary.loyalty_used || 0
+    ],
+
+    ["Promo Used",
+      summary.promo_used || 0
+    ],
+
+    ["Food Cost",
+      "₹" + Number(summary.total_food_cost || 0).toFixed(2)
+    ],
+
+    ["Gross Profit",
+      "₹" + Number(summary.gross_profit || 0).toFixed(2)
+    ],
+
+    ["Overheads",
+      "₹" + Number(summary.total_overheads || 0).toFixed(2)
+    ],
+
+    ["Wastage",
+      "₹" + Number(summary.total_wastage || 0).toFixed(2)
+    ],
+
+    ["Net Profit",
+      "₹" + Number(summary.net_profit || 0).toFixed(2)
+    ]
   ];
 
   doc.autoTable({
+
     startY: 85,
-    head: [["Metric", "Value"]],
+
+    head: [[
+      "Metric",
+      "Value"
+    ]],
+
     body: summaryRows
+  });
+
+  // =========================
+  // PRODUCT ANALYTICS TABLE
+  // =========================
+
+  const analyticsRows = analytics.map(a => [
+
+    a.item_name,
+
+    Number(a.qty_sold || 0),
+
+    "₹" + Number(a.sales || 0).toFixed(2)
+  ]);
+
+  doc.autoTable({
+
+    startY: doc.lastAutoTable.finalY + 10,
+
+    head: [[
+      "Top Selling Item",
+      "Qty Sold",
+      "Sales"
+    ]],
+
+    body: analyticsRows,
+
+    styles: {
+      fontSize: 9
+    }
   });
 
   // =========================
@@ -507,53 +588,129 @@ async function downloadPDF() {
     let paidTime = "";
 
     if (o.paid_at) {
-      paidTime = new Date(o.paid_at.replace(" ", "T"))
-        .toLocaleString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true
-        });
+
+      paidTime = new Date(
+        o.paid_at.replace(" ", "T")
+      ).toLocaleString("en-IN", {
+
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+
+        hour: "2-digit",
+        minute: "2-digit",
+
+        hour12: true
+      });
     }
 
-    // 🔹 Main Order Row
+    // =====================
+    // MAIN ORDER ROW
+    // =====================
+
     rows.push([
+
       o.bill_number,
+
       o.kot_number,
-      "₹" + Number(o.total_amount || 0).toFixed(2),
+
+      "₹" +
+      Number(o.total_amount || 0)
+      .toFixed(2),
+
       o.payment_type,
-      o.loyalty_discount > 0 ? "Yes" : "No",
-      o.promo_discount > 0 ? "Yes" : "No",
+
+      o.loyalty_discount > 0
+        ? "Yes"
+        : "No",
+
+      o.promo_discount > 0
+        ? "Yes"
+        : "No",
+
       paidTime
     ]);
 
-    // 🔹 Item Rows
-    if (o.items && o.items.length > 0) {
+    // =====================
+    // ITEM ROWS
+    // =====================
+
+    if (
+      o.items &&
+      o.items.length > 0
+    ) {
 
       let itemTotal = 0;
 
       o.items.forEach(i => {
-        const amount = i.price * i.qty;
+
+        const amount =
+          i.price * i.qty;
+
         itemTotal += amount;
 
         rows.push([
-          { content: "   ↳ " + i.name, styles: { textColor: [120,120,120] } },
+
+          {
+            content:
+              "   ↳ " + i.name,
+
+            styles: {
+              textColor: [120,120,120]
+            }
+          },
+
           "",
-          { content: "₹" + amount.toFixed(2), styles: { textColor: [120,120,120] } },
+
+          {
+            content:
+              "₹" + amount.toFixed(2),
+
+            styles: {
+              textColor: [120,120,120]
+            }
+          },
+
           "",
           "",
           "",
-          { content: "x" + i.qty, styles: { textColor: [120,120,120] } }
+
+          {
+            content:
+              "x" + i.qty,
+
+            styles: {
+              textColor: [120,120,120]
+            }
+          }
         ]);
       });
 
-      // 🔹 Item Total Row
+      // =====================
+      // ITEM TOTAL
+      // =====================
+
       rows.push([
-        { content: "   Total", styles: { fontStyle: "bold" } },
+
+        {
+          content: "   Total",
+
+          styles: {
+            fontStyle: "bold"
+          }
+        },
+
         "",
-        { content: "₹" + itemTotal.toFixed(2), styles: { fontStyle: "bold" } },
+
+        {
+          content:
+            "₹" + itemTotal.toFixed(2),
+
+          styles: {
+            fontStyle: "bold"
+          }
+        },
+
         "",
         "",
         "",
@@ -561,29 +718,71 @@ async function downloadPDF() {
       ]);
     }
 
-    // 🔹 Spacer
-    rows.push(["", "", "", "", "", "", ""]);
+    // =====================
+    // SPACER
+    // =====================
+
+    rows.push([
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]);
   });
 
   doc.autoTable({
-    startY: doc.lastAutoTable.finalY + 10,
-    head: [["Bill #","KOT #","Amount","Payment","Loyalty","Promo","Time"]],
+
+    startY:
+      doc.lastAutoTable.finalY + 10,
+
+    head: [[
+      "Bill #",
+      "KOT #",
+      "Amount",
+      "Payment",
+      "Loyalty",
+      "Promo",
+      "Time"
+    ]],
+
     body: rows,
+
     styles: {
       fontSize: 9
     }
   });
 
-  const finalY = doc.lastAutoTable.finalY + 10;
+  // =========================
+  // FOOTER
+  // =========================
 
-  doc.text(`Total Orders: ${orders.length}`, 14, finalY);
+  const finalY =
+    doc.lastAutoTable.finalY + 10;
 
-  // ✅ FOOTER
-  addFooter(doc, brand, finalY);
+  doc.text(
+    `Total Orders: ${orders.length}`,
+    14,
+    finalY
+  );
 
-  doc.save(`${brand.brand_name}-sales-report-${from}-${to}.pdf`);
+  addFooter(
+    doc,
+    brand,
+    finalY
+  );
+
+  // =========================
+  // SAVE PDF
+  // =========================
+
+  doc.save(
+    `${brand.brand_name}-sales-report-${from}-${to}.pdf`
+  );
 }
-
+  
 window.openModal = function(orderData) {
 
   // decode if encoded
