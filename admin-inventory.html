@@ -313,45 +313,101 @@ function logout() {
 async function loadInventory() {
 
   const res = await api("/api/inventory/items");
+
   if (!res?.items) return;
 
-  const rawTable = document.getElementById("rawInventoryTable");
-  const subTable = document.getElementById("subRecipeTable");
-  const purchaseSelect = document.getElementById("purchaseItem");
-  const wasteSelect = document.getElementById("wasteItem");
+  const rawTable =
+    document.getElementById("rawInventoryTable");
+
+  const subTable =
+    document.getElementById("subRecipeTable");
+
+  const purchaseSelect =
+    document.getElementById("purchaseItem");
+
+  const wasteSelect =
+    document.getElementById("wasteItem");
 
   rawTable.innerHTML = "";
   subTable.innerHTML = "";
   purchaseSelect.innerHTML = "";
-  if (wasteSelect) wasteSelect.innerHTML = "";
+
+  if (wasteSelect) {
+    wasteSelect.innerHTML = "";
+  }
 
   let totalInventoryValue = 0;
 
   res.items.forEach(item => {
 
-    const stock = Number(item.stock_quantity || 0);
-    const costPerUnit = Number(item.avg_cost_per_unit || 0);
-    const stockValue = stock * costPerUnit;
+    const stock =
+      Number(item.stock_quantity || 0);
+
+    const costPerUnit =
+      Number(item.avg_cost_per_unit || 0);
+
+    const stockValue =
+      stock * costPerUnit;
 
     let row = "";
 
-    // ✅ RAW ITEMS
-    if (item.recipe_id == null || item.recipe_id === 0) {
+    // =====================================================
+    // ADD ALL ITEMS TO WASTAGE DROPDOWN
+    // =====================================================
+
+    if (wasteSelect) {
+
+      wasteSelect.innerHTML += `
+        <option
+          value="${item.id}"
+          data-recipe="${item.recipe_id || 0}"
+        >
+          ${item.recipe_id ? "🧪 " : ""}
+          ${item.name} (${item.unit})
+        </option>
+      `;
+    }
+
+    // =====================================================
+    // RAW ITEMS
+    // =====================================================
+
+    if (
+      item.recipe_id == null ||
+      item.recipe_id === 0
+    ) {
 
       totalInventoryValue += stockValue;
 
       row = `
         <tr>
           <td>${item.name}</td>
+
           <td>${item.unit}</td>
-          <td class="${stock <= 50 ? 'low-stock' : ''}">
+
+          <td class="${
+            stock <= 50 ? "low-stock" : ""
+          }">
             ${stock}
           </td>
-          <td>₹${costPerUnit.toFixed(3)}</td>
-          <td>₹${stockValue.toFixed(2)}</td>
+
           <td>
-            <button class="danger"
-              onclick="deleteItem(${item.id}, '${item.name}', ${stock})">
+            ₹${costPerUnit.toFixed(3)}
+          </td>
+
+          <td>
+            ₹${stockValue.toFixed(2)}
+          </td>
+
+          <td>
+            <button
+              class="danger"
+              onclick="deleteItem(
+                ${item.id},
+                '${item.name}',
+                ${stock}
+              )"
+            >
               Delete
             </button>
           </td>
@@ -360,35 +416,47 @@ async function loadInventory() {
 
       rawTable.innerHTML += row;
 
+      // =================================================
+      // PURCHASE DROPDOWN ONLY FOR RAW ITEMS
+      // =================================================
+
       purchaseSelect.innerHTML += `
         <option value="${item.id}">
           ${item.name} (${item.unit})
         </option>
       `;
 
-      if (wasteSelect) {
-        wasteSelect.innerHTML += `
-          <option
-            value="${item.id}"
-            data-recipe="${item.recipe_id || 0}"
-          >
-            ${item.recipe_id ? "🧪 " : ""}
-            ${item.name} (${item.unit})
-          </option>
-        `;
-      }
-    } else {
+    }
 
-      // 🔒 SUB-RECIPE ITEMS
+    // =====================================================
+    // SUB-RECIPE ITEMS
+    // =====================================================
+
+    else {
+
       row = `
         <tr>
-          <td>${item.name}</td>
-          <td>${item.unit}</td>
-          <td class="${stock <= 50 ? 'low-stock' : ''}">
+          <td>
+            🧪 ${item.name}
+          </td>
+
+          <td>
+            ${item.unit}
+          </td>
+
+          <td class="${
+            stock <= 50 ? "low-stock" : ""
+          }">
             ${stock}
           </td>
-          <td>₹${costPerUnit.toFixed(3)}</td>
-          <td>₹${stockValue.toFixed(2)}</td>
+
+          <td>
+            ₹${costPerUnit.toFixed(3)}
+          </td>
+
+          <td>
+            ₹${stockValue.toFixed(2)}
+          </td>
         </tr>
       `;
 
@@ -397,10 +465,24 @@ async function loadInventory() {
 
   });
 
+  // =====================================================
+  // TOTAL INVENTORY VALUE
+  // =====================================================
+
   rawTable.innerHTML += `
-    <tr style="font-weight:bold;background:#111;">
-      <td colspan="5">Total Inventory Value</td>
-      <td>₹${totalInventoryValue.toFixed(2)}</td>
+    <tr
+      style="
+        font-weight:bold;
+        background:#111;
+      "
+    >
+      <td colspan="5">
+        Total Inventory Value
+      </td>
+
+      <td>
+        ₹${totalInventoryValue.toFixed(2)}
+      </td>
     </tr>
   `;
 }
