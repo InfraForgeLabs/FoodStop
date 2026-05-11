@@ -32,7 +32,7 @@ app.get("/inventory/items", async (c) => {
 });
 
 /* ============================================================
-   PURCHASE (WEIGHTED AVG + AUTO RECALC 🔥)
+   PURCHASE (LATEST COSTING + AUTO RECALC 🔥)
 ============================================================ */
 
 app.post("/inventory/purchase", async (c) => {
@@ -78,7 +78,8 @@ app.post("/inventory/purchase", async (c) => {
     const item = await c.env.DB.prepare(`
       SELECT
         stock_quantity,
-        avg_cost_per_unit
+        avg_cost_per_unit,
+        name
       FROM inventory_items
       WHERE id = ?
       AND location_id = ?
@@ -93,15 +94,12 @@ app.post("/inventory/purchase", async (c) => {
     const oldStock =
       Number(item.stock_quantity || 0);
 
-    const oldAvgCost =
-      Number(item.avg_cost_per_unit || 0);
-
     /* ======================================================
        PURCHASE UNIT COST
     ====================================================== */
 
     const purchaseUnitCost =
-      purchaseCost / qty;
+      Number((purchaseCost / qty).toFixed(6));
 
     /* ======================================================
        NEW STOCK
@@ -111,28 +109,23 @@ app.post("/inventory/purchase", async (c) => {
       Number((oldStock + qty).toFixed(4));
 
     /* ======================================================
-       WEIGHTED AVERAGE COST
+       LATEST PURCHASE COSTING
     ====================================================== */
 
-    let newAvgCost = 0;
+    // 🔥 IMPORTANT:
+    // Immediately replace old cost
+    // with latest purchase cost
 
-    // Fresh inventory
-    if (oldStock <= 0) {
+    const newAvgCost =
+      purchaseUnitCost;
 
-      newAvgCost = purchaseUnitCost;
-
-    } else {
-
-      newAvgCost =
-        (
-          (oldStock * oldAvgCost) +
-          (qty * purchaseUnitCost)
-        ) / newStock;
-    }
-
-    // Normalize precision
-    newAvgCost =
-      Number(newAvgCost.toFixed(6));
+    console.log("🔥 PURCHASE UPDATE", {
+      item: item.name,
+      old_stock: oldStock,
+      qty_added: qty,
+      old_cost: item.avg_cost_per_unit,
+      new_cost: newAvgCost
+    });
 
     /* ======================================================
        UPDATE INVENTORY
@@ -202,7 +195,8 @@ app.post("/inventory/purchase", async (c) => {
       )
       VALUES
       (
-        ?, ?, 'IN', ?, ?, 'PURCHASE', ?,
+        ?, ?, 'IN',
+        ?, ?, 'PURCHASE', ?,
         datetime('now', '+5 hours', '+30 minutes')
       )
     `)
@@ -230,6 +224,11 @@ app.post("/inventory/purchase", async (c) => {
 
     for (const r of recipes.results || []) {
 
+      console.log(
+        "🔥 RECALCULATING RECIPE:",
+        r.recipe_id
+      );
+
       await recalculateRecipe(
         c,
         r.recipe_id,
@@ -242,23 +241,38 @@ app.post("/inventory/purchase", async (c) => {
     ====================================================== */
 
     return c.json({
+
       success: true,
+
       item_id,
+
       quantity_added: qty,
+
       purchase_cost: purchaseCost,
-      purchase_unit_cost: Number(
-        purchaseUnitCost.toFixed(6)
-      ),
+
+      purchase_unit_cost: purchaseUnitCost,
+
+      old_stock: oldStock,
+
       new_stock: newStock,
+
+      old_cost:
+        Number(item.avg_cost_per_unit || 0),
+
       new_avg_cost: newAvgCost
+
     });
 
   } catch (err) {
 
-    console.error("Inventory purchase error:", err);
+    console.error(
+      "❌ Inventory purchase error:",
+      err
+    );
 
     return c.json({
-      error: err.message || "Purchase failed"
+      error:
+        err.message || "Purchase failed"
     }, 400);
   }
 });
@@ -452,6 +466,102 @@ app.post("/inventory/replace-item", async (c) => {
     return c.json({ error: err.message }, 400);
   }
 });
+
+
+async function autoProduceSubRecipe(db, recipeId, qtyNeeded) {
+
+  try {
+
+    // ===================================
+    // GET RECIPE INGREDIENTS
+    // ===================================
+
+    const ingredients = await db.prepare(`
+      SELECT *
+      FROM production_ingredients
+      WHERE recipe_id = ?
+    `)
+    .bind(recipeId)
+    .all();
+
+    if (!ingredients.results.length) {
+      return {
+        success: false,
+        error: "NO_INGREDIENTS"
+      };
+    }
+
+    // ===================================
+    // DEDUCT RAW INGREDIENTS
+    // ===================================
+
+    for (const ing of ingredients.results) {
+
+      const requiredQty =
+        Number(ing.quantity_required) * qtyNeeded;
+
+      const stockItem = await db.prepare(`
+        SELECT *
+        FROM inventory_items
+        WHERE id = ?
+      `)
+      .bind(ing.item_id)
+      .first();
+
+      if (!stockItem) {
+        return {
+          success: false,
+          error: `Missing ingredient ${ing.item_id}`
+        };
+      }
+
+      const currentStock =
+        Number(stockItem.stock_quantity || 0);
+
+      if (currentStock < requiredQty) {
+
+        return {
+          success: false,
+          error: `Insufficient ${stockItem.name}`
+        };
+      }
+
+      const newStock = currentStock - requiredQty;
+
+      await db.prepare(`
+        UPDATE inventory_items
+        SET stock_quantity = ?
+        WHERE id = ?
+      `)
+      .bind(newStock, ing.item_id)
+      .run();
+    }
+
+    // ===================================
+    // ADD PRODUCED STOCK
+    // ===================================
+
+    await db.prepare(`
+      UPDATE inventory_items
+      SET stock_quantity =
+        stock_quantity + ?
+      WHERE recipe_id = ?
+    `)
+    .bind(qtyNeeded, recipeId)
+    .run();
+
+    return { success: true };
+
+  } catch (err) {
+
+    console.error(err);
+
+    return {
+      success: false,
+      error: err.message
+    };
+  }
+}
 
 /* ============================================================
    INVENTORY MOVEMENTS LIST
@@ -1275,20 +1385,39 @@ app.get("/expenses/log", async (c) => {
 
 });
 
+/* ============================================================
+   WASTAGE
+=========================================================== */
+
 app.post("/inventory/wastage", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
 
   try {
+
     const { item_id, quantity, reason } = await c.req.json();
 
     if (!item_id || quantity <= 0) {
       return c.json({ error: "Invalid input" }, 400);
     }
 
+    const qty = Number(quantity);
+
+    // =========================================
+    // GET ITEM
+    // =========================================
+
     const item = await c.env.DB.prepare(`
-      SELECT stock_quantity, avg_cost_per_unit
+      SELECT
+        id,
+        name,
+        recipe_id,
+        stock_quantity,
+        avg_cost_per_unit
       FROM inventory_items
       WHERE id = ?
       AND location_id = ?
@@ -1301,27 +1430,223 @@ app.post("/inventory/wastage", async (c) => {
       return c.json({ error: "Item not found" }, 404);
     }
 
-    const currentStock = Number(item.stock_quantity || 0);
-    const avgCost = Number(item.avg_cost_per_unit || 0);
-    const qty = Number(quantity);
+    let currentStock =
+      Number(item.stock_quantity || 0);
+
+    const avgCost =
+      Number(item.avg_cost_per_unit || 0);
+
+    // ==================================================
+    // AUTO PRODUCE SUB-RECIPE IF STOCK IS LOW
+    // ==================================================
+
+    if (item.recipe_id && currentStock < qty) {
+
+      const neededQty = qty - currentStock;
+
+      console.log("🔥 AUTO PRODUCING SUB-RECIPE", {
+        item: item.name,
+        recipe_id: item.recipe_id,
+        neededQty
+      });
+
+      // =========================================
+      // GET RECIPE INGREDIENTS
+      // =========================================
+
+      const ingredients = await c.env.DB.prepare(`
+        SELECT
+          pi.item_id,
+          pi.quantity_required,
+          ii.name,
+          ii.stock_quantity
+        FROM production_ingredients pi
+        JOIN inventory_items ii
+          ON ii.id = pi.item_id
+        WHERE pi.recipe_id = ?
+        AND ii.location_id = ?
+      `)
+      .bind(
+        item.recipe_id,
+        payload.location_id
+      )
+      .all();
+
+      const ingredientList =
+        ingredients.results || [];
+
+      if (!ingredientList.length) {
+
+        return c.json({
+          error: "No recipe ingredients found"
+        }, 400);
+      }
+
+      // =========================================
+      // CHECK RAW STOCK
+      // =========================================
+
+      for (const ing of ingredientList) {
+
+        const requiredQty =
+          Number(ing.quantity_required) * neededQty;
+
+        const rawStock =
+          Number(ing.stock_quantity || 0);
+
+        if (rawStock < requiredQty) {
+
+          return c.json({
+            error: `Insufficient ingredient stock: ${ing.name}`
+          }, 400);
+        }
+      }
+
+      // =========================================
+      // DEDUCT RAW INGREDIENTS
+      // =========================================
+
+      for (const ing of ingredientList) {
+
+        const requiredQty =
+          Number(ing.quantity_required) * neededQty;
+
+        const rawStock =
+          Number(ing.stock_quantity || 0);
+
+        const newRawStock =
+          rawStock - requiredQty;
+
+        // UPDATE RAW STOCK
+
+        await c.env.DB.prepare(`
+          UPDATE inventory_items
+          SET stock_quantity = ?
+          WHERE id = ?
+          AND location_id = ?
+        `)
+        .bind(
+          newRawStock,
+          ing.item_id,
+          payload.location_id
+        )
+        .run();
+
+        // MOVEMENT LOG
+
+        await c.env.DB.prepare(`
+          INSERT INTO inventory_movements (
+            location_id,
+            item_id,
+            movement_type,
+            quantity,
+            reference_type,
+            reference_id,
+            cost_per_unit,
+            created_at
+          )
+          VALUES (
+            ?, ?, 'OUT',
+            ?, 'AUTO_PRODUCTION',
+            ?, 0,
+            datetime('now','+5 hours','+30 minutes')
+          )
+        `)
+        .bind(
+          payload.location_id,
+          ing.item_id,
+          requiredQty,
+          item.recipe_id
+        )
+        .run();
+      }
+
+      // =========================================
+      // ADD PRODUCED SUB-RECIPE STOCK
+      // =========================================
+
+      const producedStock =
+        currentStock + neededQty;
+
+      await c.env.DB.prepare(`
+        UPDATE inventory_items
+        SET stock_quantity = ?
+        WHERE id = ?
+        AND location_id = ?
+      `)
+      .bind(
+        producedStock,
+        item_id,
+        payload.location_id
+      )
+      .run();
+
+      // PRODUCTION MOVEMENT
+
+      await c.env.DB.prepare(`
+        INSERT INTO inventory_movements (
+          location_id,
+          item_id,
+          movement_type,
+          quantity,
+          reference_type,
+          reference_id,
+          cost_per_unit,
+          created_at
+        )
+        VALUES (
+          ?, ?, 'IN',
+          ?, 'AUTO_PRODUCTION',
+          ?, ?,
+          datetime('now','+5 hours','+30 minutes')
+        )
+      `)
+      .bind(
+        payload.location_id,
+        item_id,
+        neededQty,
+        item.recipe_id,
+        avgCost
+      )
+      .run();
+
+      currentStock = producedStock;
+    }
+
+    // =========================================
+    // FINAL STOCK VALIDATION
+    // =========================================
 
     if (currentStock < qty) {
-      return c.json({ error: "Not enough stock" }, 400);
+
+      return c.json({
+        error: "Not enough stock"
+      }, 400);
     }
+
+    // =========================================
+    // FINAL WASTAGE DEDUCTION
+    // =========================================
 
     const newStock = currentStock - qty;
 
-    // 🔹 Update stock
     await c.env.DB.prepare(`
       UPDATE inventory_items
       SET stock_quantity = ?
       WHERE id = ?
       AND location_id = ?
     `)
-    .bind(newStock, item_id, payload.location_id)
+    .bind(
+      newStock,
+      item_id,
+      payload.location_id
+    )
     .run();
 
-    // 🔹 Insert movement (IST TIME)
+    // =========================================
+    // MOVEMENT LOG
+    // =========================================
+
     await c.env.DB.prepare(`
       INSERT INTO inventory_movements (
         location_id,
@@ -1331,25 +1656,44 @@ app.post("/inventory/wastage", async (c) => {
         reference_type,
         reference_id,
         cost_per_unit,
-        created_at
+        created_at,
+        notes
       )
-      VALUES (?, ?, 'OUT', ?, 'WASTAGE', NULL, ?, datetime('now','+5 hours','+30 minutes'))
+      VALUES (
+        ?, ?, 'OUT',
+        ?, ?, NULL, ?,
+        datetime('now','+5 hours','+30 minutes'),
+        ?
+      )
     `)
     .bind(
       payload.location_id,
       item_id,
       qty,
-      avgCost
+      item.recipe_id
+        ? "WASTAGE_SUB_RECIPE"
+        : "WASTAGE",
+      avgCost,
+      reason || "WASTAGE"
     )
     .run();
 
-    return c.json({ success: true });
+    return c.json({
+      success: true,
+      auto_produced: item.recipe_id ? true : false,
+      final_stock: newStock
+    });
 
   } catch (err) {
-    console.error(err);
-    return c.json({ error: "Server error" }, 500);
+
+    console.error("❌ WASTAGE ERROR:", err);
+
+    return c.json({
+      error: "Server error"
+    }, 500);
   }
 });
+
 
 export { processRecipe };
 export default app;

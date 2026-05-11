@@ -4,7 +4,7 @@ import { authenticate } from "./auth.js";
 const app = new Hono();
 
 // =====================
-// REPORTS (FINAL - WITH ITEMS, NO JOIN BUG)
+// REPORTS
 // =====================
 
 app.get("/reports", async (c) => {
@@ -32,7 +32,6 @@ app.get("/reports", async (c) => {
 
     // =====================
     // 🔥 SUMMARY
-    // ONLY PAID ORDERS
     // =====================
     const summary = await c.env.DB.prepare(`
       SELECT 
@@ -94,7 +93,6 @@ app.get("/reports", async (c) => {
 
     // =====================
     // 🔥 PAYMENT SPLIT
-    // ONLY PAID ORDERS
     // =====================
     const paymentSplit = await c.env.DB.prepare(`
       SELECT 
@@ -250,7 +248,6 @@ app.get("/reports", async (c) => {
 
     // =====================
     // 🔥 ORDERS
-    // ONLY PAID ORDERS
     // =====================
     const ordersRes = await c.env.DB.prepare(`
       SELECT 
@@ -284,7 +281,7 @@ app.get("/reports", async (c) => {
       AND status = 'paid'
       AND DATE(created_at) BETWEEN ? AND ?
 
-      ORDER BY created_at DESC
+      ORDER BY created_at ASC
     `)
     .bind(payload.location_id, from, to)
     .all();
@@ -293,7 +290,6 @@ app.get("/reports", async (c) => {
 
     // =====================
     // 🔥 ITEMS
-    // HIDE CANCELLED + WASTED
     // =====================
     const orderItemsRes = await c.env.DB.prepare(`
       SELECT 
@@ -341,6 +337,53 @@ app.get("/reports", async (c) => {
         price: Number(i.price)
       });
     });
+
+    // =====================
+    // 🔥 PRODUCT SALES ANALYTICS
+    // =====================
+    const analyticsRes = await c.env.DB.prepare(`
+      SELECT
+
+        item_name,
+
+        SUM(quantity) as total_qty,
+
+        SUM(quantity * price) as total_sales
+
+      FROM order_items
+
+      WHERE status NOT IN (
+        'cancelled',
+        'wasted'
+      )
+
+      AND item_name NOT LIKE '↳%'
+      AND item_name NOT LIKE '->%'
+      AND item_name NOT LIKE '→%'
+
+      AND order_id IN (
+
+        SELECT id
+        FROM orders
+
+        WHERE location_id = ?
+        AND status = 'paid'
+        AND DATE(created_at) BETWEEN ? AND ?
+      )
+
+      GROUP BY item_name
+
+      ORDER BY total_qty DESC
+    `)
+    .bind(payload.location_id, from, to)
+    .all();
+
+    const analytics =
+      (analyticsRes?.results || []).map(a => ({
+        item_name: a.item_name,
+        qty_sold: Number(a.total_qty || 0),
+        sales: Number(a.total_sales || 0)
+      }));
 
     // =====================
     // 🔥 FINAL RESPONSE
@@ -399,6 +442,8 @@ app.get("/reports", async (c) => {
         promo_used:
           Number(summary?.promo_used || 0)
       },
+
+      analytics,
 
       orders: orders.map(o => ({
 
