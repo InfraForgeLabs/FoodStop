@@ -158,6 +158,7 @@ function renderReports(data, from, to) {
 
   const summary = data.summary || {};
   const orders = data.orders || [];
+  const analytics = data.analytics || [];
 
   const totalSales = Number(summary.total_sales || 0);
   const cashTotal = Number(summary.cash_total || 0);
@@ -167,64 +168,198 @@ function renderReports(data, from, to) {
   const foodCostPercent = Number(summary.food_cost_percent || 0);
   const grossMarginPercent = Number(summary.gross_margin_percent || 0);
   const overheads = Number(summary.total_overheads || 0);
-  
+
   const orderWastage = Number(summary.order_wastage || 0);
   const inventoryWastage = Number(summary.inventory_wastage || 0);
   const wastage = orderWastage + inventoryWastage;
-  
+
   const netProfit = Number(summary.net_profit || 0);
-  
+
   const div = document.getElementById("reportData");
 
   div.innerHTML = `
     <div class="card">
       <h3>Summary</h3>
+
       <p><strong>Date Range:</strong> ${from} to ${to}</p>
+
       <p>Total Orders: ${summary.total_orders || 0}</p>
+
       <p>Total Sales: ₹${totalSales.toFixed(2)}</p>
+
       <p>Cash: ₹${cashTotal.toFixed(2)}</p>
+
       <p>UPI: ₹${upiTotal.toFixed(2)}</p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
+
       <strong>Discount Analytics</strong>
-  
-      <p>Loyalty Used: ${summary.loyalty_used || 0}</p>
-      <p>Loyalty Discount Total: ₹${Number(summary.total_loyalty_discount || 0).toFixed(2)}</p>
-      <p>Promo Used: ${summary.promo_used || 0}</p>
-      <p>Promo Discount Total: ₹${Number(summary.total_promo_discount || 0).toFixed(2)}</p>
+
+      <p>
+        Loyalty Used:
+        ${summary.loyalty_used || 0}
+      </p>
+
+      <p>
+        Loyalty Discount Total:
+        ₹${Number(summary.total_loyalty_discount || 0).toFixed(2)}
+      </p>
+
+      <p>
+        Promo Used:
+        ${summary.promo_used || 0}
+      </p>
+
+      <p>
+        Promo Discount Total:
+        ₹${Number(summary.total_promo_discount || 0).toFixed(2)}
+      </p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
-      <p><strong>Total Food Cost:</strong> ₹${totalFoodCost.toFixed(2)}</p>
-      <p><strong>Gross Profit:</strong> ₹${grossProfit.toFixed(2)}</p>
-      <p><strong>Overheads:</strong> ₹${overheads.toFixed(2)}</p>
+      <p>
+        <strong>Total Food Cost:</strong>
+        ₹${totalFoodCost.toFixed(2)}
+      </p>
+
+      <p>
+        <strong>Gross Profit:</strong>
+        ₹${grossProfit.toFixed(2)}
+      </p>
+
+      <p>
+        <strong>Overheads:</strong>
+        ₹${overheads.toFixed(2)}
+      </p>
 
       <div style="color:#ff4444;">
-        <strong>Wastage:</strong> ₹${wastage.toFixed(2)}
-        <div style="font-size:12px; margin-top:4px; color:#aaa;">
-          ↳ Orders: ₹${orderWastage.toFixed(2)}<br>
-          ↳ Inventory: ₹${inventoryWastage.toFixed(2)}
+
+        <strong>
+          Wastage:
+        </strong>
+
+        ₹${wastage.toFixed(2)}
+
+        <div style="
+          font-size:12px;
+          margin-top:4px;
+          color:#aaa;
+        ">
+
+          ↳ Orders:
+          ₹${orderWastage.toFixed(2)}
+
+          <br>
+
+          ↳ Inventory:
+          ₹${inventoryWastage.toFixed(2)}
+
         </div>
+
       </div>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
       <p style="font-size:16px;">
-        <strong>Net Profit:</strong> ₹${netProfit.toFixed(2)}
+
+        <strong>
+          Net Profit:
+        </strong>
+
+        ₹${netProfit.toFixed(2)}
+
       </p>
 
-      <p><strong>Food Cost %:</strong> ${foodCostPercent.toFixed(2)}%</p>
-      <p><strong>Gross Margin %:</strong> ${grossMarginPercent.toFixed(2)}%</p>
+      <p>
+        <strong>Food Cost %:</strong>
+        ${foodCostPercent.toFixed(2)}%
+      </p>
+
+      <p>
+        <strong>Gross Margin %:</strong>
+        ${grossMarginPercent.toFixed(2)}%
+      </p>
+
     </div>
 
     <div class="card">
+
+      <h3>Top Selling Items</h3>
+
+      <table class="table">
+
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Qty Sold</th>
+            <th>Total Sales</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          ${
+            analytics.length > 0
+
+            ? analytics.map(a => `
+
+              <tr>
+
+                <td>
+                  ${a.item_name}
+                </td>
+
+                <td style="text-align:center;">
+                  ${a.qty_sold}
+                </td>
+
+                <td style="text-align:right;">
+                  ₹${Number(a.sales || 0).toFixed(2)}
+                </td>
+
+              </tr>
+
+            `).join("")
+
+            : `
+
+              <tr>
+
+                <td colspan="3" style="
+                  text-align:center;
+                  color:#888;
+                ">
+                  No analytics data
+                </td>
+
+              </tr>
+
+            `
+          }
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+    <div class="card">
+
       <h3>
          Orders 
-         <span style="font-size:12px; color:#888; font-weight:normal;">
-         (Tap on bill to expand)
+
+         <span style="
+           font-size:12px;
+           color:#888;
+           font-weight:normal;
+         ">
+           (Tap on bill to expand)
          </span>
+
       </h3>
+
       <table class="table">
+
         <thead>
           <tr>
             <th>Bill #</th>
@@ -236,8 +371,11 @@ function renderReports(data, from, to) {
             <th>Time (IST)</th>
           </tr>
         </thead>
+
         <tbody id="ordersTable"></tbody>
+
       </table>
+
     </div>
   `;
 
@@ -248,34 +386,65 @@ function renderReports(data, from, to) {
     let paidTime = "";
 
     if (o.paid_at) {
+
       paidTime = new Date(
         o.paid_at.replace(" ", "T")
       ).toLocaleString("en-IN", {
+
         timeZone: "Asia/Kolkata",
+
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
+
         hour: "2-digit",
         minute: "2-digit",
+
         hour12: true
       });
     }
 
     const row = `
-      <tr onclick="toggleItems('${o.id}')" style="cursor:pointer;">
+      <tr
+        onclick="toggleItems('${o.id}')"
+        style="cursor:pointer;"
+      >
+
         <td>${o.bill_number}</td>
+
         <td>${o.kot_number}</td>
-        <td>₹${Number(o.total_amount || 0).toFixed(2)}</td>
-        <td>${o.loyalty_discount > 0 ? "Yes" : "No"}</td>
-        <td>${o.promo_discount > 0 ? "Yes" : "No"}</td>
-        <td>${o.payment_type}</td>
-        <td>${paidTime}</td>
+
+        <td>
+          ₹${Number(o.total_amount || 0).toFixed(2)}
+        </td>
+
+        <td>
+          ${o.loyalty_discount > 0 ? "Yes" : "No"}
+        </td>
+
+        <td>
+          ${o.promo_discount > 0 ? "Yes" : "No"}
+        </td>
+
+        <td>
+          ${o.payment_type}
+        </td>
+
+        <td>
+          ${paidTime}
+        </td>
+
       </tr>
 
-      <tr id="items-${o.id}" style="display:none;">
+      <tr
+        id="items-${o.id}"
+        style="display:none;"
+      >
+
         <td colspan="7">
           ${renderItems(o)}
         </td>
+
       </tr>
     `;
 
