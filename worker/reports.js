@@ -179,7 +179,10 @@ app.get("/reports", async (c) => {
       FROM inventory_movements
 
       WHERE location_id = ?
-      AND reference_type = 'WASTAGE'
+      AND reference_type IN (
+        'WASTAGE',
+        'WASTAGE_SUB_RECIPE'
+      )
       AND DATE(created_at) BETWEEN ? AND ?
     `)
     .bind(payload.location_id, from, to)

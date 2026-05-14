@@ -1399,6 +1399,25 @@ app.post("/inventory/wastage", async (c) => {
 
   try {
 
+    // =====================================================
+    // AUTO FIX → ADD NOTES COLUMN IF MISSING
+    // =====================================================
+
+    try {
+
+      await c.env.DB.prepare(`
+        ALTER TABLE inventory_movements
+        ADD COLUMN notes TEXT
+      `).run();
+
+      console.log("✅ Added notes column");
+
+    } catch (e) {
+
+      // SQLITE throws error if column already exists
+      console.log("ℹ️ notes column already exists");
+    }
+
     const { item_id, quantity, reason } = await c.req.json();
 
     if (!item_id || quantity <= 0) {
@@ -1543,20 +1562,23 @@ app.post("/inventory/wastage", async (c) => {
             reference_type,
             reference_id,
             cost_per_unit,
-            created_at
+            created_at,
+            notes
           )
           VALUES (
             ?, ?, 'OUT',
             ?, 'AUTO_PRODUCTION',
             ?, 0,
-            datetime('now','+5 hours','+30 minutes')
+            datetime('now','+5 hours','+30 minutes'),
+            ?
           )
         `)
         .bind(
           payload.location_id,
           ing.item_id,
           requiredQty,
-          item.recipe_id
+          item.recipe_id,
+          `Auto production for ${item.name}`
         )
         .run();
       }
@@ -1592,13 +1614,15 @@ app.post("/inventory/wastage", async (c) => {
           reference_type,
           reference_id,
           cost_per_unit,
-          created_at
+          created_at,
+          notes
         )
         VALUES (
           ?, ?, 'IN',
           ?, 'AUTO_PRODUCTION',
           ?, ?,
-          datetime('now','+5 hours','+30 minutes')
+          datetime('now','+5 hours','+30 minutes'),
+          ?
         )
       `)
       .bind(
@@ -1606,7 +1630,8 @@ app.post("/inventory/wastage", async (c) => {
         item_id,
         neededQty,
         item.recipe_id,
-        avgCost
+        avgCost,
+        `Auto produced ${item.name}`
       )
       .run();
 
@@ -1693,7 +1718,6 @@ app.post("/inventory/wastage", async (c) => {
     }, 500);
   }
 });
-
 
 export { processRecipe };
 export default app;
