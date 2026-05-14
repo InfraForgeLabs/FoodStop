@@ -9,26 +9,50 @@ const app = new Hono();
 ============================================================ */
 
 app.get("/inventory/items", async (c) => {
-  const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const items = await c.env.DB.prepare(`
-    SELECT 
-      id, 
-      name, 
-      unit, 
-      stock_quantity, 
-      avg_cost_per_unit,
-      recipe_id
-    FROM inventory_items
-    WHERE location_id = ?
-    AND is_deleted = 0
-    ORDER BY name ASC
-  `)
+  const payload =
+    await authenticate(c);
+
+  if (!payload) {
+
+    return c.json({
+      error: "Unauthorized"
+    }, 401);
+  }
+
+  const items =
+    await c.env.DB.prepare(`
+      SELECT
+
+        i.id,
+        i.name,
+        i.unit,
+        i.stock_quantity,
+        i.avg_cost_per_unit,
+        i.recipe_id,
+
+        pr.output_quantity,
+        pr.output_unit,
+
+        pr.calculated_cost_per_unit
+          AS recipe_batch_cost
+
+      FROM inventory_items i
+
+      LEFT JOIN production_recipes pr
+        ON pr.id = i.recipe_id
+
+      WHERE i.location_id = ?
+      AND i.is_deleted = 0
+
+      ORDER BY i.name ASC
+    `)
     .bind(payload.location_id)
     .all();
 
-  return c.json({ items: items.results });
+  return c.json({
+    items: items.results
+  });
 });
 
 /* ============================================================
