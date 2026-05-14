@@ -381,14 +381,19 @@ async function loadInventory() {
 
       row = `
         <tr>
-          <td>${item.name}</td>
 
-          <td>${item.unit}</td>
+          <td>
+            ${item.name}
+          </td>
+
+          <td>
+            ${item.unit}
+          </td>
 
           <td class="${
             stock <= 50 ? "low-stock" : ""
           }">
-            ${stock}
+            ${stock.toFixed(2)}
           </td>
 
           <td>
@@ -411,6 +416,7 @@ async function loadInventory() {
               Delete
             </button>
           </td>
+
         </tr>
       `;
 
@@ -434,8 +440,34 @@ async function loadInventory() {
 
     else {
 
+      // 🔥 Recipe stores FULL BATCH COST
+      const batchCost =
+        Number(
+          item.recipe_batch_cost ||
+          costPerUnit ||
+          0
+        );
+
+      // 🔥 Output quantity of batch
+      const outputQty =
+        Number(
+          item.output_quantity || 1
+        );
+
+      // 🔥 Real per g/ml cost
+      const realUnitCost =
+        batchCost / outputQty;
+
+      // 🔥 Real inventory value
+      const realStockValue =
+        stock * realUnitCost;
+
+      totalInventoryValue +=
+        realStockValue;
+
       row = `
         <tr>
+
           <td>
             🧪 ${item.name}
           </td>
@@ -447,16 +479,17 @@ async function loadInventory() {
           <td class="${
             stock <= 50 ? "low-stock" : ""
           }">
-            ${stock}
+            ${stock.toFixed(2)}
           </td>
 
           <td>
-            ₹${costPerUnit.toFixed(3)}
+            ₹${realUnitCost.toFixed(3)}
           </td>
 
           <td>
-            ₹${stockValue.toFixed(2)}
+            ₹${realStockValue.toFixed(2)}
           </td>
+
         </tr>
       `;
 
@@ -476,6 +509,7 @@ async function loadInventory() {
         background:#111;
       "
     >
+
       <td colspan="5">
         Total Inventory Value
       </td>
@@ -483,6 +517,7 @@ async function loadInventory() {
       <td>
         ₹${totalInventoryValue.toFixed(2)}
       </td>
+
     </tr>
   `;
 }
