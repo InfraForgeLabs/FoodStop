@@ -947,7 +947,7 @@ async function downloadMovementsPDF() {
   const from = document.getElementById("movFromDate").value;
   const to = document.getElementById("movToDate").value;
 
-  const res = await api("/api/inventory/movements?limit=1000");
+  const res = await api("/api/inventory/movements?limit=10000");
   if (!res?.movements) return;
 
   let data = res.movements;
