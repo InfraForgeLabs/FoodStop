@@ -1149,6 +1149,8 @@ async function loadExpenses() {
   table.innerHTML = "";
 
   let total = 0;
+  let cashTotal = 0;
+  let upiTotal = 0;
 
   // =====================================================
   // ROWS
@@ -1156,12 +1158,43 @@ async function loadExpenses() {
 
   data.forEach(e => {
 
-    total +=
+    const amount =
       Number(e.amount || 0);
+
+    total += amount;
+
+    // ===================================================
+    // PAYMENT TOTALS
+    // ===================================================
+
+    if (
+      (e.payment_method || "CASH")
+      === "CASH"
+    ) {
+
+      cashTotal += amount;
+
+    }
+
+    if (
+      e.payment_method === "UPI"
+    ) {
+
+      upiTotal += amount;
+
+    }
+
+    // ===================================================
+    // DATE
+    // ===================================================
 
     const date = new Date(
       e.date.replace(" ", "T")
     ).toLocaleDateString("en-IN");
+
+    // ===================================================
+    // ROW
+    // ===================================================
 
     table.innerHTML += `
 
@@ -1184,7 +1217,7 @@ async function loadExpenses() {
 
         <!-- AMOUNT -->
         <td>
-          ₹${Number(e.amount).toFixed(2)}
+          ₹${amount.toFixed(2)}
         </td>
 
         <!-- PAYMENT -->
@@ -1203,7 +1236,7 @@ async function loadExpenses() {
   });
 
   // =====================================================
-  // TOTAL ROW
+  // TOTAL SUMMARY ROW
   // =====================================================
 
   table.innerHTML += `
@@ -1215,12 +1248,24 @@ async function loadExpenses() {
       "
     >
 
-      <td colspan="4">
-        Total
-      </td>
+      <td colspan="6"
+          style="
+            padding:15px;
+            text-align:center;
+            font-size:16px;
+            color:#fff;
+          ">
 
-      <td colspan="2">
-        ₹${total.toFixed(2)}
+        CASH: ₹${cashTotal.toFixed(2)}
+
+        &nbsp;&nbsp;&nbsp;&nbsp;
+
+        UPI: ₹${upiTotal.toFixed(2)}
+
+        &nbsp;&nbsp;&nbsp;&nbsp;
+
+        TOTAL: ₹${total.toFixed(2)}
+
       </td>
 
     </tr>
@@ -1319,6 +1364,8 @@ async function downloadExpensesPDF() {
   );
 
   let total = 0;
+  let cashTotal = 0;
+  let upiTotal = 0;
 
   // =====================================================
   // ROWS
@@ -1330,6 +1377,27 @@ async function downloadExpensesPDF() {
       Number(e.amount || 0);
 
     total += amount;
+
+    // ===================================================
+    // PAYMENT TOTALS
+    // ===================================================
+
+    if (
+      (e.payment_method || "CASH")
+      === "CASH"
+    ) {
+
+      cashTotal += amount;
+
+    }
+
+    if (
+      e.payment_method === "UPI"
+    ) {
+
+      upiTotal += amount;
+
+    }
 
     return [
 
@@ -1378,17 +1446,29 @@ async function downloadExpensesPDF() {
   });
 
   // =====================================================
-  // TOTAL
+  // TOTALS
   // =====================================================
 
   const finalY =
     doc.lastAutoTable.finalY + 10;
 
-  doc.setFontSize(10);
+  doc.setFontSize(11);
 
   doc.text(
-    `Total Expenses: ₹${total.toFixed(2)}`,
+    `CASH: ₹${cashTotal.toFixed(2)}`,
     14,
+    finalY
+  );
+
+  doc.text(
+    `UPI: ₹${upiTotal.toFixed(2)}`,
+    75,
+    finalY
+  );
+
+  doc.text(
+    `TOTAL: ₹${total.toFixed(2)}`,
+    135,
     finalY
   );
 
@@ -1399,7 +1479,7 @@ async function downloadExpensesPDF() {
   addFooter(
     doc,
     brand,
-    finalY
+    finalY + 10
   );
 
   // =====================================================
@@ -1497,6 +1577,8 @@ async function downloadOverheadPDF() {
   );
 
   let total = 0;
+  let cashTotal = 0;
+  let upiTotal = 0;
 
   // =====================================================
   // ROWS
@@ -1508,6 +1590,27 @@ async function downloadOverheadPDF() {
       Number(e.amount || 0);
 
     total += amount;
+
+    // ===================================================
+    // PAYMENT TOTALS
+    // ===================================================
+
+    if (
+      (e.payment_method || "CASH")
+      === "CASH"
+    ) {
+
+      cashTotal += amount;
+
+    }
+
+    if (
+      e.payment_method === "UPI"
+    ) {
+
+      upiTotal += amount;
+
+    }
 
     return [
 
@@ -1552,17 +1655,29 @@ async function downloadOverheadPDF() {
   });
 
   // =====================================================
-  // TOTAL
+  // TOTALS
   // =====================================================
 
   const finalY =
     doc.lastAutoTable.finalY + 10;
 
-  doc.setFontSize(10);
+  doc.setFontSize(11);
 
   doc.text(
-    `Total Expenses: ₹${total.toFixed(2)}`,
+    `CASH: ₹${cashTotal.toFixed(2)}`,
     14,
+    finalY
+  );
+
+  doc.text(
+    `UPI: ₹${upiTotal.toFixed(2)}`,
+    75,
+    finalY
+  );
+
+  doc.text(
+    `TOTAL: ₹${total.toFixed(2)}`,
+    135,
     finalY
   );
 
@@ -1573,7 +1688,7 @@ async function downloadOverheadPDF() {
   addFooter(
     doc,
     brand,
-    finalY
+    finalY + 10
   );
 
   // =====================================================
