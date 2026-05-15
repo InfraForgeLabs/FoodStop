@@ -117,7 +117,7 @@
     <input
       type="number"
       id="purchaseCost"
-      placeholder="Total Cost ₹"
+      placeholder="Total Cost Rs."
     >
 
     <!-- PAYMENT METHOD -->
@@ -202,7 +202,7 @@
     <input
       type="number"
       id="overheadAmount"
-      placeholder="Amount ₹"
+      placeholder="Amount Rs."
     >
 
     <!-- PAYMENT METHOD -->
@@ -487,11 +487,11 @@ async function loadInventory() {
           </td>
 
           <td>
-            ₹${costPerUnit.toFixed(3)}
+            Rs.${costPerUnit.toFixed(3)}
           </td>
 
           <td>
-            ₹${stockValue.toFixed(2)}
+            Rs.${stockValue.toFixed(2)}
           </td>
 
           <td>
@@ -573,11 +573,11 @@ async function loadInventory() {
           </td>
 
           <td>
-            ₹${realUnitCost.toFixed(3)}
+            Rs.${realUnitCost.toFixed(3)}
           </td>
 
           <td>
-            ₹${realStockValue.toFixed(2)}
+            Rs.${realStockValue.toFixed(2)}
           </td>
 
         </tr>
@@ -605,7 +605,7 @@ async function loadInventory() {
       </td>
 
       <td>
-        ₹${totalInventoryValue.toFixed(2)}
+        Rs.${totalInventoryValue.toFixed(2)}
       </td>
 
     </tr>
@@ -1030,7 +1030,7 @@ async function loadOverhead() {
 
         <!-- AMOUNT -->
         <td>
-          ₹${Number(e.amount).toFixed(2)}
+          Rs.${Number(e.amount).toFixed(2)}
         </td>
 
         <!-- PAYMENT -->
@@ -1066,7 +1066,7 @@ async function loadOverhead() {
       </td>
 
       <td colspan="2">
-        ₹${total.toFixed(2)}
+        Rs.${total.toFixed(2)}
       </td>
 
     </tr>
@@ -1217,7 +1217,7 @@ async function loadExpenses() {
 
         <!-- AMOUNT -->
         <td>
-          ₹${amount.toFixed(2)}
+          Rs.${amount.toFixed(2)}
         </td>
 
         <!-- PAYMENT -->
@@ -1256,15 +1256,15 @@ async function loadExpenses() {
             color:#fff;
           ">
 
-        CASH: ₹${cashTotal.toFixed(2)}
+        CASH: Rs.${cashTotal.toFixed(2)}
 
         &nbsp;&nbsp;&nbsp;&nbsp;
 
-        UPI: ₹${upiTotal.toFixed(2)}
+        UPI: Rs.${upiTotal.toFixed(2)}
 
         &nbsp;&nbsp;&nbsp;&nbsp;
 
-        TOTAL: ₹${total.toFixed(2)}
+        TOTAL: Rs.${total.toFixed(2)}
 
       </td>
 
@@ -1411,7 +1411,7 @@ async function downloadExpensesPDF() {
       e.qty || "-",
 
       // AMOUNT
-      "₹" + amount.toFixed(2),
+      "Rs." + amount.toFixed(2),
 
       // PAYMENT
       e.payment_method || "CASH",
@@ -1455,19 +1455,19 @@ async function downloadExpensesPDF() {
   doc.setFontSize(11);
 
   doc.text(
-    `CASH: ₹${cashTotal.toFixed(2)}`,
+    `CASH: Rs.${cashTotal.toFixed(2)}`,
     14,
     finalY
   );
 
   doc.text(
-    `UPI: ₹${upiTotal.toFixed(2)}`,
+    `UPI: Rs.${upiTotal.toFixed(2)}`,
     75,
     finalY
   );
 
   doc.text(
-    `TOTAL: ₹${total.toFixed(2)}`,
+    `TOTAL: Rs.${total.toFixed(2)}`,
     135,
     finalY
   );
@@ -1621,7 +1621,7 @@ async function downloadOverheadPDF() {
       e.name,
 
       // AMOUNT
-      "₹" + amount.toFixed(2),
+      "Rs." + amount.toFixed(2),
 
       // PAYMENT
       e.payment_method || "CASH",
@@ -1664,19 +1664,19 @@ async function downloadOverheadPDF() {
   doc.setFontSize(11);
 
   doc.text(
-    `CASH: ₹${cashTotal.toFixed(2)}`,
+    `CASH: Rs.${cashTotal.toFixed(2)}`,
     14,
     finalY
   );
 
   doc.text(
-    `UPI: ₹${upiTotal.toFixed(2)}`,
+    `UPI: Rs.${upiTotal.toFixed(2)}`,
     75,
     finalY
   );
 
   doc.text(
-    `TOTAL: ₹${total.toFixed(2)}`,
+    `TOTAL: Rs.${total.toFixed(2)}`,
     135,
     finalY
   );
@@ -1757,8 +1757,8 @@ async function downloadMovementsPDF() {
       m.item_name,
       m.movement_type,
       qty,
-      "₹" + costPerUnit.toFixed(3),
-      "₹" + totalCost.toFixed(2),
+      "Rs." + costPerUnit.toFixed(3),
+      "Rs." + totalCost.toFixed(2),
       m.reference_type,
       dateTime
     ];
@@ -1775,7 +1775,7 @@ async function downloadMovementsPDF() {
   doc.setFontSize(10);
 
   if (filter === "PURCHASE") {
-    doc.text(`Total Purchase Cost: ₹${purchaseTotal.toFixed(2)}`, 14, finalY);
+    doc.text(`Total Purchase Cost: Rs.${purchaseTotal.toFixed(2)}`, 14, finalY);
   } else {
     doc.text(`Total Movements: ${data.length}`, 14, finalY);
   }
@@ -1942,11 +1942,11 @@ async function loadMovements() {
         </td>
 
         <td>
-          ₹${costPerUnit.toFixed(3)}
+          Rs.${costPerUnit.toFixed(3)}
         </td>
 
         <td>
-          ₹${totalCost.toFixed(2)}
+          Rs.${totalCost.toFixed(2)}
         </td>
 
         <td>
@@ -1983,7 +1983,7 @@ async function loadMovements() {
         </td>
 
         <td>
-          ₹${purchaseTotal.toFixed(2)}
+          Rs.${purchaseTotal.toFixed(2)}
         </td>
 
         <td></td>
