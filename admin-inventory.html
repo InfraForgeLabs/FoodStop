@@ -96,13 +96,50 @@
 
 <!-- ADD PURCHASE -->
 <div class="card">
-  <h3>Add Purchase (Stock In)</h3>
+
+  <h3>
+    Add Purchase (Stock In)
+  </h3>
+
   <div class="form-group">
+
+    <!-- ITEM -->
     <select id="purchaseItem"></select>
-    <input type="number" id="purchaseQty" placeholder="Quantity">
-    <input type="number" id="purchaseCost" placeholder="Total Cost ₹">
-    <button onclick="addPurchase()">Add</button>
+
+    <!-- QUANTITY -->
+    <input
+      type="number"
+      id="purchaseQty"
+      placeholder="Quantity"
+    >
+
+    <!-- TOTAL COST -->
+    <input
+      type="number"
+      id="purchaseCost"
+      placeholder="Total Cost ₹"
+    >
+
+    <!-- PAYMENT METHOD -->
+    <select id="purchasePaymentMethod">
+
+      <option value="CASH">
+        Cash
+      </option>
+
+      <option value="UPI">
+        UPI
+      </option>
+
+    </select>
+
+    <!-- BUTTON -->
+    <button onclick="addPurchase()">
+      Add
+    </button>
+
   </div>
+
 </div>
 
 <div class="card">
@@ -130,27 +167,70 @@
   
 <!-- OVERHEAD EXPENSES -->
 <div class="card">
-  <h3>Overhead Expenses</h3>
+
+  <h3>
+    Overhead Expenses
+  </h3>
 
   <div class="form-group">
 
+    <!-- CATEGORY -->
     <select id="overheadCategory">
-      <option value="Utility">Utility</option>
-      <option value="Operating">Operating</option>
-      <option value="Fixed">Fixed</option>
+
+      <option value="Utility">
+        Utility
+      </option>
+
+      <option value="Operating">
+        Operating
+      </option>
+
+      <option value="Fixed">
+        Fixed
+      </option>
+
     </select>
 
-    <input type="text" id="overheadName"
-      placeholder="Expense Name (Gas, Rent etc)">
+    <!-- EXPENSE NAME -->
+    <input
+      type="text"
+      id="overheadName"
+      placeholder="Expense Name (Gas, Rent etc)"
+    >
 
-    <input type="number" id="overheadAmount"
-      placeholder="Amount ₹">
+    <!-- AMOUNT -->
+    <input
+      type="number"
+      id="overheadAmount"
+      placeholder="Amount ₹"
+    >
 
-    <input type="date" id="overheadDate">
+    <!-- PAYMENT METHOD -->
+    <select id="overheadPaymentMethod">
 
-    <button onclick="addOverhead()">Add Expense</button>
+      <option value="CASH">
+        Cash
+      </option>
+
+      <option value="UPI">
+        UPI
+      </option>
+
+    </select>
+
+    <!-- DATE -->
+    <input
+      type="date"
+      id="overheadDate"
+    >
+
+    <!-- BUTTON -->
+    <button onclick="addOverhead()">
+      Add Expense
+    </button>
 
   </div>
+
 </div>
 
 <div class="card">
@@ -226,13 +306,23 @@
 <table class="table">
 
 <thead>
+
 <tr>
-<th>Type</th>
-<th>Item / Category</th>
-<th>Qty</th>
-<th>Amount</th>
-<th>Date</th>
+
+  <th>Type</th>
+
+  <th>Item / Category</th>
+
+  <th>Qty</th>
+
+  <th>Amount</th>
+
+  <th>Payment</th>
+
+  <th>Date</th>
+
 </tr>
+
 </thead>
 
 <tbody id="expenseTable"></tbody>
@@ -620,30 +710,91 @@ async function replaceItem(oldId, newId) {
 
 async function addPurchase() {
 
-  const itemId = document.getElementById("purchaseItem").value;
-  const qty = parseFloat(document.getElementById("purchaseQty").value);
-  const cost = parseFloat(document.getElementById("purchaseCost").value);
+  // =====================================================
+  // GET VALUES
+  // =====================================================
 
-  if (!itemId || qty <= 0 || cost <= 0)
+  const itemId =
+    document.getElementById("purchaseItem").value;
+
+  const qty =
+    parseFloat(
+      document.getElementById("purchaseQty").value
+    );
+
+  const cost =
+    parseFloat(
+      document.getElementById("purchaseCost").value
+    );
+
+  const payment_method =
+    document.getElementById(
+      "purchasePaymentMethod"
+    ).value;
+
+  // =====================================================
+  // VALIDATION
+  // =====================================================
+
+  if (!itemId || qty <= 0 || cost <= 0) {
+
     return alert("Enter valid values");
 
-  const res = await api("/api/inventory/purchase", "POST", {
-    item_id: itemId,
-    quantity_added: qty,
-    total_purchase_cost: cost
-  });
+  }
 
-  if (!res || res.error)
-    return alert(res?.error || "Failed");
+  // =====================================================
+  // API
+  // =====================================================
 
-  // ✅ CLEAR FIELDS
-  document.getElementById("purchaseQty").value = "";
-  document.getElementById("purchaseCost").value = "";
+  const res = await api(
 
-  // ✅ ADD THIS LINE (same as wastage)
+    "/api/inventory/purchase",
+
+    "POST",
+
+    {
+      item_id: itemId,
+      quantity_added: qty,
+      total_purchase_cost: cost,
+      payment_method
+    }
+
+  );
+
+  // =====================================================
+  // ERROR
+  // =====================================================
+
+  if (!res || res.error) {
+
+    return alert(
+      res?.error || "Failed"
+    );
+
+  }
+
+  // =====================================================
+  // CLEAR FIELDS
+  // =====================================================
+
+  document.getElementById(
+    "purchaseQty"
+  ).value = "";
+
+  document.getElementById(
+    "purchaseCost"
+  ).value = "";
+
+  // =====================================================
+  // SUCCESS
+  // =====================================================
+
   alert("Stock added successfully ✅");
 
-  // ✅ REFRESH
+  // =====================================================
+  // REFRESH
+  // =====================================================
+
   loadInventory();
   loadMovements();
 }
@@ -676,268 +827,764 @@ async function addWastage() {
   
 async function addOverhead() {
 
+  // =====================================================
+  // GET VALUES
+  // =====================================================
+
   const category =
-    document.getElementById("overheadCategory").value;
+    document.getElementById(
+      "overheadCategory"
+    ).value;
 
   const name =
-    document.getElementById("overheadName").value.trim();
+    document.getElementById(
+      "overheadName"
+    ).value.trim();
 
   const amount =
-    parseFloat(document.getElementById("overheadAmount").value);
+    parseFloat(
+      document.getElementById(
+        "overheadAmount"
+      ).value
+    );
 
   const expense_date =
-    document.getElementById("overheadDate").value;
+    document.getElementById(
+      "overheadDate"
+    ).value;
 
-  if (!name || amount <= 0)
-    return alert("Enter valid expense");
+  const payment_method =
+    document.getElementById(
+      "overheadPaymentMethod"
+    ).value;
 
-  const res = await api("/api/overhead/add", "POST", {
-    category,
-    name,
-    amount,
-    expense_date
-  });
+  // =====================================================
+  // VALIDATION
+  // =====================================================
 
-  if (!res || res.error)
-    return alert(res?.error || "Failed");
+  if (!name || amount <= 0) {
 
-  document.getElementById("overheadName").value = "";
-  document.getElementById("overheadAmount").value = "";
+    return alert(
+      "Enter valid expense"
+    );
 
-  document.getElementById("overheadDate").value =
-    new Date().toISOString().split("T")[0];
+  }
 
-  alert("Expense added");
+  // =====================================================
+  // API
+  // =====================================================
+
+  const res = await api(
+
+    "/api/overhead/add",
+
+    "POST",
+
+    {
+      category,
+      name,
+      amount,
+      expense_date,
+      payment_method
+    }
+
+  );
+
+  // =====================================================
+  // ERROR
+  // =====================================================
+
+  if (!res || res.error) {
+
+    return alert(
+      res?.error || "Failed"
+    );
+
+  }
+
+  // =====================================================
+  // CLEAR FIELDS
+  // =====================================================
+
+  document.getElementById(
+    "overheadName"
+  ).value = "";
+
+  document.getElementById(
+    "overheadAmount"
+  ).value = "";
+
+  document.getElementById(
+    "overheadDate"
+  ).value =
+    new Date()
+      .toISOString()
+      .split("T")[0];
+
+  // =====================================================
+  // SUCCESS
+  // =====================================================
+
+  alert("Expense added ✅");
 }
 
 async function loadOverhead() {
 
-  const filter = document.getElementById("overheadFilter").value;
-  const from = document.getElementById("overheadFromDate").value;
-  const to = document.getElementById("overheadToDate").value;
+  // =====================================================
+  // FILTER VALUES
+  // =====================================================
 
-  const res = await api("/api/overhead/list?limit=500");
+  const filter =
+    document.getElementById(
+      "overheadFilter"
+    ).value;
+
+  const from =
+    document.getElementById(
+      "overheadFromDate"
+    ).value;
+
+  const to =
+    document.getElementById(
+      "overheadToDate"
+    ).value;
+
+  // =====================================================
+  // API
+  // =====================================================
+
+  const res =
+    await api("/api/overhead/list?limit=500");
+
   if (!res?.expenses) return;
 
   let data = res.expenses;
 
+  // =====================================================
+  // CATEGORY FILTER
+  // =====================================================
+
   if (filter !== "ALL") {
-    data = data.filter(e => e.category === filter);
+
+    data = data.filter(
+      e => e.category === filter
+    );
+
   }
 
+  // =====================================================
+  // DATE FILTER
+  // =====================================================
+
   if (from && to) {
+
     data = data.filter(e => {
-      return e.expense_date >= from && e.expense_date <= to;
+
+      return (
+        e.expense_date >= from &&
+        e.expense_date <= to
+      );
+
     });
   }
 
-  const table = document.getElementById("overheadTable");
+  // =====================================================
+  // TABLE
+  // =====================================================
+
+  const table =
+    document.getElementById(
+      "overheadTable"
+    );
+
   table.innerHTML = "";
 
   let total = 0;
 
+  // =====================================================
+  // ROWS
+  // =====================================================
+
   data.forEach(e => {
 
-    total += Number(e.amount || 0);
+    total +=
+      Number(e.amount || 0);
 
-    const date = new Date(e.expense_date)
-      .toLocaleDateString("en-IN");
+    const date = new Date(
+      e.expense_date
+    ).toLocaleDateString("en-IN");
 
     table.innerHTML += `
+
       <tr>
-        <td>${e.category}</td>
-        <td>${e.name}</td>
-        <td>₹${Number(e.amount).toFixed(2)}</td>
-        <td>${date}</td>
+
+        <!-- CATEGORY -->
+        <td>
+          ${e.category}
+        </td>
+
+        <!-- NAME -->
+        <td>
+          ${e.name}
+        </td>
+
+        <!-- AMOUNT -->
+        <td>
+          ₹${Number(e.amount).toFixed(2)}
+        </td>
+
+        <!-- PAYMENT -->
+        <td>
+          ${e.payment_method || "CASH"}
+        </td>
+
+        <!-- DATE -->
+        <td>
+          ${date}
+        </td>
+
       </tr>
+
     `;
   });
 
+  // =====================================================
+  // TOTAL ROW
+  // =====================================================
+
   table.innerHTML += `
-    <tr style="font-weight:bold;background:#111;">
-      <td colspan="2">Total</td>
-      <td colspan="2">₹${total.toFixed(2)}</td>
+
+    <tr
+      style="
+        font-weight:bold;
+        background:#111;
+      "
+    >
+
+      <td colspan="3">
+        Total
+      </td>
+
+      <td colspan="2">
+        ₹${total.toFixed(2)}
+      </td>
+
     </tr>
+
   `;
 }
-
+  
 async function loadExpenses() {
 
-  const filter = document.getElementById("expenseFilter").value;
-  const from = document.getElementById("expenseFromDate").value;
-  const to = document.getElementById("expenseToDate").value;
+  // =====================================================
+  // FILTER VALUES
+  // =====================================================
 
-  const res = await api("/api/expenses/log");
+  const filter =
+    document.getElementById(
+      "expenseFilter"
+    ).value;
+
+  const from =
+    document.getElementById(
+      "expenseFromDate"
+    ).value;
+
+  const to =
+    document.getElementById(
+      "expenseToDate"
+    ).value;
+
+  // =====================================================
+  // API
+  // =====================================================
+
+  const res =
+    await api("/api/expenses/log");
 
   if (!res?.logs) return;
 
   let data = res.logs;
 
+  // =====================================================
+  // TYPE FILTER
+  // =====================================================
+
   if (filter !== "ALL") {
-    data = data.filter(e => e.type === filter);
+
+    data = data.filter(
+      e => e.type === filter
+    );
+
   }
 
+  // =====================================================
+  // DATE FILTER
+  // =====================================================
+
   if (from && to) {
+
     data = data.filter(e => {
-      const date = e.date.split(" ")[0];
-      return date >= from && date <= to;
+
+      const date =
+        e.date.split(" ")[0];
+
+      return (
+        date >= from &&
+        date <= to
+      );
+
     });
   }
 
-  const table = document.getElementById("expenseTable");
+  // =====================================================
+  // TABLE
+  // =====================================================
+
+  const table =
+    document.getElementById(
+      "expenseTable"
+    );
+
   table.innerHTML = "";
 
   let total = 0;
 
+  // =====================================================
+  // ROWS
+  // =====================================================
+
   data.forEach(e => {
 
-    total += Number(e.amount || 0);
+    total +=
+      Number(e.amount || 0);
 
     const date = new Date(
       e.date.replace(" ", "T")
     ).toLocaleDateString("en-IN");
 
     table.innerHTML += `
+
       <tr>
-        <td>${e.type}</td>
-        <td>${e.label}</td>
-        <td>${e.qty || "-"}</td>
-        <td>₹${Number(e.amount).toFixed(2)}</td>
-        <td>${date}</td>
+
+        <!-- TYPE -->
+        <td>
+          ${e.type}
+        </td>
+
+        <!-- ITEM -->
+        <td>
+          ${e.label}
+        </td>
+
+        <!-- QTY -->
+        <td>
+          ${e.qty || "-"}
+        </td>
+
+        <!-- AMOUNT -->
+        <td>
+          ₹${Number(e.amount).toFixed(2)}
+        </td>
+
+        <!-- PAYMENT -->
+        <td>
+          ${e.payment_method || "CASH"}
+        </td>
+
+        <!-- DATE -->
+        <td>
+          ${date}
+        </td>
+
       </tr>
+
     `;
   });
 
+  // =====================================================
+  // TOTAL ROW
+  // =====================================================
+
   table.innerHTML += `
-    <tr style="font-weight:bold;background:#111;">
-      <td colspan="3">Total</td>
-      <td colspan="2">₹${total.toFixed(2)}</td>
+
+    <tr
+      style="
+        font-weight:bold;
+        background:#111;
+      "
+    >
+
+      <td colspan="4">
+        Total
+      </td>
+
+      <td colspan="2">
+        ₹${total.toFixed(2)}
+      </td>
+
     </tr>
+
   `;
 }
 
 async function downloadExpensesPDF() {
 
+  // =====================================================
+  // PDF + BRAND
+  // =====================================================
+
   const { jsPDF } = window.jspdf;
-  const brand = await window.getBrand();
 
-  const filter = document.getElementById("expenseFilter").value;
-  const from = document.getElementById("expenseFromDate").value;
-  const to = document.getElementById("expenseToDate").value;
+  const brand =
+    await window.getBrand();
 
-  const res = await api("/api/expenses/log");
+  // =====================================================
+  // FILTER VALUES
+  // =====================================================
+
+  const filter =
+    document.getElementById(
+      "expenseFilter"
+    ).value;
+
+  const from =
+    document.getElementById(
+      "expenseFromDate"
+    ).value;
+
+  const to =
+    document.getElementById(
+      "expenseToDate"
+    ).value;
+
+  // =====================================================
+  // API
+  // =====================================================
+
+  const res =
+    await api("/api/expenses/log");
+
   if (!res?.logs) return;
 
   let data = res.logs;
 
+  // =====================================================
+  // TYPE FILTER
+  // =====================================================
+
   if (filter !== "ALL") {
-    data = data.filter(e => e.type === filter);
+
+    data = data.filter(
+      e => e.type === filter
+    );
+
   }
 
+  // =====================================================
+  // DATE FILTER
+  // =====================================================
+
   if (from && to) {
+
     data = data.filter(e => {
-      const date = e.date.split(" ")[0];
-      return date >= from && date <= to;
+
+      const date =
+        e.date.split(" ")[0];
+
+      return (
+        date >= from &&
+        date <= to
+      );
+
     });
   }
 
+  // =====================================================
+  // PDF INIT
+  // =====================================================
+
   const doc = new jsPDF();
 
-  // ✅ HEADER + LOGO (from pdf-core)
-  await createPDF(doc, brand, "Expense & Purchase Report", from, to);
+  // =====================================================
+  // HEADER + LOGO
+  // =====================================================
+
+  await createPDF(
+    doc,
+    brand,
+    "Expense & Purchase Report",
+    from,
+    to
+  );
 
   let total = 0;
 
+  // =====================================================
+  // ROWS
+  // =====================================================
+
   const rows = data.map(e => {
-    const amount = Number(e.amount || 0);
+
+    const amount =
+      Number(e.amount || 0);
+
     total += amount;
 
     return [
+
+      // TYPE
       e.type,
+
+      // ITEM
       e.label,
+
+      // QTY
       e.qty || "-",
+
+      // AMOUNT
       "₹" + amount.toFixed(2),
-      new Date(e.date.replace(" ", "T")).toLocaleDateString("en-IN")
+
+      // PAYMENT
+      e.payment_method || "CASH",
+
+      // DATE
+      new Date(
+        e.date.replace(" ", "T")
+      ).toLocaleDateString("en-IN")
+
     ];
   });
 
+  // =====================================================
+  // TABLE
+  // =====================================================
+
   doc.autoTable({
+
     startY: 85,
-    head: [["Type","Item","Qty","Amount","Date"]],
+
+    head: [[
+      "Type",
+      "Item",
+      "Qty",
+      "Amount",
+      "Payment",
+      "Date"
+    ]],
+
     body: rows
+
   });
 
-  const finalY = doc.lastAutoTable.finalY + 10;
+  // =====================================================
+  // TOTAL
+  // =====================================================
+
+  const finalY =
+    doc.lastAutoTable.finalY + 10;
 
   doc.setFontSize(10);
-  doc.text(`Total Expenses: ₹${total.toFixed(2)}`, 14, finalY);
 
-  // ✅ FOOTER (from pdf-core)
-  addFooter(doc, brand, finalY);
+  doc.text(
+    `Total Expenses: ₹${total.toFixed(2)}`,
+    14,
+    finalY
+  );
 
-  doc.save(`${brand.brand_name}-expense-report.pdf`);
+  // =====================================================
+  // FOOTER
+  // =====================================================
+
+  addFooter(
+    doc,
+    brand,
+    finalY
+  );
+
+  // =====================================================
+  // SAVE
+  // =====================================================
+
+  doc.save(
+    `${brand.brand_name}-expense-report.pdf`
+  );
 }
-
+  
 async function downloadOverheadPDF() {
 
+  // =====================================================
+  // PDF + BRAND
+  // =====================================================
+
   const { jsPDF } = window.jspdf;
-  const brand = await window.getBrand();
 
-  const filter = document.getElementById("overheadFilter").value;
-  const from = document.getElementById("overheadFromDate").value;
-  const to = document.getElementById("overheadToDate").value;
+  const brand =
+    await window.getBrand();
 
-  const res = await api("/api/overhead/list?limit=1000");
+  // =====================================================
+  // FILTER VALUES
+  // =====================================================
+
+  const filter =
+    document.getElementById(
+      "overheadFilter"
+    ).value;
+
+  const from =
+    document.getElementById(
+      "overheadFromDate"
+    ).value;
+
+  const to =
+    document.getElementById(
+      "overheadToDate"
+    ).value;
+
+  // =====================================================
+  // API
+  // =====================================================
+
+  const res =
+    await api("/api/overhead/list?limit=1000");
+
   if (!res?.expenses) return;
 
   let data = res.expenses;
 
+  // =====================================================
+  // CATEGORY FILTER
+  // =====================================================
+
   if (filter !== "ALL") {
-    data = data.filter(e => e.category === filter);
+
+    data = data.filter(
+      e => e.category === filter
+    );
+
   }
 
+  // =====================================================
+  // DATE FILTER
+  // =====================================================
+
   if (from && to) {
+
     data = data.filter(e =>
-      e.expense_date >= from && e.expense_date <= to
+
+      e.expense_date >= from &&
+      e.expense_date <= to
+
     );
   }
 
+  // =====================================================
+  // PDF INIT
+  // =====================================================
+
   const doc = new jsPDF();
 
-  // ✅ HEADER + LOGO (shared)
-  await createPDF(doc, brand, "Overhead Expense Report", from, to);
+  // =====================================================
+  // HEADER + LOGO
+  // =====================================================
+
+  await createPDF(
+    doc,
+    brand,
+    "Overhead Expense Report",
+    from,
+    to
+  );
 
   let total = 0;
 
+  // =====================================================
+  // ROWS
+  // =====================================================
+
   const rows = data.map(e => {
-    const amount = Number(e.amount || 0);
+
+    const amount =
+      Number(e.amount || 0);
+
     total += amount;
 
     return [
+
+      // CATEGORY
       e.category,
+
+      // NAME
       e.name,
+
+      // AMOUNT
       "₹" + amount.toFixed(2),
-      new Date(e.expense_date).toLocaleDateString("en-IN")
+
+      // PAYMENT
+      e.payment_method || "CASH",
+
+      // DATE
+      new Date(
+        e.expense_date
+      ).toLocaleDateString("en-IN")
+
     ];
   });
 
+  // =====================================================
+  // TABLE
+  // =====================================================
+
   doc.autoTable({
+
     startY: 85,
-    head: [["Category","Name","Amount","Date"]],
+
+    head: [[
+      "Category",
+      "Name",
+      "Amount",
+      "Payment",
+      "Date"
+    ]],
+
     body: rows
+
   });
 
-  const finalY = doc.lastAutoTable.finalY + 10;
+  // =====================================================
+  // TOTAL
+  // =====================================================
+
+  const finalY =
+    doc.lastAutoTable.finalY + 10;
 
   doc.setFontSize(10);
-  doc.text(`Total Expenses: ₹${total.toFixed(2)}`, 14, finalY);
 
-  // ✅ FOOTER
-  addFooter(doc, brand, finalY);
+  doc.text(
+    `Total Expenses: ₹${total.toFixed(2)}`,
+    14,
+    finalY
+  );
 
-  doc.save(`${brand.brand_name}-overhead-report.pdf`);
+  // =====================================================
+  // FOOTER
+  // =====================================================
+
+  addFooter(
+    doc,
+    brand,
+    finalY
+  );
+
+  // =====================================================
+  // SAVE
+  // =====================================================
+
+  doc.save(
+    `${brand.brand_name}-overhead-report.pdf`
+  );
 }
-
+  
 async function downloadMovementsPDF() {
 
   const { jsPDF } = window.jspdf;
