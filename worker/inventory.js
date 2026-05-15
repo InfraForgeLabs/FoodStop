@@ -76,7 +76,8 @@ app.post("/inventory/purchase", async (c) => {
     const {
       item_id,
       quantity_added,
-      total_purchase_cost
+      total_purchase_cost,
+      payment_method
     } = await c.req.json();
 
     const qty =
@@ -85,6 +86,9 @@ app.post("/inventory/purchase", async (c) => {
     const purchaseCost =
       Number(total_purchase_cost);
 
+    const paymentMethod =
+      payment_method || "CASH";
+
     if (
       !item_id ||
       !isFinite(qty) ||
@@ -92,7 +96,10 @@ app.post("/inventory/purchase", async (c) => {
       qty <= 0 ||
       purchaseCost <= 0
     ) {
-      return c.json({ error: "Invalid input" }, 400);
+      return c.json(
+        { error: "Invalid input" },
+        400
+      );
     }
 
     /* ======================================================
@@ -108,11 +115,19 @@ app.post("/inventory/purchase", async (c) => {
       WHERE id = ?
       AND location_id = ?
     `)
-    .bind(item_id, payload.location_id)
+    .bind(
+      item_id,
+      payload.location_id
+    )
     .first();
 
     if (!item) {
-      return c.json({ error: "Item not found" }, 404);
+
+      return c.json(
+        { error: "Item not found" },
+        404
+      );
+
     }
 
     const oldStock =
@@ -123,33 +138,41 @@ app.post("/inventory/purchase", async (c) => {
     ====================================================== */
 
     const purchaseUnitCost =
-      Number((purchaseCost / qty).toFixed(6));
+      Number(
+        (
+          purchaseCost / qty
+        ).toFixed(6)
+      );
 
     /* ======================================================
        NEW STOCK
     ====================================================== */
 
     const newStock =
-      Number((oldStock + qty).toFixed(4));
+      Number(
+        (
+          oldStock + qty
+        ).toFixed(4)
+      );
 
     /* ======================================================
        LATEST PURCHASE COSTING
     ====================================================== */
 
-    // 🔥 IMPORTANT:
-    // Immediately replace old cost
-    // with latest purchase cost
-
     const newAvgCost =
       purchaseUnitCost;
 
-    console.log("🔥 PURCHASE UPDATE", {
-      item: item.name,
-      old_stock: oldStock,
-      qty_added: qty,
-      old_cost: item.avg_cost_per_unit,
-      new_cost: newAvgCost
-    });
+    console.log(
+      "🔥 PURCHASE UPDATE",
+      {
+        item: item.name,
+        old_stock: oldStock,
+        qty_added: qty,
+        old_cost: item.avg_cost_per_unit,
+        new_cost: newAvgCost,
+        payment_method: paymentMethod
+      }
+    );
 
     /* ======================================================
        UPDATE INVENTORY
@@ -182,19 +205,25 @@ app.post("/inventory/purchase", async (c) => {
         item_id,
         quantity_added,
         total_purchase_cost,
+        payment_method,
         purchased_at
       )
       VALUES
       (
-        ?, ?, ?, ?,
-        datetime('now', '+5 hours', '+30 minutes')
+        ?, ?, ?, ?, ?,
+        datetime(
+          'now',
+          '+5 hours',
+          '+30 minutes'
+        )
       )
     `)
     .bind(
       payload.location_id,
       item_id,
       qty,
-      purchaseCost
+      purchaseCost,
+      paymentMethod
     )
     .run();
 
@@ -221,7 +250,11 @@ app.post("/inventory/purchase", async (c) => {
       (
         ?, ?, 'IN',
         ?, ?, 'PURCHASE', ?,
-        datetime('now', '+5 hours', '+30 minutes')
+        datetime(
+          'now',
+          '+5 hours',
+          '+30 minutes'
+        )
       )
     `)
     .bind(
@@ -237,14 +270,18 @@ app.post("/inventory/purchase", async (c) => {
        AUTO RECALCULATE RECIPES
     ====================================================== */
 
-    const recipes = await c.env.DB.prepare(`
-      SELECT DISTINCT recipe_id
-      FROM production_ingredients
-      WHERE ingredient_id = ?
-      AND location_id = ?
-    `)
-    .bind(item_id, payload.location_id)
-    .all();
+    const recipes =
+      await c.env.DB.prepare(`
+        SELECT DISTINCT recipe_id
+        FROM production_ingredients
+        WHERE ingredient_id = ?
+        AND location_id = ?
+      `)
+      .bind(
+        item_id,
+        payload.location_id
+      )
+      .all();
 
     for (const r of recipes.results || []) {
 
@@ -274,16 +311,23 @@ app.post("/inventory/purchase", async (c) => {
 
       purchase_cost: purchaseCost,
 
-      purchase_unit_cost: purchaseUnitCost,
+      purchase_unit_cost:
+        purchaseUnitCost,
+
+      payment_method:
+        paymentMethod,
 
       old_stock: oldStock,
 
       new_stock: newStock,
 
       old_cost:
-        Number(item.avg_cost_per_unit || 0),
+        Number(
+          item.avg_cost_per_unit || 0
+        ),
 
-      new_avg_cost: newAvgCost
+      new_avg_cost:
+        newAvgCost
 
     });
 
@@ -295,8 +339,11 @@ app.post("/inventory/purchase", async (c) => {
     );
 
     return c.json({
+
       error:
-        err.message || "Purchase failed"
+        err.message ||
+        "Purchase failed"
+
     }, 400);
   }
 });
@@ -1318,29 +1365,111 @@ app.post("/inventory/produce", async (c) => {
 
 app.post("/overhead/add", async (c) => {
 
-  const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+  // =====================================================
+  // AUTH
+  // =====================================================
 
-  const { category, name, amount, expense_date } = await c.req.json();
+  const payload =
+    await authenticate(c);
 
-  if (!name || !amount)
-    return c.json({ error: "Missing fields" }, 400);
+  if (!payload) {
 
-  await c.env.DB.prepare(`
-    INSERT INTO overhead_expenses
-    (location_id, category, name, amount, expense_date, created_at)
-    VALUES (?, ?, ?, ?, ?, datetime('now','+5 hours','+30 minutes'))
-  `)
-  .bind(
-    payload.location_id,
+    return c.json(
+      { error: "Unauthorized" },
+      401
+    );
+
+  }
+
+  // =====================================================
+  // INPUT
+  // =====================================================
+
+  const {
     category,
     name,
     amount,
-    expense_date || new Date().toISOString().split("T")[0]
+    expense_date,
+    payment_method
+  } = await c.req.json();
+
+  const paymentMethod =
+    payment_method || "CASH";
+
+  // =====================================================
+  // VALIDATION
+  // =====================================================
+
+  if (!name || !amount) {
+
+    return c.json(
+      { error: "Missing fields" },
+      400
+    );
+
+  }
+
+  // =====================================================
+  // INSERT
+  // =====================================================
+
+  await c.env.DB.prepare(`
+
+    INSERT INTO overhead_expenses
+    (
+      location_id,
+      category,
+      name,
+      amount,
+      payment_method,
+      expense_date,
+      created_at
+    )
+
+    VALUES
+    (
+      ?, ?, ?, ?, ?, ?,
+
+      datetime(
+        'now',
+        '+5 hours',
+        '+30 minutes'
+      )
+    )
+
+  `)
+  .bind(
+
+    payload.location_id,
+
+    category,
+
+    name,
+
+    amount,
+
+    paymentMethod,
+
+    expense_date ||
+      new Date()
+        .toISOString()
+        .split("T")[0]
+
   )
   .run();
 
-  return c.json({ success: true });
+  // =====================================================
+  // SUCCESS
+  // =====================================================
+
+  return c.json({
+
+    success: true,
+
+    payment_method:
+      paymentMethod
+
+  });
 
 });
 
@@ -1367,43 +1496,113 @@ app.get("/overhead/list", async (c) => {
 
 app.get("/expenses/log", async (c) => {
 
-  const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+  // =====================================================
+  // AUTH
+  // =====================================================
 
-  const purchases = await c.env.DB.prepare(`
-    SELECT
-      'PURCHASE' as type,
-      ii.name as label,
-      ip.quantity_added as qty,
-      ip.total_purchase_cost as amount,
-      ip.purchased_at as date
-    FROM inventory_purchases ip
-    JOIN inventory_items ii
-      ON ip.item_id = ii.id
-    WHERE ip.location_id = ?
-  `)
-  .bind(payload.location_id)
-  .all();
+  const payload =
+    await authenticate(c);
 
-  const overhead = await c.env.DB.prepare(`
-    SELECT
-      'OVERHEAD' as type,
-      name as label,
-      NULL as qty,
-      amount,
-      expense_date as date
-    FROM overhead_expenses
-    WHERE location_id = ?
-  `)
-  .bind(payload.location_id)
-  .all();
+  if (!payload) {
+
+    return c.json(
+      { error: "Unauthorized" },
+      401
+    );
+
+  }
+
+  // =====================================================
+  // PURCHASES
+  // =====================================================
+
+  const purchases =
+    await c.env.DB.prepare(`
+
+      SELECT
+
+        'PURCHASE' as type,
+
+        ii.name as label,
+
+        ip.quantity_added as qty,
+
+        ip.total_purchase_cost as amount,
+
+        ip.payment_method as payment_method,
+
+        ip.purchased_at as date
+
+      FROM inventory_purchases ip
+
+      JOIN inventory_items ii
+        ON ip.item_id = ii.id
+
+      WHERE ip.location_id = ?
+
+    `)
+    .bind(
+      payload.location_id
+    )
+    .all();
+
+  // =====================================================
+  // OVERHEAD
+  // =====================================================
+
+  const overhead =
+    await c.env.DB.prepare(`
+
+      SELECT
+
+        'OVERHEAD' as type,
+
+        name as label,
+
+        NULL as qty,
+
+        amount,
+
+        payment_method,
+
+        expense_date as date
+
+      FROM overhead_expenses
+
+      WHERE location_id = ?
+
+    `)
+    .bind(
+      payload.location_id
+    )
+    .all();
+
+  // =====================================================
+  // MERGE
+  // =====================================================
 
   const logs = [
-    ...purchases.results,
-    ...overhead.results
+
+    ...(purchases.results || []),
+
+    ...(overhead.results || [])
+
   ];
 
-  logs.sort((a,b)=> new Date(b.date) - new Date(a.date));
+  // =====================================================
+  // SORT LATEST FIRST
+  // =====================================================
+
+  logs.sort((a, b) =>
+
+    new Date(b.date) -
+    new Date(a.date)
+
+  );
+
+  // =====================================================
+  // RESPONSE
+  // =====================================================
 
   return c.json({ logs });
 
