@@ -185,11 +185,11 @@ function renderReports(data, from, to) {
 
       <p>Total Orders: ${summary.total_orders || 0}</p>
 
-      <p>Total Sales: ₹${totalSales.toFixed(2)}</p>
+      <p>Total Sales: Rs.${totalSales.toFixed(2)}</p>
 
-      <p>Cash: ₹${cashTotal.toFixed(2)}</p>
+      <p>Cash: Rs.${cashTotal.toFixed(2)}</p>
 
-      <p>UPI: ₹${upiTotal.toFixed(2)}</p>
+      <p>UPI: Rs.${upiTotal.toFixed(2)}</p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
@@ -202,7 +202,7 @@ function renderReports(data, from, to) {
 
       <p>
         Loyalty Discount Total:
-        ₹${Number(summary.total_loyalty_discount || 0).toFixed(2)}
+        Rs.${Number(summary.total_loyalty_discount || 0).toFixed(2)}
       </p>
 
       <p>
@@ -212,24 +212,24 @@ function renderReports(data, from, to) {
 
       <p>
         Promo Discount Total:
-        ₹${Number(summary.total_promo_discount || 0).toFixed(2)}
+        Rs.${Number(summary.total_promo_discount || 0).toFixed(2)}
       </p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
       <p>
         <strong>Total Food Cost:</strong>
-        ₹${totalFoodCost.toFixed(2)}
+        Rs.${totalFoodCost.toFixed(2)}
       </p>
 
       <p>
         <strong>Gross Profit:</strong>
-        ₹${grossProfit.toFixed(2)}
+        Rs.${grossProfit.toFixed(2)}
       </p>
 
       <p>
         <strong>Overheads:</strong>
-        ₹${overheads.toFixed(2)}
+        Rs.${overheads.toFixed(2)}
       </p>
 
       <div style="color:#ff4444;">
@@ -238,7 +238,7 @@ function renderReports(data, from, to) {
           Wastage:
         </strong>
 
-        ₹${wastage.toFixed(2)}
+        Rs.${wastage.toFixed(2)}
 
         <div style="
           font-size:12px;
@@ -247,12 +247,12 @@ function renderReports(data, from, to) {
         ">
 
           ↳ Orders:
-          ₹${orderWastage.toFixed(2)}
+          Rs.${orderWastage.toFixed(2)}
 
           <br>
 
           ↳ Inventory:
-          ₹${inventoryWastage.toFixed(2)}
+          Rs.${inventoryWastage.toFixed(2)}
 
         </div>
 
@@ -266,7 +266,7 @@ function renderReports(data, from, to) {
           Net Profit:
         </strong>
 
-        ₹${netProfit.toFixed(2)}
+        Rs.${netProfit.toFixed(2)}
 
       </p>
 
@@ -314,7 +314,7 @@ function renderReports(data, from, to) {
                 </td>
 
                 <td style="text-align:right;">
-                  ₹${Number(a.sales || 0).toFixed(2)}
+                  Rs.${Number(a.sales || 0).toFixed(2)}
                 </td>
 
               </tr>
@@ -415,7 +415,7 @@ function renderReports(data, from, to) {
         <td>${o.kot_number}</td>
 
         <td>
-          ₹${Number(o.total_amount || 0).toFixed(2)}
+          Rs.${Number(o.total_amount || 0).toFixed(2)}
         </td>
 
         <td>
@@ -495,15 +495,15 @@ async function downloadPDF() {
     ],
 
     ["Total Sales",
-      "₹" + Number(summary.total_sales || 0).toFixed(2)
+      "Rs." + Number(summary.total_sales || 0).toFixed(2)
     ],
 
     ["Cash",
-      "₹" + Number(summary.cash_total || 0).toFixed(2)
+      "Rs." + Number(summary.cash_total || 0).toFixed(2)
     ],
 
     ["UPI",
-      "₹" + Number(summary.upi_total || 0).toFixed(2)
+      "Rs." + Number(summary.upi_total || 0).toFixed(2)
     ],
 
     ["Loyalty Used",
@@ -515,23 +515,23 @@ async function downloadPDF() {
     ],
 
     ["Food Cost",
-      "₹" + Number(summary.total_food_cost || 0).toFixed(2)
+      "Rs." + Number(summary.total_food_cost || 0).toFixed(2)
     ],
 
     ["Gross Profit",
-      "₹" + Number(summary.gross_profit || 0).toFixed(2)
+      "Rs." + Number(summary.gross_profit || 0).toFixed(2)
     ],
 
     ["Overheads",
-      "₹" + Number(summary.total_overheads || 0).toFixed(2)
+      "Rs." + Number(summary.total_overheads || 0).toFixed(2)
     ],
 
     ["Wastage",
-      "₹" + Number(summary.total_wastage || 0).toFixed(2)
+      "Rs." + Number(summary.total_wastage || 0).toFixed(2)
     ],
 
     ["Net Profit",
-      "₹" + Number(summary.net_profit || 0).toFixed(2)
+      "Rs." + Number(summary.net_profit || 0).toFixed(2)
     ]
   ];
 
@@ -557,7 +557,7 @@ async function downloadPDF() {
 
     Number(a.qty_sold || 0),
 
-    "₹" + Number(a.sales || 0).toFixed(2)
+    "Rs." + Number(a.sales || 0).toFixed(2)
   ]);
 
   doc.autoTable({
@@ -614,7 +614,7 @@ async function downloadPDF() {
 
       o.kot_number,
 
-      "₹" +
+      "Rs." +
       Number(o.total_amount || 0)
       .toFixed(2),
 
@@ -664,7 +664,7 @@ async function downloadPDF() {
 
           {
             content:
-              "₹" + amount.toFixed(2),
+              "Rs." + amount.toFixed(2),
 
             styles: {
               textColor: [120,120,120]
@@ -704,7 +704,7 @@ async function downloadPDF() {
 
         {
           content:
-            "₹" + itemTotal.toFixed(2),
+            "Rs." + itemTotal.toFixed(2),
 
           styles: {
             fontStyle: "bold"
@@ -814,7 +814,7 @@ window.openModal = function(orderData) {
       return `
         <div class="item-row">
           <span>${i.name} x${i.qty}</span>
-          <span>₹${amount.toFixed(2)}</span>
+          <span>Rs.${amount.toFixed(2)}</span>
         </div>
       `;
     }).join("");
@@ -823,7 +823,7 @@ window.openModal = function(orderData) {
       <hr style="margin-top:10px;border-color:#333;">
       <div class="item-row" style="font-weight:bold;">
         <span>Total</span>
-        <span>₹${total.toFixed(2)}</span>
+        <span>Rs.${total.toFixed(2)}</span>
       </div>
     `;
   }
@@ -850,7 +850,7 @@ function renderItems(order) {
     return `
       <div style="display:flex; justify-content:space-between; font-size:13px; padding:4px 0;">
         <span>${i.name} x${i.qty}</span>
-        <span>₹${amount.toFixed(2)}</span>
+        <span>Rs.${amount.toFixed(2)}</span>
       </div>
     `;
   }).join("");
@@ -861,7 +861,7 @@ function renderItems(order) {
       <hr style="border-color:#333;">
       <div style="display:flex; justify-content:space-between; font-weight:bold;">
         <span>Total</span>
-        <span>₹${total.toFixed(2)}</span>
+        <span>Rs.${total.toFixed(2)}</span>
       </div>
     </div>
   `;
