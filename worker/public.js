@@ -309,164 +309,497 @@ app.post("/public/order", async (c) => {
   console.log("🔥 [ORDER API] HIT");
 
   let body = {};
+
   try {
+
     body = await c.req.json();
+
   } catch {
-    return c.json({ success: false, error: "Invalid JSON" }, 400);
+
+    return c.json({
+      success: false,
+      error: "Invalid JSON"
+    }, 400);
   }
 
-  const location_code = String(body?.location_code || "").trim();
-  const items = Array.isArray(body?.items) ? body.items : [];
-  const mobile = String(body?.mobile || "").replace(/\D/g, "");
-  const tableNo = body?.table_no || null;
+  const location_code =
+    String(body?.location_code || "").trim();
+
+  const items =
+    Array.isArray(body?.items)
+      ? body.items
+      : [];
+
+  const mobile =
+    String(body?.mobile || "")
+      .replace(/\D/g, "");
+
+  const tableNo =
+    body?.table_no || null;
 
   if (!location_code || items.length === 0) {
-    return c.json({ success: false, error: "Invalid request" }, 400);
+
+    return c.json({
+      success: false,
+      error: "Invalid request"
+    }, 400);
   }
 
   try {
 
-    const location = await c.env.DB.prepare(`
-      SELECT id FROM locations WHERE code = ?
-    `).bind(location_code).first();
+    // =====================
+    // LOCATION
+    // =====================
+    const location =
+      await c.env.DB.prepare(`
+        SELECT id
+        FROM locations
+        WHERE code = ?
+      `)
+      .bind(location_code)
+      .first();
 
     if (!location) {
-      return c.json({ success: false, error: "Invalid location" }, 404);
+
+      return c.json({
+        success: false,
+        error: "Invalid location"
+      }, 404);
     }
 
-    const locationId = location.id;
+    const locationId =
+      location.id;
 
-    const shift = await c.env.DB.prepare(`
-      SELECT id FROM shifts
-      WHERE location_id = ? AND is_open = 1
-      LIMIT 1
-    `).bind(locationId).first();
+    // =====================
+    // ACTIVE SHIFT
+    // =====================
+    const shift =
+      await c.env.DB.prepare(`
+        SELECT id
+        FROM shifts
+        WHERE location_id = ?
+        AND is_open = 1
+        LIMIT 1
+      `)
+      .bind(locationId)
+      .first();
 
     if (!shift) {
-      return c.json({ success: false, error: "NO_ACTIVE_SHIFT" }, 400);
+
+      return c.json({
+        success: false,
+        error: "NO_ACTIVE_SHIFT"
+      }, 400);
     }
 
-    const tax = await c.env.DB.prepare(`
-      SELECT gst_enabled, gst_rate, gst_type
-      FROM location_tax_config
-      WHERE location_id = ?
-      LIMIT 1
-    `).bind(locationId).first();
+    // =====================
+    // GST CONFIG
+    // =====================
+    const tax =
+      await c.env.DB.prepare(`
+        SELECT
+          gst_enabled,
+          gst_rate,
+          gst_type
+        FROM location_tax_config
+        WHERE location_id = ?
+        LIMIT 1
+      `)
+      .bind(locationId)
+      .first();
 
-    // 🔥 ATOMIC KOT FIX
-    const kotUpdate = await c.env.DB.prepare(`
-      UPDATE shifts
-      SET kot_counter = kot_counter + 1
-      WHERE id = ?
-      RETURNING kot_counter
-    `).bind(shift.id).first();
+    // =====================
+    // NEXT KOT
+    // =====================
+    const kotUpdate =
+      await c.env.DB.prepare(`
+        UPDATE shifts
+        SET kot_counter = kot_counter + 1
+        WHERE id = ?
+        RETURNING kot_counter
+      `)
+      .bind(shift.id)
+      .first();
 
-    const kotNumber = Number(kotUpdate.kot_counter);
+    const kotNumber =
+      Number(kotUpdate.kot_counter);
 
+    // =====================
+    // TOTALS
+    // =====================
     let subtotal = items.reduce(
-      (sum, i) => sum + (Number(i.price || 0) * Number(i.quantity || 1)),
+
+      (sum, i) =>
+
+        sum +
+
+        (
+          Number(i.price || 0) *
+          Number(i.quantity || 1)
+        ),
+
       0
     );
 
     let gstAmount = 0;
+
     let finalTotal = subtotal;
 
     if (tax?.gst_enabled) {
+
       if (tax.gst_type === "inclusive") {
-        gstAmount = subtotal - (subtotal / (1 + tax.gst_rate / 100));
+
+        gstAmount =
+          subtotal -
+          (
+            subtotal /
+            (1 + tax.gst_rate / 100)
+          );
+
       } else {
-        gstAmount = (subtotal * tax.gst_rate) / 100;
-        finalTotal = subtotal + gstAmount;
+
+        gstAmount =
+          (subtotal * tax.gst_rate) / 100;
+
+        finalTotal =
+          subtotal + gstAmount;
       }
     }
 
-    const result = await c.env.DB.prepare(`
-      INSERT INTO orders (
-        location_id, shift_id, kot_number,
-        total_amount, final_amount,
-        gst_enabled, gst_rate, gst_amount,
-        customer_mobile, status, created_at,
-        table_no
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending',
-         datetime('now','+5 hours','+30 minutes'), ?
-      )
-    `)
-    .bind(
-      locationId,
-      shift.id,
-      kotNumber,
-      subtotal,
-      finalTotal,
-      tax?.gst_enabled ? 1 : 0,
-      tax?.gst_rate || 0,
-      gstAmount,
-      mobile || null,
-      tableNo
-    )
-    .run();
+    // =====================
+    // CREATE ORDER
+    // =====================
+    const result =
+      await c.env.DB.prepare(`
+        INSERT INTO orders (
 
-    const orderId = result.meta.last_row_id;
+          location_id,
+          shift_id,
+          kot_number,
+
+          total_amount,
+          final_amount,
+
+          gst_enabled,
+          gst_rate,
+          gst_amount,
+
+          customer_mobile,
+
+          status,
+          created_at,
+
+          table_no
+
+        )
+        VALUES (
+
+          ?, ?, ?,
+          ?, ?,
+          ?, ?, ?,
+          ?,
+
+          'pending',
+
+          datetime(
+            'now',
+            '+5 hours',
+            '+30 minutes'
+          ),
+
+          ?
+
+        )
+      `)
+      .bind(
+
+        locationId,
+
+        shift.id,
+
+        kotNumber,
+
+        subtotal,
+
+        finalTotal,
+
+        tax?.gst_enabled ? 1 : 0,
+
+        tax?.gst_rate || 0,
+
+        gstAmount,
+
+        mobile || null,
+
+        tableNo
+
+      )
+      .run();
+
+    const orderId =
+      result.meta.last_row_id;
 
     const queries = [];
 
+    // =====================
+    // INSERT ORDER ITEMS
+    // =====================
     for (const item of items) {
 
-      const name = item.item_name || item.name;
-      const price = Number(item.price || 0);
-      const qty = Number(item.quantity || 1);
+      const name =
+        item.item_name || item.name;
 
-      if (item?.isCombo && Array.isArray(item?.items)) {
+      const price =
+        Number(item.price || 0);
 
-        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+      const qty =
+        Number(item.quantity || 1);
 
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'pending', ?, 0)
-          `).bind(orderId, name, price, qty, kotNumber, comboId)
+      // =====================
+      // MAIN ITEM FOOD COST
+      // =====================
+      const recipe =
+        await c.env.DB.prepare(`
+          SELECT
+            pr.calculated_cost_per_unit
+          FROM menu_items mi
+          JOIN production_recipes pr
+          ON pr.id = mi.recipe_id
+          WHERE mi.item_name = ?
+          AND mi.location_id = ?
+          LIMIT 1
+        `)
+        .bind(name, locationId)
+        .first();
+
+      const foodCost =
+        Number(
+          recipe?.calculated_cost_per_unit || 0
         );
 
+      // =====================
+      // COMBO ITEMS
+      // =====================
+      if (
+
+        item?.isCombo &&
+
+        Array.isArray(item?.items)
+
+      ) {
+
+        const comboId =
+          `cmb_${Date.now()}_${Math.random()
+            .toString(36)
+            .slice(2,6)}`;
+
+        // =====================
+        // COMBO PARENT
+        // =====================
+        queries.push(
+
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+
+              order_id,
+              item_name,
+
+              price,
+              quantity,
+
+              kot_number,
+              status,
+
+              combo_group_id,
+              food_cost
+
+            )
+            VALUES (
+              ?, ?, ?, ?, ?,
+              'pending',
+              ?, ?
+            )
+          `)
+          .bind(
+
+            orderId,
+
+            name,
+
+            price,
+
+            qty,
+
+            kotNumber,
+
+            comboId,
+
+            foodCost
+
+          )
+        );
+
+        // =====================
+        // COMBO CHILDREN
+        // =====================
         for (const sub of item.items) {
-          const subName = sub.name || sub.item_name || "Item";
+
+          const subName =
+            sub.name ||
+            sub.item_name ||
+            "Item";
+
+          const subQty =
+            Number(
+              sub.quantity || qty || 1
+            );
+
+          // =====================
+          // CHILD FOOD COST
+          // =====================
+          const subRecipe =
+            await c.env.DB.prepare(`
+              SELECT
+                pr.calculated_cost_per_unit
+              FROM menu_items mi
+              JOIN production_recipes pr
+              ON pr.id = mi.recipe_id
+              WHERE mi.item_name = ?
+              AND mi.location_id = ?
+              LIMIT 1
+            `)
+            .bind(subName, locationId)
+            .first();
+
+          const subFoodCost =
+            Number(
+              subRecipe?.calculated_cost_per_unit || 0
+            );
 
           queries.push(
+
             c.env.DB.prepare(`
-              INSERT INTO order_items
-              (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-              VALUES (?, ?, 0, ?, ?, 'pending', ?, 0)
-            `).bind(orderId, "↳ " + subName, qty, kotNumber, comboId)
+              INSERT INTO order_items (
+
+                order_id,
+                item_name,
+
+                price,
+                quantity,
+
+                kot_number,
+                status,
+
+                combo_group_id,
+                food_cost
+
+              )
+              VALUES (
+                ?, ?, 0, ?, ?,
+                'pending',
+                ?, ?
+              )
+            `)
+            .bind(
+
+              orderId,
+
+              "↳ " + subName,
+
+              subQty,
+
+              kotNumber,
+
+              comboId,
+
+              subFoodCost
+
+            )
           );
         }
 
       } else {
 
+        // =====================
+        // NORMAL ITEMS
+        // =====================
         queries.push(
+
           c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'pending', 0)
-          `).bind(orderId, name, price, qty, kotNumber)
+            INSERT INTO order_items (
+
+              order_id,
+              item_name,
+
+              price,
+              quantity,
+
+              kot_number,
+              status,
+
+              food_cost
+
+            )
+            VALUES (
+              ?, ?, ?, ?, ?,
+              'pending',
+              ?
+            )
+          `)
+          .bind(
+
+            orderId,
+
+            name,
+
+            price,
+
+            qty,
+
+            kotNumber,
+
+            foodCost
+
+          )
         );
       }
     }
 
+    // =====================
+    // EXECUTE BATCH
+    // =====================
     if (queries.length > 0) {
+
       await c.env.DB.batch(queries);
     }
 
     return c.json({
+
       success: true,
+
       order_id: orderId,
+
       kot: kotNumber,
+
       total: subtotal,
+
       final_total: finalTotal,
+
       gst: gstAmount
+
     });
 
   } catch (err) {
-    return c.json({ success: false, error: err.message }, 500);
+
+    console.error(
+      "PUBLIC ORDER ERROR:",
+      err.message
+    );
+
+    return c.json({
+      success: false,
+      error: err.message
+    }, 500);
   }
 });
 
@@ -477,134 +810,424 @@ app.post("/public/order", async (c) => {
 app.post("/public/add-items", async (c) => {
 
   let body = {};
+
   try {
+
     body = await c.req.json();
+
   } catch {
-    return c.json({ success: false, error: "Invalid JSON" }, 400);
+
+    return c.json({
+      success: false,
+      error: "Invalid JSON"
+    }, 400);
   }
 
-  const order_id = Number(body?.order_id || 0);
-  const items = Array.isArray(body?.items) ? body.items : [];
+  const order_id =
+    Number(body?.order_id || 0);
+
+  const items =
+    Array.isArray(body?.items)
+      ? body.items
+      : [];
 
   if (!order_id || !items.length) {
-    return c.json({ success: false, error: "Invalid request" }, 400);
+
+    return c.json({
+      success: false,
+      error: "Invalid request"
+    }, 400);
   }
 
   try {
 
-    const order = await c.env.DB.prepare(`
-      SELECT location_id, shift_id FROM orders WHERE id = ?
-    `).bind(order_id).first();
+    // =====================
+    // ORDER
+    // =====================
+    const order =
+      await c.env.DB.prepare(`
+        SELECT
+          location_id,
+          shift_id
+        FROM orders
+        WHERE id = ?
+      `)
+      .bind(order_id)
+      .first();
 
     if (!order) {
-      return c.json({ success: false, error: "Order not found" }, 404);
+
+      return c.json({
+        success: false,
+        error: "Order not found"
+      }, 404);
     }
 
-    const tax = await c.env.DB.prepare(`
-      SELECT gst_enabled, gst_rate, gst_type
-      FROM location_tax_config
-      WHERE location_id = ?
-      LIMIT 1
-    `).bind(order.location_id).first();
+    const locationId =
+      order.location_id;
 
-    // 🔥 ATOMIC KOT FIX
-    const kotUpdate = await c.env.DB.prepare(`
-      UPDATE shifts
-      SET kot_counter = kot_counter + 1
-      WHERE id = ?
-      RETURNING kot_counter
-    `).bind(order.shift_id).first();
+    // =====================
+    // GST CONFIG
+    // =====================
+    const tax =
+      await c.env.DB.prepare(`
+        SELECT
+          gst_enabled,
+          gst_rate,
+          gst_type
+        FROM location_tax_config
+        WHERE location_id = ?
+        LIMIT 1
+      `)
+      .bind(locationId)
+      .first();
 
-    const kotNumber = Number(kotUpdate.kot_counter);
+    // =====================
+    // NEXT KOT
+    // =====================
+    const kotUpdate =
+      await c.env.DB.prepare(`
+        UPDATE shifts
+        SET kot_counter = kot_counter + 1
+        WHERE id = ?
+        RETURNING kot_counter
+      `)
+      .bind(order.shift_id)
+      .first();
+
+    const kotNumber =
+      Number(kotUpdate.kot_counter);
 
     const queries = [];
 
+    // =====================
+    // INSERT ITEMS
+    // =====================
     for (const item of items) {
 
-      const name = item.item_name || item.name;
-      const price = Number(item.price || 0);
-      const qty = Number(item.quantity || 1);
+      const name =
+        item.item_name || item.name;
 
-      if (item?.isCombo && Array.isArray(item?.items)) {
+      const price =
+        Number(item.price || 0);
 
-        const comboId = `cmb_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+      const qty =
+        Number(item.quantity || 1);
 
-        queries.push(
-          c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'pending', ?, 0)
-          `).bind(order_id, name, price, qty, kotNumber, comboId)
+      // =====================
+      // MAIN ITEM FOOD COST
+      // =====================
+      const recipe =
+        await c.env.DB.prepare(`
+          SELECT
+            pr.calculated_cost_per_unit
+          FROM menu_items mi
+          JOIN production_recipes pr
+          ON pr.id = mi.recipe_id
+          WHERE mi.item_name = ?
+          AND mi.location_id = ?
+          LIMIT 1
+        `)
+        .bind(name, locationId)
+        .first();
+
+      const foodCost =
+        Number(
+          recipe?.calculated_cost_per_unit || 0
         );
 
+      // =====================
+      // COMBO ITEMS
+      // =====================
+      if (
+
+        item?.isCombo &&
+
+        Array.isArray(item?.items)
+
+      ) {
+
+        const comboId =
+          `cmb_${Date.now()}_${Math.random()
+            .toString(36)
+            .slice(2,6)}`;
+
+        // =====================
+        // COMBO PARENT
+        // =====================
+        queries.push(
+
+          c.env.DB.prepare(`
+            INSERT INTO order_items (
+
+              order_id,
+              item_name,
+
+              price,
+              quantity,
+
+              kot_number,
+              status,
+
+              combo_group_id,
+              food_cost
+
+            )
+            VALUES (
+              ?, ?, ?, ?, ?,
+              'pending',
+              ?, ?
+            )
+          `)
+          .bind(
+
+            order_id,
+
+            name,
+
+            price,
+
+            qty,
+
+            kotNumber,
+
+            comboId,
+
+            foodCost
+
+          )
+        );
+
+        // =====================
+        // COMBO CHILDREN
+        // =====================
         for (const sub of item.items) {
-          const subName = sub.name || sub.item_name || "Item";
+
+          const subName =
+            sub.name ||
+            sub.item_name ||
+            "Item";
+
+          const subQty =
+            Number(
+              sub.quantity || qty || 1
+            );
+
+          // =====================
+          // CHILD FOOD COST
+          // =====================
+          const subRecipe =
+            await c.env.DB.prepare(`
+              SELECT
+                pr.calculated_cost_per_unit
+              FROM menu_items mi
+              JOIN production_recipes pr
+              ON pr.id = mi.recipe_id
+              WHERE mi.item_name = ?
+              AND mi.location_id = ?
+              LIMIT 1
+            `)
+            .bind(subName, locationId)
+            .first();
+
+          const subFoodCost =
+            Number(
+              subRecipe?.calculated_cost_per_unit || 0
+            );
 
           queries.push(
+
             c.env.DB.prepare(`
-              INSERT INTO order_items
-              (order_id, item_name, price, quantity, kot_number, status, combo_group_id, food_cost)
-              VALUES (?, ?, 0, ?, ?, 'pending', ?, 0)
-            `).bind(order_id, "↳ " + subName, qty, kotNumber, comboId)
+              INSERT INTO order_items (
+
+                order_id,
+                item_name,
+
+                price,
+                quantity,
+
+                kot_number,
+                status,
+
+                combo_group_id,
+                food_cost
+
+              )
+              VALUES (
+                ?, ?, 0, ?, ?,
+                'pending',
+                ?, ?
+              )
+            `)
+            .bind(
+
+              order_id,
+
+              "↳ " + subName,
+
+              subQty,
+
+              kotNumber,
+
+              comboId,
+
+              subFoodCost
+
+            )
           );
         }
 
       } else {
 
+        // =====================
+        // NORMAL ITEMS
+        // =====================
         queries.push(
+
           c.env.DB.prepare(`
-            INSERT INTO order_items
-            (order_id, item_name, price, quantity, kot_number, status, food_cost)
-            VALUES (?, ?, ?, ?, ?, 'pending', 0)
-          `).bind(order_id, name, price, qty, kotNumber)
+            INSERT INTO order_items (
+
+              order_id,
+              item_name,
+
+              price,
+              quantity,
+
+              kot_number,
+              status,
+
+              food_cost
+
+            )
+            VALUES (
+              ?, ?, ?, ?, ?,
+              'pending',
+              ?
+            )
+          `)
+          .bind(
+
+            order_id,
+
+            name,
+
+            price,
+
+            qty,
+
+            kotNumber,
+
+            foodCost
+
+          )
         );
       }
     }
 
+    // =====================
+    // EXECUTE BATCH
+    // =====================
     if (queries.length > 0) {
+
       await c.env.DB.batch(queries);
     }
 
-    const totalResult = await c.env.DB.prepare(`
-      SELECT SUM(price * quantity) as total
-      FROM order_items
-      WHERE order_id = ?
-      AND status NOT IN ('cancelled', 'wasted')
-    `).bind(order_id).first();
+    // =====================
+    // RECALCULATE TOTALS
+    // =====================
+    const totalResult =
+      await c.env.DB.prepare(`
+        SELECT
+          SUM(price * quantity) as total
+        FROM order_items
+        WHERE order_id = ?
+        AND status NOT IN (
+          'cancelled',
+          'wasted'
+        )
+      `)
+      .bind(order_id)
+      .first();
 
-    let subtotal = Number(totalResult?.total || 0);
+    let subtotal =
+      Number(totalResult?.total || 0);
 
     let gstAmount = 0;
+
     let finalTotal = subtotal;
 
     if (tax?.gst_enabled) {
+
       if (tax.gst_type === "inclusive") {
-        gstAmount = subtotal - (subtotal / (1 + tax.gst_rate / 100));
+
+        gstAmount =
+          subtotal -
+          (
+            subtotal /
+            (1 + tax.gst_rate / 100)
+          );
+
       } else {
-        gstAmount = (subtotal * tax.gst_rate) / 100;
-        finalTotal = subtotal + gstAmount;
+
+        gstAmount =
+          (subtotal * tax.gst_rate) / 100;
+
+        finalTotal =
+          subtotal + gstAmount;
       }
     }
 
+    // =====================
+    // UPDATE ORDER TOTALS
+    // =====================
     await c.env.DB.prepare(`
       UPDATE orders
-      SET 
+      SET
+
         total_amount = ?,
         final_amount = ?,
         gst_amount = ?
+
       WHERE id = ?
-    `).bind(subtotal, finalTotal, gstAmount, order_id).run();
+    `)
+    .bind(
+
+      subtotal,
+
+      finalTotal,
+
+      gstAmount,
+
+      order_id
+
+    )
+    .run();
 
     return c.json({
+
       success: true,
+
       kot: kotNumber,
+
       total_amount: subtotal,
+
       final_amount: finalTotal,
+
       gst_amount: gstAmount
+
     });
 
   } catch (err) {
-    return c.json({ success: false, error: err.message }, 500);
+
+    console.error(
+      "PUBLIC ADD ITEMS ERROR:",
+      err.message
+    );
+
+    return c.json({
+      success: false,
+      error: err.message
+    }, 500);
   }
 });
 
