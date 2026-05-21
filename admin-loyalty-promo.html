@@ -171,6 +171,11 @@
         <option value="points_based">Points Based</option>
         <option value="visit_based">Visit Based</option>
       </select>
+
+      <select id="triggerMode">
+        <option value="order">Order Based Trigger</option>
+        <option value="visit">Visit Based Trigger</option>
+      </select>
     </div>
 
     <!-- 🔥 POINTS -->
@@ -291,6 +296,9 @@ async function loadLoyalty(){
   loyaltyEnabled.checked = !!c.enabled;
   loyaltyType.value = c.type;
 
+  // 🔥 NEW
+  triggerMode.value = c.trigger_mode || "order";
+
   // ================= UI SWITCH =================
   if (c.type === "points_based") {
 
@@ -321,54 +329,84 @@ async function loadLoyalty(){
   let modeDisplay = "";
 
   if (c.type === "points_based") {
+
     modeDisplay = `
       <p>⭐ Earn ${c.points_per_order} points per order</p>
       <p>🎯 ${c.visit_target} points required</p>
     `;
+
   } else {
+
     modeDisplay = `
       <p>🎯 ${c.visit_target} visits required</p>
     `;
   }
 
+  // 🔥 NEW
+  const triggerText =
+    c.trigger_mode === "visit"
+      ? "📍 Trigger: QR Visit"
+      : "🧾 Trigger: Order Completion";
+
   // ================= REWARD =================
   let rewardDisplay = "";
 
   if (c.type === "visit_based") {
+
     rewardDisplay = c.reward_item_name
       ? `${c.reward_item_name} (₹${c.reward_item_price})`
       : "Not set";
+
   } else {
+
     rewardDisplay = `Unlock reward at ${c.visit_target} points`;
   }
 
   loyaltyPreview.innerHTML = `
     <div style="background:#111;padding:12px;border-radius:10px;">
+
       ${modeDisplay}
+
+      <p>${triggerText}</p>
+
       <p>🎁 Reward: ${rewardDisplay}</p>
+
       <p style="color:#00ff88;">✅ Active</p>
+
     </div>
   `;
 }
 
 async function saveLoyalty(){
 
-  const isPoints = loyaltyType.value === "points_based";
+  const isPoints =
+    loyaltyType.value === "points_based";
 
   // ✅ VALIDATION
   if (isPoints && !pointsPerVisit.value) {
-    loyaltyStatus.innerText = "❌ Enter points per order";
+
+    loyaltyStatus.innerText =
+      "❌ Enter points per order";
+
     return;
   }
 
   if (!isPoints && !visitTarget.value) {
-    loyaltyStatus.innerText = "❌ Enter visit target";
+
+    loyaltyStatus.innerText =
+      "❌ Enter visit target";
+
     return;
   }
 
   await api("/api/admin/loyalty-config", "POST", {
+
     enabled: loyaltyEnabled.checked,
+
     type: loyaltyType.value,
+
+    // 🔥 NEW
+    trigger_mode: triggerMode.value,
 
     visit_target: isPoints
       ? Number(pointsRequired.value)
@@ -385,12 +423,13 @@ async function saveLoyalty(){
     reward_value: !isPoints
       ? rewardValue.value
       : null
+
   });
 
   loyaltyStatus.innerText = "✅ Saved";
 
   loadLoyalty();
-}  
+}
   
 // ================= PROMO =================
 async function createPromo(){
