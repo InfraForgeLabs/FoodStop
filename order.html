@@ -918,36 +918,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     // =====================
     await loadLocation(locationCode);
 
-    // =====================
-    // 🔥 VISIT MODE
-    // =====================
-    if(
-      customer &&
-      window.loyaltyConfig?.enabled &&
-      window.loyaltyConfig?.trigger_mode === "visit"
-    ){
-
-      const visitKey =
-        "visit_checkin_" +
-        locationCode;
-
-      // 🔒 prevent duplicate same session
-      if(
-        !sessionStorage.getItem(visitKey)
-      ){
-
-        const success =
-          await registerVisit();
-
-        if(success){
-
-          sessionStorage.setItem(
-            visitKey,
-            "1"
-          );
-        }
-      }
-    }
 
     let newURL =
       `?loc=${locationCode}`;
@@ -3190,14 +3160,26 @@ document.getElementById("messageModal").style.display = "none"
   
 async function submitLoyalty(){
 
-  const name = document.getElementById("loyaltyName").value.trim();
-  const mobile = document.getElementById("loyaltyMobile").value.trim();
+  const name =
+    document.getElementById(
+      "loyaltyName"
+    ).value.trim();
+
+  const mobile =
+    document.getElementById(
+      "loyaltyMobile"
+    ).value.trim();
 
   // =====================
   // ❌ EMPTY CHECK
   // =====================
   if(!name || !mobile){
-    showMessage(getBrandTitle(), t("enterDetails"));
+
+    showMessage(
+      getBrandTitle(),
+      t("enterDetails")
+    );
+
     return;
   }
 
@@ -3205,7 +3187,12 @@ async function submitLoyalty(){
   // 📱 MOBILE FORMAT CHECK
   // =====================
   if(!/^[6-9]\d{9}$/.test(mobile)){
-    showMessage(getBrandTitle(), "Enter valid mobile number");
+
+    showMessage(
+      getBrandTitle(),
+      "Enter valid mobile number"
+    );
+
     return;
   }
 
@@ -3213,13 +3200,26 @@ async function submitLoyalty(){
   // 🚫 FAKE NUMBER BLOCK
   // =====================
   const invalidPatterns = [
-    /^(\d)\1{9}$/,       // 9999999999
+
+    /^(\d)\1{9}$/,
+
     /^1234567890$/,
+
     /^9876543210$/,
+
   ];
 
-  if(invalidPatterns.some(p => p.test(mobile))){
-    showMessage(getBrandTitle(), "Enter real mobile number");
+  if(
+    invalidPatterns.some(
+      p => p.test(mobile)
+    )
+  ){
+
+    showMessage(
+      getBrandTitle(),
+      "Enter real mobile number"
+    );
+
     return;
   }
 
@@ -3228,15 +3228,22 @@ async function submitLoyalty(){
   // =====================
   try{
 
-    const res = await fetch(API_BASE + "/public/loyalty-register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name,
-        mobile,
-        location_code: locationCode
-      })
-    });
+    const res = await fetch(
+      API_BASE + "/public/loyalty-register",
+      {
+        method:"POST",
+
+        headers:{
+          "Content-Type":"application/json"
+        },
+
+        body: JSON.stringify({
+          name,
+          mobile,
+          location_code: locationCode
+        })
+      }
+    );
 
     // ❌ API FAIL
     if(!res.ok){
@@ -3245,7 +3252,10 @@ async function submitLoyalty(){
 
   }catch(e){
 
-    console.error("❌ Loyalty register error:", e);
+    console.error(
+      "❌ Loyalty register error:",
+      e
+    );
 
     showMessage(
       getBrandTitle(),
@@ -3258,10 +3268,49 @@ async function submitLoyalty(){
   // =====================
   // ✅ SAVE CUSTOMER
   // =====================
-  customer = { name, mobile };
+  customer = {
+    name,
+    mobile
+  };
 
-  localStorage.setItem("loyaltyUser", JSON.stringify(customer));
-  localStorage.setItem("lastMobile", mobile); // 🔥 autofill support
+  localStorage.setItem(
+    "loyaltyUser",
+    JSON.stringify(customer)
+  );
+
+  localStorage.setItem(
+    "lastMobile",
+    mobile
+  );
+
+  // =====================
+  // 🔥 VISIT MODE CHECK-IN
+  // =====================
+  if(
+    window.loyaltyConfig?.enabled &&
+    window.loyaltyConfig?.trigger_mode === "visit"
+  ){
+
+    const visitKey =
+      "visit_checkin_" +
+      locationCode;
+
+    if(
+      !sessionStorage.getItem(visitKey)
+    ){
+
+      const success =
+        await registerVisit();
+
+      if(success){
+
+        sessionStorage.setItem(
+          visitKey,
+          "1"
+        );
+      }
+    }
+  }
 
   // =====================
   // 🔄 UI UPDATE
@@ -3269,6 +3318,7 @@ async function submitLoyalty(){
   closeModal();
 
   renderPage(lastMenu);
+
   renderCart();
 
   initLoyalty();
@@ -3277,9 +3327,13 @@ async function submitLoyalty(){
   // 📦 LOAD ORDERS
   // =====================
   await loadCustomerOrders();
+
   await loadOrderHistory();
 
-  if(activeOrders.length > 0 && !polling){
+  if(
+    activeOrders.length > 0 &&
+    !polling
+  ){
     startPolling();
   }
 
