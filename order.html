@@ -919,7 +919,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     await loadLocation(locationCode);
 
     // =====================
-    // 🔥 VISIT MODE CHECK-IN
+    // 🔥 VISIT MODE
     // =====================
     if(
       customer &&
@@ -927,73 +927,26 @@ document.addEventListener("DOMContentLoaded", async () => {
       window.loyaltyConfig?.trigger_mode === "visit"
     ){
 
-      // 🔒 prevent duplicate same session
       const visitKey =
         "visit_checkin_" +
         locationCode;
 
+      // 🔒 prevent duplicate same session
       if(
         !sessionStorage.getItem(visitKey)
       ){
 
-        try{
+        const success =
+          await registerVisit();
 
-          const res = await fetch(
-            API_BASE + "/public/loyalty-checkin",
-            {
-              method:"POST",
+        if(success){
 
-              headers:{
-                "Content-Type":"application/json"
-              },
-
-              body: JSON.stringify({
-
-                mobile:
-                  customer.mobile,
-
-                location_code:
-                  locationCode,
-
-                lang: lang,
-
-                trigger_mode:
-                  "visit"
-
-              })
-            }
-          );
-
-          const data =
-            await res.json();
-
-          if(data.success){
-
-            sessionStorage.setItem(
-              visitKey,
-              "1"
-            );
-
-            setTimeout(() => {
-              initLoyalty();
-            }, 300);
-
-            showMessage(
-              getBrandTitle(),
-              t("checkinSuccess")
-            );
-          }
-
-        }catch(e){
-
-          console.warn(
-            "Visit check-in failed:",
-            e
+          sessionStorage.setItem(
+            visitKey,
+            "1"
           );
         }
-
       }
-
     }
 
     let newURL =
