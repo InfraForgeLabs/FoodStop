@@ -237,6 +237,15 @@ async function login(username, password) {
   });
 
   // =====================
+  // 🔥 EXPIRED LICENSE FLOW
+  // =====================
+  if (res?.expired) {
+
+    openRenewModal(username, password);
+    return;
+  }
+
+  // =====================
   // ❌ HANDLE LOGIN ERROR
   // =====================
   if (!res || !res.token) {
@@ -249,35 +258,50 @@ async function login(username, password) {
   // =====================
   localStorage.setItem("token", res.token);
 
-  // Decode JWT
-  const payload = JSON.parse(atob(res.token.split('.')[1]));
+  // =====================
+  // 🔐 DECODE JWT
+  // =====================
+  const payload =
+    JSON.parse(atob(res.token.split('.')[1]));
 
   // =====================
   // 🔥 STORE DEMO FLAG
   // =====================
   const isDemo = res.is_demo === true;
-  localStorage.setItem("is_demo", isDemo ? "1" : "0");
+
+  localStorage.setItem(
+    "is_demo",
+    isDemo ? "1" : "0"
+  );
 
   // =====================
-  // 🔐 LICENSE CHECK
+  // 🔐 LICENSE VALIDATION
   // =====================
   if (!isDemo) {
+
     try {
-      const license = await api("/api/license/validate", "GET");
+
+      const license =
+        await api("/api/license/validate", "GET");
 
       if (license && !license.valid) {
-        alert("Your license has expired. Limited access.");
+
+        alert(
+          "Your license has expired. Limited access."
+        );
       }
 
     } catch (e) {
+
       console.log("License check skipped");
     }
   }
 
   // =====================
-  // 📍 GET LOCATION (MOVE UP)
+  // 📍 GET LOCATION
   // =====================
-  const locRes = await api("/api/location/get", "GET");
+  const locRes =
+    await api("/api/location/get", "GET");
 
   if (
     !locRes ||
@@ -285,39 +309,70 @@ async function login(username, password) {
     !locRes.location_code ||
     !locRes.location_id
   ) {
+
     alert("Location not found");
     return;
   }
 
-  const locationId = Number(locRes.location_id);
-  const locationCode = locRes.location_code;
+  // =====================
+  // 🔢 LOCATION INFO
+  // =====================
+  const locationId =
+    Number(locRes.location_id);
+
+  const locationCode =
+    locRes.location_code;
 
   // =====================
-  // 💾 SAVE USER (FIXED)
+  // 💾 SAVE USER
   // =====================
-  localStorage.setItem("currentUser", JSON.stringify({
-    id: payload.user_id,
-    name: payload.user_name,
-    role: payload.role,
-    permissions: payload.permissions || [],
-    location_id: locationId,
-    location_code: locationCode,
-    location_name: locRes.location_name,
-    brand_name: payload.brand_name,
-    logo_url: locRes.logo_url || null
-  }));
+  localStorage.setItem(
+    "currentUser",
+    JSON.stringify({
+
+      id: payload.user_id,
+      name: payload.user_name,
+
+      role: payload.role,
+
+      permissions:
+        payload.permissions || [],
+
+      location_id: locationId,
+
+      location_code: locationCode,
+
+      location_name:
+        locRes.location_name,
+
+      brand_name:
+        payload.brand_name,
+
+      logo_url:
+        locRes.logo_url || null
+    })
+  );
 
   // =====================
-  // 💾 SAVE LOCATION (GLOBAL)
+  // 💾 SAVE LOCATION
   // =====================
-  localStorage.setItem("location_id", locationId);
-  localStorage.setItem("admin_location_code", locationCode);
+  localStorage.setItem(
+    "location_id",
+    locationId
+  );
+
+  localStorage.setItem(
+    "admin_location_code",
+    locationCode
+  );
 
   // =====================
-  // 🚀 REDIRECT (CLEAN)
+  // 🚀 REDIRECT
   // =====================
-  window.location.href = "admin-billing.html";
+  window.location.href =
+    "admin-billing.html";
 }
+  
   
 async function loadBrand() {
 
@@ -653,8 +708,155 @@ async function staffLogin() {
       window.location.href = "admin-billing.html";
   }
 }
+
+// =====================
+// 🔥 PENDING LOGIN
+// =====================
+let pendingRenew = null;
+
+// =====================
+// 🔥 OPEN RENEW MODAL
+// =====================
+function openRenewModal(username, password) {
+
+  pendingRenew = {
+    username,
+    password
+  };
+
+  document.getElementById("renewModal")
+    .style.display = "flex";
+}
+
+// =====================
+// 🔥 RENEW LICENSE
+// =====================
+async function renewLicense() {
+
+  const license_key =
+    document.getElementById("renewLicenseKey")
+      .value
+      .trim();
+
+  if (!license_key) {
+
+    alert("Enter license key");
+    return;
+  }
+
+  // =====================
+  // 🔥 CALL LICENSE UPDATE
+  // =====================
+  const res = await api(
+    "/api/license/update",
+    "POST",
+    {
+      username: pendingRenew.username,
+      password: pendingRenew.password,
+      license_key
+    }
+  );
+
+  // =====================
+  // ❌ ERROR
+  // =====================
+  if (!res || !res.success) {
+
+    alert(res?.error || "Activation failed");
+    return;
+  }
+
+  // =====================
+  // ✅ SUCCESS
+  // =====================
+  alert("License activated successfully");
+
+  // close modal
+  document.getElementById("renewModal")
+    .style.display = "none";
+
+  // clear input
+  document.getElementById("renewLicenseKey")
+    .value = "";
+
+  // =====================
+  // 🔥 AUTO LOGIN AGAIN
+  // =====================
+  await login(
+    pendingRenew.username,
+    pendingRenew.password
+  );
+}
   
 </script>
+  
+<!-- =====================
+🔥 LICENSE RENEW MODAL
+===================== -->
+<div id="renewModal" style="
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.75);
+  z-index:99999;
+  justify-content:center;
+  align-items:center;
+">
 
+  <div style="
+    width:350px;
+    max-width:90%;
+    background:#1e1e1e;
+    border-radius:14px;
+    padding:25px;
+    box-sizing:border-box;
+    text-align:center;
+  ">
+
+    <h2 style="
+      margin-top:0;
+      color:white;
+    ">
+      License Expired
+    </h2>
+
+    <p style="
+      color:#aaa;
+      font-size:14px;
+      margin-bottom:20px;
+    ">
+      Enter new license key to continue using FoodStop
+    </p>
+
+    <input
+      id="renewLicenseKey"
+      placeholder="Enter License Key"
+      style="
+        width:100%;
+        padding:12px;
+        box-sizing:border-box;
+        margin-bottom:15px;
+      "
+    >
+
+    <button
+      onclick="renewLicense()"
+      style="
+        width:100%;
+        padding:12px;
+        background:#e50914;
+        border:none;
+        color:white;
+        cursor:pointer;
+        border-radius:8px;
+      "
+    >
+      Activate License
+    </button>
+
+  </div>
+</div>
+  
+  
 </body>
 </html>
