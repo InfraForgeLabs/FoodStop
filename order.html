@@ -2884,7 +2884,7 @@ async function registerVisit(){
       );
 
       // 🔄 refresh loyalty UI
-      initLoyalty();
+      await initLoyalty();
 
       // =====================
       // ⭐ REVIEW PROMPT
@@ -3224,7 +3224,7 @@ async function submitLoyalty(){
   }
 
   // =====================
-  // 🚀 API CALL
+  // 🚀 REGISTER CUSTOMER
   // =====================
   try{
 
@@ -3249,6 +3249,13 @@ async function submitLoyalty(){
     if(!res.ok){
       throw new Error("API failed");
     }
+
+    const data = await res.json();
+
+    console.log(
+      "✅ REGISTER RESPONSE:",
+      data
+    );
 
   }catch(e){
 
@@ -3299,8 +3306,17 @@ async function submitLoyalty(){
       !sessionStorage.getItem(visitKey)
     ){
 
+      console.log(
+        "📍 STARTING VISIT CHECK-IN"
+      );
+
       const success =
         await registerVisit();
+
+      console.log(
+        "📍 VISIT RESULT:",
+        success
+      );
 
       if(success){
 
@@ -3308,9 +3324,18 @@ async function submitLoyalty(){
           visitKey,
           "1"
         );
+
+        console.log(
+          "✅ VISIT SESSION SAVED"
+        );
       }
     }
   }
+
+  // =====================
+  // 🔄 FORCE LOYALTY REFRESH
+  // =====================
+  await initLoyalty();
 
   // =====================
   // 🔄 UI UPDATE
@@ -3320,8 +3345,6 @@ async function submitLoyalty(){
   renderPage(lastMenu);
 
   renderCart();
-
-  initLoyalty();
 
   // =====================
   // 📦 LOAD ORDERS
