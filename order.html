@@ -825,6 +825,7 @@ async function loadLanguages(){
 document.addEventListener("DOMContentLoaded", async () => {
 
   if (document.body.dataset.fsLoaded) return;
+
   document.body.dataset.fsLoaded = "1";
 
   // =====================
@@ -835,15 +836,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   // 🌐 LOAD SAVED LANGUAGE
   // =====================
-  lang = localStorage.getItem("foodstop_lang") || "en";
+  lang =
+    localStorage.getItem("foodstop_lang")
+    || "en";
 
   // =====================
   // ❌ INVALID QR
   // =====================
-  if (!locationCode || !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)) {
+  if (
+    !locationCode ||
+    !/^[a-zA-Z0-9_-]{3,20}$/.test(locationCode)
+  ){
 
-    const main = document.getElementById("mainContainer");
-    if (main) {
+    const main =
+      document.getElementById(
+        "mainContainer"
+      );
+
+    if(main){
+
       main.innerHTML = `
         <div class="panel" style="text-align:center">
           <h2>⚠️ ${t("invalidQR")}</h2>
@@ -855,57 +866,190 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  sessionToken = localStorage.getItem("foodstop_session");
+  sessionToken =
+    localStorage.getItem(
+      "foodstop_session"
+    );
+
   let sessionExpired = false;
+
   window.sessionExpired = false;
 
   // =====================
   // ✅ SCAN FLOW
   // =====================
-  if (scan === "1") {
+  if(scan === "1"){
 
-    sessionStorage.setItem("qr_used", "1");
+    sessionStorage.setItem(
+      "qr_used",
+      "1"
+    );
 
-    localStorage.removeItem("foodstop_session");
-    localStorage.removeItem("visitSession");
+    localStorage.removeItem(
+      "foodstop_session"
+    );
+
+    localStorage.removeItem(
+      "visitSession"
+    );
+
     sessionToken = null;
 
-    const started = await startSession(locationCode);
+    const started =
+      await startSession(locationCode);
 
-    if (!started) {
-      showMessage(getBrandTitle(), t("pleaseScanQR"));
+    if(!started){
+
+      showMessage(
+        getBrandTitle(),
+        t("pleaseScanQR")
+      );
+
       return;
     }
 
-    sessionToken = localStorage.getItem("foodstop_session");
+    sessionToken =
+      localStorage.getItem(
+        "foodstop_session"
+      );
 
-    let newURL = `?loc=${locationCode}`;
-    if (tableParam) newURL += `&table=${tableParam}`;
+    // =====================
+    // ✅ LOAD MENU FIRST
+    // =====================
+    await loadLocation(locationCode);
 
-    history.replaceState({}, "", newURL);
+    // =====================
+    // 🔥 VISIT MODE CHECK-IN
+    // =====================
+    if(
+      customer &&
+      window.loyaltyConfig?.enabled &&
+      window.loyaltyConfig?.trigger_mode === "visit"
+    ){
+
+      // 🔒 prevent duplicate same session
+      const visitKey =
+        "visit_checkin_" +
+        locationCode;
+
+      if(
+        !sessionStorage.getItem(visitKey)
+      ){
+
+        try{
+
+          const res = await fetch(
+            API_BASE + "/public/loyalty-checkin",
+            {
+              method:"POST",
+
+              headers:{
+                "Content-Type":"application/json"
+              },
+
+              body: JSON.stringify({
+
+                mobile:
+                  customer.mobile,
+
+                location_code:
+                  locationCode,
+
+                lang: lang,
+
+                trigger_mode:
+                  "visit"
+
+              })
+            }
+          );
+
+          const data =
+            await res.json();
+
+          if(data.success){
+
+            sessionStorage.setItem(
+              visitKey,
+              "1"
+            );
+
+            setTimeout(() => {
+              initLoyalty();
+            }, 300);
+
+            showMessage(
+              getBrandTitle(),
+              t("checkinSuccess")
+            );
+          }
+
+        }catch(e){
+
+          console.warn(
+            "Visit check-in failed:",
+            e
+          );
+        }
+
+      }
+
+    }
+
+    let newURL =
+      `?loc=${locationCode}`;
+
+    if(tableParam){
+      newURL += `&table=${tableParam}`;
+    }
+
+    history.replaceState(
+      {},
+      "",
+      newURL
+    );
   }
 
   // =====================
   // ❌ SESSION INVALID
   // =====================
-  else if (!(sessionToken && isSessionValid())) {
+  else if(
+    !(sessionToken && isSessionValid())
+  ){
 
-    localStorage.removeItem("foodstop_session");
-    localStorage.removeItem("visitSession");
+    localStorage.removeItem(
+      "foodstop_session"
+    );
+
+    localStorage.removeItem(
+      "visitSession"
+    );
+
     sessionToken = null;
 
     sessionExpired = true;
+
     window.sessionExpired = true;
   }
 
   // =====================
   // 🧠 CART
   // =====================
-  const savedCart = localStorage.getItem("foodstop_cart");
-  if (savedCart) {
-    try {
-      cart = JSON.parse(savedCart) || [];
-    } catch {
+  const savedCart =
+    localStorage.getItem(
+      "foodstop_cart"
+    );
+
+  if(savedCart){
+
+    try{
+
+      cart =
+        JSON.parse(savedCart)
+        || [];
+
+    }catch{
+
       cart = [];
     }
   }
@@ -913,18 +1057,32 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   // ✅ LOAD MENU
   // =====================
-  await loadLocation(locationCode);
+  if(scan !== "1"){
+    await loadLocation(locationCode);
+  }
 
   // =====================
-  // ❗ SESSION EXPIRED MODE (FIXED)
+  // ❗ SESSION EXPIRED MODE
   // =====================
-  if (sessionExpired) {
+  if(sessionExpired){
 
-    const main = document.getElementById("mainContainer");
+    const main =
+      document.getElementById(
+        "mainContainer"
+      );
 
-    if (!document.getElementById("previewBanner")) {
-      main.insertAdjacentHTML("afterbegin", `
-        <div id="previewBanner" class="panel preview-card" style="text-align:center">
+    if(
+      !document.getElementById(
+        "previewBanner"
+      )
+    ){
+
+      main.insertAdjacentHTML(
+        "afterbegin",
+        `
+        <div id="previewBanner"
+          class="panel preview-card"
+          style="text-align:center">
 
           <h2 style="margin-bottom:6px">
             ${t("browseMenu")}
@@ -934,40 +1092,82 @@ document.addEventListener("DOMContentLoaded", async () => {
             ${t("previewExplain")}
           </p>
 
-          <button onclick="startQRScanner()" style="margin-top:15px;width:100%">
-             ${t("scanShopQR")}
+          <button
+            onclick="startQRScanner()"
+            style="margin-top:15px;width:100%">
+
+            ${t("scanShopQR")}
+
           </button>
 
         </div>
-      `);
-     }
+        `
+      );
+    }
 
-    document.body.classList.add("session-expired");
+    document.body.classList.add(
+      "session-expired"
+    );
 
-    // 🧹 clear cart
+    // 🧹 CLEAR CART
     cart = [];
-    localStorage.removeItem("foodstop_cart");
 
-     // 🔥 HIDE STICKY ORDER BUTTON (THIS WAS MISSING)
-     const sticky = document.querySelector(".sticky-order");
-     if (sticky) sticky.style.display = "none";  
+    localStorage.removeItem(
+      "foodstop_cart"
+    );
 
-    // 🔥 SAFE DOM FIX (NO ?. assignment)
-    const cartEl = document.getElementById("cartContainer");
-    if (cartEl) cartEl.style.display = "none";
+    // 🔥 HIDE STICKY BUTTON
+    const sticky =
+      document.querySelector(
+        ".sticky-order"
+      );
 
-    const ordersEl = document.getElementById("ordersContainer");
-    if (ordersEl) ordersEl.style.display = "none";
+    if(sticky){
+      sticky.style.display = "none";
+    }
 
-    const historyEl = document.getElementById("orderHistoryContainer");
-    if (historyEl) historyEl.style.display = "none";
+    // 🔥 SAFE DOM FIX
+    const cartEl =
+      document.getElementById(
+        "cartContainer"
+      );
 
-    // 🔒 disable add buttons
-    document.querySelectorAll(".add-btn").forEach(btn => {
-      btn.disabled = true;
-      btn.innerText = t("scanShopQR");
-      btn.onclick = () => alert(t("pleaseScanQR"));
-    });
+    if(cartEl){
+      cartEl.style.display = "none";
+    }
+
+    const ordersEl =
+      document.getElementById(
+        "ordersContainer"
+      );
+
+    if(ordersEl){
+      ordersEl.style.display = "none";
+    }
+
+    const historyEl =
+      document.getElementById(
+        "orderHistoryContainer"
+      );
+
+    if(historyEl){
+      historyEl.style.display = "none";
+    }
+
+    // 🔒 DISABLE ADD BUTTONS
+    document
+      .querySelectorAll(".add-btn")
+      .forEach(btn => {
+
+        btn.disabled = true;
+
+        btn.innerText =
+          t("scanShopQR");
+
+        btn.onclick = () =>
+          alert(t("pleaseScanQR"));
+
+      });
 
     return;
   }
@@ -975,8 +1175,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   // ❌ EXTRA SAFETY
   // =====================
-  if (!sessionToken) {
-    showMessage(getBrandTitle(), t("pleaseScanQR"));
+  if(!sessionToken){
+
+    showMessage(
+      getBrandTitle(),
+      t("pleaseScanQR")
+    );
+
     return;
   }
 
@@ -984,12 +1189,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ✅ NORMAL FLOW
   // =====================
   updateLoginModal();
+
   renderCart();
 
   await loadCustomerOrders();
+
   await loadOrderHistory();
 
-  if (activeOrders.length > 0 && !polling) {
+  if(
+    activeOrders.length > 0 &&
+    !polling
+  ){
     startPolling();
   }
 
@@ -1000,14 +1210,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   setInterval(() => {
 
-    if (!isSessionValid()) {
+    if(!isSessionValid()){
 
-      showMessage(getBrandTitle(), t("pleaseScanQR"));
+      showMessage(
+        getBrandTitle(),
+        t("pleaseScanQR")
+      );
 
-      localStorage.removeItem("foodstop_session");
-      localStorage.removeItem("visitSession");
+      localStorage.removeItem(
+        "foodstop_session"
+      );
 
-      setTimeout(() => location.reload(), 1500);
+      localStorage.removeItem(
+        "visitSession"
+      );
+
+      setTimeout(() => {
+        location.reload();
+      }, 1500);
+
     }
 
   }, 60000);
@@ -2458,11 +2679,18 @@ function cleanupOldCheckins(currentKot){
 
 
 // =====================
-// AUTO CHECK-IN (FINAL PATCH)
+// AUTO CHECK-IN (TRIGGER MODE PATCH)
 // =====================
 const retryTracker = {};
 
 async function autoCheckIn(kot){
+
+  // 🔥 ONLY RUN IN ORDER MODE
+  if(
+    window.loyaltyConfig?.trigger_mode !== "order"
+  ){
+    return false;
+  }
 
   kot = Number(kot)
 
@@ -2470,66 +2698,123 @@ async function autoCheckIn(kot){
   if(!isSessionValid()) return false
   if(isNaN(kot) || kot <= 0) return false
 
-  // 🔥 HARD STATUS CHECK (CRITICAL FIX)
+  // 🔥 HARD STATUS CHECK
   const currentStatus = orderState.get(kot)
-  if(currentStatus !== "ready" && currentStatus !== "paid"){
-    console.log("⛔ Not ready yet, skipping:", kot)
+
+  if(
+    currentStatus !== "ready" &&
+    currentStatus !== "paid"
+  ){
+    console.log(
+      "⛔ Not ready yet, skipping:",
+      kot
+    )
     return false
   }
 
-  // 🔥 prevent duplicate execution
-  if(processedKOT.has(kot)) return false
+  // 🔥 PREVENT DUPLICATES
+  if(processedKOT.has(kot))
+    return false
 
-  const checkinKey = "checkin_done_" + kot;
-  const inflightKey = "checkin_inflight_" + kot;
+  const checkinKey =
+    "checkin_done_" + kot
 
-  if(sessionStorage.getItem(inflightKey)) return false
+  const inflightKey =
+    "checkin_inflight_" + kot
 
-  sessionStorage.setItem(inflightKey, "1")
+  if(sessionStorage.getItem(inflightKey))
+    return false
+
+  sessionStorage.setItem(
+    inflightKey,
+    "1"
+  )
 
   cleanupOldCheckins(kot)
 
-  if(localStorage.getItem(checkinKey) === "success"){
+  if(
+    localStorage.getItem(checkinKey)
+    === "success"
+  ){
+
     processedKOT.add(kot)
-    sessionStorage.removeItem(inflightKey)
+
+    sessionStorage.removeItem(
+      inflightKey
+    )
+
     return false
   }
 
   try{
 
-    console.log("🚀 AUTO CHECK-IN:", kot)
+    console.log(
+      "🚀 AUTO CHECK-IN:",
+      kot
+    )
 
-    const res = await fetch(API_BASE + "/public/loyalty-checkin", {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({
-        mobile: customer.mobile,
-        location_code: locationCode,
-        lang: lang,
-        kot: kot
-      })
-    })
+    const res = await fetch(
+      API_BASE + "/public/loyalty-checkin",
+      {
+        method:"POST",
 
+        headers:{
+          "Content-Type":"application/json"
+        },
+
+        body: JSON.stringify({
+
+          mobile: customer.mobile,
+
+          location_code: locationCode,
+
+          lang: lang,
+
+          kot: kot,
+
+          // 🔥 NEW
+          trigger_mode: "order"
+
+        })
+      }
+    )
+
+    // =====================
+    // ❌ REQUEST FAIL
+    // =====================
     if(!res.ok){
+
       processedKOT.add(kot)
-      sessionStorage.removeItem(inflightKey)
+
+      sessionStorage.removeItem(
+        inflightKey
+      )
+
       return false
     }
 
     const data = await res.json()
 
     // =====================
-    // ❌ ORDER NOT READY (FIXED RETRY)
+    // ❌ ORDER NOT READY
     // =====================
-    if(!data.success && data.error_code === "ORDER_NOT_READY"){
+    if(
+      !data.success &&
+      data.error_code === "ORDER_NOT_READY"
+    ){
 
-      retryTracker[kot] = (retryTracker[kot] || 0) + 1
+      retryTracker[kot] =
+        (retryTracker[kot] || 0) + 1
 
       if(retryTracker[kot] <= 20){
 
-        console.log(`⏳ Retry ${retryTracker[kot]} for KOT ${kot}`)
+        console.log(
+          `⏳ Retry ${retryTracker[kot]} for KOT ${kot}`
+        )
 
-        sessionStorage.removeItem(inflightKey)
+        sessionStorage.removeItem(
+          inflightKey
+        )
 
         setTimeout(() => {
           autoCheckIn(kot)
@@ -2538,10 +2823,17 @@ async function autoCheckIn(kot){
         return false
       }
 
-      console.warn("❌ Giving up after retries:", kot)
+      console.warn(
+        "❌ Giving up after retries:",
+        kot
+      )
 
       processedKOT.add(kot)
-      sessionStorage.removeItem(inflightKey)
+
+      sessionStorage.removeItem(
+        inflightKey
+      )
+
       return false
     }
 
@@ -2550,12 +2842,21 @@ async function autoCheckIn(kot){
     // =====================
     if(!data.success){
 
-      if(data.error_code === "COOLDOWN_ACTIVE"){
-        showMessage(getBrandTitle(), data.message)
+      if(
+        data.error_code === "COOLDOWN_ACTIVE"
+      ){
+        showMessage(
+          getBrandTitle(),
+          data.message
+        )
       }
 
       processedKOT.add(kot)
-      sessionStorage.removeItem(inflightKey)
+
+      sessionStorage.removeItem(
+        inflightKey
+      )
+
       return false
     }
 
@@ -2564,29 +2865,160 @@ async function autoCheckIn(kot){
     // =====================
     retryTracker[kot] = 0
 
-    localStorage.setItem(checkinKey, "success")
+    localStorage.setItem(
+      checkinKey,
+      "success"
+    )
+
     processedKOT.add(kot)
 
-    if (!sessionStorage.getItem("visit_popup_" + kot)) {
-      sessionStorage.setItem("visit_popup_" + kot, "1")
-      showMessage(getBrandTitle(), t("checkinSuccess"))
-      document.getElementById("readySound")?.play()
+    if(
+      !sessionStorage.getItem(
+        "visit_popup_" + kot
+      )
+    ){
+
+      sessionStorage.setItem(
+        "visit_popup_" + kot,
+        "1"
+      )
+
+      showMessage(
+        getBrandTitle(),
+        t("checkinSuccess")
+      )
+
+      document
+        .getElementById("readySound")
+        ?.play()
     }
 
-    setTimeout(() => initLoyalty(), 300)
+    setTimeout(() => {
+      initLoyalty()
+    }, 300)
 
-    sessionStorage.removeItem(inflightKey)
+    sessionStorage.removeItem(
+      inflightKey
+    )
+
     return true
 
   }catch(e){
 
-    console.error("💥 CHECK-IN ERROR:", e)
+    console.error(
+      "💥 CHECK-IN ERROR:",
+      e
+    )
 
-    sessionStorage.removeItem(inflightKey)
+    sessionStorage.removeItem(
+      inflightKey
+    )
+
     return false
   }
 }
 
+async function registerVisit(){
+
+  if(!customer) return false;
+
+  try{
+
+    const res = await fetch(
+      API_BASE + "/public/loyalty-checkin",
+      {
+        method:"POST",
+
+        headers:{
+          "Content-Type":"application/json"
+        },
+
+        body: JSON.stringify({
+
+          mobile: customer.mobile,
+
+          location_code: locationCode,
+
+          lang: lang,
+
+          // 🔥 VISIT MODE
+          trigger_mode: "visit"
+
+        })
+      }
+    );
+
+    const data = await res.json();
+
+    // =====================
+    // ✅ SUCCESS
+    // =====================
+    if(data.success){
+
+      showMessage(
+        getBrandTitle(),
+        "🎉 " + t("checkinSuccess")
+      );
+
+      // 🔄 refresh loyalty UI
+      initLoyalty();
+
+      // =====================
+      // ⭐ REVIEW PROMPT
+      // =====================
+      const reviewDone =
+        localStorage.getItem(
+          "review_done_global"
+        );
+
+      const reviewLater =
+        localStorage.getItem(
+          "reviewLater"
+        );
+
+      // 🔥 only if user hasn't reviewed
+      if(!reviewDone && !reviewLater){
+
+        // small delay after success popup
+        setTimeout(() => {
+
+          closeMessageModal();
+
+          showReviewPrompt();
+
+        }, 1800);
+
+      }
+
+      return true;
+    }
+
+    // =====================
+    // ⏱️ COOLDOWN
+    // =====================
+    if(
+      data.error_code === "COOLDOWN_ACTIVE"
+    ){
+
+      console.log(
+        "Visit cooldown active"
+      );
+
+      return false;
+    }
+
+    return false;
+
+  }catch(e){
+
+    console.warn(
+      "Visit register failed",
+      e
+    );
+
+    return false;
+  }
+}
   
 function showReviewPrompt(){
 
@@ -4247,33 +4679,6 @@ function closeQRScanner(){
 
   modal.style.display = "none";
 }  
-
-
-async function registerVisit(){
-
-  if(!customer) return;
-
-  try{
-
-    await fetch(API_BASE + "/public/loyalty-visit",{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json"
-      },
-      body: JSON.stringify({
-        mobile: customer.mobile,
-        location_code: locationCode,
-        session_token: sessionToken
-      })
-    });
-
-    initLoyalty();
-
-  }catch(e){
-    console.warn("Visit register failed");
-  }
-
-}
   
 </script>
 <div class="sticky-order">
