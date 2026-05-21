@@ -4247,6 +4247,33 @@ function closeQRScanner(){
 
   modal.style.display = "none";
 }  
+
+
+async function registerVisit(){
+
+  if(!customer) return;
+
+  try{
+
+    await fetch(API_BASE + "/public/loyalty-visit",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json"
+      },
+      body: JSON.stringify({
+        mobile: customer.mobile,
+        location_code: locationCode,
+        session_token: sessionToken
+      })
+    });
+
+    initLoyalty();
+
+  }catch(e){
+    console.warn("Visit register failed");
+  }
+
+}
   
 </script>
 <div class="sticky-order">
@@ -4281,6 +4308,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 });
+
 </script>
   
 </body>
