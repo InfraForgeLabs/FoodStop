@@ -2196,7 +2196,11 @@ async function initLoyalty(){
 
     box.innerHTML = `
     <button onclick="openModal()">
-      ${t("loginToOrder")}
+      ${
+        window.loyaltyConfig?.trigger_mode === "visit"
+          ? t("loginToOrderVisit")
+          : t("loginToOrder")
+      }
     </button>
     `;
 
