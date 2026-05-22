@@ -2608,7 +2608,7 @@ async function initLoyalty(){
               background:#00aa55;
             "
           >
-            📍 Check In Visit
+            ${t("manualCheckin")}
           </button>
 
           <div style="
@@ -2616,7 +2616,7 @@ async function initLoyalty(){
             font-size:12px;
             color:#aaa;
           ">
-            Tap once when visiting store
+            ${t("manualCheckinHint")}
           </div>
 
         </div>
@@ -3192,7 +3192,7 @@ async function manualVisitCheckin(){
 
     showMessage(
       getBrandTitle(),
-      "✅ Visit already checked in"
+      t("visitAlreadyChecked")
     );
 
     return;
