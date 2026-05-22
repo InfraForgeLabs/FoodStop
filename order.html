@@ -2157,317 +2157,558 @@ async function validateCustomerOrLogout(){
 /* loyalty */
 async function initLoyalty(){
 
-const box = document.getElementById("loyaltyBox");
-if (!box) return;
-  
-// =====================
-// 🔥 VALIDATE USER FIRST
-// =====================
-if(customer){
-  const valid = await validateCustomerOrLogout();
-  if(!valid){
+  const box =
+    document.getElementById("loyaltyBox");
+
+  if (!box) return;
+
+  // =====================
+  // 🔥 VALIDATE USER FIRST
+  // =====================
+  if(customer){
+
+    const valid =
+      await validateCustomerOrLogout();
+
+    if(!valid){
+
+      box.innerHTML = `
+      <button onclick="openModal()">
+        ${t("loginToOrder")}
+      </button>
+      `;
+
+      return;
+    }
+  }
+
+  // =====================
+  // ❌ NOT LOGGED IN
+  // =====================
+  if (!customer){
+
     box.innerHTML = `
     <button onclick="openModal()">
       ${t("loginToOrder")}
     </button>
     `;
+
     return;
   }
-}
-  
-// =====================
-// NOT LOGGED IN
-// =====================
-if (!customer){
-box.innerHTML = `
-<button onclick="openModal()">
-  ${t("loginToOrder")}
-</button>
-`;
-return;
-}
 
-let html = `
-<div style="margin-bottom:10px">
-  👋 <strong>${customer.name}</strong><br>
-  <span style="font-size:13px;color:#aaa">${customer.mobile}</span>
-</div>
-`;
+  let html = `
 
-// =====================
-// LOYALTY DISABLED
-// =====================
-if (!window.loyaltyConfig?.enabled){
-html += `<button onclick="logout()">${t("logout")}</button>`;
-box.innerHTML = html;
-return;
-}
+  <div style="margin-bottom:10px">
 
-// =====================
-// FETCH STATUS
-// =====================
-let data;
-let isCooldown = false;
+    👋 <strong>${customer.name}</strong><br>
 
-try{
-  const res = await fetch(
-    API_BASE + "/public/loyalty-status/" + customer.mobile + "/" + locationCode + "?lang=" + lang,
-    { cache: "no-store" }
-  );
+    <span style="
+      font-size:13px;
+      color:#aaa;
+    ">
+      ${customer.mobile}
+    </span>
 
-  const raw = await res.json();
+  </div>
+  `;
 
-  console.log("📦 RAW RESPONSE:", raw);
+  // =====================
+  // ❌ LOYALTY DISABLED
+  // =====================
+  if (!window.loyaltyConfig?.enabled){
 
-  // 🔥 BACKEND IS SOURCE OF TRUTH
-  if (!raw.success && raw.error_code === "COOLDOWN_ACTIVE") {
-    isCooldown = true;
+    html += `
+      <button onclick="logout()">
+        ${t("logout")}
+      </button>
+    `;
+
+    box.innerHTML = html;
+
+    return;
   }
 
-  data = {
-    ...raw,
-    points: raw.points || 0,
-    visits: raw.visits || 0,
-    reward_status: raw.reward_status || "none"
-  };
+  // =====================
+  // 📦 FETCH STATUS
+  // =====================
+  let data;
 
-  console.log("📦 LOYALTY STATUS RESPONSE:", data);
+  let isCooldown = false;
 
-} catch(e){
+  try{
 
-  console.warn("⚠️ Loyalty fetch failed:", e);
+    const res = await fetch(
 
-  html += `<button onclick="logout()">${t("logout")}</button>`;
-  box.innerHTML = html;
+      API_BASE
+      + "/public/loyalty-status/"
+      + customer.mobile
+      + "/"
+      + locationCode
+      + "?lang="
+      + lang,
 
-  return;
-}
-  
-let type = window.loyaltyConfig.type || "visit_based"; // ✅ NO AUTO SWITCH
-
-const rewardName = window.loyaltyConfig.reward_item_name;
-const rewardPrice = window.loyaltyConfig.reward_item_price;
-
-let rewardText = rewardName
-? (rewardPrice ? `${rewardName} (₹${rewardPrice})` : rewardName)
-: t("reward")
-
-// =====================
-// 🟡 POINTS BASED (UI FIX)
-// =====================
-if (type === "points_based"){
-
-  const points = data.points || 0;
-  const required = window.loyaltyConfig.visit_target || 50;
-
-  const rewardCount = Math.floor(points / required);
-  const remainingPoints = points % required;
-
-  const percent = Math.min((remainingPoints / required) * 100, 100);
-
-  const isUnlocked = rewardCount > 0;
-
-  html += `
-    <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-      ⭐ ${points} ${t("yourPoints")}
-    </div>
-
-    <div class="reward-wrapper">
-      <div class="reward-fill" style="width:${percent}%"></div>
-      <div class="reward-emoji" style="left:${percent}%">
-        ${isUnlocked ? "🎉" : "🎯"}
-      </div>
-    </div>
-
-    <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-      ${
-        isUnlocked
-          ? `🎁 ${t("rewardAvailableCount").replace("{count}", rewardCount)}`
-          : `${remainingPoints} / ${required} ${t("pointsRequired")}`
+      {
+        cache:"no-store"
       }
-    </div>
+    );
 
-    <div style="text-align:center;margin-top:12px;">
-      <button 
-        id="pointsRewardBtn"
-        data-cooldown="${isCooldown}"
-        data-unlocked="${isUnlocked}"
-        data-rewardcount="${rewardCount}"
-        style="min-width:160px;">
+    const raw = await res.json();
+
+    console.log(
+      "📦 RAW RESPONSE:",
+      raw
+    );
+
+    // 🔥 BACKEND SOURCE OF TRUTH
+    if(
+      !raw.success &&
+      raw.error_code === "COOLDOWN_ACTIVE"
+    ){
+      isCooldown = true;
+    }
+
+    data = {
+
+      ...raw,
+
+      points:
+        raw.points || 0,
+
+      visits:
+        raw.visits || 0,
+
+      reward_status:
+        raw.reward_status || "none"
+    };
+
+    console.log(
+      "📦 LOYALTY STATUS RESPONSE:",
+      data
+    );
+
+  }catch(e){
+
+    console.warn(
+      "⚠️ Loyalty fetch failed:",
+      e
+    );
+
+    html += `
+      <button onclick="logout()">
+        ${t("logout")}
+      </button>
+    `;
+
+    box.innerHTML = html;
+
+    return;
+  }
+
+  // =====================
+  // 🔥 CONFIG
+  // =====================
+  const type =
+    window.loyaltyConfig.type
+    || "visit_based";
+
+  const triggerMode =
+    window.loyaltyConfig.trigger_mode
+    || "order";
+
+  // =====================
+  // 🟡 POINTS MODE
+  // =====================
+  if (type === "points_based"){
+
+    const points =
+      data.points || 0;
+
+    const required =
+      window.loyaltyConfig.visit_target || 50;
+
+    const rewardCount =
+      Math.floor(points / required);
+
+    const remainingPoints =
+      points % required;
+
+    const percent =
+      Math.min(
+        (remainingPoints / required) * 100,
+        100
+      );
+
+    const isUnlocked =
+      rewardCount > 0;
+
+    html += `
+
+      <div style="
+        margin-top:10px;
+        text-align:center;
+        color:#00ffaa;
+        font-weight:bold;
+      ">
+        ⭐ ${points} ${t("yourPoints")}
+      </div>
+
+      <div class="reward-wrapper">
+
+        <div
+          class="reward-fill"
+          style="width:${percent}%">
+        </div>
+
+        <div
+          class="reward-emoji"
+          style="left:${percent}%">
+
+          ${isUnlocked ? "🎉" : "🎯"}
+
+        </div>
+
+      </div>
+
+      <div style="
+        margin-top:8px;
+        text-align:center;
+        color:#ffb347;
+        font-weight:bold;
+      ">
+
         ${
           isUnlocked
-            ? (isCooldown ? "⏱️ " + t("wait") : `🎉 ${t("useReward")}`)
-            : `🔒 ${t("usePoints")}`
+
+          ? `🎁 ${t("rewardAvailableCount")
+              .replace("{count}", rewardCount)}`
+
+          : `${remainingPoints} / ${required}
+             ${t("pointsRequired")}`
         }
-      </button>
-    </div>
-  `;
-}
-  
-// =====================
-// 🟢 VISIT BASED
-// =====================
-if (type === "visit_based"){
 
-  const visits = data.visits || 0;
-  const target = window.loyaltyConfig.visit_target || 10;
-
-  const percent = Math.min((visits / target) * 100, 100);
-
-  const rewardName =
-    window.loyaltyConfig.reward_item_name || "Reward";
-
-  const isUnlocked =
-    visits >= target || data.reward_status === "available";
-
-  const rewardCode = data.reward_code || "";
-
-  html += `
-    <div style="margin-top:10px;text-align:center;color:#00ffaa;font-weight:bold;">
-      🎁 ${rewardName}
-    </div>
-
-    <div class="reward-wrapper">
-      <div class="reward-fill" style="width:${percent}%"></div>
-      <div class="reward-emoji" style="left:${percent}%">
-        ${isUnlocked ? "🎉" : "📍"}
       </div>
-    </div>
 
-    ${
-      isUnlocked
-      ? `
       <div style="
-        margin-top:12px;
-        padding:14px;
-        border-radius:12px;
-        background:#002b1a;
-        border:1px solid #00ff88;
         text-align:center;
+        margin-top:12px;
       ">
 
-        <div style="font-size:16px;font-weight:bold;color:#00ff88;">
-          🎉 ${t("rewardReady")}
-        </div>   
+        <button
+          id="pointsRewardBtn"
 
-        ${
-          rewardCode
-          ? `
-          <div style="
-            margin-top:10px;
-            font-size:20px;
-            font-weight:bold;
-            letter-spacing:1px;
-            background:#000;
-            padding:10px;
-            border-radius:8px;
-            border:1px dashed #00ff88;
-          ">
-            ${rewardCode}
-          </div>
-          `
-          : ""
-        }
+          data-cooldown="${isCooldown}"
+
+          data-unlocked="${isUnlocked}"
+
+          data-rewardcount="${rewardCount}"
+
+          style="min-width:160px;"
+        >
+
+          ${
+            isUnlocked
+
+            ? (
+                isCooldown
+                ? "⏱️ " + t("wait")
+                : `🎉 ${t("useReward")}`
+              )
+
+            : `🔒 ${t("usePoints")}`
+          }
+
+        </button>
+
+      </div>
+    `;
+  }
+
+  // =====================
+  // 🟢 VISIT MODE
+  // =====================
+  if (type === "visit_based"){
+
+    const visits =
+      data.visits || 0;
+
+    const target =
+      window.loyaltyConfig.visit_target || 10;
+
+    const percent =
+      Math.min(
+        (visits / target) * 100,
+        100
+      );
+
+    const rewardName =
+      window.loyaltyConfig.reward_item_name
+      || "Reward";
+
+    const isUnlocked =
+      visits >= target ||
+      data.reward_status === "available";
+
+    const rewardCode =
+      data.reward_code || "";
+
+    html += `
+
+      <div style="
+        margin-top:10px;
+        text-align:center;
+        color:#00ffaa;
+        font-weight:bold;
+      ">
+        🎁 ${rewardName}
+      </div>
+
+      <div class="reward-wrapper">
+
+        <div
+          class="reward-fill"
+          style="width:${percent}%">
+        </div>
+
+        <div
+          class="reward-emoji"
+          style="left:${percent}%">
+
+          ${isUnlocked ? "🎉" : "📍"}
+
+        </div>
+
+      </div>
+
+      ${
+        isUnlocked
+
+        ? `
+
+        <!-- ✅ REWARD READY -->
 
         <div style="
-          margin-top:10px;
-          font-size:14px;
-          color:#bbb;
-          line-height:1.4;
+          margin-top:12px;
+          padding:14px;
+          border-radius:12px;
+          background:#002b1a;
+          border:1px solid #00ff88;
+          text-align:center;
         ">
-          👉 ${t("useRewardNow").replace("{reward}", rewardName)}
+
+          <div style="
+            font-size:16px;
+            font-weight:bold;
+            color:#00ff88;
+          ">
+            🎉 ${t("rewardReady")}
+          </div>
+
+          ${
+            rewardCode
+            ? `
+            <div style="
+              margin-top:10px;
+              font-size:20px;
+              font-weight:bold;
+              letter-spacing:1px;
+              background:#000;
+              padding:10px;
+              border-radius:8px;
+              border:1px dashed #00ff88;
+            ">
+              ${rewardCode}
+            </div>
+            `
+            : ""
+          }
+
+          <div style="
+            margin-top:10px;
+            font-size:14px;
+            color:#bbb;
+            line-height:1.4;
+          ">
+            👉 ${t("useRewardNow")
+              .replace("{reward}", rewardName)}
+          </div>
+
         </div>
 
-      </div>
-      `
-      : visits === (target - 1)
-      ? `
-      <!-- 🔥 NEAR REWARD STATE -->
-      <div style="
-        margin-top:12px;
-        padding:12px;
-        border-radius:10px;
-        background:#2a1a00;
-        border:1px solid #ffaa00;
-        text-align:center;
-      ">
+        `
 
-        <div style="font-weight:bold;color:#ffaa00;">
-          🔥 ${t("nearRewardMsg").replace("{reward}", rewardName)}
+        : visits === (target - 1)
+
+        ? `
+
+        <!-- 🔥 NEAR REWARD -->
+
+        <div style="
+          margin-top:12px;
+          padding:12px;
+          border-radius:10px;
+          background:#2a1a00;
+          border:1px solid #ffaa00;
+          text-align:center;
+        ">
+
+          <div style="
+            font-weight:bold;
+            color:#ffaa00;
+          ">
+            🔥 ${t("nearRewardMsg")
+              .replace("{reward}", rewardName)}
+          </div>
+
+          <div style="
+            font-size:12px;
+            color:#bbb;
+            margin-top:6px;
+          ">
+            ${t("rewardUnlockHint")}
+          </div>
+
         </div>
 
-        <div style="font-size:12px;color:#bbb;margin-top:6px;">
-          ${t("rewardUnlockHint")}
+        `
+
+        : `
+
+        <!-- 🟡 NORMAL PROGRESS -->
+
+        <div style="
+          margin-top:8px;
+          text-align:center;
+          color:#ffb347;
+          font-weight:bold;
+        ">
+          ${visits} / ${target}
+          ${t("visitsRemaining")}
         </div>
 
-      </div>
-      `
-      : `
-      <!-- 🟡 NORMAL PROGRESS -->
-      <div style="margin-top:8px;text-align:center;color:#ffb347;font-weight:bold;">
-        ${visits} / ${target} ${t("visitsRemaining")}
-      </div>
-      `
-    }
+        `
+      }
+
+      ${
+        triggerMode === "visit"
+
+        ? `
+
+        <!-- 📍 MANUAL CHECK-IN -->
+
+        <div style="
+          margin-top:16px;
+          text-align:center;
+        ">
+
+          <button
+            onclick="manualVisitCheckin()"
+            style="
+              width:100%;
+              max-width:280px;
+              background:#00aa55;
+            "
+          >
+            📍 Check In Visit
+          </button>
+
+          <div style="
+            margin-top:8px;
+            font-size:12px;
+            color:#aaa;
+          ">
+            Tap once when visiting store
+          </div>
+
+        </div>
+
+        `
+
+        : ""
+      }
+
+    `;
+  }
+
+  // =====================
+  // 🚪 LOGOUT
+  // =====================
+  html += `
+
+  <br><br>
+
+  <button onclick="logout()">
+    ${t("logout")}
+  </button>
   `;
-}
 
-// =====================
-// LOGOUT
-// =====================
-html += `
-<br><br>
-<button onclick="logout()">${t("logout")}</button>
-`;
+  box.innerHTML = html;
 
-box.innerHTML = html;
+  // =====================
+  // 🎯 POINT BUTTON
+  // =====================
+  const btn =
+    document.getElementById(
+      "pointsRewardBtn"
+    );
 
-// =====================
-// 🔥 FIX BUTTON CLICK (FINAL)
-// =====================
-const btn = document.getElementById("pointsRewardBtn");
+  if (btn){
 
-if (btn) {
+    btn.addEventListener("click", () => {
 
-  btn.addEventListener("click", () => {
+      console.log(
+        "✅ BUTTON CLICKED"
+      );
 
-    console.log("✅ BUTTON CLICKED");
+      const isCooldown =
+        btn.dataset.cooldown === "true";
 
-    const isCooldown = btn.dataset.cooldown === "true";
-    const isUnlocked = btn.dataset.unlocked === "true";
+      const isUnlocked =
+        btn.dataset.unlocked === "true";
 
-    // ❌ NOT READY
-    if (!isUnlocked) {
-      showMessage(getBrandTitle(), "🔒 " + t("rewardLocked"));
-      return;
-    }
+      // ❌ LOCKED
+      if (!isUnlocked){
 
-    // ⛔ COOLDOWN → POPUP
-    if (isCooldown) {
-      usePointsReward(); // 🔥 let backend decide + show time
-      return; 
-    }
+        showMessage(
+          getBrandTitle(),
+          "🔒 " + t("rewardLocked")
+        );
 
-    // ✅ APPLY DISCOUNT
-    usePointsReward();
+        return;
+      }
 
-  });
+      // ⏱️ COOLDOWN
+      if (isCooldown){
 
-}
+        usePointsReward();
 
-  
-// =====================
-// AUTO SCROLL
-// =====================
-setTimeout(() => {
-  const rewardEl = document.getElementById("rewardCard");
-  if (rewardEl){
-    rewardEl.scrollIntoView({
-      behavior: "smooth",
-      block: "center"
+        return;
+      }
+
+      // ✅ APPLY
+      usePointsReward();
+
     });
   }
-}, 300);
+
+  // =====================
+  // 🔽 AUTO SCROLL
+  // =====================
+  setTimeout(() => {
+
+    const rewardEl =
+      document.getElementById(
+        "rewardCard"
+      );
+
+    if (rewardEl){
+
+      rewardEl.scrollIntoView({
+        behavior:"smooth",
+        block:"center"
+      });
+    }
+
+  }, 300);
 
 }
   
@@ -2579,11 +2820,6 @@ async function usePointsReward(){
 
     showMessage(getBrandTitle(), t("failedCheckPoints"));
   }
-}
-  
-async function checkInLoyalty(){
-  console.warn("Manual check-in disabled")
-  return
 }
 
 // =====================
@@ -2942,6 +3178,37 @@ async function registerVisit(){
     return false;
   }
 }
+
+
+async function manualVisitCheckin(){
+
+  if(!customer) return;
+
+  const key =
+    "manual_visit_" + locationCode;
+
+  // 🔒 prevent spam
+  if(sessionStorage.getItem(key)){
+
+    showMessage(
+      getBrandTitle(),
+      "✅ Visit already checked in"
+    );
+
+    return;
+  }
+
+  const success =
+    await registerVisit();
+
+  if(success){
+
+    sessionStorage.setItem(
+      key,
+      "1"
+    );
+  }
+}
   
 function showReviewPrompt(){
 
@@ -3289,48 +3556,6 @@ async function submitLoyalty(){
     "lastMobile",
     mobile
   );
-
-  // =====================
-  // 🔥 VISIT MODE CHECK-IN
-  // =====================
-  if(
-    window.loyaltyConfig?.enabled &&
-    window.loyaltyConfig?.trigger_mode === "visit"
-  ){
-
-    const visitKey =
-      "visit_checkin_" +
-      locationCode;
-
-    if(
-      !sessionStorage.getItem(visitKey)
-    ){
-
-      console.log(
-        "📍 STARTING VISIT CHECK-IN"
-      );
-
-      const success =
-        await registerVisit();
-
-      console.log(
-        "📍 VISIT RESULT:",
-        success
-      );
-
-      if(success){
-
-        sessionStorage.setItem(
-          visitKey,
-          "1"
-        );
-
-        console.log(
-          "✅ VISIT SESSION SAVED"
-        );
-      }
-    }
-  }
 
   // =====================
   // 🔄 FORCE LOYALTY REFRESH
