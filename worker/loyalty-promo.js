@@ -5,21 +5,37 @@ const app = new Hono();
 
 
 app.get("/admin/loyalty-config", async (c) => {
+
   const payload = await authenticate(c);
 
   try {
+
     const config = await c.env.DB.prepare(`
-      SELECT 
+      SELECT
+
         enabled,
+
         type,
+
+        -- 🔥 NEW
+        trigger_mode,
+
         visit_target,
+
         points_per_order,
+
         reward_type,
+
         reward_value,
+
         reward_item_name,
+
         reward_item_price
+
       FROM loyalty_configs
+
       WHERE location_id = ?
+
     `)
     .bind(payload.location_id)
     .first();
@@ -30,94 +46,216 @@ app.get("/admin/loyalty-config", async (c) => {
     });
 
   } catch (err) {
-    console.error("GET LOYALTY ERROR:", err);
-    return c.json({ config: null });
+
+    console.error(
+      "GET LOYALTY ERROR:",
+      err
+    );
+
+    return c.json({
+      config: null
+    });
+
   }
+
 });
 
 // =====================
-// 🔥 ADMIN: SAVE LOYALTY CONFIG (POINTS VERSION)
+// 🔥 ADMIN: SAVE LOYALTY CONFIG
 // =====================
 app.post("/admin/loyalty-config", async (c) => {
+
   const payload = await authenticate(c);
+
   const body = await c.req.json();
 
-  const enabled = body.enabled ? 1 : 0;
-  const type = body.type;
-  const visit_target = Number(body.visit_target);
-  const points_per_order = Number(body.points_per_order || 0);
-  const reward_type = "free_item";
-  const reward_value = body.reward_value || null;
+  const enabled =
+    body.enabled ? 1 : 0;
 
+  const type =
+    body.type;
+
+  // 🔥 NEW
+  const trigger_mode =
+    body.trigger_mode || "order";
+
+  const visit_target =
+    Number(body.visit_target);
+
+  const points_per_order =
+    Number(body.points_per_order || 0);
+
+  const reward_type =
+    "free_item";
+
+  const reward_value =
+    body.reward_value || null;
+
+  // =====================
   // ✅ VALIDATION
+  // =====================
+
   if (!type) {
-    return c.json({ error: "Type required" }, 400);
+    return c.json(
+      { error: "Type required" },
+      400
+    );
   }
 
-  if (!visit_target || visit_target <= 0) {
-    return c.json({ error: "Target required" }, 400);
+  // 🔥 NEW VALIDATION
+  if (
+    !["order", "visit"].includes(trigger_mode)
+  ) {
+    return c.json(
+      { error: "Invalid trigger mode" },
+      400
+    );
   }
 
-  if (type === "points_based" && points_per_order <= 0) {
-    return c.json({ error: "Points per order required" }, 400);
+  if (
+    !visit_target ||
+    visit_target <= 0
+  ) {
+    return c.json(
+      { error: "Target required" },
+      400
+    );
   }
 
-  if (type === "visit_based" && !reward_value) {
-    return c.json({ error: "Reward item required" }, 400);
+  if (
+    type === "points_based" &&
+    points_per_order <= 0
+  ) {
+    return c.json(
+      { error: "Points per order required" },
+      400
+    );
   }
+
+  if (
+    type === "visit_based" &&
+    !reward_value
+  ) {
+    return c.json(
+      { error: "Reward item required" },
+      400
+    );
+  }
+
+  // =====================
+  // 🔥 FETCH REWARD ITEM
+  // =====================
 
   let item = null;
 
   if (reward_value) {
+
     item = await c.env.DB.prepare(`
-      SELECT item_name, price
+      SELECT
+        item_name,
+        price
       FROM menu_items
-      WHERE id = ? AND location_id = ?
+      WHERE id = ?
+      AND location_id = ?
     `)
-    .bind(reward_value, payload.location_id)
+    .bind(
+      reward_value,
+      payload.location_id
+    )
     .first();
+
   }
+
+  // =====================
+  // 🔥 UPSERT CONFIG
+  // =====================
 
   await c.env.DB.prepare(`
     INSERT INTO loyalty_configs (
+
       location_id,
       enabled,
       type,
+
+      trigger_mode,
+
       visit_target,
       points_per_order,
+
       reward_type,
       reward_value,
+
       reward_item_name,
       reward_item_price,
+
       created_at,
       updated_at
+
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', '+5 hours', '+30 minutes'), datetime('now', '+5 hours', '+30 minutes'))
-    ON CONFLICT(location_id) DO UPDATE SET
+    VALUES (
+
+      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+
+      datetime('now', '+5 hours', '+30 minutes'),
+
+      datetime('now', '+5 hours', '+30 minutes')
+
+    )
+
+    ON CONFLICT(location_id)
+    DO UPDATE SET
+
       enabled = excluded.enabled,
+
       type = excluded.type,
+
+      trigger_mode = excluded.trigger_mode,
+
       visit_target = excluded.visit_target,
+
       points_per_order = excluded.points_per_order,
+
       reward_type = excluded.reward_type,
+
       reward_value = excluded.reward_value,
+
       reward_item_name = excluded.reward_item_name,
+
       reward_item_price = excluded.reward_item_price,
-      updated_at = datetime('now', '+5 hours', '+30 minutes')
+
+      updated_at =
+        datetime('now', '+5 hours', '+30 minutes')
+
   `)
   .bind(
+
     payload.location_id,
+
     enabled,
+
     type,
+
+    trigger_mode, // 🔥 NEW
+
     visit_target,
+
     points_per_order,
+
     reward_type,
+
     reward_value,
+
     item?.item_name || null,
+
     item?.price || null
+
   )
   .run();
 
-  return c.json({ success: true });
+  return c.json({
+    success: true
+  });
+
 });
 
 // =====================

@@ -272,44 +272,69 @@ app.post("/signup", async (c) => {
 
 });
 
+
 // =====================
-// LOGIN (FINAL - PLAN EXPIRY BASED)
+// LOGIN (FINAL - PLAN EXPIRY + RENEW MODAL SUPPORT)
 // =====================
 app.post("/login", async (c) => {
 
   const { username, password } = await c.req.json();
 
   if (!username || !password) {
-    return c.json({ error: "Username and password required" }, 400);
+    return c.json({
+      error: "Username and password required"
+    }, 400);
   }
 
   // =========================
   // 🔥 FIND LOCATION
   // =========================
   const location = await c.env.DB.prepare(`
-    SELECT * FROM locations WHERE admin_username = ?
+    SELECT * FROM locations
+    WHERE admin_username = ?
   `)
   .bind(username)
   .first();
 
   if (!location) {
-    return c.json({ error: "Invalid credentials" }, 401);
-  }
-
-  const valid = await verifyPassword(password, location.password_hash);
-
-  if (!valid) {
-    return c.json({ error: "Invalid credentials" }, 401);
+    return c.json({
+      error: "Invalid credentials"
+    }, 401);
   }
 
   // =========================
-  // 🔒 PLAN EXPIRY CHECK (MAIN LOGIC)
+  // 🔐 VERIFY PASSWORD
+  // =========================
+  const valid = await verifyPassword(
+    password,
+    location.password_hash
+  );
+
+  if (!valid) {
+    return c.json({
+      error: "Invalid credentials"
+    }, 401);
+  }
+
+  // =========================
+  // 🔒 PLAN EXPIRY CHECK
   // =========================
   const now = new Date();
 
-  if (location.plan_expiry && new Date(location.plan_expiry) < now) {
+  if (
+    location.plan_expiry &&
+    new Date(location.plan_expiry) < now
+  ) {
+
     return c.json({
-      error: "Plan expired. Please activate or renew license."
+      expired: true,
+      error: "Plan expired",
+      message: "Please renew your license",
+      location_id: location.id,
+      brand_name: location.brand_name,
+      location_name: location.location_name,
+      current_license: location.license_key || null,
+      expired_at: location.plan_expiry
     }, 403);
   }
 
@@ -317,18 +342,28 @@ app.post("/login", async (c) => {
   // 🔥 FIND ADMIN USER
   // =========================
   let adminUser = await c.env.DB.prepare(`
-    SELECT * FROM users
-    WHERE location_id = ? AND role = 'admin'
+    SELECT *
+    FROM users
+    WHERE location_id = ?
+      AND role = 'admin'
     LIMIT 1
   `)
   .bind(location.id)
   .first();
 
-  // fallback (auto-create admin)
+  // =========================
+  // 🔥 AUTO CREATE ADMIN
+  // =========================
   if (!adminUser) {
 
     const insert = await c.env.DB.prepare(`
-      INSERT INTO users (name, role, pin, location_id, is_active)
+      INSERT INTO users (
+        name,
+        role,
+        pin,
+        location_id,
+        is_active
+      )
       VALUES (?, 'admin', ?, ?, 1)
     `)
     .bind(
@@ -346,7 +381,7 @@ app.post("/login", async (c) => {
   }
 
   // =========================
-  // 🔥 MARK USER ACTIVE
+  // 🔥 MARK ACTIVE
   // =========================
   await c.env.DB.prepare(`
     UPDATE users
@@ -359,15 +394,16 @@ app.post("/login", async (c) => {
   // =========================
   // 🔥 PERMISSIONS
   // =========================
-  const permissions = rolePermissions["admin"] || [];
+  const permissions =
+    rolePermissions["admin"] || [];
 
   // =========================
-  // 🔥 DEMO FLAG (UI PURPOSE ONLY)
+  // 🔥 DEMO FLAG
   // =========================
   const isDemo = !location.license_key;
 
   // =========================
-  // 🔐 TOKEN
+  // 🔐 JWT TOKEN
   // =========================
   const token = await sign(
     {
@@ -378,33 +414,41 @@ app.post("/login", async (c) => {
       user_name: adminUser.name,
 
       location_id: location.id,
+
       brand_name: location.brand_name,
       location_name: location.location_name,
+
       logo_url: location.logo_url,
       location_code: location.code,
+
       latitude: location.latitude,
       longitude: location.longitude,
 
       is_demo: isDemo,
-      plan_expiry: location.plan_expiry, // 🔥 important for frontend
+      plan_expiry: location.plan_expiry,
 
-      exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60)
+      exp:
+        Math.floor(Date.now() / 1000) +
+        (8 * 60 * 60)
     },
     c.env.JWT_SECRET
   );
 
   // =========================
-  // ✅ RESPONSE
+  // ✅ SUCCESS RESPONSE
   // =========================
   return c.json({
     success: true,
+
     token,
+
     user: {
       id: adminUser.id,
       name: adminUser.name,
       role: "admin",
       permissions
     },
+
     is_demo: isDemo,
     plan_expiry: location.plan_expiry
   });
@@ -860,49 +904,159 @@ app.get("/license/validate", async (c) => {
 });
 
 // =====================
-// LICENSE UPDATE (FINAL - WITH PLAN EXPIRY)
+// LICENSE UPDATE
+// SUPPORTS:
+// ✅ Logged-in users
+// ✅ Expired accounts
+// ✅ Demo upgrades
+// ✅ License renewals
 // =====================
 
 app.post("/license/update", async (c) => {
 
+  // =========================
+  // 🔐 TRY NORMAL AUTH
+  // =========================
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const locationId = payload.location_id;
+  // =========================
+  // 📥 INPUT
+  // =========================
+  const {
+    license_key,
+    username,
+    password
+  } = await c.req.json();
 
-  const { license_key } = await c.req.json();
+  let locationId = null;
 
+  // =========================
+  // ✅ NORMAL AUTH FLOW
+  // =========================
+  if (payload?.location_id) {
+
+    locationId = payload.location_id;
+  }
+
+  // =========================
+  // 🔥 EXPIRED ACCOUNT FLOW
+  // =========================
+  else {
+
+    if (!username || !password) {
+
+      return c.json({
+        error: "Unauthorized"
+      }, 401);
+    }
+
+    // =========================
+    // 🔥 FIND LOCATION
+    // =========================
+    const location = await c.env.DB.prepare(`
+      SELECT *
+      FROM locations
+      WHERE admin_username = ?
+    `)
+    .bind(username)
+    .first();
+
+    if (!location) {
+
+      return c.json({
+        error: "Invalid account"
+      }, 401);
+    }
+
+    // =========================
+    // 🔐 VERIFY PASSWORD
+    // =========================
+    const valid = await verifyPassword(
+      password,
+      location.password_hash
+    );
+
+    if (!valid) {
+
+      return c.json({
+        error: "Invalid password"
+      }, 401);
+    }
+
+    locationId = location.id;
+  }
+
+  // =========================
+  // ❌ LICENSE REQUIRED
+  // =========================
   if (!license_key) {
-    return c.json({ error: "License key required" }, 400);
+
+    return c.json({
+      error: "License key required"
+    }, 400);
   }
 
   // =========================
   // 🔥 GET NEW LICENSE
   // =========================
   const newLicense = await c.env.DB.prepare(`
-    SELECT * FROM licenses WHERE license_key = ?
-  `).bind(license_key).first();
+    SELECT *
+    FROM licenses
+    WHERE license_key = ?
+  `)
+  .bind(license_key)
+  .first();
 
   if (!newLicense) {
-    return c.json({ error: "Invalid license key" }, 400);
+
+    return c.json({
+      error: "Invalid license key"
+    }, 400);
   }
 
-  if (newLicense.is_used) {
-    return c.json({ error: "License already used" }, 400);
+  // =========================
+  // 🔒 LICENSE ALREADY USED
+  // =========================
+  if (
+    newLicense.is_used &&
+    newLicense.location_id !== locationId
+  ) {
+
+    return c.json({
+      error: "License already used"
+    }, 400);
   }
 
+  // =========================
+  // ❌ INACTIVE LICENSE
+  // =========================
   if (newLicense.status !== "active") {
-    return c.json({ error: "License inactive" }, 400);
+
+    return c.json({
+      error: "License inactive"
+    }, 400);
   }
 
   const now = new Date();
 
+  // =========================
+  // 🔥 LIFETIME CHECK
+  // =========================
   const isLifetime =
     newLicense.plan_type &&
     newLicense.plan_type.toLowerCase() === "lifetime";
 
-  if (!isLifetime && new Date(newLicense.expiry_date) < now) {
-    return c.json({ error: "License expired" }, 400);
+  // =========================
+  // ❌ EXPIRED LICENSE
+  // =========================
+  if (
+    !isLifetime &&
+    new Date(newLicense.expiry_date) < now
+  ) {
+
+    return c.json({
+      error: "License expired"
+    }, 400);
   }
 
   // =========================
@@ -911,58 +1065,86 @@ app.post("/license/update", async (c) => {
   let planExpiry;
 
   if (isLifetime) {
-    // far future date (lifetime)
-    planExpiry = new Date("2099-12-31T23:59:59Z");
-  } else {
-    // use license expiry
-    planExpiry = new Date(newLicense.expiry_date);
+
+    // lifetime expiry
+    planExpiry =
+      new Date("9999-12-31T23:59:59Z");
+  }
+  else {
+
+    // normal expiry
+    planExpiry =
+      new Date(newLicense.expiry_date);
   }
 
-  const planExpiryISO = planExpiry.toISOString();
+  const planExpiryISO =
+    planExpiry.toISOString();
 
   // =========================
   // 🔥 GET OLD LICENSE
   // =========================
-  const location = await c.env.DB.prepare(`
-    SELECT license_key FROM locations WHERE id = ?
-  `).bind(locationId).first();
+  const location =
+    await c.env.DB.prepare(`
+      SELECT license_key
+      FROM locations
+      WHERE id = ?
+    `)
+    .bind(locationId)
+    .first();
 
-  const oldLicenseKey = location?.license_key;
+  const oldLicenseKey =
+    location?.license_key;
 
   // =========================
-  // 🔄 FREE OLD LICENSE (optional)
+  // 🔄 FREE OLD LICENSE
   // =========================
-  if (oldLicenseKey) {
+  if (
+    oldLicenseKey &&
+    oldLicenseKey !== license_key
+  ) {
+
     await c.env.DB.prepare(`
       UPDATE licenses
-      SET is_used = 0,
-          location_id = NULL
+      SET
+        is_used = 0,
+        location_id = NULL
       WHERE license_key = ?
-    `).bind(oldLicenseKey).run();
+    `)
+    .bind(oldLicenseKey)
+    .run();
   }
 
   // =========================
-  // 🔥 UPDATE LOCATION (IMPORTANT)
+  // 🔥 UPDATE LOCATION
   // =========================
   await c.env.DB.prepare(`
     UPDATE locations
-    SET license_key = ?,
-        plan_expiry = ?
+    SET
+      license_key = ?,
+      plan_expiry = ?
     WHERE id = ?
   `)
-  .bind(license_key, planExpiryISO, locationId)
+  .bind(
+    license_key,
+    planExpiryISO,
+    locationId
+  )
   .run();
 
   // =========================
-  // 🔥 MARK NEW LICENSE USED
+  // 🔥 MARK LICENSE USED
   // =========================
   await c.env.DB.prepare(`
     UPDATE licenses
-    SET is_used = 1,
-        location_id = ?
+    SET
+      is_used = 1,
+      location_id = ?
     WHERE license_key = ?
   `)
-  .bind(locationId, license_key)
+  .bind(
+    locationId,
+    license_key
+  )
   .run();
 
   // =========================
