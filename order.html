@@ -918,11 +918,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     // =====================
     await loadLocation(locationCode);
 
-    if(
-       window.loyaltyConfig?.trigger_mode !== "visit"
-    ){
-       renderCart();
-    }
 
     let newURL =
       `?loc=${locationCode}`;
@@ -1470,7 +1465,7 @@ function renderPage(items){
           ">
             ${
               isVisitMode
-                ? t("loginToCheckin")
+                ? t("loginToOrderVisit")
                 : t("loginToPlaceOrder")
             }
           </p>
@@ -5231,12 +5226,9 @@ function closeQRScanner(){
 }  
   
 </script>
-${
-  window.loyaltyConfig?.trigger_mode !== "visit"
-  ? `
-<div class="sticky-order">
-<button id="stickyOrderBtn" onclick="openModal()">
-</button>
+<div class="sticky-order" id="stickyOrderWrap">
+  <button id="stickyOrderBtn" onclick="openModal()"></button>
+</div>
 </div>
 
 <script type="module">
