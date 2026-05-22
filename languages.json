@@ -118,7 +118,10 @@
     "browseMenu": "Browse Menu",
     "previewMode": "Preview Mode",
     "previewExplain": "Scan shop QR to place order & track status",
-    "scanToOrder": "Scan QR to Order"
+    "scanToOrder": "Scan QR to Order",
+    "manualCheckin": "📍 Check In Visit",
+    "manualCheckinHint": "Tap once when visiting store",
+    "visitAlreadyChecked": "✅ Visit already checked in"
   },
 
 "mr": {
@@ -239,7 +242,10 @@
   "browseMenu": "मेनू पाहा",
   "previewMode": "प्रिव्ह्यू मोड",
   "previewExplain": "ऑर्डर करण्यासाठी QR स्कॅन करा",
-  "scanToOrder": "ऑर्डरसाठी QR स्कॅन करा"  
+  "scanToOrder": "ऑर्डरसाठी QR स्कॅन करा",
+  "manualCheckin": "📍 भेट नोंदवा",
+  "manualCheckinHint": "दुकानाला भेट दिल्यावर एकदा टॅप करा",
+  "visitAlreadyChecked": "✅ भेट आधीच नोंदवली आहे"  
 },
 
 "hi":{
@@ -360,7 +366,10 @@
   "browseMenu": "मेनू देखें",
   "previewMode": "प्रिव्यू मोड",
   "previewExplain": "ऑर्डर करने के लिए QR स्कैन करें",
-  "scanToOrder": "ऑर्डर करने के लिए QR स्कैन करें"  
+  "scanToOrder": "ऑर्डर करने के लिए QR स्कैन करें",
+  "manualCheckin": "📍 विज़िट चेक-इन करें",
+  "manualCheckinHint": "दुकान पर आने के बाद एक बार टैप करें",
+  "visitAlreadyChecked": "✅ विज़िट पहले ही दर्ज हो चुकी है"  
  },
 
  "bn": {
@@ -481,7 +490,10 @@
     "browseMenu": "মেনু দেখুন",
     "previewMode": "প্রিভিউ মোড",
     "previewExplain": "অর্ডার করতে QR স্ক্যান করুন",
-    "scanToOrder": "অর্ডার করতে QR স্ক্যান করুন" 
+    "scanToOrder": "অর্ডার করতে QR স্ক্যান করুন",
+    "manualCheckin": "📍 ভিজিট চেক-ইন করুন",
+    "manualCheckinHint": "দোকানে এলে একবার ট্যাপ করুন",
+    "visitAlreadyChecked": "✅ ভিজিট ইতিমধ্যে রেকর্ড হয়েছে" 
   },
 
   "ta": {
@@ -602,7 +614,10 @@
     "browseMenu": "மெனுவைப் பாருங்கள்",
     "previewMode": "முன்னோட்ட முறை",
     "previewExplain": "ஆர்டர் செய்ய QR-ஐ ஸ்கேன் செய்யவும்",
-    "scanToOrder": "ஆர்டர் செய்ய QR-ஐ ஸ்கேன் செய்யவும்"   
+    "scanToOrder": "ஆர்டர் செய்ய QR-ஐ ஸ்கேன் செய்யவும்",
+    "manualCheckin": "📍 வருகையை பதிவு செய்யவும்",
+    "manualCheckinHint": "கடைக்கு வந்த பிறகு ஒருமுறை தட்டவும்",
+    "visitAlreadyChecked": "✅ வருகை ஏற்கனவே பதிவு செய்யப்பட்டது"  
   },
 
   "te": {
@@ -723,7 +738,8 @@
     "browseMenu": "మెనూను చూడండి",
     "previewMode": "ప్రివ్యూ మోడ్",
     "previewExplain": "ఆర్డర్ చేయడానికి QR స్కాన్ చేయండి",
-    "scanToOrder": "ఆర్డర్ చేయడానికి QR స్కాన్ చేయండి"   
+    "scanToOrder": "ఆర్డర్ చేయడానికి QR స్కాన్ చేయండి",
+      
   },
 
   "kn": {
