@@ -121,7 +121,9 @@
     "scanToOrder": "Scan QR to Order",
     "manualCheckin": "📍 Check In Visit",
     "manualCheckinHint": "Tap once when visiting store",
-    "visitAlreadyChecked": "✅ Visit already checked in"
+    "visitAlreadyChecked": "✅ Visit already checked in",
+    "loginToOrderVisit": "Login to Check-in for Loyalty",
+    "loginOrderVisit": "Login to Check-in for Loyalty"
   },
 
 "mr": {
@@ -245,7 +247,9 @@
   "scanToOrder": "ऑर्डरसाठी QR स्कॅन करा",
   "manualCheckin": "📍 भेट नोंदवा",
   "manualCheckinHint": "दुकानाला भेट दिल्यावर एकदा टॅप करा",
-  "visitAlreadyChecked": "✅ भेट आधीच नोंदवली आहे"  
+  "visitAlreadyChecked": "✅ भेट आधीच नोंदवली आहे",
+  "loginToOrderVisit": "लॉयल्टी चेक-इनसाठी लॉगिन करा",
+  "loginOrderVisit": "लॉयल्टी चेक-इनसाठी लॉगिन करा"   
 },
 
 "hi":{
@@ -369,7 +373,9 @@
   "scanToOrder": "ऑर्डर करने के लिए QR स्कैन करें",
   "manualCheckin": "📍 विज़िट चेक-इन करें",
   "manualCheckinHint": "दुकान पर आने के बाद एक बार टैप करें",
-  "visitAlreadyChecked": "✅ विज़िट पहले ही दर्ज हो चुकी है"  
+  "visitAlreadyChecked": "✅ विज़िट पहले ही दर्ज हो चुकी है",
+  "loginToOrderVisit": "लॉयल्टी चेक-इन के लिए लॉगिन करें",
+  "loginOrderVisit": "लॉयल्टी चेक-इन के लिए लॉगिन करें"  
  },
 
  "bn": {
@@ -493,7 +499,9 @@
     "scanToOrder": "অর্ডার করতে QR স্ক্যান করুন",
     "manualCheckin": "📍 ভিজিট চেক-ইন করুন",
     "manualCheckinHint": "দোকানে এলে একবার ট্যাপ করুন",
-    "visitAlreadyChecked": "✅ ভিজিট ইতিমধ্যে রেকর্ড হয়েছে" 
+    "visitAlreadyChecked": "✅ ভিজিট ইতিমধ্যে রেকর্ড হয়েছে",
+    "loginToOrderVisit": "লয়্যালটি চেক-ইনের জন্য লগইন করুন",
+    "loginOrderVisit": "লয়্যালটি চেক-ইনের জন্য লগইন করুন", 
   },
 
   "ta": {
@@ -617,7 +625,9 @@
     "scanToOrder": "ஆர்டர் செய்ய QR-ஐ ஸ்கேன் செய்யவும்",
     "manualCheckin": "📍 வருகையை பதிவு செய்யவும்",
     "manualCheckinHint": "கடைக்கு வந்த பிறகு ஒருமுறை தட்டவும்",
-    "visitAlreadyChecked": "✅ வருகை ஏற்கனவே பதிவு செய்யப்பட்டது"  
+    "visitAlreadyChecked": "✅ வருகை ஏற்கனவே பதிவு செய்யப்பட்டது",
+    "loginToOrderVisit": "லாயல்ட்டி செக்-இனுக்காக உள்நுழைக",
+    "loginOrderVisit": "லாயல்ட்டி செக்-இனுக்காக உள்நுழைக"  
   },
 
   "te": {
@@ -741,7 +751,9 @@
     "scanToOrder": "ఆర్డర్ చేయడానికి QR స్కాన్ చేయండి",
     "manualCheckin": "📍 సందర్శన చెక్-ఇన్ చేయండి",
     "manualCheckinHint": "దుకాణానికి వచ్చినప్పుడు ఒకసారి ట్యాప్ చేయండి",
-    "visitAlreadyChecked": "✅ సందర్శనం ఇప్పటికే నమోదు చేయబడింది"       
+    "visitAlreadyChecked": "✅ సందర్శనం ఇప్పటికే నమోదు చేయబడింది",
+    "loginToOrderVisit": "లాయల్టీ చెక్-ఇన్ కోసం లాగిన్ అవ్వండి",
+    "loginOrderVisit": "లాయల్టీ చెక్-ఇన్ కోసం లాగిన్ అవ్వండి"  
   },
 
   "kn": {
@@ -865,7 +877,9 @@
     "scanToOrder": "ಆರ್ಡರ್ ಮಾಡಲು QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
     "manualCheckin": "📍 ಭೇಟಿಯನ್ನು ಚೆಕ್-ಇನ್ ಮಾಡಿ",
     "manualCheckinHint": "ಅಂಗಡಿಗೆ ಬಂದಾಗ ಒಮ್ಮೆ ಟ್ಯಾಪ್ ಮಾಡಿ",
-    "visitAlreadyChecked": "✅ ಭೇಟಿ ಈಗಾಗಲೇ ದಾಖಲಾಗಿದೆ"  
+    "visitAlreadyChecked": "✅ ಭೇಟಿ ಈಗಾಗಲೇ ದಾಖಲಾಗಿದೆ",
+    "loginToOrderVisit": "ಲಾಯಲ್ಟಿ ಚೆಕ್-ಇನ್‌ಗಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ",
+    "loginOrderVisit": "ಲಾಯಲ್ಟಿ ಚೆಕ್-ಇನ್‌ಗಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ"  
   },
 
   "ml": {
@@ -989,7 +1003,9 @@
     "scanToOrder": "ഓർഡർ ചെയ്യാൻ QR സ്കാൻ ചെയ്യുക",
     "manualCheckin": "📍 സന്ദർശനം ചെക്ക്-ഇൻ ചെയ്യുക",
     "manualCheckinHint": "കടയിൽ എത്തിയാൽ ഒരിക്കൽ ടാപ്പ് ചെയ്യുക",
-    "visitAlreadyChecked": "✅ സന്ദർശനം ഇതിനകം രേഖപ്പെടുത്തി"  
+    "visitAlreadyChecked": "✅ സന്ദർശനം ഇതിനകം രേഖപ്പെടുത്തി",
+    "loginToOrderVisit": "ലോയൽറ്റി ചെക്ക്-ഇൻ ചെയ്യാൻ ലോഗിൻ ചെയ്യുക",
+    "loginOrderVisit": "ലോയൽറ്റി ചെക്ക്-ഇൻ ചെയ്യാൻ ലോഗിൻ ചെയ്യുക"  
   },
 
   "gu": {
@@ -1113,7 +1129,9 @@
     "scanToOrder": "ઓર્ડર કરવા માટે QR સ્કેન કરો",
     "manualCheckin": "📍 મુલાકાત ચેક-ઇન કરો",
     "manualCheckinHint": "દુકાન પર આવ્યાના પછી એક વાર ટેપ કરો",
-    "visitAlreadyChecked": "✅ મુલાકાત પહેલેથી નોંધાઈ ગઈ છે"  
+    "visitAlreadyChecked": "✅ મુલાકાત પહેલેથી નોંધાઈ ગઈ છે",
+    "loginToOrderVisit": "લોયલ્ટી ચેક-ઇન માટે લોગિન કરો",
+    "loginOrderVisit": "લોયલ્ટી ચેક-ઇન માટે લોગિન કરો"  
   },
 
   "pa": {
@@ -1237,7 +1255,9 @@
     "scanToOrder": "ਆਰਡਰ ਕਰਨ ਲਈ QR ਸਕੈਨ ਕਰੋ",
     "manualCheckin": "📍 ਵਿਜ਼ਿਟ ਚੈਕ-ਇਨ ਕਰੋ",
     "manualCheckinHint": "ਦੁਕਾਨ ਤੇ ਆਉਣ ਤੋਂ ਬਾਅਦ ਇੱਕ ਵਾਰ ਟੈਪ ਕਰੋ",
-    "visitAlreadyChecked": "✅ ਵਿਜ਼ਿਟ ਪਹਿਲਾਂ ਹੀ ਦਰਜ ਹੋ ਚੁੱਕੀ ਹੈ"  
+    "visitAlreadyChecked": "✅ ਵਿਜ਼ਿਟ ਪਹਿਲਾਂ ਹੀ ਦਰਜ ਹੋ ਚੁੱਕੀ ਹੈ",
+    "loginToOrderVisit": "ਲੋਯਲਟੀ ਚੈਕ-ਇਨ ਲਈ ਲਾਗਇਨ ਕਰੋ",
+    "loginOrderVisit": "ਲੋਯਲਟੀ ਚੈਕ-ਇਨ ਲਈ ਲਾਗਇਨ ਕਰੋ"  
   },
 
   "or": {
@@ -1361,7 +1381,9 @@
     "scanToOrder": "ଅର୍ଡର କରିବା ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ",
     "manualCheckin": "📍 ଭିଜିଟ୍ ଚେକ୍-ଇନ୍ କରନ୍ତୁ",
     "manualCheckinHint": "ଦୋକାନକୁ ଆସିଲେ ଗୋଟେଥର ଟ୍ୟାପ୍ କରନ୍ତୁ",
-    "visitAlreadyChecked": "✅ ଭିଜିଟ୍ ପୂର୍ବରୁ ରେକର୍ଡ ହୋଇଛି"  
+    "visitAlreadyChecked": "✅ ଭିଜିଟ୍ ପୂର୍ବରୁ ରେକର୍ଡ ହୋଇଛି",
+    "loginToOrderVisit": "ଲଏଲ୍ଟି ଚେକ୍-ଇନ ପାଇଁ ଲଗଇନ କରନ୍ତୁ",
+    "loginOrderVisit": "ଲଏଲ୍ଟି ଚେକ୍-ଇନ ପାଇଁ ଲଗଇନ କରନ୍ତୁ"  
   },
 
   "as": {
@@ -1485,7 +1507,9 @@
     "scanToOrder": "অৰ্ডাৰ কৰিবলৈ QR স্কেন কৰক",
     "manualCheckin": "📍 ভিজিট চেক-ইন কৰক",
     "manualCheckinHint": "দোকানলৈ আহিলে এবাৰ টেপ কৰক",
-    "visitAlreadyChecked": "✅ ভিজিট ইতিমধ্যে ৰেকৰ্ড হৈছে"  
+    "visitAlreadyChecked": "✅ ভিজিট ইতিমধ্যে ৰেকৰ্ড হৈছে",
+    "loginToOrderVisit": "লয়েল্টি চেক-ইনৰ বাবে লগইন কৰক",
+    "loginOrderVisit": "লয়েল্টি চেক-ইনৰ বাবে লগইন কৰক"  
   }
   
 }
