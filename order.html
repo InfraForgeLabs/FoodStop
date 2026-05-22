@@ -3569,18 +3569,24 @@ async function submitLoyalty(){
   );
 
   // =====================
-  // 🔄 FORCE LOYALTY REFRESH
+  // 🔥 INSTANT UI REFRESH
   // =====================
-  await initLoyalty();
-
-  // =====================
-  // 🔄 UI UPDATE
-  // =====================
-  closeModal();
-
   renderPage(lastMenu);
 
-  renderCart();
+  setTimeout(async () => {
+
+    await initLoyalty();
+
+    renderCart();
+
+    refreshMenuUI();
+
+  }, 0);
+
+  // =====================
+  // 🔒 CLOSE MODAL
+  // =====================
+  closeModal();
 
   // =====================
   // 📦 LOAD ORDERS
