@@ -2007,24 +2007,63 @@ function getItemQty(id){
   
 function renderCart(){
 
-  const list = document.getElementById("cartList");
+  // =====================
+  // 🔥 VISIT MODE
+  // =====================
+  if(
+    window.loyaltyConfig?.trigger_mode === "visit"
+  ){
+
+    // 🔥 HIDE STICKY BUTTON
+    const stickyWrap =
+      document.querySelector(".sticky-order");
+
+    if(stickyWrap){
+      stickyWrap.style.display = "none";
+    }
+
+    return;
+  }
+
+  const list =
+    document.getElementById("cartList");
+
+  const totalEl =
+    document.getElementById("cartTotal");
+
+  // =====================
+  // 🔥 SAFETY FIX
+  // =====================
+  if(!list || !totalEl){
+    return;
+  }
+
   let total = 0;
 
   list.innerHTML = "";
 
-  const discount = appliedPointsDiscount || 0;
+  const discount =
+    appliedPointsDiscount || 0;
 
   // =====================
   // 🔥 EMPTY CART
   // =====================
   if(cart.length === 0){
 
-    list.innerHTML = `<i>${t("cartEmpty")}</i>`;
+    list.innerHTML = `
+      <i>${t("cartEmpty")}</i>
+    `;
 
-    const finalTotal = Math.max(0 - discount, 0);
-    document.getElementById("cartTotal").innerText = "₹" + finalTotal;
+    const finalTotal =
+      Math.max(0 - discount, 0);
 
-    const sticky = document.getElementById("stickyOrderBtn");
+    totalEl.innerText =
+      "₹" + finalTotal;
+
+    const sticky =
+      document.getElementById(
+        "stickyOrderBtn"
+      );
 
     if(sticky){
 
@@ -2034,25 +2073,38 @@ function renderCart(){
           window.loyaltyConfig?.trigger_mode === "visit"
             ? t("loginOrderVisit")
             : t("loginOrder");
+
         sticky.disabled = false;
 
         sticky.onclick = () => {
-          showMessage(getBrandTitle(), t("startOrderingExplain"));
+
+          showMessage(
+            getBrandTitle(),
+            t("startOrderingExplain")
+          );
+
           openModal();
         };
 
-      } else {
+      }else{
 
-        sticky.innerText = `${t("place")} ₹${finalTotal}`;
+        sticky.innerText =
+          `${t("place")} ₹${finalTotal}`;
+
         sticky.disabled = true;
-        sticky.onclick = placeOrder;
 
+        sticky.onclick =
+          placeOrder;
       }
-
     }
 
-    localStorage.setItem("foodstop_cart", JSON.stringify(cart));
+    localStorage.setItem(
+      "foodstop_cart",
+      JSON.stringify(cart)
+    );
+
     refreshMenuUI();
+
     return;
   }
 
@@ -2061,10 +2113,14 @@ function renderCart(){
   // =====================
   cart.forEach(item => {
 
-    const itemTotal = item.price * item.quantity;
+    const itemTotal =
+      item.price * item.quantity;
+
     total += itemTotal;
 
-    // COMBO ITEM
+    // =====================
+    // 🔥 COMBO ITEM
+    // =====================
     if(item.isCombo){
 
       list.innerHTML += `
@@ -2083,20 +2139,52 @@ function renderCart(){
             font-weight:bold;
             color:#00ffaa;
           ">
+
             <span>${item.name}</span>
 
-            <div style="display:flex;align-items:center;gap:8px">
-              <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
+            <div style="
+              display:flex;
+              align-items:center;
+              gap:8px
+            ">
+
+              <button
+                class="small-btn"
+                onclick="decreaseQty(${item.id})">
+                −
+              </button>
+
               <span>${item.quantity}</span>
-              <button class="small-btn" onclick="increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
+
+              <button
+                class="small-btn"
+                onclick="
+                  increaseQty(
+                    ${item.id},
+                    decodeURIComponent('${encodeURIComponent(item.name)}'),
+                    ${item.price}
+                  )
+                ">
+                +
+              </button>
+
             </div>
+
           </div>
 
-          <div style="margin-top:6px;font-size:14px;font-weight:bold">
+          <div style="
+            margin-top:6px;
+            font-size:14px;
+            font-weight:bold
+          ">
             ₹${itemTotal}
           </div>
 
-          <div style="margin-top:6px;font-size:13px;color:#aaa">
+          <div style="
+            margin-top:6px;
+            font-size:13px;
+            color:#aaa
+          ">
             ${item.items.map(i => `• ${i.name}`).join("<br>")}
           </div>
 
@@ -2104,8 +2192,10 @@ function renderCart(){
       `;
     }
 
-    // NORMAL ITEM
-    else {
+    // =====================
+    // 🔥 NORMAL ITEM
+    // =====================
+    else{
 
       list.innerHTML += `
         <div style="
@@ -2113,22 +2203,52 @@ function renderCart(){
           padding-bottom:10px;
           border-bottom:1px solid #2c2c2c;
         ">
-          
+
           <div style="
             display:flex;
             justify-content:space-between;
             align-items:center;
           ">
-            <span style="font-weight:bold">${item.name}</span>
 
-            <div style="display:flex;align-items:center;gap:8px">
-              <button class="small-btn" onclick="decreaseQty(${item.id})">−</button>
+            <span style="font-weight:bold">
+              ${item.name}
+            </span>
+
+            <div style="
+              display:flex;
+              align-items:center;
+              gap:8px
+            ">
+
+              <button
+                class="small-btn"
+                onclick="decreaseQty(${item.id})">
+                −
+              </button>
+
               <span>${item.quantity}</span>
-              <button class="small-btn" onclick="increaseQty(${item.id}, decodeURIComponent('${encodeURIComponent(item.name)}'), ${item.price})">+</button>
+
+              <button
+                class="small-btn"
+                onclick="
+                  increaseQty(
+                    ${item.id},
+                    decodeURIComponent('${encodeURIComponent(item.name)}'),
+                    ${item.price}
+                  )
+                ">
+                +
+              </button>
+
             </div>
+
           </div>
 
-          <div style="margin-top:6px;font-size:14px;color:#ccc">
+          <div style="
+            margin-top:6px;
+            font-size:14px;
+            color:#ccc
+          ">
             ₹${itemTotal}
           </div>
 
@@ -2141,7 +2261,8 @@ function renderCart(){
   // =====================
   // 🔥 APPLY DISCOUNT
   // =====================
-  const finalTotal = Math.max(total - discount, 0);
+  const finalTotal =
+    Math.max(total - discount, 0);
 
   if(discount > 0){
 
@@ -2164,31 +2285,45 @@ function renderCart(){
   // =====================
   // 🔥 TOTAL
   // =====================
-  document.getElementById("cartTotal").innerText = "₹" + finalTotal;
+  totalEl.innerText =
+    "₹" + finalTotal;
 
   // =====================
   // 🔥 STICKY BUTTON
   // =====================
-  const sticky = document.getElementById("stickyOrderBtn");
+  const sticky =
+    document.getElementById(
+      "stickyOrderBtn"
+    );
 
   if(sticky){
 
     if(!customer){
 
-      sticky.innerText = t("loginOrder");
+      sticky.innerText =
+        t("loginOrder");
+
       sticky.disabled = false;
 
       sticky.onclick = () => {
-        showMessage(getBrandTitle(), t("startOrderingExplain"));
+
+        showMessage(
+          getBrandTitle(),
+          t("startOrderingExplain")
+        );
+
         openModal();
       };
 
-    } else {
+    }else{
 
-      sticky.innerText = `${t("place")} ₹${finalTotal}`;
+      sticky.innerText =
+        `${t("place")} ₹${finalTotal}`;
+
       sticky.disabled = false;
-      sticky.onclick = placeOrder;
 
+      sticky.onclick =
+        placeOrder;
     }
 
   }
@@ -2196,7 +2331,10 @@ function renderCart(){
   // =====================
   // 🔥 SAVE CART
   // =====================
-  localStorage.setItem("foodstop_cart", JSON.stringify(cart));
+  localStorage.setItem(
+    "foodstop_cart",
+    JSON.stringify(cart)
+  );
 
   refreshMenuUI();
 }
