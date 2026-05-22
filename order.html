@@ -918,6 +918,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     // =====================
     await loadLocation(locationCode);
 
+    if(
+       window.loyaltyConfig?.trigger_mode !== "visit"
+    ){
+       renderCart();
+    }
 
     let newURL =
       `?loc=${locationCode}`;
