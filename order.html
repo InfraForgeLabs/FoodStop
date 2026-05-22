@@ -1895,7 +1895,10 @@ function renderCart(){
 
       if(!customer){
 
-        sticky.innerText = t("loginOrder");
+        sticky.innerText =
+          window.loyaltyConfig?.trigger_mode === "visit"
+            ? t("loginOrderVisit")
+            : t("loginOrder");
         sticky.disabled = false;
 
         sticky.onclick = () => {
@@ -2174,7 +2177,11 @@ async function initLoyalty(){
 
       box.innerHTML = `
       <button onclick="openModal()">
-        ${t("loginToOrder")}
+        ${
+          window.loyaltyConfig?.trigger_mode === "visit"
+            ? t("loginToOrderVisit")
+            : t("loginToOrder")
+         }
       </button>
       `;
 
