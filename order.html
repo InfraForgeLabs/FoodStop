@@ -1354,142 +1354,271 @@ function renderPage(items){
 
   const c = document.getElementById("mainContainer");
 
-  const rewardItem = window.loyaltyConfig?.reward_item_name || "Reward";
-  const target = window.loyaltyConfig?.visit_target || 10;
-  const type = window.loyaltyConfig?.type || "visit_based";
+  const rewardItem =
+    window.loyaltyConfig?.reward_item_name || "Reward";
 
-  const instagramHandle = (window.brandConfig?.instagram_handle || "").trim();
-  const isExpired = window.sessionExpired === true;
+  const target =
+    window.loyaltyConfig?.visit_target || 10;
+
+  const type =
+    window.loyaltyConfig?.type || "visit_based";
+
+  const triggerMode =
+    window.loyaltyConfig?.trigger_mode || "order";
+
+  const isVisitMode =
+    triggerMode === "visit";
+
+  const instagramHandle =
+    (window.brandConfig?.instagram_handle || "").trim();
+
+  const isExpired =
+    window.sessionExpired === true;
 
   c.innerHTML = `
 
-  ${isExpired ? `
-  <div id="previewBanner" class="panel preview-card" style="text-align:center">
+  ${
+    isExpired
+    ? `
+    <div id="previewBanner"
+      class="panel preview-card"
+      style="text-align:center">
 
-    <h2 style="margin-bottom:6px">
-      ${t("browseMenu")}
-    </h2>
+      <h2 style="margin-bottom:6px">
+        ${t("browseMenu")}
+      </h2>
 
-    <p style="margin-top:10px;color:#bbb">
-      ${t("previewExplain")}
-    </p>
+      <p style="margin-top:10px;color:#bbb">
+        ${t("previewExplain")}
+      </p>
 
-    <button onclick="startQRScanner()" style="margin-top:15px;width:100%">
-       ${t("scanShopQR")}
-    </button>
+      <button
+        onclick="startQRScanner()"
+        style="margin-top:15px;width:100%">
+        ${t("scanShopQR")}
+      </button>
 
-  </div>
-  ` : ``}
+    </div>
+    `
+    : ``
+  }
 
-  ${!isExpired ? `
-  <div class="panel">
+  ${
+    !isExpired
+    ? `
+    <div class="panel">
 
-    <h2>
+      <h2>
+        ${
+          window.loyaltyConfig?.enabled
+            ? t("loyaltyTitle")
+            : t("yourAccount")
+        }
+      </h2>
+
       ${
         window.loyaltyConfig?.enabled
-          ? t("loyaltyTitle")
-          : t("yourAccount")
-      }
-    </h2>
+        ? `
+          <p>
+            ${
+              type === "points_based"
 
-    ${
-      window.loyaltyConfig?.enabled
-      ? `
-        <p>
-          ${
-            type === "points_based"
-              ? t("pointsBasedExplain").replace("{target}", target)
+              ? t("pointsBasedExplain")
+                  .replace("{target}", target)
+
               : (
-                  rewardItem && rewardItem !== "Reward"
+                  rewardItem &&
+                  rewardItem !== "Reward"
+
                   ? t("visitRewardCustom")
                       .replace("{target}", target)
                       .replace("{reward}", rewardItem)
+
                   : t("visitRewardGeneric")
                       .replace("{target}", target)
                 )
-          }
-        </p>
-      `
-      : ""
-    }
+            }
+          </p>
+        `
+        : ""
+      }
 
-    <p style="font-size:13px;color:#bbb;line-height:1.6;margin-top:10px">
-      ${t("loyaltyRules")}
-    </p>
+      <p style="
+        font-size:13px;
+        color:#bbb;
+        line-height:1.6;
+        margin-top:10px
+      ">
+        ${
+          isVisitMode
+            ? t("visitModeRules")
+            : t("loyaltyRules")
+        }
+      </p>
 
-    ${
-      !customer
-      ? `
-        <p style="font-size:13px;color:#bbb">
-          ${t("loginToPlaceOrder")}
-        </p>
-      `
-      : ""
-    }
+      ${
+        !customer
+        ? `
+          <p style="
+            font-size:13px;
+            color:#bbb
+          ">
+            ${
+              isVisitMode
+                ? t("loginToCheckin")
+                : t("loginToPlaceOrder")
+            }
+          </p>
+        `
+        : ""
+      }
 
-    <div id="loyaltyBox"></div>
+      <div id="loyaltyBox"></div>
 
-  </div>
-  ` : ``}
+    </div>
+    `
+    : ``
+  }
 
   <!-- MENU -->
   <div class="panel menu-panel">
+
     <div class="menu-scroll">
-      <div id="categoryBar" class="category-bar"></div>
-      <div id="menuGrid" class="menu-grid"></div>
+
+      <div id="categoryBar"
+        class="category-bar">
+      </div>
+
+      <div id="menuGrid"
+        class="menu-grid">
+      </div>
+
     </div>
+
   </div>
 
-  ${!isExpired ? `
-  <div class="panel">
-    <h2>${t("cart")}</h2>
-    <div id="cartList"></div>
-    <h3 id="cartTotal">₹0</h3>
-  </div>
+  ${
+    !isExpired &&
+    !isVisitMode
+    ? `
+    <!-- CART -->
+    <div class="panel">
 
-  <div id="ordersContainer"></div>
+      <h2>${t("cart")}</h2>
 
-  <div class="panel">
-    <h2 id="historyToggle" style="cursor:pointer" onclick="toggleHistory()">
-      ${t("previousOrders")} ▶
-    </h2>
-    <div id="historyOrders" style="display:none"></div>
-  </div>
-  ` : ``}
+      <div id="cartList"></div>
+
+      <h3 id="cartTotal">₹0</h3>
+
+    </div>
+
+    <!-- ACTIVE ORDERS -->
+    <div id="ordersContainer"></div>
+
+    <!-- PREVIOUS ORDERS -->
+    <div class="panel">
+
+      <h2
+        id="historyToggle"
+        style="cursor:pointer"
+        onclick="toggleHistory()">
+
+        ${t("previousOrders")} ▶
+
+      </h2>
+
+      <div id="historyOrders"
+        style="display:none">
+      </div>
+
+    </div>
+    `
+    : ``
+  }
 
   <!-- REVIEW -->
   <div class="panel">
 
     <h3>${t("reviewTitle")}</h3>
+
     <p>${t("reviewExplain")}</p>
 
-    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+    <div style="
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      margin-top:10px
+    ">
 
-      ${reviewURL
-        ? `<a class="review-btn" href="${reviewURL}" target="_blank">
-            <img src="https://cdn-icons-png.flaticon.com/512/300/300221.png" 
-               style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
-            ${t("reviewBtn")}
-          </a>`
-       : ""}
+      ${
+        reviewURL
+        ? `
+        <a class="review-btn"
+          href="${reviewURL}"
+          target="_blank">
 
-     ${mapURL
-       ? `<a class="map-btn" href="${mapURL}" target="_blank">
-          <img src="https://cdn-icons-png.flaticon.com/512/684/684908.png" 
-             style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
+          <img
+            src="https://cdn-icons-png.flaticon.com/512/300/300221.png"
+            style="
+              width:16px;
+              height:16px;
+              margin-right:6px;
+              vertical-align:middle;
+            ">
+
+          ${t("reviewBtn")}
+
+        </a>
+        `
+        : ""
+      }
+
+      ${
+        mapURL
+        ? `
+        <a class="map-btn"
+          href="${mapURL}"
+          target="_blank">
+
+          <img
+            src="https://cdn-icons-png.flaticon.com/512/684/684908.png"
+            style="
+              width:16px;
+              height:16px;
+              margin-right:6px;
+              vertical-align:middle;
+            ">
+
           ${t("mapBtn")}
-         </a>`
-     : ""}
 
-     ${instagramHandle
-      ? `<a class="insta-btn"
+        </a>
+        `
+        : ""
+      }
+
+      ${
+        instagramHandle
+        ? `
+        <a class="insta-btn"
           href="https://instagram.com/${instagramHandle.replace("@","")}"
           target="_blank">
-          <img src="https://cdn-icons-png.flaticon.com/512/2111/2111463.png" 
-             style="width:16px;height:16px;margin-right:6px;vertical-align:middle;">
-          ${t("instaFollow")} ${instagramHandle}
-        </a>`
-      : ""}
+
+          <img
+            src="https://cdn-icons-png.flaticon.com/512/2111/2111463.png"
+            style="
+              width:16px;
+              height:16px;
+              margin-right:6px;
+              vertical-align:middle;
+            ">
+
+          ${t("instaFollow")}
+          ${instagramHandle}
+
+        </a>
+        `
+        : ""
+      }
 
     </div>
 
@@ -1678,8 +1807,11 @@ function renderSection(section, sections, grid){
       <div class="menu-name">${i.item_name}</div>
       <div class="price">₹${i.price}</div>
       ${comboHTML}
-      ${customer ? `
-       <button class="small-btn"
+      ${
+        customer &&
+        window.loyaltyConfig?.trigger_mode !== "visit"
+        ? `
+        <button class="small-btn"
        onclick="handleAddClick(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})"
        style="margin-top:10px;width:100%">
          ${
@@ -1755,8 +1887,11 @@ function renderSection(section, sections, grid){
         ${badgeHTML}
         <div class="menu-name">${variantName}</div>
         <div class="price">₹${i.price}</div>
-        ${customer ? `
-         <button 
+        ${
+          customer &&
+          window.loyaltyConfig?.trigger_mode !== "visit"
+          ? `
+          <button 
            class="small-btn"
            data-id="${i.id}"   <!-- 🔥 THIS IS THE FIX -->
            onclick="handleAddClick(${i.id}, '${i.item_name.replace(/'/g, "\\'")}', ${i.price})"
@@ -4953,6 +5088,9 @@ function closeQRScanner(){
 }  
   
 </script>
+${
+  window.loyaltyConfig?.trigger_mode !== "visit"
+  ? `
 <div class="sticky-order">
 <button id="stickyOrderBtn" onclick="openModal()">
 </button>
