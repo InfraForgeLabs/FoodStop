@@ -3724,7 +3724,9 @@ function generateDailyPIN(secret){
 async function submitVisitPin(){
 
   const input =
-    document.getElementById("visitPinInput");
+    document.getElementById(
+      "visitPinInput"
+    );
 
   const pin =
     input.value.trim();
@@ -3744,73 +3746,103 @@ async function submitVisitPin(){
     return;
   }
 
-  // =====================
-  // 🔐 GENERATE TODAY PIN
-  // =====================
-  const correctPin =
-    await generateDailyPin(
-      window.locationSecret || ""
+  try{
+
+    // =====================
+    // 🔐 VERIFY PIN FROM API
+    // =====================
+    const res = await fetch(
+      API_BASE + "/public/verify-visit-pin",
+      {
+        method:"POST",
+
+        headers:{
+          "Content-Type":"application/json"
+        },
+
+        body: JSON.stringify({
+
+          location_code:
+            locationCode,
+
+          pin: pin
+
+        })
+      }
     );
 
-  // =====================
-  // ❌ WRONG PIN
-  // =====================
-  if(pin !== correctPin){
+    const data =
+      await res.json();
 
-    input.value = "";
+    // =====================
+    // ❌ INVALID PIN
+    // =====================
+    if(!data.success){
 
-    // 🔥 CLOSE MODAL FIRST
+      input.value = "";
+
+      closeVisitPinModal();
+
+      showMessage(
+        getBrandTitle(),
+        t("invalidPin")
+      );
+
+      return;
+    }
+
+    // =====================
+    // ✅ VALID PIN
+    // =====================
     closeVisitPinModal();
 
-    // 🔥 SHOW ERROR IMMEDIATELY
-    showMessage(
-      getBrandTitle(),
-      t("invalidPin")
+    const success =
+      await registerVisit();
+
+    // =====================
+    // ✅ REVIEW PROMPT
+    // =====================
+    if(success){
+
+      setTimeout(() => {
+
+        const reviewDone =
+          localStorage.getItem(
+            "review_done_global"
+          );
+
+        const reviewLater =
+          localStorage.getItem(
+            "reviewLater"
+          );
+
+        if(
+          !reviewDone &&
+          !reviewLater
+        ){
+
+          showReviewPrompt();
+
+        }
+
+      }, 1200);
+    }
+
+  }catch(e){
+
+    console.error(
+      "VISIT PIN ERROR:",
+      e
     );
 
-    return;
+    closeVisitPinModal();
+
+    showMessage(
+      getBrandTitle(),
+      t("networkIssue")
+    );
   }
-
-  // =====================
-  // ✅ CLOSE MODAL IMMEDIATELY
-  // =====================
-  closeVisitPinModal();
-
-  // =====================
-  // ✅ REGISTER VISIT
-  // =====================
-  const success =
-    await registerVisit();
-
-  // =====================
-  // ✅ REVIEW PROMPT
-  // =====================
-  if(success){
-
-    setTimeout(() => {
-
-      // prevent repeat popup
-      const reviewDone =
-        localStorage.getItem(
-          "review_done_global"
-        );
-
-      const reviewLater =
-        localStorage.getItem(
-          "reviewLater"
-        );
-
-      if(
-        !reviewDone &&
-        !reviewLater
-      ){
-
-        showReviewPrompt();
-      }
-
-    }, 1200);
-  }
-} 
+}
   
 function showReviewPrompt(){
 
