@@ -3533,7 +3533,7 @@ async function autoCheckIn(kot){
   }
 }
 
-async function registerVisit(){
+async function registerVisit(pin = null){
 
   if(!customer) return false;
 
@@ -3550,79 +3550,96 @@ async function registerVisit(){
 
         body: JSON.stringify({
 
-          mobile: customer.mobile,
+          mobile:
+            customer.mobile,
 
-          location_code: locationCode,
+          location_code:
+            locationCode,
 
-          lang: lang,
+          lang:
+
+            lang,
 
           // 🔥 VISIT MODE
-          trigger_mode: "visit"
+          trigger_mode:
+            "visit",
+
+          // 🔐 DAILY PIN
+          pin:
+            pin
 
         })
       }
     );
 
-    const data = await res.json();
+    const data =
+      await res.json();
+
+    console.log(
+      "CHECKIN RESPONSE:",
+      data
+    );
 
     // =====================
-    // ✅ SUCCESS
+    // ❌ FAILED
     // =====================
-    if(data.success){
+    if(!data.success){
 
       showMessage(
         getBrandTitle(),
-        "🎉 " + t("checkinSuccess")
-      );
-
-      // 🔄 refresh loyalty UI
-      await initLoyalty();
-
-      // =====================
-      // ⭐ REVIEW PROMPT
-      // =====================
-      const reviewDone =
-        localStorage.getItem(
-          "review_done_global"
-        );
-
-      const reviewLater =
-        localStorage.getItem(
-          "reviewLater"
-        );
-
-      // 🔥 only if user hasn't reviewed
-      if(!reviewDone && !reviewLater){
-
-        // small delay after success popup
-        setTimeout(() => {
-
-          closeMessageModal();
-
-          showReviewPrompt();
-
-        }, 1800);
-
-      }
-
-      return true;
-    }
-
-    // =====================
-    // ⏱️ COOLDOWN
-    // =====================
-    if(
-      data.error_code === "COOLDOWN_ACTIVE"
-    ){
-
-      console.log(
-        "Visit cooldown active"
+        data.message ||
+        t("networkIssue")
       );
 
       return false;
     }
 
-    return false;
+    // =====================
+    // ✅ SUCCESS
+    // =====================
+    showMessage(
+      getBrandTitle(),
+      "🎉 " + (
+        data.message ||
+        t("checkinSuccess")
+      )
+    );
+
+    // 🔄 refresh loyalty
+    await initLoyalty();
+
+    renderPage(lastMenu);
+
+    renderCart();
+
+    // =====================
+    // ⭐ REVIEW PROMPT
+    // =====================
+    const reviewDone =
+      localStorage.getItem(
+        "review_done_global"
+      );
+
+    const reviewLater =
+      localStorage.getItem(
+        "reviewLater"
+      );
+
+    if(
+      !reviewDone &&
+      !reviewLater
+    ){
+
+      setTimeout(() => {
+
+        closeMessageModal();
+
+        showReviewPrompt();
+
+      }, 1800);
+    }
+
+    return true;
 
   }catch(e){
 
@@ -3631,10 +3648,14 @@ async function registerVisit(){
       e
     );
 
+    showMessage(
+      getBrandTitle(),
+      t("networkIssue")
+    );
+
     return false;
   }
 }
-
 
 async function manualVisitCheckin(){
 
@@ -3797,7 +3818,7 @@ async function submitVisitPin(){
     closeVisitPinModal();
 
     const success =
-      await registerVisit();
+      await registerVisit(pin);
 
     // =====================
     // ✅ REVIEW PROMPT
