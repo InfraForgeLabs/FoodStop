@@ -517,7 +517,36 @@ button {
 </div>
 </div>
 
-<!-- ✅ ADD HERE -->
+  
+<!-- VISIT PIN MODAL -->
+<div class="modal" id="visitPinModal">
+
+  <div class="modal-box">
+
+    <h3 id="visitPinTitle"></h3>
+
+    <p></p>
+
+    <input
+      id="visitPinInput"
+      type="password"
+      inputmode="numeric"
+      maxlength="4"
+    >
+
+    <button onclick="submitVisitPin()"></button>
+
+    <button
+      onclick="closeVisitPinModal()"
+      style="background:#444"
+    >
+      Cancel
+    </button>
+
+  </div>
+
+</div>
+  
 <div class="modal" id="qrScannerModal">
   <div class="modal-box">
     <h3>Scan QR Code</h3>
@@ -3466,12 +3495,14 @@ async function registerVisit(){
 
 async function manualVisitCheckin(){
 
-  if(!customer) return;
+  if(!customer){
+    openModal();
+    return;
+  }
 
   const key =
     "manual_visit_" + locationCode;
 
-  // 🔒 prevent spam
   if(sessionStorage.getItem(key)){
 
     showMessage(
@@ -3482,17 +3513,149 @@ async function manualVisitCheckin(){
     return;
   }
 
-  const success =
-    await registerVisit();
+  // 🌐 MULTI LANGUAGE
+  document.getElementById(
+    "visitPinTitle"
+  ).innerText =
+    t("enterTodayPin");
 
-  if(success){
+  document.querySelector(
+    "#visitPinModal p"
+  ).innerText =
+    t("askStaffPin");
 
-    sessionStorage.setItem(
-      key,
-      "1"
+  document.querySelector(
+    "#visitPinModal button"
+  ).innerText =
+    t("manualCheckin");
+
+  document.getElementById(
+    "visitPinInput"
+  ).placeholder = "PIN";
+
+  document.getElementById(
+    "visitPinInput"
+  ).value = "";
+
+  document.getElementById(
+    "visitPinModal"
+  ).style.display = "flex";
+}
+
+function closeVisitPinModal(){
+
+  document.getElementById(
+    "visitPinModal"
+  ).style.display = "none";
+}
+
+function generateDailyPIN(secret){
+
+  const now = new Date();
+
+  const dateKey =
+    now.getFullYear() +
+    "-" +
+    (now.getMonth()+1) +
+    "-" +
+    now.getDate();
+
+  let hash = 0;
+
+  const str = secret + dateKey;
+
+  for(let i=0;i<str.length;i++){
+
+    hash =
+      ((hash << 5) - hash)
+      + str.charCodeAt(i);
+
+    hash |= 0;
+  }
+
+  return Math.abs(hash)
+    .toString()
+    .slice(0,4);
+}
+
+async function submitVisitPin(){
+
+  const pin =
+    document.getElementById(
+      "visitPinInput"
+    ).value.trim();
+
+  if(!/^\d{4}$/.test(pin)){
+
+    showMessage(
+      getBrandTitle(),
+      "Enter valid 4-digit PIN"
+    );
+
+    return;
+  }
+
+  try{
+
+    const res = await fetch(
+      API_BASE + "/public/loyalty-checkin",
+      {
+        method:"POST",
+
+        headers:{
+          "Content-Type":"application/json"
+        },
+
+        body: JSON.stringify({
+
+          mobile: customer.mobile,
+
+          location_code: locationCode,
+
+          lang: lang,
+
+          trigger_mode: "visit",
+
+          pin: pin
+
+        })
+      }
+    );
+
+    const data = await res.json();
+
+    if(!data.success){
+
+      showMessage(
+        getBrandTitle(),
+        data.message || "Check-in failed"
+      );
+
+      return;
+    }
+
+    closeVisitPinModal();
+
+    showMessage(
+      getBrandTitle(),
+      data.message
+    );
+
+    await initLoyalty();
+
+  }catch(e){
+
+    console.error(
+      "PIN checkin failed",
+      e
+    );
+
+    showMessage(
+      getBrandTitle(),
+      t("networkError")
     );
   }
-}
+}  
   
 function showReviewPrompt(){
 
