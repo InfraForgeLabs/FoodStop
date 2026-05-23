@@ -213,6 +213,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // 🔥 INITIAL LOAD
   // =====================
   await loadLocationData();
+  await loadTodayPin();
   await checkLicenseStatus();
   await loadShiftStatus();
   await loadMenu();
@@ -3399,6 +3400,92 @@ ${itemsText}
   printWindow.focus();
   printWindow.print();
   printWindow.close();
+}
+
+// =====================
+// 🔐 GENERATE DAILY PIN
+// =====================
+async function generateDailyPin(locationSecret){
+
+  const today =
+    new Date().toISOString().slice(0,10);
+
+  const raw =
+    locationSecret + today;
+
+  const encoder =
+    new TextEncoder();
+
+  const data =
+    encoder.encode(raw);
+
+  const hashBuffer =
+    await crypto.subtle.digest(
+      "SHA-256",
+      data
+    );
+
+  const hashArray =
+    Array.from(
+      new Uint8Array(hashBuffer)
+    );
+
+  const hashHex =
+    hashArray
+      .map(b =>
+        b.toString(16).padStart(2,"0")
+      )
+      .join("");
+
+  const numbers =
+    hashHex.replace(/\D/g,"");
+
+  return numbers.slice(0,4);
+}
+
+// =====================
+// 🔐 SHOW STAFF PIN
+// =====================
+async function loadTodayPin(){
+
+  try{
+
+    const res =
+      await api("/api/location/get");
+
+    if(
+      !res ||
+      !res.location_secret
+    ){
+      return;
+    }
+
+    const pin =
+      await generateDailyPin(
+        res.location_secret
+      );
+
+    const el =
+      document.getElementById(
+        "todayPinValue"
+      );
+
+    if(el){
+      el.innerText = pin;
+    }
+
+    console.log(
+      "🔐 Today's PIN:",
+      pin
+    );
+
+  }catch(e){
+
+    console.error(
+      "PIN LOAD ERROR:",
+      e
+    );
+  }
 }
 
 
