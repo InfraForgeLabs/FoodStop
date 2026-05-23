@@ -5,7 +5,7 @@ const app = new Hono();
 
 
 // =====================
-// GET PUBLIC MENU (FINAL - TRIGGER MODE SUPPORT)
+// GET PUBLIC MENU
 // =====================
 app.get("/public/menu/:code", async (c) => {
 
@@ -25,7 +25,8 @@ app.get("/public/menu/:code", async (c) => {
       google_review_url,
       google_map_url,
       instagram_handle,
-      languages
+      languages,
+      location_secret
     FROM locations
     WHERE code = ?
   `)
@@ -33,9 +34,11 @@ app.get("/public/menu/:code", async (c) => {
   .first();
 
   if (!location) {
+
     return c.json({
       error: "Invalid location"
     }, 404);
+
   }
 
   const locationId = location.id;
@@ -47,13 +50,14 @@ app.get("/public/menu/:code", async (c) => {
 
   try {
 
-    if (location.languages) {
+    if(location.languages){
       languages = JSON.parse(location.languages);
     }
 
   } catch {
 
     languages = ["en"];
+
   }
 
   // =====================
@@ -73,7 +77,8 @@ app.get("/public/menu/:code", async (c) => {
   .bind(locationId)
   .all();
 
-  const allItems = items.results || [];
+  const allItems =
+    items.results || [];
 
   const itemMap = {};
 
@@ -107,10 +112,7 @@ app.get("/public/menu/:code", async (c) => {
       reward_value,
       reward_item_name,
       reward_item_price,
-
-      -- 🔥 NEW
       trigger_mode
-
     FROM loyalty_configs
     WHERE location_id = ?
   `)
@@ -136,9 +138,33 @@ app.get("/public/menu/:code", async (c) => {
   .first();
 
   // =====================
-  // 6️⃣ POPULAR ITEMS
+  // 6️⃣ BESTSELLER (30 DAYS)
   // =====================
-  const ranked = await c.env.DB.prepare(`
+  const bestsellerData = await c.env.DB.prepare(`
+    SELECT
+      oi.item_name,
+      SUM(oi.quantity) as total_orders
+    FROM order_items oi
+    JOIN orders o
+      ON oi.order_id = o.id
+    WHERE o.location_id = ?
+    AND o.created_at >= datetime(
+      'now',
+      '-30 days'
+    )
+    GROUP BY oi.item_name
+    ORDER BY total_orders DESC
+  `)
+  .bind(locationId)
+  .all();
+
+  const bestsellerList =
+    bestsellerData.results || [];
+
+  // =====================
+  // 7️⃣ POPULAR (7 DAYS)
+  // =====================
+  const popularData = await c.env.DB.prepare(`
     SELECT
       oi.item_name,
       SUM(oi.quantity) as total_orders
@@ -156,14 +182,39 @@ app.get("/public/menu/:code", async (c) => {
   .bind(locationId)
   .all();
 
-  const rankedList =
-    ranked.results || [];
-
-  const popularLimit =
-    Math.floor(rankedList.length * 0.3);
+  const popularList =
+    popularData.results || [];
 
   // =====================
-  // 7️⃣ BUILD MENU
+  // 8️⃣ MOST LOVED
+  // REPEAT CUSTOMERS ALL TIME
+  // =====================
+  const lovedData = await c.env.DB.prepare(`
+    SELECT
+      oi.item_name,
+       COUNT(DISTINCT
+         COALESCE(
+           o.customer_mobile,
+           o.session_id,
+           o.id
+         )
+       ) as repeat_customers
+    FROM order_items oi
+    JOIN orders o
+      ON oi.order_id = o.id
+    WHERE o.location_id = ?
+    GROUP BY oi.item_name
+    HAVING repeat_customers >= 2
+    ORDER BY repeat_customers DESC
+  `)
+  .bind(locationId)
+  .all();
+
+  const lovedList =
+    lovedData.results || [];
+
+  // =====================
+  // 9️⃣ BUILD MENU
   // =====================
   const menuItems = allItems.map(item => {
 
@@ -176,11 +227,14 @@ app.get("/public/menu/:code", async (c) => {
 
       try {
 
-        ids = JSON.parse(item.combo_items);
+        ids = JSON.parse(
+          item.combo_items
+        );
 
       } catch {
 
         ids = [];
+
       }
 
       item.type = "combo";
@@ -194,32 +248,54 @@ app.get("/public/menu/:code", async (c) => {
     // =====================
     // 🔥 BADGES
     // =====================
-    const index =
-      rankedList.findIndex(
+    const bestsellerIndex =
+      bestsellerList.findIndex(
         r => r.item_name === item.item_name
       );
 
-    if(index === 0){
+    const popularIndex =
+      popularList.findIndex(
+        r => r.item_name === item.item_name
+      );
+
+    const lovedIndex =
+      lovedList.findIndex(
+        r => r.item_name === item.item_name
+      );
+
+    // ❤️ MOST LOVED
+    if(lovedIndex >= 0 && lovedIndex <= 2){
 
       item.badge = "most_loved";
 
-    } else if(index > 0 && index <= 2){
+    }
+
+    // 🔥 BESTSELLER
+    else if(
+      bestsellerIndex >= 0 &&
+      bestsellerIndex <= 2
+    ){
 
       item.badge = "bestseller";
 
-    } else if(
-      index > 2 &&
-      index <= popularLimit
+    }
+
+    // ⭐ POPULAR
+    else if(
+      popularIndex >= 0 &&
+      popularIndex <= 4
     ){
 
       item.badge = "popular";
+
     }
 
     return item;
+
   });
 
   // =====================
-  // 8️⃣ LOYALTY RESPONSE
+  // 🔟 LOYALTY RESPONSE
   // =====================
   let loyaltyResponse = {
     enabled: false
@@ -254,7 +330,6 @@ app.get("/public/menu/:code", async (c) => {
       reward_item_price:
         loyalty.reward_item_price || null,
 
-      // 🔥🔥🔥 CRITICAL FIX
       trigger_mode:
         loyalty.trigger_mode || "order"
     };
@@ -267,6 +342,7 @@ app.get("/public/menu/:code", async (c) => {
       loyaltyResponse.reward_item_name = null;
 
       loyaltyResponse.reward_item_price = null;
+
     }
   }
 
@@ -276,7 +352,7 @@ app.get("/public/menu/:code", async (c) => {
   );
 
   // =====================
-  // 9️⃣ RESPONSE
+  // 1️⃣1️⃣ RESPONSE
   // =====================
   return c.json({
 
@@ -303,6 +379,9 @@ app.get("/public/menu/:code", async (c) => {
 
     instagram_handle:
       location.instagram_handle,
+
+    location_secret:
+      location.location_secret,
 
     shift_open:
       !!shift,
@@ -2067,6 +2146,9 @@ app.post("/public/redeem-points", async (c) => {
 // LOYALTY CHECK-IN (FINAL PRODUCTION)
 // =====================
 
+// =====================
+// 🔥 PUBLIC LOYALTY CHECK-IN
+// =====================
 app.post("/public/loyalty-checkin", async (c) => {
 
   try {
@@ -2078,6 +2160,7 @@ app.post("/public/loyalty-checkin", async (c) => {
       location_code,
       lang = "en",
       kot,
+      pin,
       trigger_mode = "order"
     } = body;
 
@@ -2090,6 +2173,52 @@ app.post("/public/loyalty-checkin", async (c) => {
         trigger_mode
       }
     );
+
+    // =====================
+    // 🔐 DAILY PIN GENERATOR
+    // =====================
+    async function generateDailyPin(
+      locationSecret
+    ){
+
+      const today =
+        new Date()
+          .toISOString()
+          .slice(0,10);
+
+      const raw =
+        locationSecret + today;
+
+      const encoder =
+        new TextEncoder();
+
+      const data =
+        encoder.encode(raw);
+
+      const hashBuffer =
+        await crypto.subtle.digest(
+          "SHA-256",
+          data
+        );
+
+      const hashArray =
+        Array.from(
+          new Uint8Array(hashBuffer)
+        );
+
+      const hashHex =
+        hashArray
+          .map(b =>
+            b.toString(16)
+             .padStart(2,"0")
+          )
+          .join("");
+
+      const numbers =
+        hashHex.replace(/\D/g,"");
+
+      return numbers.slice(0,4);
+    }
 
     // =====================
     // ✅ VALIDATION
@@ -2117,7 +2246,9 @@ app.post("/public/loyalty-checkin", async (c) => {
     // =====================
     const location =
       await c.env.DB.prepare(`
-        SELECT id
+        SELECT
+          id,
+          location_secret
         FROM locations
         WHERE code = ?
       `)
@@ -2446,6 +2577,86 @@ app.post("/public/loyalty-checkin", async (c) => {
         "📍 VISIT MODE"
       );
 
+      // =====================
+      // 🔐 PIN REQUIRED
+      // =====================
+      if(!pin){
+
+        return c.json({
+
+          success:false,
+
+          error_code:"PIN_REQUIRED",
+
+          message:
+            lang === "mr"
+              ? "आजचा PIN टाका 🔐"
+              : "Enter today's PIN 🔐",
+
+          type:"pin_required"
+
+        },400);
+      }
+
+      // =====================
+      // 🔐 SECRET CHECK
+      // =====================
+      if(!location.location_secret){
+
+        return c.json({
+
+          success:false,
+
+          error_code:"SECRET_NOT_SET",
+
+          message:"Location secret missing",
+
+          type:"error"
+
+        },500);
+      }
+
+      // =====================
+      // 🔥 GENERATE DAILY PIN
+      // =====================
+      const expectedPin =
+        await generateDailyPin(
+          location.location_secret
+        );
+
+      console.log(
+        "🔐 EXPECTED PIN:",
+        expectedPin
+      );
+
+      // =====================
+      // ❌ INVALID PIN
+      // =====================
+      if(pin !== expectedPin){
+
+        return c.json({
+
+          success:false,
+
+          error_code:"INVALID_PIN",
+
+          message:
+            lang === "mr"
+              ? "चुकीचा PIN ❌"
+              : "Invalid PIN ❌",
+
+          type:"invalid_pin"
+
+        },403);
+      }
+
+      console.log(
+        "✅ PIN VERIFIED"
+      );
+
+      // =====================
+      // 🎯 PROCESS LOYALTY
+      // =====================
       const result =
         await processLoyalty(
           c,
@@ -2524,7 +2735,7 @@ app.post("/public/loyalty-checkin", async (c) => {
 
       type:"success",
 
-      debug:"HYBRID_TRIGGER_V2"
+      debug:"DAILY_PIN_V1"
     });
 
   } catch(err){
@@ -2618,4 +2829,108 @@ app.post("/public/review-remind", async (c)=>{
   return c.json({success:true});
 });
 
+app.post("/public/verify-visit-pin", async (c) => {
+
+  try{
+
+    const body = await c.req.json();
+
+    const {
+      location_code,
+      pin
+    } = body;
+
+    if(!location_code || !pin){
+
+      return c.json({
+        success:false,
+        error:"MISSING_FIELDS"
+      },400);
+    }
+
+    // =====================
+    // GET LOCATION SECRET
+    // =====================
+    const location = await c.env.DB.prepare(`
+      SELECT location_secret
+      FROM locations
+      WHERE code = ?
+    `)
+    .bind(location_code)
+    .first();
+
+    if(!location){
+
+      return c.json({
+        success:false,
+        error:"INVALID_LOCATION"
+      },404);
+    }
+
+    // =====================
+    // GENERATE TODAY PIN
+    // =====================
+    const today =
+      new Date()
+      .toISOString()
+      .slice(0,10);
+
+    const raw =
+      location.location_secret + today;
+
+    const encoder =
+      new TextEncoder();
+
+    const data =
+      encoder.encode(raw);
+
+    const hashBuffer =
+      await crypto.subtle.digest(
+        "SHA-256",
+        data
+      );
+
+    const hashArray =
+      Array.from(
+        new Uint8Array(hashBuffer)
+      );
+
+    const hashHex =
+      hashArray
+        .map(b =>
+          b.toString(16).padStart(2,"0")
+        )
+        .join("");
+
+    const numbers =
+      hashHex.replace(/\D/g,"");
+
+    const expectedPin =
+      numbers.slice(0,4);
+
+    // =====================
+    // VALIDATE
+    // =====================
+    if(pin !== expectedPin){
+
+      return c.json({
+        success:false,
+        error:"INVALID_PIN"
+      });
+    }
+
+    return c.json({
+      success:true
+    });
+
+  }catch(e){
+
+    return c.json({
+      success:false,
+      error:"SERVER_ERROR"
+    },500);
+  }
+});
+
 export default app;
+

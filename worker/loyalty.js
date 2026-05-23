@@ -387,3 +387,41 @@ export async function redeemPoints(c, mobile, locationId) {
   };
 }
 
+
+async function generateDailyPin(locationSecret){
+
+  const today =
+    new Date().toISOString().slice(0,10);
+
+  const raw =
+    locationSecret + today;
+
+  const encoder =
+    new TextEncoder();
+
+  const data =
+    encoder.encode(raw);
+
+  const hashBuffer =
+    await crypto.subtle.digest(
+      "SHA-256",
+      data
+    );
+
+  const hashArray =
+    Array.from(
+      new Uint8Array(hashBuffer)
+    );
+
+  const hashHex =
+    hashArray
+      .map(b =>
+        b.toString(16).padStart(2,"0")
+      )
+      .join("");
+
+  const numbers =
+    hashHex.replace(/\D/g,"");
+
+  return numbers.slice(0,4);
+}

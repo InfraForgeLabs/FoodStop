@@ -552,106 +552,176 @@ export async function authenticate(c) {
 // =====================
 // GET LOCATION (WITH GST + LANGUAGES)
 // =====================
+
 app.get("/location/get", async (c) => {
 
-  const payload = await authenticate(c);
+  const payload =
+    await authenticate(c);
 
-  if (!payload || !payload.location_id) {
-    return c.json({ success: false }, 401);
+  if(
+    !payload ||
+    !payload.location_id
+  ){
+
+    return c.json({
+      success:false
+    },401);
   }
 
-  const data = await c.env.DB.prepare(`
-    SELECT
-      l.id,
-      l.code,
-      l.brand_name,
-      l.location_name,
-      l.logo_url,
-      l.latitude,
-      l.longitude,
-      l.google_review_url,
-      l.google_map_url,
-      l.languages,  -- ✅ ADD THIS
+  const data =
+    await c.env.DB.prepare(`
+      SELECT
 
-      -- GST FIELDS
-      t.gst_enabled,
-      t.gst_rate,
-      t.gst_type,
-      t.cgst,
-      t.sgst,
-      t.gst_number,
-      t.legal_name,
-      t.address AS gst_address
+        l.id,
+        l.code,
+        l.brand_name,
+        l.location_name,
+        l.logo_url,
+        l.latitude,
+        l.longitude,
+        l.google_review_url,
+        l.google_map_url,
+        l.languages,
 
-    FROM locations l
-    LEFT JOIN location_tax_config t
-      ON l.id = t.location_id
+        -- 🔐 PIN SECRET
+        l.location_secret,
 
-    WHERE l.id = ?
-  `)
-  .bind(payload.location_id)
-  .first();
+        -- GST
+        t.gst_enabled,
+        t.gst_rate,
+        t.gst_type,
+        t.cgst,
+        t.sgst,
+        t.gst_number,
+        t.legal_name,
+        t.address AS gst_address
 
-  if (!data) {
-    return c.json({ success: false });
+      FROM locations l
+
+      LEFT JOIN location_tax_config t
+        ON l.id = t.location_id
+
+      WHERE l.id = ?
+    `)
+    .bind(payload.location_id)
+    .first();
+
+  if(!data){
+
+    return c.json({
+      success:false
+    });
   }
 
   // =====================
-  // 🧠 SAFE GST DEFAULTS
+  // 🧠 GST SAFE DEFAULTS
   // =====================
-  const gst_enabled = data.gst_enabled ? 1 : 0;
+  const gst_enabled =
+    data.gst_enabled ? 1 : 0;
 
   // =====================
-  // 🌐 PARSE LANGUAGES (SAFE)
+  // 🌐 SAFE LANGUAGES
   // =====================
-  let languages = ["en"]; // fallback
+  let languages = ["en"];
 
-  try {
-    if (data.languages) {
+  try{
 
-      if (typeof data.languages === "string") {
-        languages = JSON.parse(data.languages);
-      } else {
-        languages = data.languages;
+    if(data.languages){
+
+      if(
+        typeof data.languages === "string"
+      ){
+
+        languages =
+          JSON.parse(data.languages);
+
+      }else{
+
+        languages =
+          data.languages;
       }
-
     }
-  } catch (e) {
+
+  }catch(e){
+
     languages = ["en"];
   }
 
-  // always ensure English exists
-  if (!languages.includes("en")) {
+  // Always keep English
+  if(
+    !languages.includes("en")
+  ){
     languages.unshift("en");
   }
 
+  // =====================
+  // ✅ RESPONSE
+  // =====================
   return c.json({
-    success: true,
+
+    success:true,
 
     // LOCATION
-    location_id: data.id,
-    location_code: data.code,
-    brand_name: data.brand_name,
-    location_name: data.location_name,
-    logo_url: data.logo_url,
-    latitude: data.latitude,
-    longitude: data.longitude,
-    google_review_url: data.google_review_url,
-    google_map_url: data.google_map_url,
+    location_id:
+      data.id,
 
-    // 🌐 LANGUAGES (NEW)
+    location_code:
+      data.code,
+
+    brand_name:
+      data.brand_name,
+
+    location_name:
+      data.location_name,
+
+    logo_url:
+      data.logo_url,
+
+    latitude:
+      data.latitude,
+
+    longitude:
+      data.longitude,
+
+    google_review_url:
+      data.google_review_url,
+
+    google_map_url:
+      data.google_map_url,
+
+    // 🌐 LANGUAGES
     languages,
+
+    // 🔐 SECRET
+    location_secret:
+      data.location_secret || null,
 
     // GST
     gst_enabled,
-    gst_rate: data.gst_rate || 5,
-    gst_type: data.gst_type || "inclusive",
-    cgst: data.cgst || 2.5,
-    sgst: data.sgst || 2.5,
-    gst_number: data.gst_number || "",
-    legal_name: data.legal_name || "",
-    gst_address: data.gst_address || ""
+
+    gst_rate:
+      data.gst_rate || 5,
+
+    gst_type:
+      data.gst_type || "inclusive",
+
+    cgst:
+      data.cgst || 2.5,
+
+    sgst:
+      data.sgst || 2.5,
+
+    gst_number:
+      data.gst_number || "",
+
+    legal_name:
+      data.legal_name || "",
+
+    gst_address:
+      data.gst_address || ""
+
   });
+
 });
 
 // =====================
