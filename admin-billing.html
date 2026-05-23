@@ -502,7 +502,7 @@ input:checked + .slider:before { transform: translateX(20px); }
 <!-- 🔥 MAIN CONTENT -->
 <div class="container">
 
-  <!-- ✅ TOP CONTROLS (MOVED INSIDE) -->
+  <!-- ✅ TOP CONTROLS -->
   <div style="
     display:flex;
     justify-content:flex-end;
@@ -512,21 +512,59 @@ input:checked + .slider:before { transform: translateX(20px); }
     flex-wrap:wrap;
   ">
 
-    <div style="display:flex;align-items:center;gap:10px;">
+    <!-- 🔐 TODAY PIN -->
+    <div id="todayPinBox" style="
+      display:flex;
+      align-items:center;
+      gap:10px;
+      background:#161616;
+      border:1px solid #333;
+      padding:8px 14px;
+      border-radius:12px;
+    ">
 
-      <span style="font-size:14px;">Auto Print</span>
+      <div style="
+        font-size:13px;
+        color:#aaa;
+      ">
+        Today's PIN
+      </div>
+
+      <div id="todayPinValue" style="
+        font-size:22px;
+        font-weight:bold;
+        color:#00ff88;
+        letter-spacing:4px;
+      ">
+        ----
+      </div>
+
+    </div>
+
+    <!-- 🖨 AUTO PRINT -->
+    <div style="
+      display:flex;
+      align-items:center;
+      gap:10px;
+    ">
+
+      <span style="font-size:14px;">
+        Auto Print
+      </span>
 
       <label class="switch">
         <input type="checkbox" id="autoPrintToggle">
         <span class="slider"></span>
-     </label>
+      </label>
 
     </div>
 
+    <!-- 💰 SALES -->
     <div class="daily-sales">
       Today's Sale: ₹<span id="todaySales">0</span>
     </div>
 
+    <!-- 🔄 SHIFT -->
     <button id="shiftBtn"
       style="
         padding:6px 12px;
@@ -541,39 +579,58 @@ input:checked + .slider:before { transform: translateX(20px); }
 
   </div>
 
-  <!-- ✅ TAKE ORDER (REDUCED GAP) -->
-  <div class="card" style="text-align:center; margin-bottom:8px;">
-    <button id="takeOrderBtn" class="btn-primary"
-      style="font-size:18px;padding:14px 30px;">
+  <!-- ✅ TAKE ORDER -->
+  <div class="card"
+    style="
+      text-align:center;
+      margin-bottom:8px;
+    ">
+
+    <button id="takeOrderBtn"
+      class="btn-primary"
+      style="
+        font-size:18px;
+        padding:14px 30px;
+      ">
+
       Take Order
+
     </button>
+
   </div>
 
 </div>
-  
+
 <!-- PAYMENT QUEUE -->
 <div class="card">
 
-  <!-- 🔥 HEADER (UPDATED) -->
+  <!-- 🔥 HEADER -->
   <div style="
     display:flex;
     justify-content:space-between;
     align-items:center;
     margin-bottom:12px;
   ">
-    <h3 style="margin:0;">Payment Queue</h3>
 
-    <button id="btnManageBills" style="
-      background:#ffaa00;
-      color:#000;
-      border:none;
-      padding:6px 12px;
-      border-radius:6px;
-      font-weight:bold;
-      cursor:pointer;
-    ">
+    <h3 style="margin:0;">
+      Payment Queue
+    </h3>
+
+    <button id="btnManageBills"
+      style="
+        background:#ffaa00;
+        color:#000;
+        border:none;
+        padding:6px 12px;
+        border-radius:6px;
+        font-weight:bold;
+        cursor:pointer;
+      ">
+
       Manage
+
     </button>
+
   </div>
 
   <!-- 🔥 TOGGLE -->
@@ -583,7 +640,11 @@ input:checked + .slider:before { transform: translateX(20px); }
     align-items:center;
     margin-bottom:10px;
   ">
-    <span style="color:#ccc;font-size:14px;">
+
+    <span style="
+      color:#ccc;
+      font-size:14px;
+    ">
       Show My Orders Only
     </span>
 
@@ -591,10 +652,11 @@ input:checked + .slider:before { transform: translateX(20px); }
       <input type="checkbox" id="myOrdersToggle">
       <span class="slider"></span>
     </label>
+
   </div>
 
   <!-- 🔍 SEARCH -->
-  <input 
+  <input
     id="kotSearch"
     placeholder="Search KOT #..."
     inputmode="numeric"
@@ -612,22 +674,28 @@ input:checked + .slider:before { transform: translateX(20px); }
   />
 
   <!-- 📦 QUEUE -->
-  <div id="paymentQueue" class="panel-scroll"></div>
+  <div id="paymentQueue"
+    class="panel-scroll">
+  </div>
 
 </div>
 
-<!-- RECENT BILLS (UNCHANGED) -->
+<!-- RECENT BILLS -->
 <div class="card">
-  <h3 style="cursor:pointer;" onclick="toggleRecentBills()">
+
+  <h3
+    style="cursor:pointer;"
+    onclick="toggleRecentBills()">
+
     <span id="recentToggleIcon">▶</span>
     Recent Bills (Today)
+
   </h3>
 
   <div id="recentBillsContainer"
        style="display:none;"
        class="recent-grid panel-scroll">
   </div>
-</div>
 
 </div>
   
