@@ -124,7 +124,9 @@
     "visitAlreadyChecked": "✅ Visit already checked in",
     "loginToOrderVisit": "Login to Check-in for Loyalty",
     "loginOrderVisit": "Login to Check-in for Loyalty",
-    "visitModeRules": "📍 Tap check-in when visiting the store<br>🎯 Only one visit is counted per day"
+    "visitModeRules": "📍 Tap check-in when visiting the store<br>🎯 Only one visit is counted per day",
+    "enterTodayPin": "🔐 Enter Today's PIN",
+    "askStaffPin": "Ask Shop for today's check-in PIN"
   },
 
 "mr": {
@@ -251,7 +253,9 @@
   "visitAlreadyChecked": "✅ भेट आधीच नोंदवली आहे",
   "loginToOrderVisit": "लॉयल्टी चेक-इनसाठी लॉगिन करा",
   "loginOrderVisit": "लॉयल्टी चेक-इनसाठी लॉगिन करा",
-  "visitModeRules": "📍 दुकानाला भेट दिल्यावर चेक-इन करा<br>🎯 दररोज फक्त एकच भेट मोजली जाते"  
+  "visitModeRules": "📍 दुकानाला भेट दिल्यावर चेक-इन करा<br>🎯 दररोज फक्त एकच भेट मोजली जाते",
+  "enterTodayPin": "🔐 आजचा PIN टाका",
+  "askStaffPin": "आजचा चेक-इन PIN दुकानाकडून घ्या"  
 },
 
 "hi":{
@@ -378,7 +382,9 @@
   "visitAlreadyChecked": "✅ विज़िट पहले ही दर्ज हो चुकी है",
   "loginToOrderVisit": "लॉयल्टी चेक-इन के लिए लॉगिन करें",
   "loginOrderVisit": "लॉयल्टी चेक-इन के लिए लॉगिन करें",
-  "visitModeRules": "📍 दुकान पर आने पर चेक-इन करें<br>🎯 प्रतिदिन केवल एक विज़िट गिनी जाती है"  
+  "visitModeRules": "📍 दुकान पर आने पर चेक-इन करें<br>🎯 प्रतिदिन केवल एक विज़िट गिनी जाती है",
+  "enterTodayPin": "🔐 आज का PIN दर्ज करें",
+  "askStaffPin": "आज का चेक-इन PIN दुकान से पूछें"  
  },
 
  "bn": {
@@ -505,7 +511,9 @@
     "visitAlreadyChecked": "✅ ভিজিট ইতিমধ্যে রেকর্ড হয়েছে",
     "loginToOrderVisit": "লয়্যালটি চেক-ইনের জন্য লগইন করুন",
     "loginOrderVisit": "লয়্যালটি চেক-ইনের জন্য লগইন করুন",
-    "visitModeRules": "📍 দোকানে এলে চেক-ইন করুন<br>🎯 প্রতিদিন শুধুমাত্র একটি ভিজিট গণনা করা হয়" 
+    "visitModeRules": "📍 দোকানে এলে চেক-ইন করুন<br>🎯 প্রতিদিন শুধুমাত্র একটি ভিজিট গণনা করা হয়",
+    "enterTodayPin": "🔐 আজকের PIN লিখুন",
+    "askStaffPin": "আজকের চেক-ইন PIN দোকান থেকে জেনে নিন" 
   },
 
   "ta": {
@@ -632,7 +640,9 @@
     "visitAlreadyChecked": "✅ வருகை ஏற்கனவே பதிவு செய்யப்பட்டது",
     "loginToOrderVisit": "லாயல்ட்டி செக்-இனுக்காக உள்நுழைக",
     "loginOrderVisit": "லாயல்ட்டி செக்-இனுக்காக உள்நுழைக",
-    "visitModeRules": "📍 கடைக்கு வரும்போது செக்-இன் செய்யவும்<br>🎯 ஒரு நாளுக்கு ஒரு வருகை மட்டுமே கணக்கிடப்படும்"  
+    "visitModeRules": "📍 கடைக்கு வரும்போது செக்-இன் செய்யவும்<br>🎯 ஒரு நாளுக்கு ஒரு வருகை மட்டுமே கணக்கிடப்படும்",
+    "enterTodayPin": "🔐 இன்றைய PIN ஐ உள்ளிடுங்கள்",
+    "askStaffPin": "இன்றைய செக்-இன் PIN ஐ கடையில் கேளுங்கள்"  
   },
 
   "te": {
@@ -759,7 +769,9 @@
     "visitAlreadyChecked": "✅ సందర్శనం ఇప్పటికే నమోదు చేయబడింది",
     "loginToOrderVisit": "లాయల్టీ చెక్-ఇన్ కోసం లాగిన్ అవ్వండి",
     "loginOrderVisit": "లాయల్టీ చెక్-ఇన్ కోసం లాగిన్ అవ్వండి",
-    "visitModeRules": "📍 దుకాణానికి వచ్చినప్పుడు చెక్-ఇన్ చేయండి<br>🎯 రోజుకు ఒక్క సందర్శన మాత్రమే లెక్కించబడుతుంది"  
+    "visitModeRules": "📍 దుకాణానికి వచ్చినప్పుడు చెక్-ఇన్ చేయండి<br>🎯 రోజుకు ఒక్క సందర్శన మాత్రమే లెక్కించబడుతుంది",
+    "enterTodayPin": "🔐 ఈరోజు PIN నమోదు చేయండి",
+    "askStaffPin": "ఈరోజు చెక్-ఇన్ PIN ను షాప్‌లో అడగండి"  
   },
 
   "kn": {
@@ -886,7 +898,9 @@
     "visitAlreadyChecked": "✅ ಭೇಟಿ ಈಗಾಗಲೇ ದಾಖಲಾಗಿದೆ",
     "loginToOrderVisit": "ಲಾಯಲ್ಟಿ ಚೆಕ್-ಇನ್‌ಗಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ",
     "loginOrderVisit": "ಲಾಯಲ್ಟಿ ಚೆಕ್-ಇನ್‌ಗಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ",
-    "visitModeRules": "📍 ಅಂಗಡಿಗೆ ಭೇಟಿ ನೀಡುವಾಗ ಚೆಕ್-ಇನ್ ಮಾಡಿ<br>🎯 ದಿನಕ್ಕೆ ಒಂದು ಭೇಟಿ ಮಾತ್ರ ಲೆಕ್ಕಕ್ಕೆ ತೆಗೆದುಕೊಳ್ಳಲಾಗುತ್ತದೆ"  
+    "visitModeRules": "📍 ಅಂಗಡಿಗೆ ಭೇಟಿ ನೀಡುವಾಗ ಚೆಕ್-ಇನ್ ಮಾಡಿ<br>🎯 ದಿನಕ್ಕೆ ಒಂದು ಭೇಟಿ ಮಾತ್ರ ಲೆಕ್ಕಕ್ಕೆ ತೆಗೆದುಕೊಳ್ಳಲಾಗುತ್ತದೆ",
+    "enterTodayPin": "🔐 ఈరోజు PIN నమోదు చేయండి",
+    "askStaffPin": "ఈరోజు చెక్-ఇన్ PIN ను షాప్‌లో అడగండి"
   },
 
   "ml": {
@@ -1013,7 +1027,9 @@
     "visitAlreadyChecked": "✅ സന്ദർശനം ഇതിനകം രേഖപ്പെടുത്തി",
     "loginToOrderVisit": "ലോയൽറ്റി ചെക്ക്-ഇൻ ചെയ്യാൻ ലോഗിൻ ചെയ്യുക",
     "loginOrderVisit": "ലോയൽറ്റി ചെക്ക്-ഇൻ ചെയ്യാൻ ലോഗിൻ ചെയ്യുക",
-    "visitModeRules": "📍 കട സന്ദർശിക്കുമ്പോൾ ചെക്ക്-ഇൻ ചെയ്യുക<br>🎯 ദിവസത്തിൽ ഒരു സന്ദർശനം മാത്രമേ കണക്കാക്കൂ"  
+    "visitModeRules": "📍 കട സന്ദർശിക്കുമ്പോൾ ചെക്ക്-ഇൻ ചെയ്യുക<br>🎯 ദിവസത്തിൽ ഒരു സന്ദർശനം മാത്രമേ കണക്കാക്കൂ",
+    "enterTodayPin": "🔐 ഇന്നത്തെ PIN നൽകുക",
+    "askStaffPin": "ഇന്നത്തെ ചെക്ക്-ഇൻ PIN കടയിൽ നിന്ന് ചോദിക്കുക"  
   },
 
   "gu": {
@@ -1140,7 +1156,9 @@
     "visitAlreadyChecked": "✅ મુલાકાત પહેલેથી નોંધાઈ ગઈ છે",
     "loginToOrderVisit": "લોયલ્ટી ચેક-ઇન માટે લોગિન કરો",
     "loginOrderVisit": "લોયલ્ટી ચેક-ઇન માટે લોગિન કરો",
-    "visitModeRules": "📍 દુકાનની મુલાકાત વખતે ચેક-ઇન કરો<br>🎯 દરરોજ માત્ર એક જ મુલાકાત ગણવામાં આવે છે"  
+    "visitModeRules": "📍 દુકાનની મુલાકાત વખતે ચેક-ઇન કરો<br>🎯 દરરોજ માત્ર એક જ મુલાકાત ગણવામાં આવે છે",
+    "enterTodayPin": "🔐 આજનો PIN દાખલ કરો",
+    "askStaffPin": "આજનો ચેક-ઇન PIN દુકાનમાંથી પૂછો"  
   },
 
   "pa": {
@@ -1267,7 +1285,9 @@
     "visitAlreadyChecked": "✅ ਵਿਜ਼ਿਟ ਪਹਿਲਾਂ ਹੀ ਦਰਜ ਹੋ ਚੁੱਕੀ ਹੈ",
     "loginToOrderVisit": "ਲੋਯਲਟੀ ਚੈਕ-ਇਨ ਲਈ ਲਾਗਇਨ ਕਰੋ",
     "loginOrderVisit": "ਲੋਯਲਟੀ ਚੈਕ-ਇਨ ਲਈ ਲਾਗਇਨ ਕਰੋ",
-    "visitModeRules": "📍 ਦੁਕਾਨ ਤੇ ਆਉਣ ਵੇਲੇ ਚੈਕ-ਇਨ ਕਰੋ<br>🎯 ਹਰ ਦਿਨ ਸਿਰਫ ਇੱਕ ਹੀ ਵਿਜ਼ਿਟ ਗਿਣੀ ਜਾਂਦੀ ਹੈ"  
+    "visitModeRules": "📍 ਦੁਕਾਨ ਤੇ ਆਉਣ ਵੇਲੇ ਚੈਕ-ਇਨ ਕਰੋ<br>🎯 ਹਰ ਦਿਨ ਸਿਰਫ ਇੱਕ ਹੀ ਵਿਜ਼ਿਟ ਗਿਣੀ ਜਾਂਦੀ ਹੈ",
+    "enterTodayPin": "🔐 ਅੱਜ ਦਾ PIN ਦਰਜ ਕਰੋ",
+    "askStaffPin": "ਅੱਜ ਦਾ ਚੈਕ-ਇਨ PIN ਦੁਕਾਨ ਤੋਂ ਪੁੱਛੋ"  
   },
 
   "or": {
@@ -1394,7 +1414,9 @@
     "visitAlreadyChecked": "✅ ଭିଜିଟ୍ ପୂର୍ବରୁ ରେକର୍ଡ ହୋଇଛି",
     "loginToOrderVisit": "ଲଏଲ୍ଟି ଚେକ୍-ଇନ ପାଇଁ ଲଗଇନ କରନ୍ତୁ",
     "loginOrderVisit": "ଲଏଲ୍ଟି ଚେକ୍-ଇନ ପାଇଁ ଲଗଇନ କରନ୍ତୁ",
-    "visitModeRules": "📍 ଦୋକାନକୁ ଆସିବାବେଳେ ଚେକ୍-ଇନ କରନ୍ତୁ<br>🎯 ପ୍ରତିଦିନ କେବଳ ଗୋଟିଏ ଭିଜିଟ୍ ଗଣାଯାଏ"  
+    "visitModeRules": "📍 ଦୋକାନକୁ ଆସିବାବେଳେ ଚେକ୍-ଇନ କରନ୍ତୁ<br>🎯 ପ୍ରତିଦିନ କେବଳ ଗୋଟିଏ ଭିଜିଟ୍ ଗଣାଯାଏ",
+    "enterTodayPin": "🔐 ଆଜିର PIN ଦିଅନ୍ତୁ",
+    "askStaffPin": "ଆଜିର ଚେକ୍-ଇନ PIN ଦୋକାନରୁ ପଚାରନ୍ତୁ"  
   },
 
   "as": {
@@ -1521,7 +1543,9 @@
     "visitAlreadyChecked": "✅ ভিজিট ইতিমধ্যে ৰেকৰ্ড হৈছে",
     "loginToOrderVisit": "লয়েল্টি চেক-ইনৰ বাবে লগইন কৰক",
     "loginOrderVisit": "লয়েল্টি চেক-ইনৰ বাবে লগইন কৰক",
-    "visitModeRules": "📍 দোকানলৈ আহিলে চেক-ইন কৰক<br>🎯 প্ৰতিদিনে কেৱল এটা ভিজিট গণনা কৰা হয়"  
+    "visitModeRules": "📍 দোকানলৈ আহিলে চেক-ইন কৰক<br>🎯 প্ৰতিদিনে কেৱল এটা ভিজিট গণনা কৰা হয়",
+    "enterTodayPin": "🔐 আজিৰ PIN দিয়ক",
+    "askStaffPin": "আজিৰ চেক-ইন PIN দোকানৰ পৰা সুধক"  
   }
   
 }
