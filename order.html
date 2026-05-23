@@ -1252,128 +1252,271 @@ return false
 
 async function loadLocation(code){
 
-  document.getElementById("mainContainer").innerHTML = `
+  document.getElementById(
+    "mainContainer"
+  ).innerHTML = `
   <div class="panel" style="text-align:center">
-    <h2>⏳ ${t("loadingMenu")}</h2>
-    <p>${t("pleaseWait")}</p>
-  </div>
-  `
 
-  let data
+    <h2>
+      ⏳ ${t("loadingMenu")}
+    </h2>
+
+    <p>
+      ${t("pleaseWait")}
+    </p>
+
+  </div>
+  `;
+
+  let data;
 
   try{
 
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 8000)
+    const controller =
+      new AbortController();
 
-    const res = await fetch(API_BASE+"/public/menu/"+code, {
-      signal: controller.signal
-    })
+    const timeout =
+      setTimeout(
+        () => controller.abort(),
+        8000
+      );
 
-    clearTimeout(timeout)
+    const res = await fetch(
+
+      API_BASE +
+      "/public/menu/" +
+      code,
+
+      {
+        signal: controller.signal
+      }
+    );
+
+    clearTimeout(timeout);
 
     if(!res.ok){
-      throw new Error("API failed")
+      throw new Error("API failed");
     }
 
-    data = await res.json()
+    data = await res.json();
+
+    console.log(
+      "📦 MENU RESPONSE:",
+      data
+    );
 
     // =====================
     // 🌐 LANGUAGES
     // =====================
-    window.AVAILABLE_LANGS = data.languages || ["en"]
+    window.AVAILABLE_LANGS =
+      data.languages || ["en"];
 
-    // Prefer English if available
-    if (!window.AVAILABLE_LANGS.includes(lang)) {
-      lang = window.AVAILABLE_LANGS.includes("en")
+    // =====================
+    // 🔐 LOCATION SECRET
+    // =====================
+    window.locationSecret =
+      data.location_secret || "";
+
+    console.log(
+      "🔐 LOCATION SECRET:",
+      window.locationSecret
+    );
+
+    // =====================
+    // 🌐 LANGUAGE FALLBACK
+    // =====================
+    if(
+      !window.AVAILABLE_LANGS.includes(lang)
+    ){
+
+      lang =
+        window.AVAILABLE_LANGS.includes("en")
         ? "en"
         : window.AVAILABLE_LANGS[0];
 
-      localStorage.setItem("foodstop_lang", lang);
+      localStorage.setItem(
+        "foodstop_lang",
+        lang
+      );
     }
 
-    renderLangButtons()
+    renderLangButtons();
 
   }catch(e){
 
-    console.error("MENU LOAD ERROR:", e)
+    console.error(
+      "MENU LOAD ERROR:",
+      e
+    );
 
-    document.getElementById("mainContainer").innerHTML = `
-    <div class="panel" style="text-align:center">
-      <h2>⚠️ ${t("loadFailed")}</h2>
-      <p style="margin-top:10px">${t("networkIssue")}</p>
-      <button onclick="location.reload()" style="
-        margin-top:15px;
-        padding:10px 16px;
-        background:#e50914;
-        border:none;
-        border-radius:8px;
-        color:white;
-        cursor:pointer;
-      ">
-      ${t("retry")}
+    document.getElementById(
+      "mainContainer"
+    ).innerHTML = `
+
+    <div class="panel"
+      style="text-align:center">
+
+      <h2>
+        ⚠️ ${t("loadFailed")}
+      </h2>
+
+      <p style="margin-top:10px">
+        ${t("networkIssue")}
+      </p>
+
+      <button
+        onclick="location.reload()"
+        style="
+          margin-top:15px;
+          padding:10px 16px;
+          background:#e50914;
+          border:none;
+          border-radius:8px;
+          color:white;
+          cursor:pointer;
+        ">
+
+        ${t("retry")}
+
       </button>
+
     </div>
-    `
-    return
+    `;
+
+    return;
   }
 
   // =====================
   // 🔥 SAFE DATA
   // =====================
+  reviewURL =
+    data.google_review_url || null;
 
-  reviewURL = data.google_review_url || null
-  mapURL = data.google_map_url || null
+  mapURL =
+    data.google_map_url || null;
 
   window.brandConfig = {
-    instagram_handle: data.instagram_handle || ""
+
+    instagram_handle:
+      data.instagram_handle || ""
+  };
+
+  locationLat =
+    data.latitude;
+
+  locationLng =
+    data.longitude;
+
+  shiftOpen =
+    data.shift_open;
+
+  currentBrandName =
+    data.brand_name || "FoodStop";
+
+  currentLocationName =
+    data.location_name || "";
+
+  // =====================
+  // 🖼️ LOGO
+  // =====================
+  const logo =
+    document.getElementById(
+      "brandLogo"
+    );
+
+  if(
+    logo &&
+    data.logo_url
+  ){
+    logo.src = data.logo_url;
   }
 
-  locationLat = data.latitude
-  locationLng = data.longitude
-  shiftOpen = data.shift_open
+  // =====================
+  // 🏪 HEADER
+  // =====================
+  const header =
+    document.getElementById(
+      "headerTitle"
+    );
 
-  currentBrandName = data.brand_name || "FoodStop"
-  currentLocationName = data.location_name || ""
-
-  const logo = document.getElementById("brandLogo")
-  if (logo && data.logo_url) {
-    logo.src = data.logo_url
-  }
-
-  const header = document.getElementById("headerTitle")
   if(header){
+
     header.innerHTML = `
+
       ${currentBrandName}
+
       <br>
-      <span style="font-size:14px;font-weight:normal">
+
+      <span style="
+        font-size:14px;
+        font-weight:normal
+      ">
+
         ${currentLocationName}
+
       </span>
-    `
+    `;
   }
 
-  lastMenu = data.items || []
+  // =====================
+  // 🍔 MENU
+  // =====================
+  lastMenu =
+    data.items || [];
 
-  window.loyaltyConfig = data.loyalty || { enabled: false }
+  // =====================
+  // 🎯 LOYALTY CONFIG
+  // =====================
+  window.loyaltyConfig =
+    data.loyalty || {
+      enabled:false
+    };
 
+  console.log(
+    "🎯 LOYALTY CONFIG:",
+    window.loyaltyConfig
+  );
+
+  // =====================
+  // ❌ NO MENU
+  // =====================
   if(!lastMenu.length){
-    document.getElementById("mainContainer").innerHTML = `
-    <div class="panel" style="text-align:center">
-      <h2>🍽️ ${t("noMenu")}</h2>
+
+    document.getElementById(
+      "mainContainer"
+    ).innerHTML = `
+
+    <div class="panel"
+      style="text-align:center">
+
+      <h2>
+        🍽️ ${t("noMenu")}
+      </h2>
+
     </div>
-    `
-    return
+    `;
+
+    return;
   }
 
   // =====================
-  // 🔥 RENDER FIRST
+  // 🔥 RENDER PAGE
   // =====================
-  renderPage(lastMenu)
+  renderPage(lastMenu);
 
+  // =====================
+  // 🎯 INIT LOYALTY
+  // =====================
   try{
-    initLoyalty()
+
+    await initLoyalty();
+
   }catch(e){
-    console.warn("Loyalty init failed:", e)
+
+    console.warn(
+      "Loyalty init failed:",
+      e
+    );
   }
 }
   
