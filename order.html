@@ -3723,82 +3723,94 @@ function generateDailyPIN(secret){
 
 async function submitVisitPin(){
 
+  const input =
+    document.getElementById("visitPinInput");
+
   const pin =
-    document.getElementById(
-      "visitPinInput"
-    ).value.trim();
+    input.value.trim();
 
-  if(!/^\d{4}$/.test(pin)){
-
-    showMessage(
-      getBrandTitle(),
-      "Enter valid 4-digit PIN"
-    );
-
-    return;
-  }
-
-  try{
-
-    const res = await fetch(
-      API_BASE + "/public/loyalty-checkin",
-      {
-        method:"POST",
-
-        headers:{
-          "Content-Type":"application/json"
-        },
-
-        body: JSON.stringify({
-
-          mobile: customer.mobile,
-
-          location_code: locationCode,
-
-          lang: lang,
-
-          trigger_mode: "visit",
-
-          pin: pin
-
-        })
-      }
-    );
-
-    const data = await res.json();
-
-    if(!data.success){
-
-      showMessage(
-        getBrandTitle(),
-        data.message || "Check-in failed"
-      );
-
-      return;
-    }
+  // =====================
+  // ❌ EMPTY
+  // =====================
+  if(!pin){
 
     closeVisitPinModal();
 
     showMessage(
       getBrandTitle(),
-      data.message
+      t("enterPinFirst")
     );
 
-    await initLoyalty();
+    return;
+  }
 
-  }catch(e){
-
-    console.error(
-      "PIN checkin failed",
-      e
+  // =====================
+  // 🔐 GENERATE TODAY PIN
+  // =====================
+  const correctPin =
+    await generateDailyPin(
+      window.locationSecret || ""
     );
 
+  // =====================
+  // ❌ WRONG PIN
+  // =====================
+  if(pin !== correctPin){
+
+    input.value = "";
+
+    // 🔥 CLOSE MODAL FIRST
+    closeVisitPinModal();
+
+    // 🔥 SHOW ERROR IMMEDIATELY
     showMessage(
       getBrandTitle(),
-      t("networkError")
+      t("invalidPin")
     );
+
+    return;
   }
-}  
+
+  // =====================
+  // ✅ CLOSE MODAL IMMEDIATELY
+  // =====================
+  closeVisitPinModal();
+
+  // =====================
+  // ✅ REGISTER VISIT
+  // =====================
+  const success =
+    await registerVisit();
+
+  // =====================
+  // ✅ REVIEW PROMPT
+  // =====================
+  if(success){
+
+    setTimeout(() => {
+
+      // prevent repeat popup
+      const reviewDone =
+        localStorage.getItem(
+          "review_done_global"
+        );
+
+      const reviewLater =
+        localStorage.getItem(
+          "reviewLater"
+        );
+
+      if(
+        !reviewDone &&
+        !reviewLater
+      ){
+
+        showReviewPrompt();
+      }
+
+    }, 1200);
+  }
+} 
   
 function showReviewPrompt(){
 
