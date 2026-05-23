@@ -3557,7 +3557,6 @@ async function registerVisit(pin = null){
             locationCode,
 
           lang:
-
             lang,
 
           // 🔥 VISIT MODE
@@ -3595,7 +3594,7 @@ async function registerVisit(pin = null){
     }
 
     // =====================
-    // ✅ SUCCESS
+    // ✅ SUCCESS POPUP
     // =====================
     showMessage(
       getBrandTitle(),
@@ -3605,11 +3604,19 @@ async function registerVisit(pin = null){
       )
     );
 
-    // 🔄 refresh loyalty
-    await initLoyalty();
-
+    // =====================
+    // 🔄 REBUILD PAGE FIRST
+    // =====================
     renderPage(lastMenu);
 
+    // =====================
+    // 🔄 REFRESH LOYALTY UI
+    // =====================
+    await initLoyalty();
+
+    // =====================
+    // 🔄 REFRESH CART
+    // =====================
     renderCart();
 
     // =====================
