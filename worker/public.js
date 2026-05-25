@@ -154,6 +154,7 @@ app.get("/public/menu/:code", async (c) => {
     )
     GROUP BY oi.item_name
     ORDER BY total_orders DESC
+    LIMIT 1;
   `)
   .bind(locationId)
   .all();
@@ -178,6 +179,7 @@ app.get("/public/menu/:code", async (c) => {
     )
     GROUP BY oi.item_name
     ORDER BY total_orders DESC
+    LIMIT 3;
   `)
   .bind(locationId)
   .all();
@@ -205,6 +207,7 @@ app.get("/public/menu/:code", async (c) => {
     GROUP BY oi.item_name
     HAVING repeat_customers >= 2
     ORDER BY repeat_customers DESC
+    LIMIT 2;
   `)
   .bind(locationId)
   .all();
