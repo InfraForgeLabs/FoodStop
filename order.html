@@ -3631,7 +3631,7 @@ async function registerVisit(pin = null){
       );
 
     const reviewLater =
-      localStorage.getItem(
+      sessionStorage.getItem(
         "reviewLater"
       );
 
@@ -3642,11 +3642,29 @@ async function registerVisit(pin = null){
 
       setTimeout(() => {
 
+        // close success popup first
         closeMessageModal();
 
-        showReviewPrompt();
+        // wait for modal animation
+        setTimeout(() => {
+
+          // 🔥 safety check
+          if(typeof showReviewPrompt === "function"){
+
+            showReviewPrompt();
+
+          }else{
+
+            console.error(
+              "showReviewPrompt() not found"
+            );
+
+          }
+
+        }, 300);
 
       }, 1800);
+
     }
 
     return true;
@@ -3877,9 +3895,16 @@ async function submitVisitPin(){
   
 function showReviewPrompt(){
 
-  if(!customer) return
+  if(!customer) return;
+
+  // 🔥 prevent duplicate popup
+  const modal =
+    document.getElementById("messageModal");
+
+  if(!modal) return;
 
   const html = `
+
   <div style="
     width:100%;
     display:flex;
@@ -3898,9 +3923,15 @@ function showReviewPrompt(){
       ${t("reviewExplain")}
     </div>
 
-    <a href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}"
+    <a
+      href="${reviewURL || 'https://g.page/r/YOUR_LINK/review'}"
       target="_blank"
-      onclick="markReviewDone(); closeMessageModal();"
+
+      onclick="
+        markReviewDone();
+        closeMessageModal();
+      "
+
       style="
         display:block;
         width:100%;
@@ -3912,11 +3943,18 @@ function showReviewPrompt(){
         color:white;
         font-weight:bold;
         font-size:16px;
-      ">
+      "
+    >
       ⭐ ${t("reviewBtn")}
     </a>
 
-    <button onclick="remindReviewLater()"
+    <button
+
+      onclick="
+        remindReviewLater();
+        closeMessageModal();
+      "
+
       style="
         width:100%;
         max-width:260px;
@@ -3926,22 +3964,40 @@ function showReviewPrompt(){
         border:none;
         color:#ddd;
         cursor:pointer;
-      ">
+      "
+    >
       ${t("reviewLater")}
     </button>
 
   </div>
-  `
+  `;
 
-  document.getElementById("modalTitle").innerText = t("reviewTitle")
-  document.getElementById("modalText").innerHTML = html
+  document.getElementById(
+    "modalTitle"
+  ).innerText = t("reviewTitle");
 
-  const ok = document.getElementById("modalOkBtn")
-  if(ok) ok.style.display = "none"
+  document.getElementById(
+    "modalText"
+  ).innerHTML = html;
 
-  document.getElementById("messageModal").style.display = "flex"
+  const ok =
+    document.getElementById(
+      "modalOkBtn"
+    );
+
+  if(ok){
+    ok.style.display = "none";
+  }
+
+  // 🔥 force clean reopen
+  modal.style.display = "none";
+
+  setTimeout(() => {
+    modal.style.display = "flex";
+  }, 50);
+
 }
-
+  
 async function markReviewDone(){
 
   if(!customer) return
