@@ -195,7 +195,6 @@ app.get("/public/menu/:code", async (c) => {
        COUNT(DISTINCT
          COALESCE(
            o.customer_mobile,
-           o.session_id,
            o.id
          )
        ) as repeat_customers
