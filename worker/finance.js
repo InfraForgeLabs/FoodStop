@@ -212,7 +212,7 @@ app.get("/finance/summary", async (c) => {
             CASE
 
               WHEN wallet = 'CASH'
-              AND type = 'manual_add'
+              AND type = 'Manual'
 
               THEN amount
 
@@ -233,7 +233,7 @@ app.get("/finance/summary", async (c) => {
             CASE
 
               WHEN wallet = 'UPI'
-              AND type = 'manual_add'
+              AND type = 'Manual'
 
               THEN amount
 
