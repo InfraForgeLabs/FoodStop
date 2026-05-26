@@ -360,14 +360,12 @@
 <!-- ================= HEADER + NAV ================= -->
 
 <script type="module">
-
+import "/js/navigation.js";
 import { renderHeader } from "/js/header.js";
 
 window.addEventListener("load", async () => {
 
   await renderHeader("Wallet");
-
-  await import("/js/navigation.js");
 
 });
 
