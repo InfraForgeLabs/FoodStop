@@ -21,55 +21,6 @@
       display:none !important;
     }
 
-    /* ================= TOP BAR ================= */
-
-    .top-bar{
-      background:#e50914;
-      padding:14px 12px;
-      position:sticky;
-      top:0;
-      z-index:100;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      position:relative;
-    }
-
-    .top-center{
-      display:flex;
-      align-items:center;
-      gap:12px;
-    }
-
-    .top-center img{
-      height:40px;
-    }
-
-    .top-title{
-      font-size:20px;
-      font-weight:bold;
-      color:#fff;
-    }
-
-    .back-btn{
-      position:absolute;
-      right:24px;
-      background:#000;
-      color:#fff;
-      border:none;
-      padding:8px 14px;
-      border-radius:6px;
-      cursor:pointer;
-      font-weight:600;
-      transition:0.2s;
-    }
-
-    .back-btn:hover{
-      background:#222;
-    }
-
-    /* ================= MAIN ================= */
-
     .container{
       padding:14px;
     }
@@ -86,7 +37,7 @@
       font-size:14px;
     }
 
-    /* ================= WALLET CARDS ================= */
+    /* ================= WALLET ================= */
 
     .wallet-grid{
       display:grid;
@@ -295,43 +246,76 @@
 
 <body>
 
+<!-- ================= HEADER ================= -->
+
+<header class="top-bar"></header>
+
+<div id="nav-container"></div>
+
+<!-- ================= AUTH ================= -->
+
+<script>
+
+const token = localStorage.getItem("token");
+
+if (!token) {
+  window.location.href = "/admin-login.html";
+}
+
+</script>
+
+<!-- ================= CONTENT ================= -->
+
 <div class="container">
 
-  <!-- PAGE TITLE -->
-  <div class="page-title">Wallet & Finance</div>
+  <div class="page-title">
+    Wallet & Finance
+  </div>
+
   <div class="page-sub">
     Manage Cash, UPI, Expenses & Daily Business Money
   </div>
 
   <!-- WALLET CARDS -->
+
   <div class="wallet-grid">
 
     <div class="wallet-card cash">
       <div class="wallet-label">Cash Wallet</div>
-      <div class="wallet-value" id="cashBalance">₹0</div>
+      <div class="wallet-value" id="cashBalance">
+        ₹0
+      </div>
     </div>
 
     <div class="wallet-card upi">
       <div class="wallet-label">UPI / Bank Wallet</div>
-      <div class="wallet-value" id="upiBalance">₹0</div>
+      <div class="wallet-value" id="upiBalance">
+        ₹0
+      </div>
     </div>
 
     <div class="wallet-card total">
       <div class="wallet-label">Total Business Money</div>
-      <div class="wallet-value" id="totalBalance">₹0</div>
+      <div class="wallet-value" id="totalBalance">
+        ₹0
+      </div>
     </div>
 
   </div>
 
   <!-- ADD TRANSACTION -->
+
   <div class="form-box">
 
-    <div class="section-title">Add Transaction</div>
+    <div class="section-title">
+      Add Transaction
+    </div>
 
     <div class="form-grid">
 
       <div class="input-box">
         <label>Transaction Type</label>
+
         <select id="type">
           <option value="income">Income</option>
           <option value="expense">Expense</option>
@@ -340,6 +324,7 @@
 
       <div class="input-box">
         <label>Wallet</label>
+
         <select id="wallet">
           <option value="cash">Cash</option>
           <option value="upi">UPI</option>
@@ -348,23 +333,37 @@
 
       <div class="input-box">
         <label>Amount</label>
-        <input type="number" id="amount" placeholder="Enter amount">
+
+        <input
+          type="number"
+          id="amount"
+          placeholder="Enter amount"
+        >
       </div>
 
       <div class="input-box">
         <label>Description</label>
-        <input type="text" id="note" placeholder="Chicken, Order #101 etc">
+
+        <input
+          type="text"
+          id="note"
+          placeholder="Chicken, Order #101 etc"
+        >
       </div>
 
     </div>
 
-    <button class="action-btn" onclick="addTransaction()">
+    <button
+      class="action-btn"
+      onclick="addTransaction()"
+    >
       Add Transaction
     </button>
 
   </div>
 
   <!-- TRANSACTION TABLE -->
+
   <div class="table-box">
 
     <table>
@@ -379,9 +378,7 @@
         </tr>
       </thead>
 
-      <tbody id="transactionTable">
-
-      </tbody>
+      <tbody id="transactionTable"></tbody>
 
     </table>
 
@@ -389,10 +386,13 @@
 
 </div>
 
+<!-- ================= SCRIPTS ================= -->
+
 <script src="/js/api.js"></script>
 <script src="/js/navigation.js"></script>
 
 <script type="module">
+
 import { renderHeader } from "/js/header.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -400,7 +400,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Wallet");
 
 });
+
 </script>
+
+<!-- ================= WALLET JS ================= -->
 
 <script>
 
@@ -449,11 +452,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         upi += amount;
       }
 
-    }else{
+    } else {
 
       if(wallet === "cash"){
         cash -= amount;
-      }else{
+      } else {
         upi -= amount;
       }
 
@@ -470,9 +473,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       </td>
 
       <td>
-        <span class="badge ${wallet === "cash"
-          ? "cash-badge"
-          : "upi-badge"}">
+        <span class="badge ${
+          wallet === "cash"
+            ? "cash-badge"
+            : "upi-badge"
+        }">
 
           ${wallet.toUpperCase()}
 
@@ -491,7 +496,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     `;
 
-    document.getElementById("transactionTable")
+    document
+      .getElementById("transactionTable")
       .prepend(row);
 
     document.getElementById("amount").value = "";
