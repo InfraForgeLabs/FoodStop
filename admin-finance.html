@@ -474,7 +474,7 @@
 
         <button
           class="btn-primary"
-          onclick="loadTransactions()"
+          onclick="loadFinanceData()"
         >
           Load History
         </button>
@@ -571,8 +571,21 @@ function formatMoney(value){
 
 async function loadSummary(){
 
-  const data =
-    await api("/api/finance/summary");
+  const from =
+    document.getElementById(
+      "fromDate"
+    ).value;
+
+  const to =
+    document.getElementById(
+      "toDate"
+    ).value;
+
+  const data = await api(
+
+    `/api/finance/summary?from=${from}&to=${to}`
+
+  );
 
   document.getElementById(
     "cashBalance"
@@ -587,13 +600,7 @@ async function loadSummary(){
   document.getElementById(
     "totalBalance"
   ).innerText =
-    formatMoney(
-
-      (data.cash_balance || 0)
-      +
-      (data.upi_balance || 0)
-
-    );
+    formatMoney(data.total_balance);
 
 }
 
@@ -658,6 +665,14 @@ async function addTransaction(){
 
 }
 
+async function loadFinanceData(){
+
+  await loadSummary();
+
+  await loadTransactions();
+
+}
+  
 // ================= LOAD TRANSACTIONS =================
 
 async function loadTransactions(){
@@ -771,9 +786,7 @@ window.addEventListener("load", async () => {
     "toDate"
   ).value = today;
 
-  await loadSummary();
-
-  await loadTransactions();
+  await loadFinanceData();
 
 });
 
