@@ -381,7 +381,7 @@
 
         <select id="type">
 
-          <option value="manual_add">
+          <option value="Manual">
             Add Money
           </option>
 
@@ -735,7 +735,7 @@ async function loadTransactions(){
 
       row.source === "SALE"
       ||
-      row.source === "manual_add";
+      row.source === "Manual";
 
     tr.innerHTML = `
 
