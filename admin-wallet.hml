@@ -248,8 +248,6 @@
 
 <!-- ================= HEADER ================= -->
 
-<header class="top-bar"></header>
-
 <div id="nav-container"></div>
 
 <!-- ================= AUTH ================= -->
@@ -389,7 +387,7 @@ if (!token) {
 <!-- ================= SCRIPTS ================= -->
 
 <script src="/js/api.js"></script>
-<script src="/js/navigation.js"></script>
+<script type="module" src="/js/navigation.js"></script>
 
 <script type="module">
 
