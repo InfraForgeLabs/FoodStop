@@ -32,7 +32,7 @@
       font-size:14px;
     }
 
-    /* ================= WALLET CARDS ================= */
+    /* ================= WALLET ================= */
 
     .wallet-grid{
       display:grid;
@@ -81,12 +81,28 @@
       margin-bottom:20px;
     }
 
+    .card h3{
+      margin-top:0;
+      margin-bottom:18px;
+    }
+
     /* ================= FORM ================= */
 
     .form-grid{
       display:grid;
       grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
       gap:14px;
+    }
+
+    .input-box{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+
+    .input-box label{
+      font-size:13px;
+      color:#aaa;
     }
 
     input,
@@ -100,7 +116,7 @@
       padding:0 14px;
       box-sizing:border-box;
       border:1px solid #333;
-      margin-top:8px;
+      font-size:15px;
     }
 
     input:focus,
@@ -129,6 +145,10 @@
     }
 
     /* ================= TABLE ================= */
+
+    .table-box{
+      overflow:auto;
+    }
 
     table{
       width:100%;
@@ -203,11 +223,11 @@
 
 <body>
 
-<!-- ================= NAVIGATION ================= -->
+<!-- ================= NAV ================= -->
 
 <div id="nav-container"></div>
 
-<!-- ================= MAIN ================= -->
+<!-- ================= CONTENT ================= -->
 
 <div class="container">
 
@@ -219,7 +239,7 @@
     Manage Cash, UPI & Business Expenses
   </div>
 
-  <!-- WALLET BALANCE -->
+  <!-- WALLET CARDS -->
 
   <div class="wallet-grid">
 
@@ -254,7 +274,7 @@
 
     <div class="form-grid">
 
-      <div>
+      <div class="input-box">
         <label>Transaction Type</label>
 
         <select id="type">
@@ -263,7 +283,7 @@
         </select>
       </div>
 
-      <div>
+      <div class="input-box">
         <label>Wallet</label>
 
         <select id="wallet">
@@ -272,7 +292,7 @@
         </select>
       </div>
 
-      <div>
+      <div class="input-box">
         <label>Amount</label>
 
         <input
@@ -282,7 +302,7 @@
         >
       </div>
 
-      <div>
+      <div class="input-box">
         <label>Description</label>
 
         <input
@@ -303,27 +323,31 @@
 
   </div>
 
-  <!-- TRANSACTIONS -->
+  <!-- TRANSACTION TABLE -->
 
   <div class="card">
 
     <h3>Transaction History</h3>
 
-    <table>
+    <div class="table-box">
 
-      <thead>
-        <tr>
-          <th>Type</th>
-          <th>Wallet</th>
-          <th>Amount</th>
-          <th>Description</th>
-          <th>Time</th>
-        </tr>
-      </thead>
+      <table>
 
-      <tbody id="transactionTable"></tbody>
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Wallet</th>
+            <th>Amount</th>
+            <th>Description</th>
+            <th>Time</th>
+          </tr>
+        </thead>
 
-    </table>
+        <tbody id="transactionTable"></tbody>
+
+      </table>
+
+    </div>
 
   </div>
 
@@ -333,7 +357,7 @@
 
 <script src="/js/api.js"></script>
 
-<!-- ================= HEADER ================= -->
+<!-- ================= HEADER + NAV ================= -->
 
 <script type="module">
 
@@ -343,7 +367,7 @@ window.addEventListener("load", async () => {
 
   await renderHeader("Wallet");
 
-  import("/js/navigation.js");
+  await import("/js/navigation.js");
 
 });
 
