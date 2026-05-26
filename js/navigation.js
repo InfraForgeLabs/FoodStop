@@ -100,6 +100,7 @@ document.addEventListener("headerReady", () => {
     users: { id: "btnUsers", label: "Users Management", path: "/admin-users.html" },
     qr: { id: "btnQR", label: "QR Setup", path: "/qr-generator.html" },
     settings: { id: "btnSettings", label: "Settings", path: "/admin-settings.html" },
+    wallet: { id: "btnWallet", label: "Wallet", path: "/wallet.html" },
   };
 
   // =====================
@@ -117,6 +118,7 @@ document.addEventListener("headerReady", () => {
     "menu",
     "kot",
     "reports",
+    "wallet",
     "inventory_view",
     "recipes",
     "loyalty",
