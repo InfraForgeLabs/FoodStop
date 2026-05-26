@@ -572,7 +572,7 @@ function formatMoney(value){
 async function loadSummary(){
 
   const data =
-    await api("/finance/summary");
+    await api("/api/finance/summary");
 
   document.getElementById(
     "cashBalance"
@@ -624,7 +624,7 @@ async function addTransaction(){
 
   const response = await api(
 
-    "/finance/add",
+    "/api/finance/add",
 
     "POST",
 
@@ -674,7 +674,7 @@ async function loadTransactions(){
 
   const rows = await api(
 
-    `/finance/transactions?from=${from}&to=${to}`
+    `/api/finance/transactions?from=${from}&to=${to}`
 
   );
 
