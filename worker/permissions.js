@@ -1,16 +1,28 @@
 export const rolePermissions = {
+
   admin: [
     "billing",
-    "menu", "kot", "reports",
-    "inventory_view", "inventory_edit",
-    "recipes", "settings", "loyalty", "users", "qr"
+    "menu",
+    "kot",
+    "reports",
+    "wallet",
+    "inventory_view",
+    "inventory_edit",
+    "recipes",
+    "settings",
+    "loyalty",
+    "users",
+    "qr"
   ],
 
   management: [
     "billing",
-    "menu", "reports",
+    "menu",
+    "reports",
+    "wallet",
     "inventory_view",
-    "loyalty", "qr"
+    "loyalty",
+    "qr"
   ],
 
   chef: [
@@ -22,9 +34,18 @@ export const rolePermissions = {
 
   accountant: [
     "reports",
+    "wallet",
     "inventory_view"
   ],
 
-  captain: ["billing", "kot", "menu"],
-  waiter: ["billing"]
+  captain: [
+    "billing",
+    "kot",
+    "menu"
+  ],
+
+  waiter: [
+    "billing"
+  ]
+
 };
