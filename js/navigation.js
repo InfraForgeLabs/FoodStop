@@ -247,7 +247,7 @@ document.addEventListener("headerReady", () => {
           .get("loc") || "";
 
       window.location.href =
-         `${route.path}?loc=${loc}`;
+        `${route.path.replace(".html", "")}?loc=${loc}`;
 
     });
   });
