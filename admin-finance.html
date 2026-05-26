@@ -1,432 +1,783 @@
-export async function financeRoutes(request, env, user) {
+<!DOCTYPE html>
+<html lang="en">
+<head>
 
-  const url = new URL(request.url);
-  const method = request.method;
+  <meta charset="UTF-8" />
 
-  // =========================================
-  // SUMMARY
-  // =========================================
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  />
 
-  if (
-    method === "GET" &&
-    url.pathname === "/api/finance/summary"
-  ) {
+  <title>FoodStop Finance</title>
 
-    const location_id = user.location_id;
+  <link
+    rel="stylesheet"
+    href="/css/styles.css"
+  />
 
-    try {
+  <style>
 
-      const result = await env.DB.prepare(`
+    body{
+      background:#0f0f0f;
+      color:#fff;
+      font-family:"Segoe UI",Arial,sans-serif;
+      margin:0;
+    }
 
-        SELECT
+    .container{
+      padding:20px;
+    }
 
-        (
+    .page-title{
+      font-size:28px;
+      font-weight:800;
+      margin-bottom:4px;
+    }
 
-          COALESCE((
-            SELECT SUM(cash_amount)
-            FROM orders
-            WHERE location_id = ?
-          ), 0)
+    .page-sub{
+      color:#999;
+      margin-bottom:24px;
+      font-size:14px;
+    }
 
-          +
+    /* ================= CARDS ================= */
 
-          COALESCE((
-            SELECT SUM(amount)
-            FROM finance_transactions
-            WHERE location_id = ?
-            AND wallet = 'CASH'
-            AND type = 'manual_add'
-          ), 0)
+    .wallet-grid{
+      display:grid;
+      grid-template-columns:
+        repeat(auto-fit,minmax(260px,1fr));
+      gap:14px;
+      margin-bottom:24px;
+    }
 
-          -
+    .wallet-card{
+      background:#181818;
+      border:1px solid #333;
+      border-radius:14px;
+      padding:20px;
+    }
 
-          COALESCE((
-            SELECT SUM(total_purchase_amount)
-            FROM inventory_purchases
-            WHERE location_id = ?
-            AND payment_method = 'CASH'
-          ), 0)
+    .wallet-label{
+      font-size:14px;
+      color:#aaa;
+      margin-bottom:10px;
+    }
 
-          -
+    .wallet-value{
+      font-size:34px;
+      font-weight:800;
+    }
 
-          COALESCE((
-            SELECT SUM(amount)
-            FROM overhead_expenses
-            WHERE location_id = ?
-            AND payment_method = 'CASH'
-          ), 0)
+    .cash{
+      border-left:5px solid #00e676;
+    }
 
-          -
+    .upi{
+      border-left:5px solid #00bfff;
+    }
 
-          COALESCE((
-            SELECT SUM(amount)
-            FROM finance_transactions
-            WHERE location_id = ?
-            AND wallet = 'CASH'
-            AND type = 'manual_expense'
-          ), 0)
+    .total{
+      border-left:5px solid #ffcc00;
+    }
 
-        ) AS cash_balance,
+    /* ================= BOX ================= */
 
-        (
+    .card{
+      background:#181818;
+      border:1px solid #333;
+      border-radius:14px;
+      padding:20px;
+      margin-bottom:20px;
+    }
 
-          COALESCE((
-            SELECT SUM(upi_amount)
-            FROM orders
-            WHERE location_id = ?
-          ), 0)
+    .card h3{
+      margin-top:0;
+      margin-bottom:18px;
+    }
 
-          +
+    /* ================= FORM ================= */
 
-          COALESCE((
-            SELECT SUM(amount)
-            FROM finance_transactions
-            WHERE location_id = ?
-            AND wallet = 'UPI'
-            AND type = 'manual_add'
-          ), 0)
+    .form-grid{
+      display:grid;
+      grid-template-columns:
+        repeat(auto-fit,minmax(220px,1fr));
+      gap:14px;
+    }
 
-          -
+    .input-box{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
 
-          COALESCE((
-            SELECT SUM(total_purchase_amount)
-            FROM inventory_purchases
-            WHERE location_id = ?
-            AND payment_method = 'UPI'
-          ), 0)
+    .input-box label{
+      font-size:13px;
+      color:#aaa;
+    }
 
-          -
+    input,
+    select{
 
-          COALESCE((
-            SELECT SUM(amount)
-            FROM overhead_expenses
-            WHERE location_id = ?
-            AND payment_method = 'UPI'
-          ), 0)
+      width:100%;
+      height:48px;
 
-          -
+      border:none;
+      border-radius:10px;
 
-          COALESCE((
-            SELECT SUM(amount)
-            FROM finance_transactions
-            WHERE location_id = ?
-            AND wallet = 'UPI'
-            AND type = 'manual_expense'
-          ), 0)
+      background:#111;
+      color:#fff;
 
-        ) AS upi_balance
+      padding:0 14px;
 
-      `)
+      box-sizing:border-box;
 
-      .bind(
+      border:1px solid #333;
 
-        location_id,
-        location_id,
-        location_id,
-        location_id,
-        location_id,
+      font-size:15px;
+    }
 
-        location_id,
-        location_id,
-        location_id,
-        location_id,
-        location_id
+    input:focus,
+    select:focus{
+      outline:none;
+      border-color:#e50914;
+    }
 
-      )
+    /* ================= BUTTON ================= */
 
-      .first();
+    .btn-primary{
 
-      return Response.json({
+      width:100%;
+      height:50px;
 
-        cash_balance:
-          result?.cash_balance || 0,
+      margin-top:18px;
 
-        upi_balance:
-          result?.upi_balance || 0,
+      border:none;
+      border-radius:10px;
 
-        total_balance:
-          (result?.cash_balance || 0)
-          +
-          (result?.upi_balance || 0)
+      background:#e50914;
+      color:#fff;
 
-      });
+      font-weight:bold;
+      cursor:pointer;
 
-    } catch (err) {
+      font-size:15px;
+    }
 
-      console.error(err);
+    .btn-primary:hover{
+      background:#ff2d2d;
+    }
 
-      return Response.json({
+    /* ================= FILTERS ================= */
 
-        error: "Summary failed"
+    .filter-grid{
+      display:grid;
+      grid-template-columns:
+        repeat(auto-fit,minmax(220px,1fr));
 
-      }, {
-        status: 500
-      });
+      gap:14px;
+      margin-bottom:18px;
+    }
+
+    /* ================= TABLE ================= */
+
+    .table-box{
+      overflow:auto;
+    }
+
+    table{
+      width:100%;
+      border-collapse:collapse;
+    }
+
+    th{
+
+      background:#111;
+      color:#ffcc00;
+
+      text-align:left;
+
+      padding:14px;
+
+      border-bottom:1px solid #333;
+
+      font-size:13px;
+    }
+
+    td{
+
+      padding:14px;
+
+      border-bottom:1px solid #222;
+
+      font-size:14px;
+    }
+
+    tr:hover{
+      background:#1a1a1a;
+    }
+
+    .positive{
+      color:#00e676;
+      font-weight:bold;
+    }
+
+    .negative{
+      color:#ff5252;
+      font-weight:bold;
+    }
+
+    .badge{
+
+      padding:6px 10px;
+
+      border-radius:20px;
+
+      font-size:12px;
+      font-weight:bold;
+
+      display:inline-block;
+    }
+
+    .cash-badge{
+      background:rgba(0,230,118,0.15);
+      color:#00e676;
+    }
+
+    .upi-badge{
+      background:rgba(0,191,255,0.15);
+      color:#00bfff;
+    }
+
+    @media(max-width:768px){
+
+      .container{
+        padding:12px;
+      }
+
+      .wallet-value{
+        font-size:28px;
+      }
+
+      .page-title{
+        font-size:22px;
+      }
 
     }
 
+  </style>
+
+</head>
+
+<body>
+
+<!-- ================= NAV ================= -->
+
+<div id="nav-container"></div>
+
+<!-- ================= MAIN ================= -->
+
+<div class="container">
+
+  <div class="page-title">
+    Wallet & Finance
+  </div>
+
+  <div class="page-sub">
+    Live Cash & UPI Business Tracking
+  </div>
+
+  <!-- ================= SUMMARY ================= -->
+
+  <div class="wallet-grid">
+
+    <div class="wallet-card cash">
+
+      <div class="wallet-label">
+        Cash Wallet
+      </div>
+
+      <div
+        class="wallet-value"
+        id="cashBalance"
+      >
+        ₹0
+      </div>
+
+    </div>
+
+    <div class="wallet-card upi">
+
+      <div class="wallet-label">
+        UPI / Bank Wallet
+      </div>
+
+      <div
+        class="wallet-value"
+        id="upiBalance"
+      >
+        ₹0
+      </div>
+
+    </div>
+
+    <div class="wallet-card total">
+
+      <div class="wallet-label">
+        Total Business Money
+      </div>
+
+      <div
+        class="wallet-value"
+        id="totalBalance"
+      >
+        ₹0
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ================= MANUAL ENTRY ================= -->
+
+  <div class="card">
+
+    <h3>
+      Manual Finance Entry
+    </h3>
+
+    <div class="form-grid">
+
+      <div class="input-box">
+
+        <label>
+          Type
+        </label>
+
+        <select id="type">
+
+          <option value="manual_add">
+            Add Money
+          </option>
+
+          <option value="manual_expense">
+            Expense
+          </option>
+
+        </select>
+
+      </div>
+
+      <div class="input-box">
+
+        <label>
+          Wallet
+        </label>
+
+        <select id="wallet">
+
+          <option value="CASH">
+            Cash
+          </option>
+
+          <option value="UPI">
+            UPI
+          </option>
+
+        </select>
+
+      </div>
+
+      <div class="input-box">
+
+        <label>
+          Amount
+        </label>
+
+        <input
+          type="number"
+          id="amount"
+          placeholder="Enter amount"
+        />
+
+      </div>
+
+      <div class="input-box">
+
+        <label>
+          Note
+        </label>
+
+        <input
+          type="text"
+          id="note"
+          placeholder="Opening cash, adjustment etc"
+        />
+
+      </div>
+
+    </div>
+
+    <button
+      class="btn-primary"
+      onclick="addTransaction()"
+    >
+      Save Transaction
+    </button>
+
+  </div>
+
+  <!-- ================= HISTORY ================= -->
+
+  <div class="card">
+
+    <h3>
+      Transaction History
+    </h3>
+
+    <!-- FILTERS -->
+
+    <div class="filter-grid">
+
+      <div class="input-box">
+
+        <label>
+          From Date
+        </label>
+
+        <input
+          type="date"
+          id="fromDate"
+        />
+
+      </div>
+
+      <div class="input-box">
+
+        <label>
+          To Date
+        </label>
+
+        <input
+          type="date"
+          id="toDate"
+        />
+
+      </div>
+
+      <div
+        class="input-box"
+        style="
+          justify-content:end;
+        "
+      >
+
+        <button
+          class="btn-primary"
+          onclick="loadTransactions()"
+        >
+          Load History
+        </button>
+
+      </div>
+
+    </div>
+
+    <!-- TABLE -->
+
+    <div class="table-box">
+
+      <table>
+
+        <thead>
+
+          <tr>
+
+            <th>
+              Source
+            </th>
+
+            <th>
+              Cash
+            </th>
+
+            <th>
+              UPI
+            </th>
+
+            <th>
+              Total
+            </th>
+
+            <th>
+              Note
+            </th>
+
+            <th>
+              Time
+            </th>
+
+          </tr>
+
+        </thead>
+
+        <tbody id="transactionTable">
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ================= API ================= -->
+
+<script src="/js/api.js"></script>
+
+<!-- ================= HEADER + NAV ================= -->
+
+<script type="module">
+
+import "/js/navigation.js";
+
+import {
+  renderHeader
+} from "/js/header.js";
+
+window.addEventListener("load", async () => {
+
+  await renderHeader("Wallet");
+
+});
+
+</script>
+
+<!-- ================= FINANCE ================= -->
+
+<script>
+
+function formatMoney(value){
+
+  return `₹${Math.round(
+    value || 0
+  ).toLocaleString()}`;
+
+}
+
+// ================= LOAD SUMMARY =================
+
+async function loadSummary(){
+
+  const data =
+    await api("/api/finance/summary");
+
+  document.getElementById(
+    "cashBalance"
+  ).innerText =
+    formatMoney(data.cash_balance);
+
+  document.getElementById(
+    "upiBalance"
+  ).innerText =
+    formatMoney(data.upi_balance);
+
+  document.getElementById(
+    "totalBalance"
+  ).innerText =
+    formatMoney(
+
+      (data.cash_balance || 0)
+      +
+      (data.upi_balance || 0)
+
+    );
+
+}
+
+// ================= ADD TRANSACTION =================
+
+async function addTransaction(){
+
+  const type =
+    document.getElementById("type").value;
+
+  const wallet =
+    document.getElementById("wallet").value;
+
+  const amount =
+    Number(
+      document.getElementById("amount").value
+    );
+
+  const note =
+    document.getElementById("note").value;
+
+  if(!amount){
+
+    alert("Enter amount");
+    return;
+
   }
 
-  // =========================================
-  // MANUAL ADD / EXPENSE
-  // =========================================
+  const response = await api(
 
-  if (
-    method === "POST" &&
-    url.pathname === "/api/finance/add"
-  ) {
+    "/api/finance/add",
 
-    try {
+    "POST",
 
-      const body = await request.json();
-
-      await env.DB.prepare(`
-
-        INSERT INTO finance_transactions (
-
-          location_id,
-          type,
-          wallet,
-          amount,
-          note,
-          created_by
-
-        )
-
-        VALUES (?, ?, ?, ?, ?, ?)
-
-      `)
-
-      .bind(
-
-        user.location_id,
-
-        body.type,
-
-        body.wallet,
-
-        Number(body.amount),
-
-        body.note || "",
-
-        user.user_id
-
-      )
-
-      .run();
-
-      return Response.json({
-        success: true
-      });
-
-    } catch (err) {
-
-      console.error(err);
-
-      return Response.json({
-
-        error: "Add transaction failed"
-
-      }, {
-        status: 500
-      });
-
+    {
+      type,
+      wallet,
+      amount,
+      note
     }
 
-  }
+  );
 
-  // =========================================
-  // TRANSACTIONS
-  // =========================================
+  if(!response?.success){
 
-  if (
-    method === "GET" &&
-    url.pathname === "/api/finance/transactions"
-  ) {
-
-    try {
-
-      const from =
-        url.searchParams.get("from");
-
-      const to =
-        url.searchParams.get("to");
-
-      const rows = await env.DB.prepare(`
-
-        SELECT
-
-          'SALE' AS source,
-
-          created_at,
-
-          cash_amount,
-
-          upi_amount,
-
-          (cash_amount + upi_amount)
-          AS total_amount,
-
-          'Order Payment' AS note
-
-        FROM orders
-
-        WHERE location_id = ?
-
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
-
-        UNION ALL
-
-        SELECT
-
-          'PURCHASE' AS source,
-
-          purchased_at AS created_at,
-
-          CASE
-            WHEN payment_method='CASH'
-            THEN total_purchase_amount
-            ELSE 0
-          END AS cash_amount,
-
-          CASE
-            WHEN payment_method='UPI'
-            THEN total_purchase_amount
-            ELSE 0
-          END AS upi_amount,
-
-          total_purchase_amount
-          AS total_amount,
-
-          'Inventory Purchase'
-          AS note
-
-        FROM inventory_purchases
-
-        WHERE location_id = ?
-
-        AND DATE(purchased_at)
-        BETWEEN DATE(?) AND DATE(?)
-
-        UNION ALL
-
-        SELECT
-
-          'EXPENSE' AS source,
-
-          created_at,
-
-          CASE
-            WHEN payment_method='CASH'
-            THEN amount
-            ELSE 0
-          END AS cash_amount,
-
-          CASE
-            WHEN payment_method='UPI'
-            THEN amount
-            ELSE 0
-          END AS upi_amount,
-
-          amount AS total_amount,
-
-          name AS note
-
-        FROM overhead_expenses
-
-        WHERE location_id = ?
-
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
-
-        UNION ALL
-
-        SELECT
-
-          type AS source,
-
-          created_at,
-
-          CASE
-            WHEN wallet='CASH'
-            THEN amount
-            ELSE 0
-          END AS cash_amount,
-
-          CASE
-            WHEN wallet='UPI'
-            THEN amount
-            ELSE 0
-          END AS upi_amount,
-
-          amount AS total_amount,
-
-          note
-
-        FROM finance_transactions
-
-        WHERE location_id = ?
-
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
-
-        ORDER BY created_at DESC
-
-      `)
-
-      .bind(
-
-        user.location_id,
-        from,
-        to,
-
-        user.location_id,
-        from,
-        to,
-
-        user.location_id,
-        from,
-        to,
-
-        user.location_id,
-        from,
-        to
-
-      )
-
-      .all();
-
-      return Response.json(
-        rows.results || []
-      );
-
-    } catch (err) {
-
-      console.error(err);
-
-      return Response.json({
-
-        error: "Transaction load failed"
-
-      }, {
-        status: 500
-      });
-
-    }
+    alert("Failed to save");
+    return;
 
   }
 
-  // =========================================
-  // 404
-  // =========================================
+  document.getElementById(
+    "amount"
+  ).value = "";
 
-  return Response.json({
+  document.getElementById(
+    "note"
+  ).value = "";
 
-    error: "Finance route not found"
+  await loadSummary();
 
-  }, {
-    status: 404
+  await loadTransactions();
+
+}
+
+// ================= LOAD TRANSACTIONS =================
+
+async function loadTransactions(){
+
+  const from =
+    document.getElementById(
+      "fromDate"
+    ).value;
+
+  const to =
+    document.getElementById(
+      "toDate"
+    ).value;
+
+  const rows = await api(
+
+    `/api/finance/transactions?from=${from}&to=${to}`
+
+  );
+
+  const tbody =
+    document.getElementById(
+      "transactionTable"
+    );
+
+  tbody.innerHTML = "";
+
+  rows.forEach(row => {
+
+    const tr =
+      document.createElement("tr");
+
+    const isPositive =
+
+      row.source === "SALE"
+      ||
+      row.source === "manual_add";
+
+    tr.innerHTML = `
+
+      <td>
+        ${row.source}
+      </td>
+
+      <td class="${
+        isPositive
+        ? "positive"
+        : "negative"
+      }">
+
+        ₹${row.cash_amount || 0}
+
+      </td>
+
+      <td class="${
+        isPositive
+        ? "positive"
+        : "negative"
+      }">
+
+        ₹${row.upi_amount || 0}
+
+      </td>
+
+      <td class="${
+        isPositive
+        ? "positive"
+        : "negative"
+      }">
+
+        ₹${row.total_amount || 0}
+
+      </td>
+
+      <td>
+        ${row.note || "-"}
+      </td>
+
+      <td>
+
+        ${
+          new Date(
+            row.created_at
+          ).toLocaleString()
+        }
+
+      </td>
+
+    `;
+
+    tbody.appendChild(tr);
+
   });
 
 }
+
+// ================= INIT =================
+
+window.addEventListener("load", async () => {
+
+  const today =
+    new Date()
+      .toISOString()
+      .split("T")[0];
+
+  document.getElementById(
+    "fromDate"
+  ).value = today;
+
+  document.getElementById(
+    "toDate"
+  ).value = today;
+
+  await loadSummary();
+
+  await loadTransactions();
+
+});
+
+</script>
+
+</body>
+</html>
