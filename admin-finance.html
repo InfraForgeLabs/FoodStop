@@ -1,11 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>FoodStop Wallet</title>
 
-  <link rel="stylesheet" href="/css/styles.css">
+  <meta charset="UTF-8" />
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  />
+
+  <title>FoodStop Finance</title>
+
+  <link
+    rel="stylesheet"
+    href="/css/styles.css"
+  />
 
   <style>
 
@@ -32,11 +41,12 @@
       font-size:14px;
     }
 
-    /* ================= WALLET ================= */
+    /* ================= CARDS ================= */
 
     .wallet-grid{
       display:grid;
-      grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+      grid-template-columns:
+        repeat(auto-fit,minmax(260px,1fr));
       gap:14px;
       margin-bottom:24px;
     }
@@ -71,7 +81,7 @@
       border-left:5px solid #ffcc00;
     }
 
-    /* ================= CARD ================= */
+    /* ================= BOX ================= */
 
     .card{
       background:#181818;
@@ -90,7 +100,8 @@
 
     .form-grid{
       display:grid;
-      grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+      grid-template-columns:
+        repeat(auto-fit,minmax(220px,1fr));
       gap:14px;
     }
 
@@ -107,15 +118,22 @@
 
     input,
     select{
+
       width:100%;
       height:48px;
+
       border:none;
       border-radius:10px;
+
       background:#111;
       color:#fff;
+
       padding:0 14px;
+
       box-sizing:border-box;
+
       border:1px solid #333;
+
       font-size:15px;
     }
 
@@ -128,20 +146,37 @@
     /* ================= BUTTON ================= */
 
     .btn-primary{
+
       width:100%;
       height:50px;
+
       margin-top:18px;
+
       border:none;
       border-radius:10px;
+
       background:#e50914;
       color:#fff;
+
       font-weight:bold;
       cursor:pointer;
+
       font-size:15px;
     }
 
     .btn-primary:hover{
       background:#ff2d2d;
+    }
+
+    /* ================= FILTERS ================= */
+
+    .filter-grid{
+      display:grid;
+      grid-template-columns:
+        repeat(auto-fit,minmax(220px,1fr));
+
+      gap:14px;
+      margin-bottom:18px;
     }
 
     /* ================= TABLE ================= */
@@ -156,17 +191,25 @@
     }
 
     th{
+
       background:#111;
       color:#ffcc00;
+
       text-align:left;
+
       padding:14px;
+
       border-bottom:1px solid #333;
+
       font-size:13px;
     }
 
     td{
+
       padding:14px;
+
       border-bottom:1px solid #222;
+
       font-size:14px;
     }
 
@@ -174,21 +217,25 @@
       background:#1a1a1a;
     }
 
-    .income{
+    .positive{
       color:#00e676;
       font-weight:bold;
     }
 
-    .expense{
+    .negative{
       color:#ff5252;
       font-weight:bold;
     }
 
     .badge{
+
       padding:6px 10px;
+
       border-radius:20px;
+
       font-size:12px;
       font-weight:bold;
+
       display:inline-block;
     }
 
@@ -219,6 +266,7 @@
     }
 
   </style>
+
 </head>
 
 <body>
@@ -227,7 +275,7 @@
 
 <div id="nav-container"></div>
 
-<!-- ================= CONTENT ================= -->
+<!-- ================= MAIN ================= -->
 
 <div class="container">
 
@@ -236,80 +284,136 @@
   </div>
 
   <div class="page-sub">
-    Manage Cash, UPI & Business Expenses
+    Live Cash & UPI Business Tracking
   </div>
 
-  <!-- WALLET CARDS -->
+  <!-- ================= SUMMARY ================= -->
 
   <div class="wallet-grid">
 
     <div class="wallet-card cash">
-      <div class="wallet-label">Cash Wallet</div>
-      <div class="wallet-value" id="cashBalance">
+
+      <div class="wallet-label">
+        Cash Wallet
+      </div>
+
+      <div
+        class="wallet-value"
+        id="cashBalance"
+      >
         ₹0
       </div>
+
     </div>
 
     <div class="wallet-card upi">
-      <div class="wallet-label">UPI / Bank Wallet</div>
-      <div class="wallet-value" id="upiBalance">
+
+      <div class="wallet-label">
+        UPI / Bank Wallet
+      </div>
+
+      <div
+        class="wallet-value"
+        id="upiBalance"
+      >
         ₹0
       </div>
+
     </div>
 
     <div class="wallet-card total">
-      <div class="wallet-label">Total Business Money</div>
-      <div class="wallet-value" id="totalBalance">
+
+      <div class="wallet-label">
+        Total Business Money
+      </div>
+
+      <div
+        class="wallet-value"
+        id="totalBalance"
+      >
         ₹0
       </div>
+
     </div>
 
   </div>
 
-  <!-- ADD TRANSACTION -->
+  <!-- ================= MANUAL ENTRY ================= -->
 
   <div class="card">
 
-    <h3>Add Transaction</h3>
+    <h3>
+      Manual Finance Entry
+    </h3>
 
     <div class="form-grid">
 
       <div class="input-box">
-        <label>Transaction Type</label>
+
+        <label>
+          Type
+        </label>
 
         <select id="type">
-          <option value="income">Income</option>
-          <option value="expense">Expense</option>
+
+          <option value="manual_add">
+            Add Money
+          </option>
+
+          <option value="manual_expense">
+            Expense
+          </option>
+
         </select>
+
       </div>
 
       <div class="input-box">
-        <label>Wallet</label>
+
+        <label>
+          Wallet
+        </label>
 
         <select id="wallet">
-          <option value="cash">Cash</option>
-          <option value="upi">UPI</option>
+
+          <option value="CASH">
+            Cash
+          </option>
+
+          <option value="UPI">
+            UPI
+          </option>
+
         </select>
+
       </div>
 
       <div class="input-box">
-        <label>Amount</label>
+
+        <label>
+          Amount
+        </label>
 
         <input
           type="number"
           id="amount"
           placeholder="Enter amount"
-        >
+        />
+
       </div>
 
       <div class="input-box">
-        <label>Description</label>
+
+        <label>
+          Note
+        </label>
 
         <input
           type="text"
           id="note"
-          placeholder="Chicken, Order #101 etc"
-        >
+          placeholder="Opening cash, adjustment etc"
+        />
+
       </div>
 
     </div>
@@ -318,32 +422,108 @@
       class="btn-primary"
       onclick="addTransaction()"
     >
-      Add Transaction
+      Save Transaction
     </button>
 
   </div>
 
-  <!-- TRANSACTION TABLE -->
+  <!-- ================= HISTORY ================= -->
 
   <div class="card">
 
-    <h3>Transaction History</h3>
+    <h3>
+      Transaction History
+    </h3>
+
+    <!-- FILTERS -->
+
+    <div class="filter-grid">
+
+      <div class="input-box">
+
+        <label>
+          From Date
+        </label>
+
+        <input
+          type="date"
+          id="fromDate"
+        />
+
+      </div>
+
+      <div class="input-box">
+
+        <label>
+          To Date
+        </label>
+
+        <input
+          type="date"
+          id="toDate"
+        />
+
+      </div>
+
+      <div
+        class="input-box"
+        style="
+          justify-content:end;
+        "
+      >
+
+        <button
+          class="btn-primary"
+          onclick="loadTransactions()"
+        >
+          Load History
+        </button>
+
+      </div>
+
+    </div>
+
+    <!-- TABLE -->
 
     <div class="table-box">
 
       <table>
 
         <thead>
+
           <tr>
-            <th>Type</th>
-            <th>Wallet</th>
-            <th>Amount</th>
-            <th>Description</th>
-            <th>Time</th>
+
+            <th>
+              Source
+            </th>
+
+            <th>
+              Cash
+            </th>
+
+            <th>
+              UPI
+            </th>
+
+            <th>
+              Total
+            </th>
+
+            <th>
+              Note
+            </th>
+
+            <th>
+              Time
+            </th>
+
           </tr>
+
         </thead>
 
-        <tbody id="transactionTable"></tbody>
+        <tbody id="transactionTable">
+
+        </tbody>
 
       </table>
 
@@ -360,8 +540,12 @@
 <!-- ================= HEADER + NAV ================= -->
 
 <script type="module">
+
 import "/js/navigation.js";
-import { renderHeader } from "/js/header.js";
+
+import {
+  renderHeader
+} from "/js/header.js";
 
 window.addEventListener("load", async () => {
 
@@ -371,31 +555,51 @@ window.addEventListener("load", async () => {
 
 </script>
 
-<!-- ================= WALLET JS ================= -->
+<!-- ================= FINANCE ================= -->
 
 <script>
 
-let cash = 0;
-let upi = 0;
+function formatMoney(value){
 
-// ================= UPDATE UI =================
+  return `₹${Math.round(
+    value || 0
+  ).toLocaleString()}`;
 
-function updateUI(){
+}
 
-  document.getElementById("cashBalance").innerText =
-    `₹${cash.toLocaleString()}`;
+// ================= LOAD SUMMARY =================
 
-  document.getElementById("upiBalance").innerText =
-    `₹${upi.toLocaleString()}`;
+async function loadSummary(){
 
-  document.getElementById("totalBalance").innerText =
-    `₹${(cash + upi).toLocaleString()}`;
+  const data =
+    await api("/finance/summary");
+
+  document.getElementById(
+    "cashBalance"
+  ).innerText =
+    formatMoney(data.cash_balance);
+
+  document.getElementById(
+    "upiBalance"
+  ).innerText =
+    formatMoney(data.upi_balance);
+
+  document.getElementById(
+    "totalBalance"
+  ).innerText =
+    formatMoney(
+
+      (data.cash_balance || 0)
+      +
+      (data.upi_balance || 0)
+
+    );
 
 }
 
 // ================= ADD TRANSACTION =================
 
-function addTransaction(){
+async function addTransaction(){
 
   const type =
     document.getElementById("type").value;
@@ -404,82 +608,174 @@ function addTransaction(){
     document.getElementById("wallet").value;
 
   const amount =
-    Number(document.getElementById("amount").value);
+    Number(
+      document.getElementById("amount").value
+    );
 
   const note =
     document.getElementById("note").value;
 
-  if(!amount || amount <= 0){
+  if(!amount){
 
-    alert("Enter valid amount");
+    alert("Enter amount");
     return;
 
   }
 
-  if(type === "income"){
+  const response = await api(
 
-    if(wallet === "cash"){
-      cash += amount;
-    } else {
-      upi += amount;
+    "/finance/add",
+
+    "POST",
+
+    {
+      type,
+      wallet,
+      amount,
+      note
     }
 
-  } else {
+  );
 
-    if(wallet === "cash"){
-      cash -= amount;
-    } else {
-      upi -= amount;
-    }
+  if(!response?.success){
+
+    alert("Failed to save");
+    return;
 
   }
 
-  updateUI();
+  document.getElementById(
+    "amount"
+  ).value = "";
 
-  const row = document.createElement("tr");
+  document.getElementById(
+    "note"
+  ).value = "";
 
-  row.innerHTML = `
+  await loadSummary();
 
-    <td class="${type}">
-      ${type === "income" ? "+" : "-"} ${type}
-    </td>
+  await loadTransactions();
 
-    <td>
-      <span class="badge ${
-        wallet === "cash"
-          ? "cash-badge"
-          : "upi-badge"
+}
+
+// ================= LOAD TRANSACTIONS =================
+
+async function loadTransactions(){
+
+  const from =
+    document.getElementById(
+      "fromDate"
+    ).value;
+
+  const to =
+    document.getElementById(
+      "toDate"
+    ).value;
+
+  const rows = await api(
+
+    `/finance/transactions?from=${from}&to=${to}`
+
+  );
+
+  const tbody =
+    document.getElementById(
+      "transactionTable"
+    );
+
+  tbody.innerHTML = "";
+
+  rows.forEach(row => {
+
+    const tr =
+      document.createElement("tr");
+
+    const isPositive =
+
+      row.source === "SALE"
+      ||
+      row.source === "manual_add";
+
+    tr.innerHTML = `
+
+      <td>
+        ${row.source}
+      </td>
+
+      <td class="${
+        isPositive
+        ? "positive"
+        : "negative"
       }">
 
-        ${wallet.toUpperCase()}
+        ₹${row.cash_amount || 0}
 
-      </span>
-    </td>
+      </td>
 
-    <td class="${type}">
-      ₹${amount}
-    </td>
+      <td class="${
+        isPositive
+        ? "positive"
+        : "negative"
+      }">
 
-    <td>${note}</td>
+        ₹${row.upi_amount || 0}
 
-    <td>
-      ${new Date().toLocaleTimeString()}
-    </td>
+      </td>
 
-  `;
+      <td class="${
+        isPositive
+        ? "positive"
+        : "negative"
+      }">
 
-  document
-    .getElementById("transactionTable")
-    .prepend(row);
+        ₹${row.total_amount || 0}
 
-  document.getElementById("amount").value = "";
-  document.getElementById("note").value = "";
+      </td>
+
+      <td>
+        ${row.note || "-"}
+      </td>
+
+      <td>
+
+        ${
+          new Date(
+            row.created_at
+          ).toLocaleString()
+        }
+
+      </td>
+
+    `;
+
+    tbody.appendChild(tr);
+
+  });
 
 }
 
 // ================= INIT =================
 
-updateUI();
+window.addEventListener("load", async () => {
+
+  const today =
+    new Date()
+      .toISOString()
+      .split("T")[0];
+
+  document.getElementById(
+    "fromDate"
+  ).value = today;
+
+  document.getElementById(
+    "toDate"
+  ).value = today;
+
+  await loadSummary();
+
+  await loadTransactions();
+
+});
 
 </script>
 
