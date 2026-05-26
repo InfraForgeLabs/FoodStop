@@ -241,12 +241,14 @@ document.addEventListener("headerReady", () => {
     if (!route) return;
 
     document.getElementById(route.id)?.addEventListener("click", () => {
-      if (permission === "qr") {
-        const loc = new URLSearchParams(window.location.search).get("loc") || "";
-        window.location.href = `/qr-generator.html?loc=${loc}`;
-      } else {
-        window.location.href = route.path;
-      }
+
+      const loc =
+        new URLSearchParams(window.location.search)
+          .get("loc") || "";
+
+      window.location.href =
+         `${route.path}?loc=${loc}`;
+
     });
   });
 
