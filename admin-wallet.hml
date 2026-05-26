@@ -22,18 +22,18 @@
     }
 
     .container{
-      padding:14px;
+      padding:20px;
     }
 
     .page-title{
-      font-size:26px;
+      font-size:28px;
       font-weight:800;
       margin-bottom:4px;
     }
 
     .page-sub{
       color:#999;
-      margin-bottom:20px;
+      margin-bottom:24px;
       font-size:14px;
     }
 
@@ -49,13 +49,13 @@
     .wallet-card{
       background:#181818;
       border:1px solid #2b2b2b;
-      border-radius:18px;
-      padding:18px;
+      border-radius:16px;
+      padding:20px;
       transition:0.2s ease;
     }
 
     .wallet-card:hover{
-      transform:translateY(-3px);
+      transform:translateY(-2px);
       border-color:#ff3b3b;
     }
 
@@ -82,26 +82,27 @@
       border-left:5px solid #ffcc00;
     }
 
-    /* ================= FORM ================= */
+    /* ================= CARD ================= */
 
-    .form-box{
+    .card{
       background:#181818;
-      border:1px solid #2a2a2a;
-      border-radius:18px;
-      padding:18px;
-      margin-bottom:24px;
+      border:1px solid #333;
+      border-radius:16px;
+      padding:20px;
+      margin-bottom:20px;
     }
 
-    .section-title{
-      font-size:20px;
-      font-weight:700;
-      margin-bottom:16px;
+    .card h3{
+      margin-top:0;
+      margin-bottom:18px;
     }
+
+    /* ================= FORM ================= */
 
     .form-grid{
       display:grid;
       grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-      gap:12px;
+      gap:14px;
     }
 
     .input-box{
@@ -117,15 +118,17 @@
 
     .input-box input,
     .input-box select{
+      width:100%;
       height:48px;
       border:none;
       outline:none;
-      border-radius:12px;
+      border-radius:10px;
       background:#111;
       color:#fff;
       padding:0 14px;
       font-size:15px;
       border:1px solid #333;
+      box-sizing:border-box;
     }
 
     .input-box input:focus,
@@ -135,32 +138,28 @@
 
     /* ================= BUTTON ================= */
 
-    .action-btn{
+    .btn-primary{
       margin-top:18px;
       width:100%;
-      height:52px;
+      height:50px;
       border:none;
-      border-radius:14px;
-      background:linear-gradient(135deg,#e50914,#ff3b3b);
+      border-radius:10px;
+      background:#e50914;
       color:#fff;
       font-size:16px;
-      font-weight:700;
+      font-weight:bold;
       cursor:pointer;
-      transition:0.2s ease;
+      transition:0.2s;
     }
 
-    .action-btn:hover{
-      transform:translateY(-2px);
-      box-shadow:0 6px 20px rgba(255,59,59,0.3);
+    .btn-primary:hover{
+      background:#ff2d2d;
     }
 
     /* ================= TABLE ================= */
 
     .table-box{
-      background:#181818;
-      border:1px solid #2a2a2a;
-      border-radius:18px;
-      overflow:hidden;
+      overflow:auto;
     }
 
     table{
@@ -174,7 +173,7 @@
       text-align:left;
       padding:14px;
       font-size:13px;
-      border-bottom:1px solid #2a2a2a;
+      border-bottom:1px solid #333;
     }
 
     td{
@@ -184,24 +183,24 @@
     }
 
     tr:hover{
-      background:#1f1f1f;
+      background:#1b1b1b;
     }
 
     .income{
       color:#00e676;
-      font-weight:700;
+      font-weight:bold;
     }
 
     .expense{
       color:#ff5252;
-      font-weight:700;
+      font-weight:bold;
     }
 
     .badge{
       padding:6px 10px;
       border-radius:20px;
       font-size:12px;
-      font-weight:700;
+      font-weight:bold;
       display:inline-block;
     }
 
@@ -215,28 +214,18 @@
       color:#00bfff;
     }
 
-    /* ================= MOBILE ================= */
-
     @media(max-width:768px){
 
       .container{
-        padding:10px;
+        padding:12px;
       }
 
       .wallet-value{
-        font-size:26px;
-      }
-
-      table{
-        font-size:12px;
-      }
-
-      th,td{
-        padding:10px 8px;
+        font-size:28px;
       }
 
       .page-title{
-        font-size:22px;
+        font-size:24px;
       }
 
     }
@@ -246,7 +235,7 @@
 
 <body>
 
-<!-- ================= HEADER ================= -->
+<!-- ================= NAV ================= -->
 
 <div id="nav-container"></div>
 
@@ -303,11 +292,9 @@ if (!token) {
 
   <!-- ADD TRANSACTION -->
 
-  <div class="form-box">
+  <div class="card">
 
-    <div class="section-title">
-      Add Transaction
-    </div>
+    <h3>Add Transaction</h3>
 
     <div class="form-grid">
 
@@ -352,7 +339,7 @@ if (!token) {
     </div>
 
     <button
-      class="action-btn"
+      class="btn-primary"
       onclick="addTransaction()"
     >
       Add Transaction
@@ -362,32 +349,39 @@ if (!token) {
 
   <!-- TRANSACTION TABLE -->
 
-  <div class="table-box">
+  <div class="card">
 
-    <table>
+    <h3>Transaction History</h3>
 
-      <thead>
-        <tr>
-          <th>Type</th>
-          <th>Wallet</th>
-          <th>Amount</th>
-          <th>Description</th>
-          <th>Time</th>
-        </tr>
-      </thead>
+    <div class="table-box">
 
-      <tbody id="transactionTable"></tbody>
+      <table>
 
-    </table>
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Wallet</th>
+            <th>Amount</th>
+            <th>Description</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+
+        <tbody id="transactionTable"></tbody>
+
+      </table>
+
+    </div>
 
   </div>
 
 </div>
 
-<!-- ================= SCRIPTS ================= -->
+<!-- ================= API ================= -->
 
 <script src="/js/api.js"></script>
-<script type="module" src="/js/navigation.js"></script>
+
+<!-- ================= HEADER ================= -->
 
 <script type="module">
 
@@ -401,109 +395,119 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 </script>
 
+<!-- ================= NAVIGATION ================= -->
+
+<script type="module" src="/js/navigation.js"></script>
+
 <!-- ================= WALLET JS ================= -->
 
 <script>
 
-  let cash = 0;
-  let upi = 0;
+let cash = 0;
+let upi = 0;
 
-  function updateUI(){
+// ================= UPDATE UI =================
 
-    document.getElementById("cashBalance").innerText =
-      `₹${cash.toLocaleString()}`;
+function updateUI(){
 
-    document.getElementById("upiBalance").innerText =
-      `₹${upi.toLocaleString()}`;
+  document.getElementById("cashBalance").innerText =
+    `₹${cash.toLocaleString()}`;
 
-    document.getElementById("totalBalance").innerText =
-      `₹${(cash + upi).toLocaleString()}`;
+  document.getElementById("upiBalance").innerText =
+    `₹${upi.toLocaleString()}`;
+
+  document.getElementById("totalBalance").innerText =
+    `₹${(cash + upi).toLocaleString()}`;
+
+}
+
+// ================= ADD TRANSACTION =================
+
+function addTransaction(){
+
+  const type =
+    document.getElementById("type").value;
+
+  const wallet =
+    document.getElementById("wallet").value;
+
+  const amount =
+    Number(document.getElementById("amount").value);
+
+  const note =
+    document.getElementById("note").value;
+
+  if(!amount || amount <= 0){
+
+    alert("Enter valid amount");
+    return;
 
   }
 
-  function addTransaction(){
+  if(type === "income"){
 
-    const type =
-      document.getElementById("type").value;
-
-    const wallet =
-      document.getElementById("wallet").value;
-
-    const amount =
-      Number(document.getElementById("amount").value);
-
-    const note =
-      document.getElementById("note").value;
-
-    if(!amount || amount <= 0){
-
-      alert("Enter valid amount");
-      return;
-
-    }
-
-    if(type === "income"){
-
-      if(wallet === "cash"){
-        cash += amount;
-      }else{
-        upi += amount;
-      }
-
+    if(wallet === "cash"){
+      cash += amount;
     } else {
-
-      if(wallet === "cash"){
-        cash -= amount;
-      } else {
-        upi -= amount;
-      }
-
+      upi += amount;
     }
 
-    updateUI();
+  } else {
 
-    const row = document.createElement("tr");
-
-    row.innerHTML = `
-
-      <td class="${type}">
-        ${type === "income" ? "+" : "-"} ${type}
-      </td>
-
-      <td>
-        <span class="badge ${
-          wallet === "cash"
-            ? "cash-badge"
-            : "upi-badge"
-        }">
-
-          ${wallet.toUpperCase()}
-
-        </span>
-      </td>
-
-      <td class="${type}">
-        ₹${amount}
-      </td>
-
-      <td>${note}</td>
-
-      <td>
-        ${new Date().toLocaleTimeString()}
-      </td>
-
-    `;
-
-    document
-      .getElementById("transactionTable")
-      .prepend(row);
-
-    document.getElementById("amount").value = "";
-    document.getElementById("note").value = "";
+    if(wallet === "cash"){
+      cash -= amount;
+    } else {
+      upi -= amount;
+    }
 
   }
 
   updateUI();
+
+  const row = document.createElement("tr");
+
+  row.innerHTML = `
+
+    <td class="${type}">
+      ${type === "income" ? "+" : "-"} ${type}
+    </td>
+
+    <td>
+      <span class="badge ${
+        wallet === "cash"
+          ? "cash-badge"
+          : "upi-badge"
+      }">
+
+        ${wallet.toUpperCase()}
+
+      </span>
+    </td>
+
+    <td class="${type}">
+      ₹${amount}
+    </td>
+
+    <td>${note}</td>
+
+    <td>
+      ${new Date().toLocaleTimeString()}
+    </td>
+
+  `;
+
+  document
+    .getElementById("transactionTable")
+    .prepend(row);
+
+  document.getElementById("amount").value = "";
+  document.getElementById("note").value = "";
+
+}
+
+// ================= INIT =================
+
+updateUI();
 
 </script>
 
