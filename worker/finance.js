@@ -38,11 +38,51 @@ app.get("/finance/summary", async (c) => {
     const location_id =
       user.location_id;
 
-    const from =
-      c.req.query("from");
-
     const to =
       c.req.query("to");
+
+    // =====================================
+    // DEFAULT TODAY
+    // =====================================
+
+    const endDate =
+
+      to ||
+
+      new Date()
+        .toISOString()
+        .split("T")[0];
+
+    // =====================================
+    // BUSINESS START DATE
+    // FIRST MANUAL ENTRY
+    // =====================================
+
+    const opening = await c.env.DB.prepare(`
+
+      SELECT created_at
+
+      FROM finance_transactions
+
+      WHERE location_id = ?
+
+      AND type = 'Manual'
+
+      ORDER BY created_at ASC
+
+      LIMIT 1
+
+    `)
+
+    .bind(location_id)
+
+    .first();
+
+    const startDate =
+
+      opening?.created_at ||
+
+      endDate;
 
     // =====================================
     // SALES
@@ -72,7 +112,16 @@ app.get("/finance/summary", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+
+      location_id,
+
+      startDate,
+
+      endDate
+
+    )
+
     .first();
 
     // =====================================
@@ -133,7 +182,16 @@ app.get("/finance/summary", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+
+      location_id,
+
+      startDate,
+
+      endDate
+
+    )
+
     .first();
 
     // =====================================
@@ -194,7 +252,16 @@ app.get("/finance/summary", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+
+      location_id,
+
+      startDate,
+
+      endDate
+
+    )
+
     .first();
 
     // =====================================
@@ -299,7 +366,16 @@ app.get("/finance/summary", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+
+      location_id,
+
+      startDate,
+
+      endDate
+
+    )
+
     .first();
 
     // =====================================
@@ -353,7 +429,10 @@ app.get("/finance/summary", async (c) => {
       upi_balance,
 
       total_balance:
-        cash_balance + upi_balance
+        cash_balance + upi_balance,
+
+      business_start_date:
+        startDate
 
     });
 
