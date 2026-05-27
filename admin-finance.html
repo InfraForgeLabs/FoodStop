@@ -595,22 +595,15 @@ function formatMoney(value){
 
 // ================= LOAD SUMMARY =================
 
+// ================= LOAD SUMMARY =================
+
 async function loadSummary(){
 
-  const from =
-    document.getElementById(
-      "fromDate"
-    ).value;
-
-  const to =
-    document.getElementById(
-      "toDate"
-    ).value;
+  // Live wallet balance
+  // NOT affected by date filters
 
   const data = await api(
-
-    `/api/finance/summary?from=${from}&to=${to}`
-
+    "/api/finance/summary"
   );
 
   document.getElementById(
