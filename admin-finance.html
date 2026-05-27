@@ -595,12 +595,9 @@ function formatMoney(value){
 
 // ================= LOAD SUMMARY =================
 
-async function loadSummary(){
+// ================= LOAD SUMMARY =================
 
-  const from =
-    document.getElementById(
-      "fromDate"
-    ).value;
+async function loadSummary(){
 
   const to =
     document.getElementById(
@@ -609,7 +606,7 @@ async function loadSummary(){
 
   const data = await api(
 
-    `/api/finance/summary?from=${from}&to=${to}`
+    `/api/finance/summary?to=${to}`
 
   );
 
