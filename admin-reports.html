@@ -175,6 +175,11 @@ function renderReports(data, from, to) {
 
   const netProfit = Number(summary.net_profit || 0);
 
+  const netProfitPercent =
+    totalSales > 0
+      ? (netProfit / totalSales) * 100
+      : 0;
+
   const div = document.getElementById("reportData");
 
   div.innerHTML = `
@@ -278,6 +283,11 @@ function renderReports(data, from, to) {
       <p>
         <strong>Gross Margin %:</strong>
         ${grossMarginPercent.toFixed(2)}%
+      </p>
+
+      <p>
+        <strong>Net Profit %:</strong>
+        ${netProfitPercent.toFixed(2)}%
       </p>
 
     </div>
@@ -532,6 +542,18 @@ async function downloadPDF() {
 
     ["Net Profit",
       "Rs." + Number(summary.net_profit || 0).toFixed(2)
+    ]
+
+    [
+     "Net Profit %",
+     (
+      Number(summary.total_sales || 0) > 0
+        ? (
+            Number(summary.net_profit || 0) /
+            Number(summary.total_sales || 0) * 100
+          ).toFixed(2)
+        : "0.00"
+     ) + "%"
     ]
   ];
 
