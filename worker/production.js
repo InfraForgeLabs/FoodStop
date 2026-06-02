@@ -703,35 +703,101 @@ export async function calculateRecipeCost(c, recipe_id, location_id) {
   return totalCost;
 }
 
-export async function recalculateRecipe(c, recipeId, locationId, visited = new Set()) {
+export async function recalculateRecipe(
+  c,
+  recipeId,
+  locationId,
+  visited = new Set()
+) {
 
-  if (visited.has(recipeId)) return;
+  console.log("=================================");
+  console.log("🔥 RECALCULATE START");
+  console.log("Recipe ID:", recipeId);
+  console.log("Location ID:", locationId);
+
+  if (visited.has(recipeId)) {
+    console.log("⚠ Already visited:", recipeId);
+    return;
+  }
+
   visited.add(recipeId);
 
   const totalCost =
-    await calculateRecipeCost(c, recipeId, locationId);
+    await calculateRecipeCost(
+      c,
+      recipeId,
+      locationId
+    );
 
-  await c.env.DB.prepare(`
-    UPDATE production_recipes
-    SET calculated_cost_per_unit = ?
-    WHERE id = ? AND location_id = ?
-  `)
-  .bind(totalCost, recipeId, locationId)
-  .run();
+  console.log(
+    "💰 Calculated Cost:",
+    totalCost
+  );
 
-  const parents = await c.env.DB.prepare(`
-    SELECT DISTINCT recipe_id
-    FROM production_ingredients
-    WHERE ingredient_type = 'recipe'
-    AND ingredient_id = ?
-    AND location_id = ?
-  `)
-  .bind(recipeId, locationId)
-  .all();
+  const updateResult =
+    await c.env.DB.prepare(`
+      UPDATE production_recipes
+      SET calculated_cost_per_unit = ?
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(
+      Number(totalCost || 0),
+      recipeId,
+      locationId
+    )
+    .run();
 
-  for (const p of parents.results) {
-    await recalculateRecipe(c, p.recipe_id, locationId, visited);
+  console.log(
+    "✅ Recipe Updated:",
+    recipeId
+  );
+
+  console.log(
+    "DB Changes:",
+    updateResult?.meta?.changes || 0
+  );
+
+  const parents =
+    await c.env.DB.prepare(`
+      SELECT DISTINCT recipe_id
+      FROM production_ingredients
+      WHERE ingredient_type = 'recipe'
+      AND ingredient_id = ?
+      AND location_id = ?
+    `)
+    .bind(
+      recipeId,
+      locationId
+    )
+    .all();
+
+  console.log(
+    "📦 Parent Recipes Found:",
+    parents.results?.length || 0
+  );
+
+  for (const p of parents.results || []) {
+
+    console.log(
+      "⬆ Recalculating Parent:",
+      p.recipe_id
+    );
+
+    await recalculateRecipe(
+      c,
+      p.recipe_id,
+      locationId,
+      visited
+    );
   }
+
+  console.log(
+    "🏁 RECALCULATE COMPLETE:",
+    recipeId
+  );
+
+  console.log("=================================");
 }
 
 /* ============================================================
