@@ -184,6 +184,40 @@ btnStaff?.addEventListener("click", () => setMode("staff"));
 btnSubmit?.addEventListener("click", handleSubmit);
 
 // =====================
+// ⌨️ ENTER KEY SUPPORT
+// =====================
+function bindEnter(id) {
+
+  const el = document.getElementById(id);
+
+  el?.addEventListener("keydown", async (e) => {
+
+    if (e.key === "Enter") {
+
+      e.preventDefault();
+      await handleSubmit();
+    }
+  });
+}
+
+// Login fields
+bindEnter("username");
+bindEnter("password");
+
+// Register fields
+bindEnter("brandNameInput");
+bindEnter("locationName");
+bindEnter("email");
+bindEnter("licenseKey");
+bindEnter("reviewURL");
+bindEnter("mapURL");
+bindEnter("instagramHandle");
+
+// Staff fields
+bindEnter("staffUsername");
+bindEnter("staffPin");
+  
+// =====================
 // 🔥 DEFAULT STATE
 // =====================
 setMode("login");
