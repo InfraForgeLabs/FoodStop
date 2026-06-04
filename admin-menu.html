@@ -295,9 +295,15 @@ async function loadMenu() {
         const recipe = finalRecipes.find(r => r.id === item.recipe_id);
         const recipeName = recipe ? recipe.name : "Not Linked";
 
+        const price = Number(item.price || 0);
         const cost = Number(item.cost_per_unit || 0);
         const margin = Number(item.margin || 0);
         const marginPercent = Number(item.margin_percent || 0);
+
+        const costPercent =
+          price > 0
+            ? ((cost / price) * 100).toFixed(1)
+            : "0.0";
 
         let marginClass = "neutral";
         if (margin > 0) marginClass = "profit";
@@ -339,7 +345,10 @@ async function loadMenu() {
           <div style="margin-top:4px;">₹${item.price}</div>
 
           <div style="margin-top:8px;">
-            Cost: ₹${cost.toFixed(2)}
+            Cost:
+             <span>
+               ₹${cost.toFixed(2)} (${costPercent}%)
+             </span>
           </div>
 
           <div>
