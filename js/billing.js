@@ -3499,23 +3499,74 @@ async function loadTodayPin(){
 
 function openPaymentEdit(orderId) {
 
-  const current = prompt(
-    "Enter Payment Mode:\nCash\nUPI\nSplit"
+  const mode = prompt(
+    "Payment Mode:\nCash\nUPI\nSplit"
   );
 
-  if (!current) return;
+  if (!mode) return;
 
-  updatePaymentMode(orderId, current);
+  let cash = 0;
+  let upi = 0;
+
+  const order =
+    paymentOrders.find(o => o.id === orderId);
+
+  const total =
+    Number(
+      order?.final_amount ??
+      order?.total_amount ??
+      0
+    );
+
+  if (mode === "Cash") {
+
+    cash = total;
+  }
+
+  else if (mode === "UPI") {
+
+    upi = total;
+  }
+
+  else if (mode === "Split") {
+
+    cash = Number(
+      prompt(`Cash Amount (Total ₹${total})`)
+    );
+
+    if (isNaN(cash)) return;
+
+    upi = total - cash;
+
+    if (upi < 0) {
+      alert("Invalid amount");
+      return;
+    }
+  }
+
+  updatePaymentMode(
+    orderId,
+    mode,
+    cash,
+    upi
+  );
 }
 
-async function updatePaymentMode(orderId, paymentType) {
+async function updatePaymentMode(
+  orderId,
+  paymentType,
+  cashAmount,
+  upiAmount
+) {
 
   const res = await api(
     "/api/orders/change-payment-mode",
     "POST",
     {
       order_id: orderId,
-      payment_type: paymentType
+      payment_type: paymentType,
+      cash_amount: cashAmount,
+      upi_amount: upiAmount
     }
   );
 
