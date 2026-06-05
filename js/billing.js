@@ -31,6 +31,7 @@ let selectedTable = null;
 
 let editingOrderId = null;
 let paymentLock = new Set();
+let editingBillId = null;
 
 let showMyOrdersOnly = false;
 let manageMode = false;
@@ -1926,6 +1927,14 @@ async function loadPaymentQueue() {
 
       <div style="display:flex;flex-direction:column;gap:6px;">
         ${actionBlock}
+
+        ${
+          order.money_collected == 1
+           ? `<button onclick="openPaymentEdit(${order.id})">
+              💳 Change Payment Mode
+              </button>`
+           : ""
+         }
       </div>
     `;
 
@@ -3486,6 +3495,38 @@ async function loadTodayPin(){
       e
     );
   }
+}
+
+function openPaymentEdit(orderId) {
+
+  const current = prompt(
+    "Enter Payment Mode:\nCash\nUPI\nSplit"
+  );
+
+  if (!current) return;
+
+  updatePaymentMode(orderId, current);
+}
+
+async function updatePaymentMode(orderId, paymentType) {
+
+  const res = await api(
+    "/api/orders/change-payment-mode",
+    "POST",
+    {
+      order_id: orderId,
+      payment_type: paymentType
+    }
+  );
+
+  if (!res?.success) {
+    alert(res?.error || "Update failed");
+    return;
+  }
+
+  alert("✅ Payment mode updated");
+
+  await loadPaymentQueue();
 }
 
 
