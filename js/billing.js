@@ -3227,13 +3227,18 @@ function closePaymentEditModal(){
   }
 }
 
-function togglePaymentEditSplit(){
+function togglePaymentEditSplit() {
 
   const mode =
-    document.getElementById("editPaymentType").value;
+    document.getElementById("editPaymentType")?.value;
 
   const splitBox =
     document.getElementById("paymentEditSplit");
+
+  if (!splitBox) {
+    console.error("paymentEditSplit not found");
+    return;
+  }
 
   splitBox.style.display =
     mode === "Split"
