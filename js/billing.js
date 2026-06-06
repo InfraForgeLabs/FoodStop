@@ -1927,14 +1927,6 @@ async function loadPaymentQueue() {
 
       <div style="display:flex;flex-direction:column;gap:6px;">
         ${actionBlock}
-
-        ${
-          order.money_collected == 1
-           ? `<button onclick="openPaymentEdit((${order.id})">
-              💳 Change Payment Mode
-              </button>`
-           : ""
-         }
       </div>
     `;
 
