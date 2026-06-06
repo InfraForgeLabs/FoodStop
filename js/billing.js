@@ -3169,7 +3169,7 @@ async function toggleRecentBills() {
           </div>
 
           <button
-            onclick="openRecentBillPaymentModal(
+            onclick="openPaymentEdit
               ${order.id},
               '${order.payment_type || "Cash"}',
               ${order.total_amount}
@@ -3205,7 +3205,7 @@ async function toggleRecentBills() {
   }
 }
 
-function openRecentBillPaymentModal(
+function openPaymentEdit
   orderId,
   paymentType,
   totalAmount
