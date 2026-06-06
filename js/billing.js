@@ -3228,6 +3228,15 @@ function openPaymentEdit(
   togglePaymentEditSplit();
 }
 
+function closePaymentEditModal(){
+
+  const modal = document.getElementById("paymentEditModal");
+
+  if(modal){
+    modal.style.display = "none";
+  }
+}
+
 async function saveRecentBillPayment(){
 
   const orderId =
