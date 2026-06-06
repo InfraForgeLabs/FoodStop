@@ -800,16 +800,19 @@ input:checked + .slider:before { transform: translateX(20px); }
 
     <select
       id="editPaymentType"
-      style="width:100%;padding:10px;margin-bottom:10px;"
-      onchange="togglePaymentEditSplit()">
-
+      onchange="togglePaymentEditSplit()"
+      style="
+        width:100%;
+        padding:12px;
+        margin-bottom:10px;
+      "
+    >
       <option value="Cash">Cash</option>
       <option value="UPI">UPI</option>
       <option value="Split">Split</option>
-
     </select>
 
-    <!-- SPLIT PAYMENT -->
+    <!-- SPLIT PAYMENT BOX -->
     <div
       id="editSplitBox"
       style="
@@ -817,27 +820,26 @@ input:checked + .slider:before { transform: translateX(20px); }
         flex-direction:column;
         gap:10px;
         margin-bottom:10px;
-      ">
+      "
+    >
 
       <input
-        id="editCashAmount"
         type="number"
+        id="editCashAmount"
         placeholder="Cash Amount"
         style="
           width:100%;
           padding:10px;
-          border-radius:8px;
         "
       >
 
       <input
-        id="editUpiAmount"
         type="number"
+        id="editUpiAmount"
         placeholder="UPI Amount"
         style="
           width:100%;
           padding:10px;
-          border-radius:8px;
         "
       >
 
@@ -845,20 +847,23 @@ input:checked + .slider:before { transform: translateX(20px); }
 
     <button
       class="btn-primary"
-      style="width:100%;margin-bottom:10px;"
-      onclick="saveRecentBillPayment()">
-
+      onclick="saveRecentBillPayment()"
+      style="
+        width:100%;
+        margin-bottom:10px;
+      "
+    >
       Save Changes
-
     </button>
 
     <button
       class="btn-close"
-      style="width:100%;"
-      onclick="closePaymentEditModal()">
-
+      onclick="closePaymentEditModal()"
+      style="
+        width:100%;
+      "
+    >
       Cancel
-
     </button>
 
   </div>
