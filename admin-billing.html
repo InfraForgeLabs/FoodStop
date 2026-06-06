@@ -787,6 +787,64 @@ input:checked + .slider:before { transform: translateX(20px); }
   </div>
 
 </div>
+
+<!-- PAYMENT EDIT MODAL -->
+<div id="paymentEditModal" class="modal-overlay">
+
+  <div class="modal" style="max-width:400px;">
+
+    <h3>Change Payment Mode</h3>
+
+    <input type="hidden" id="editBillNumber">
+
+    <select
+      id="editPaymentType"
+      style="width:100%;padding:10px;margin-bottom:10px;"
+      onchange="togglePaymentEditSplit()">
+
+      <option value="Cash">Cash</option>
+      <option value="UPI">UPI</option>
+      <option value="Split">Split</option>
+
+    </select>
+
+    <div
+      id="editSplitBox"
+      style="display:none;gap:10px;flex-direction:column;">
+
+      <input
+        id="editCashAmount"
+        type="number"
+        placeholder="Cash Amount"
+      >
+
+      <input
+        id="editUpiAmount"
+        type="number"
+        placeholder="UPI Amount"
+      >
+
+    </div>
+
+    <button
+      class="btn-primary"
+      onclick="saveRecentBillPayment()">
+
+      Save Changes
+
+    </button>
+
+    <button
+      class="btn-close"
+      onclick="closePaymentEditModal()">
+
+      Cancel
+
+    </button>
+
+  </div>
+
+</div>
   
 <script src="/js/api.js"></script>
 <script type="module" src="/js/billing.js"></script>
