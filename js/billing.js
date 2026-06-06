@@ -3169,7 +3169,11 @@ async function toggleRecentBills() {
           </div>
 
           <button
-            onclick="changeRecentBillPayment('${order.bill_number}')"
+            onclick="openRecentBillPaymentModal(
+              ${order.id},
+              '${order.payment_type || "Cash"}',
+              ${order.total_amount}
+            )"
             style="
               width:100%;
               margin-top:10px;
@@ -3201,7 +3205,91 @@ async function toggleRecentBills() {
   }
 }
 
+function openRecentBillPaymentModal(
+  orderId,
+  paymentType,
+  totalAmount
+){
 
+  document.getElementById("paymentEditModal")
+    .style.display = "flex";
+
+  document.getElementById("editOrderId")
+    .value = orderId;
+
+  document.getElementById("editPaymentType")
+    .value = paymentType || "Cash";
+
+  document.getElementById("editCashAmount").value = "";
+  document.getElementById("editUpiAmount").value = "";
+
+  if(paymentType === "Cash"){
+    document.getElementById("editCashAmount").value =
+      totalAmount;
+  }
+
+  if(paymentType === "UPI"){
+    document.getElementById("editUpiAmount").value =
+      totalAmount;
+  }
+
+  togglePaymentEditSplit();
+}
+
+async function saveRecentBillPayment(){
+
+  const orderId =
+    document.getElementById("editOrderId").value;
+
+  const paymentType =
+    document.getElementById("editPaymentType").value;
+
+  let cashAmount = 0;
+  let upiAmount = 0;
+
+  const total =
+    Number(document.getElementById("editBillTotal").value || 0);
+
+  if(paymentType === "Cash"){
+    cashAmount = total;
+  }
+  else if(paymentType === "UPI"){
+    upiAmount = total;
+  }
+  else{
+
+    cashAmount = Number(
+      document.getElementById("editCashAmount").value || 0
+    );
+
+    upiAmount = Number(
+      document.getElementById("editUpiAmount").value || 0
+    );
+  }
+
+  const res = await api(
+    "/orders/change-payment-mode",
+    "POST",
+    {
+      order_id: Number(orderId),
+      payment_type: paymentType,
+      cash_amount: cashAmount,
+      upi_amount: upiAmount
+    }
+  );
+
+  if(!res?.success){
+    alert(res?.error || "Failed");
+    return;
+  }
+
+  alert("✅ Payment Mode Updated");
+
+  closePaymentEditModal();
+
+  recentBillsVisible = false;
+  toggleRecentBills();
+}
 
 function formatKOT(num) {
   let prefix = localStorage.getItem("location_code");
