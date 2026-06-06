@@ -3250,8 +3250,6 @@ function togglePaymentEditSplit() {
       : "none";
 }
 
-window.togglePaymentEditSplit = togglePaymentEditSplit;
-
 async function saveRecentBillPayment(){
 
   const orderId =
