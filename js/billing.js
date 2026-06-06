@@ -3237,6 +3237,21 @@ function closePaymentEditModal(){
   }
 }
 
+function togglePaymentEditSplit() {
+
+  const modeEl = document.getElementById("editPaymentMode");
+  const splitDiv = document.getElementById("editSplitSection");
+
+  if (!modeEl || !splitDiv) return;
+
+  splitDiv.style.display =
+    modeEl.value === "Split"
+      ? "flex"
+      : "none";
+}
+
+window.togglePaymentEditSplit = togglePaymentEditSplit;
+
 async function saveRecentBillPayment(){
 
   const orderId =
