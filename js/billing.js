@@ -3045,157 +3045,156 @@ function prefillPrefix(input) {
 // =====================
 async function toggleRecentBills() {
 
-  const container = document.getElementById("recentBillsContainer");
-  const icon = document.getElementById("recentToggleIcon");
+const container = document.getElementById("recentBillsContainer");
+const icon = document.getElementById("recentToggleIcon");
 
-  if (!container || !icon) return;
+if (!container || !icon) return;
 
-  if (!recentBillsVisible) {
+if (!recentBillsVisible) {
 
-    const today = new Date().toLocaleDateString("en-CA", {
-      timeZone: "Asia/Kolkata"
-    });
+const today = new Date().toLocaleDateString("en-CA", {
+  timeZone: "Asia/Kolkata"
+});
 
-    const res = await api(`/api/reports?from=${today}&to=${today}`);
-    if (!res || !res.orders) return;
+const res = await api(`/api/reports?from=${today}&to=${today}`);
+if (!res || !res.orders) return;
 
-    container.innerHTML = "";
+container.innerHTML = "";
 
-    // =====================
-    // EMPTY STATE
-    // =====================
-    if (res.orders.length === 0) {
+// EMPTY STATE
+if (res.orders.length === 0) {
 
-      container.innerHTML = `
-        <div style="
-          text-align:center;
-          padding:30px;
-          color:#777;
-          border:1px dashed #333;
-          border-radius:12px;
-          margin-top:10px;
-          font-size:14px;
-        ">
-          No bills yet
-        </div>
-      `;
+  container.innerHTML = `
+    <div style="
+      text-align:center;
+      padding:30px;
+      color:#777;
+      border:1px dashed #333;
+      border-radius:12px;
+      margin-top:10px;
+      font-size:14px;
+    ">
+      No bills yet
+    </div>
+  `;
 
-      container.style.display = "block";
-      icon.innerText = "▼";
-      recentBillsVisible = true;
-      return;
-    }
-
-    // =====================
-    // DEDUPE
-    // =====================
-    const billMap = new Map();
-
-    res.orders.forEach(order => {
-      if (!billMap.has(order.bill_number)) {
-        billMap.set(order.bill_number, order);
-      }
-    });
-
-    const uniqueOrders = Array.from(billMap.values());
-
-    // =====================
-    // SORT LATEST FIRST
-    // =====================
-    uniqueOrders.sort(
-      (a, b) => new Date(b.paid_at) - new Date(a.paid_at)
-    );
-
-    // =====================
-    // RENDER
-    // =====================
-    uniqueOrders.forEach((order, index) => {
-
-      const isTop = index === 0;
-
-      const billTime = new Date(
-        order.paid_at.replace(" ", "T")
-      ).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
-
-      container.innerHTML += `
-        <div class="bill-card" style="
-          border:1px solid ${isTop ? '#00ff88' : '#333'};
-          border-radius:12px;
-          padding:${isTop ? '16px' : '12px'};
-          margin-bottom:10px;
-          background:${isTop ? '#151515' : '#111'};
-        ">
-
-          <h3 style="
-            margin-bottom:6px;
-            font-size:${isTop ? '20px' : '16px'};
-            color:${isTop ? '#00ff88' : '#fff'};
-          ">
-            ${order.bill_number}
-          </h3>
-
-          <div style="font-weight:bold;">
-            Total: ₹${Number(order.total_amount).toFixed(2)}
-          </div>
-
-          <div style="
-            color:#00ff88;
-            margin-top:4px;
-          ">
-            ${order.payment_type || "Cash"}
-          </div>
-
-          <div style="
-            font-size:11px;
-            color:#777;
-            margin-top:6px;
-          ">
-            ${billTime}
-          </div>
-
-          <button
-            onclick="openPaymentEdit(
-              ${order.id},
-              '${order.payment_type || "Cash"}',
-              ${order.total_amount}
-            )"
-            style="
-              width:100%;
-              margin-top:10px;
-              padding:8px;
-              background:#ffaa00;
-              color:#000;
-              border:none;
-              border-radius:8px;
-              font-weight:bold;
-              cursor:pointer;
-            "
-          >
-            💳 Change Payment Mode
-          </button>
-
-        </div>
-      `;
-    });
-
-    container.style.display = "block";
-    icon.innerText = "▼";
-    recentBillsVisible = true;
-
-  } else {
-
-    container.style.display = "none";
-    icon.innerText = "▶";
-    recentBillsVisible = false;
-  }
+  container.style.display = "block";
+  icon.innerText = "▼";
+  recentBillsVisible = true;
+  return;
 }
+
+// DEDUPE
+const billMap = new Map();
+
+res.orders.forEach(order => {
+  if (!billMap.has(order.bill_number)) {
+    billMap.set(order.bill_number, order);
+  }
+});
+
+const uniqueOrders = Array.from(billMap.values());
+
+// SORT LATEST FIRST
+uniqueOrders.sort(
+  (a, b) => new Date(b.paid_at) - new Date(a.paid_at)
+);
+
+// RENDER
+uniqueOrders.forEach((order, index) => {
+
+  const isTop = index === 0;
+
+  const billTime = new Date(
+    order.paid_at.replace(" ", "T")
+  ).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+
+  container.innerHTML += `
+    <div class="bill-card" style="
+      border:1px solid ${isTop ? '#00ff88' : '#333'};
+      border-radius:12px;
+      padding:${isTop ? '16px' : '12px'};
+      margin-bottom:10px;
+      background:${isTop ? '#151515' : '#111'};
+    ">
+
+      <h3 style="
+        margin-bottom:6px;
+        font-size:${isTop ? '20px' : '16px'};
+        color:${isTop ? '#00ff88' : '#fff'};
+      ">
+        ${order.bill_number}
+      </h3>
+
+      <div style="font-weight:bold;">
+        Total: ₹${Number(order.total_amount).toFixed(2)}
+      </div>
+
+      <div style="
+        color:#00ff88;
+        margin-top:4px;
+        margin-bottom:6px;
+      ">
+        ${order.payment_type || "Cash"}
+      </div>
+
+      <!-- SMALL BUTTON ABOVE DATE -->
+      <button
+        onclick="openPaymentEdit(
+          ${order.id},
+          '${order.payment_type || "Cash"}',
+          ${order.total_amount}
+        )"
+        style="
+          display:inline-block;
+          padding:4px 8px;
+          background:#ffaa00;
+          color:#000;
+          border:none;
+          border-radius:6px;
+          font-size:11px;
+          font-weight:bold;
+          cursor:pointer;
+          margin-top:4px;
+          margin-bottom:6px;
+        "
+      >
+        💳 Change Payment
+      </button>
+
+      <div style="
+        font-size:11px;
+        color:#777;
+      ">
+        ${billTime}
+      </div>
+
+    </div>
+  `;
+});
+
+container.style.display = "block";
+icon.innerText = "▼";
+recentBillsVisible = true;
+
+} else {
+
+
+container.style.display = "none";
+icon.innerText = "▶";
+recentBillsVisible = false;
+
+
+}
+}
+
 
 function openPaymentEdit(
   orderId,
