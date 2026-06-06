@@ -789,7 +789,7 @@ input:checked + .slider:before { transform: translateX(20px); }
 </div>
 
 <!-- PAYMENT EDIT MODAL -->
-<div id="paymentEditModal" class="modal-overlay">
+<div id="paymentEditModal" class="modal-overlay" style="display:none;">
 
   <div class="modal" style="max-width:400px;">
 
@@ -809,26 +809,43 @@ input:checked + .slider:before { transform: translateX(20px); }
 
     </select>
 
+    <!-- SPLIT PAYMENT -->
     <div
       id="editSplitBox"
-      style="display:none;gap:10px;flex-direction:column;">
+      style="
+        display:none;
+        flex-direction:column;
+        gap:10px;
+        margin-bottom:10px;
+      ">
 
       <input
         id="editCashAmount"
         type="number"
         placeholder="Cash Amount"
+        style="
+          width:100%;
+          padding:10px;
+          border-radius:8px;
+        "
       >
 
       <input
         id="editUpiAmount"
         type="number"
         placeholder="UPI Amount"
+        style="
+          width:100%;
+          padding:10px;
+          border-radius:8px;
+        "
       >
 
     </div>
 
     <button
       class="btn-primary"
+      style="width:100%;margin-bottom:10px;"
       onclick="saveRecentBillPayment()">
 
       Save Changes
@@ -837,6 +854,7 @@ input:checked + .slider:before { transform: translateX(20px); }
 
     <button
       class="btn-close"
+      style="width:100%;"
       onclick="closePaymentEditModal()">
 
       Cancel
