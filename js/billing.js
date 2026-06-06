@@ -3048,7 +3048,7 @@ function prefillPrefix(input) {
 }
 
 
-//=====================
+// =====================
 // RECENT BILLS TOGGLE
 // =====================
 async function toggleRecentBills() {
@@ -3067,15 +3067,13 @@ async function toggleRecentBills() {
     const res = await api(`/api/reports?from=${today}&to=${today}`);
     if (!res || !res.orders) return;
 
-    // =====================
-    // 🔥 RESET UI
-    // =====================
     container.innerHTML = "";
 
     // =====================
-    // 🔥 EMPTY STATE
+    // EMPTY STATE
     // =====================
     if (res.orders.length === 0) {
+
       container.innerHTML = `
         <div style="
           text-align:center;
@@ -3097,7 +3095,7 @@ async function toggleRecentBills() {
     }
 
     // =====================
-    // 🔥 DEDUPE (SAFE)
+    // DEDUPE
     // =====================
     const billMap = new Map();
 
@@ -3110,14 +3108,14 @@ async function toggleRecentBills() {
     const uniqueOrders = Array.from(billMap.values());
 
     // =====================
-    // 🔥 SORT LATEST FIRST
+    // SORT LATEST FIRST
     // =====================
     uniqueOrders.sort(
       (a, b) => new Date(b.paid_at) - new Date(a.paid_at)
     );
 
     // =====================
-    // 🔥 RENDER
+    // RENDER
     // =====================
     uniqueOrders.forEach((order, index) => {
 
@@ -3143,7 +3141,6 @@ async function toggleRecentBills() {
           background:${isTop ? '#151515' : '#111'};
         ">
 
-          <!-- ✅ ONLY ONE BILL NUMBER -->
           <h3 style="
             margin-bottom:6px;
             font-size:${isTop ? '20px' : '16px'};
@@ -3152,14 +3149,15 @@ async function toggleRecentBills() {
             ${order.bill_number}
           </h3>
 
-          <!-- ❌ REMOVED DUPLICATE KOT LINE -->
-
           <div style="font-weight:bold;">
-            Total: ₹${order.total_amount}
+            Total: ₹${Number(order.total_amount).toFixed(2)}
           </div>
 
-          <div style="color:#00ff88;">
-            ${order.payment_type}
+          <div style="
+            color:#00ff88;
+            margin-top:4px;
+          ">
+            ${order.payment_type || "Cash"}
           </div>
 
           <div style="
@@ -3169,6 +3167,23 @@ async function toggleRecentBills() {
           ">
             ${billTime}
           </div>
+
+          <button
+            onclick="changeRecentBillPayment('${order.bill_number}')"
+            style="
+              width:100%;
+              margin-top:10px;
+              padding:8px;
+              background:#ffaa00;
+              color:#000;
+              border:none;
+              border-radius:8px;
+              font-weight:bold;
+              cursor:pointer;
+            "
+          >
+            💳 Change Payment Mode
+          </button>
 
         </div>
       `;
@@ -3185,6 +3200,8 @@ async function toggleRecentBills() {
     recentBillsVisible = false;
   }
 }
+
+
 
 function formatKOT(num) {
   let prefix = localStorage.getItem("location_code");
