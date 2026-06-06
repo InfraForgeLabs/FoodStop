@@ -1930,7 +1930,7 @@ async function loadPaymentQueue() {
 
         ${
           order.money_collected == 1
-           ? `<button onclick="openPaymentEdit(${order.id})">
+           ? `<button onclick="openPaymentEdit((${order.id})">
               💳 Change Payment Mode
               </button>`
            : ""
@@ -3169,7 +3169,7 @@ async function toggleRecentBills() {
           </div>
 
           <button
-            onclick="openPaymentEdit
+            onclick="openPaymentEdit(
               ${order.id},
               '${order.payment_type || "Cash"}',
               ${order.total_amount}
@@ -3205,7 +3205,7 @@ async function toggleRecentBills() {
   }
 }
 
-function openPaymentEdit
+function openPaymentEdit(
   orderId,
   paymentType,
   totalAmount
@@ -3602,7 +3602,7 @@ async function loadTodayPin(){
   }
 }
 
-function openPaymentEdit(orderId) {
+function openPaymentEdit((orderId) {
 
   const mode = prompt(
     "Payment Mode:\nCash\nUPI\nSplit"
