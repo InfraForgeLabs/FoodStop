@@ -3162,4 +3162,203 @@ app.post("/orders/pay", async (c) => {
   }
 });
 
+// =====================
+// CHANGE PAYMENT MODE
+// =====================
+
+app.post("/orders/change-payment-mode", async (c) => {
+
+  try {
+
+    const payload = await authenticate(c);
+
+    if (!payload)
+      return c.json({ error: "Unauthorized" }, 401);
+
+    const {
+      order_id,
+      payment_type,
+      cash_amount = 0,
+      upi_amount = 0
+    } = await c.req.json();
+
+    const order = await c.env.DB.prepare(`
+      SELECT *
+      FROM orders
+      WHERE id = ?
+      AND location_id = ?
+      AND status = 'paid'
+    `)
+    .bind(order_id, payload.location_id)
+    .first();
+
+    if (!order) {
+      return c.json({
+        success:false,
+        error:"Paid order not found"
+      },404);
+    }
+
+    const total =
+      Number(order.final_amount || order.total_amount || 0);
+
+    const cash = Number(cash_amount || 0);
+    const upi = Number(upi_amount || 0);
+
+    // =====================
+    // VALIDATION
+    // =====================
+
+    if (payment_type === "Cash") {
+
+      if (cash !== total) {
+        return c.json({
+          success:false,
+          error:"Cash amount mismatch"
+        },400);
+      }
+    }
+
+    else if (payment_type === "UPI") {
+
+      if (upi !== total) {
+        return c.json({
+          success:false,
+          error:"UPI amount mismatch"
+        },400);
+      }
+    }
+
+    else if (payment_type === "Split") {
+
+      if ((cash + upi) !== total) {
+        return c.json({
+          success:false,
+          error:"Split amount mismatch"
+        },400);
+      }
+    }
+
+    else {
+      return c.json({
+        success:false,
+        error:"Invalid payment type"
+      },400);
+    }
+
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET payment_type = ?,
+          cash_amount = ?,
+          upi_amount = ?
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(
+      payment_type,
+      cash,
+      upi,
+      order_id,
+      payload.location_id
+    )
+    .run();
+
+    return c.json({
+      success:true
+    });
+
+  } catch (err) {
+
+    console.error(
+      "CHANGE PAYMENT MODE ERROR:",
+      err
+    );
+
+    return c.json({
+      success:false,
+      error: err.message
+    },500);
+  }
+});
+
+// =====================
+// VIEW ORDER ITEMS
+// =====================
+
+app.get("/orders/:id/items", async (c) => {
+
+  try {
+
+    const payload = await authenticate(c);
+
+    if (!payload)
+      return c.json({
+        error: "Unauthorized"
+      }, 401);
+
+    const orderId = c.req.param("id");
+
+    const order = await c.env.DB.prepare(`
+      SELECT *
+      FROM orders
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(
+      orderId,
+      payload.location_id
+    )
+    .first();
+
+    if (!order) {
+
+      return c.json({
+        success: false,
+        error: "Order not found"
+      }, 404);
+
+    }
+
+    const items = await c.env.DB.prepare(`
+      SELECT
+        id,
+        item_name,
+        quantity,
+        price,
+        kot_number,
+        combo_group_id
+      FROM order_items
+      WHERE order_id = ?
+      ORDER BY id
+    `)
+    .bind(orderId)
+    .all();
+
+    return c.json({
+      success: true,
+      order: {
+        id: order.id,
+        bill_number: order.bill_number,
+        payment_type: order.payment_type,
+        total_amount: order.total_amount
+      },
+      items: items.results || []
+    });
+
+  } catch (err) {
+
+    console.error(
+      "VIEW ORDER ITEMS ERROR:",
+      err
+    );
+
+    return c.json({
+      success: false,
+      error: err.message
+    }, 500);
+
+  }
+
+});
+
 export default app;
