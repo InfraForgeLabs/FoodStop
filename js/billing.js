@@ -3282,7 +3282,7 @@ async function saveRecentBillPayment(){
   }
 
   const res = await api(
-    "api/orders/change-payment-mode",
+    "/api/orders/change-payment-mode",
     "POST",
     {
       order_id: Number(orderId),
