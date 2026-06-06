@@ -3594,60 +3594,6 @@ async function loadTodayPin(){
   }
 }
 
-function openPaymentEdit((orderId) {
-
-  const mode = prompt(
-    "Payment Mode:\nCash\nUPI\nSplit"
-  );
-
-  if (!mode) return;
-
-  let cash = 0;
-  let upi = 0;
-
-  const order =
-    paymentOrders.find(o => o.id === orderId);
-
-  const total =
-    Number(
-      order?.final_amount ??
-      order?.total_amount ??
-      0
-    );
-
-  if (mode === "Cash") {
-
-    cash = total;
-  }
-
-  else if (mode === "UPI") {
-
-    upi = total;
-  }
-
-  else if (mode === "Split") {
-
-    cash = Number(
-      prompt(`Cash Amount (Total ₹${total})`)
-    );
-
-    if (isNaN(cash)) return;
-
-    upi = total - cash;
-
-    if (upi < 0) {
-      alert("Invalid amount");
-      return;
-    }
-  }
-
-  updatePaymentMode(
-    orderId,
-    mode,
-    cash,
-    upi
-  );
-}
 
 async function updatePaymentMode(
   orderId,
