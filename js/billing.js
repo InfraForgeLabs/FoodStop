@@ -3352,18 +3352,20 @@ async function viewRecentBill(orderId) {
 
   try {
 
-    const order = paymentOrders.find(
-      o => Number(o.id) === Number(orderId)
+    const res = await api(
+      `/api/orders/${orderId}/items`
     );
 
-    if (!order) {
-      alert("Order not found");
+    if (!res?.success) {
+
+      alert(res?.error || "Order not found");
       return;
+
     }
 
     let html = "";
 
-    (order.items || []).forEach(item => {
+    (res.items || []).forEach(item => {
 
       html += `
         <div style="
@@ -3374,6 +3376,7 @@ async function viewRecentBill(orderId) {
         ">
           <div>
             ${item.item_name}
+
             <div style="
               font-size:11px;
               color:#888;
@@ -3390,6 +3393,7 @@ async function viewRecentBill(orderId) {
           </div>
         </div>
       `;
+
     });
 
     document.getElementById(
@@ -3411,9 +3415,11 @@ async function viewRecentBill(orderId) {
   } catch (err) {
 
     console.error(err);
+
     alert("Failed to load order");
 
   }
+
 }
 
 function formatKOT(num) {
