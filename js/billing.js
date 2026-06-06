@@ -3209,21 +3209,11 @@ function openPaymentEdit(
   document.getElementById("editOrderId")
     .value = orderId;
 
+  document.getElementById("editBillTotal")
+    .value = totalAmount;
+
   document.getElementById("editPaymentType")
     .value = paymentType || "Cash";
-
-  document.getElementById("editCashAmount").value = "";
-  document.getElementById("editUpiAmount").value = "";
-
-  if(paymentType === "Cash"){
-    document.getElementById("editCashAmount").value =
-      totalAmount;
-  }
-
-  if(paymentType === "UPI"){
-    document.getElementById("editUpiAmount").value =
-      totalAmount;
-  }
 
   togglePaymentEditSplit();
 }
@@ -3237,67 +3227,86 @@ function closePaymentEditModal(){
   }
 }
 
-function togglePaymentEditSplit() {
+function togglePaymentEditSplit(){
 
-  const modeEl = document.getElementById("editPaymentMode");
-  const splitDiv = document.getElementById("editSplitSection");
+  const mode =
+    document.getElementById("editPaymentType").value;
 
-  if (!modeEl || !splitDiv) return;
+  const splitBox =
+    document.getElementById("paymentEditSplit");
 
-  splitDiv.style.display =
-    modeEl.value === "Split"
-      ? "flex"
+  splitBox.style.display =
+    mode === "Split"
+      ? "block"
       : "none";
 }
 
-async function saveRecentBillPayment(){
+async function saveRecentBillPayment() {
 
   const orderId =
     document.getElementById("editOrderId").value;
 
+  const total =
+    Number(document.getElementById("editBillTotal").value);
+
   const paymentType =
     document.getElementById("editPaymentType").value;
 
-  let cashAmount = 0;
-  let upiAmount = 0;
+  let cash = 0;
+  let upi = 0;
 
-  const total =
-    Number(document.getElementById("editBillTotal").value || 0);
-
-  if(paymentType === "Cash"){
-    cashAmount = total;
+  // =====================
+  // CASH
+  // =====================
+  if (paymentType === "Cash") {
+    cash = total;
   }
-  else if(paymentType === "UPI"){
-    upiAmount = total;
-  }
-  else{
 
-    cashAmount = Number(
+  // =====================
+  // UPI
+  // =====================
+  else if (paymentType === "UPI") {
+    upi = total;
+  }
+
+  // =====================
+  // SPLIT
+  // =====================
+  else {
+
+    cash = Number(
       document.getElementById("editCashAmount").value || 0
     );
 
-    upiAmount = Number(
+    upi = Number(
       document.getElementById("editUpiAmount").value || 0
     );
+
+    if ((cash + upi) !== total) {
+      alert(
+        `Split mismatch\nTotal ₹${total}\nEntered ₹${cash + upi}`
+      );
+      return;
+    }
   }
 
   const res = await api(
     "/api/orders/change-payment-mode",
     "POST",
     {
-      order_id: Number(orderId),
+      order_id: orderId,
       payment_type: paymentType,
-      cash_amount: cashAmount,
-      upi_amount: upiAmount
+      cash_amount: cash,
+      upi_amount: upi
     }
   );
 
-  if(!res?.success){
+  if (!res?.success) {
     alert(res?.error || "Failed");
     return;
   }
 
-  alert("✅ Payment Mode Updated");
+  alert("✅ Payment mode updated");
 
   closePaymentEditModal();
 
