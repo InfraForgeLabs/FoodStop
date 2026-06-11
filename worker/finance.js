@@ -133,43 +133,13 @@ app.get("/finance/summary", async (c) => {
       SELECT
 
         COALESCE(
-
-          SUM(
-
-            CASE
-
-              WHEN payment_method = 'CASH'
-
-              THEN total_purchase_cost
-
-              ELSE 0
-
-            END
-
-          ),
-
+          SUM(cash_amount),
           0
-
         ) AS cash_purchase,
 
         COALESCE(
-
-          SUM(
-
-            CASE
-
-              WHEN payment_method = 'UPI'
-
-              THEN total_purchase_cost
-
-              ELSE 0
-
-            END
-
-          ),
-
+          SUM(upi_amount),
           0
-
         ) AS upi_purchase
 
       FROM inventory_purchases
@@ -203,43 +173,13 @@ app.get("/finance/summary", async (c) => {
       SELECT
 
         COALESCE(
-
-          SUM(
-
-            CASE
-
-              WHEN payment_method = 'CASH'
-
-              THEN amount
-
-              ELSE 0
-
-            END
-
-          ),
-
+          SUM(cash_amount),
           0
-
         ) AS cash_expense,
 
         COALESCE(
-
-          SUM(
-
-            CASE
-
-              WHEN payment_method = 'UPI'
-
-              THEN amount
-
-              ELSE 0
-
-            END
-
-          ),
-
+          SUM(upi_amount),
           0
-
         ) AS upi_expense
 
       FROM overhead_expenses
@@ -654,25 +594,15 @@ app.get("/finance/transactions", async (c) => {
 
         purchased_at AS created_at,
 
-        CASE
+        COALESCE(
+          cash_amount,
+          0
+        ) AS cash_amount,
 
-          WHEN payment_method = 'CASH'
-
-          THEN total_purchase_cost
-
-          ELSE 0
-
-        END AS cash_amount,
-
-        CASE
-
-          WHEN payment_method = 'UPI'
-
-          THEN total_purchase_cost
-
-          ELSE 0
-
-        END AS upi_amount,
+        COALESCE(
+          upi_amount,
+          0
+        ) AS upi_amount,
 
         total_purchase_cost
         AS total_amount,
@@ -705,25 +635,15 @@ app.get("/finance/transactions", async (c) => {
 
         created_at,
 
-        CASE
+        COALESCE(
+          cash_amount,
+          0
+        ) AS cash_amount,
 
-          WHEN payment_method = 'CASH'
-
-          THEN amount
-
-          ELSE 0
-
-        END AS cash_amount,
-
-        CASE
-
-          WHEN payment_method = 'UPI'
-
-          THEN amount
-
-          ELSE 0
-
-        END AS upi_amount,
+        COALESCE(
+          upi_amount,
+          0
+        ) AS upi_amount,
 
         amount AS total_amount,
 
@@ -825,6 +745,10 @@ app.get("/finance/transactions", async (c) => {
 
     });
 
+    // =====================================
+    // RESPONSE
+    // =====================================
+
     return c.json(rows);
 
   } catch (err) {
@@ -836,7 +760,8 @@ app.get("/finance/transactions", async (c) => {
 
     return c.json({
 
-      error: "Transactions failed"
+      error:
+        "Transactions failed"
 
     }, 500);
 

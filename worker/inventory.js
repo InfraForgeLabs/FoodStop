@@ -56,7 +56,7 @@ app.get("/inventory/items", async (c) => {
 });
 
 /* ============================================================
-   PURCHASE (LATEST COSTING + AUTO RECALC 🔥)
+   PURCHASE (CASH / UPI / SPLIT)
 ============================================================ */
 
 app.post("/inventory/purchase", async (c) => {
@@ -77,7 +77,8 @@ app.post("/inventory/purchase", async (c) => {
       item_id,
       quantity_added,
       total_purchase_cost,
-      payment_method
+      cash_amount = 0,
+      upi_amount = 0
     } = await c.req.json();
 
     const qty =
@@ -86,8 +87,15 @@ app.post("/inventory/purchase", async (c) => {
     const purchaseCost =
       Number(total_purchase_cost);
 
-    const paymentMethod =
-      payment_method || "CASH";
+    const cashAmount =
+      Number(cash_amount || 0);
+
+    const upiAmount =
+      Number(upi_amount || 0);
+
+    /* ======================================================
+       VALIDATION
+    ====================================================== */
 
     if (
       !item_id ||
@@ -100,6 +108,42 @@ app.post("/inventory/purchase", async (c) => {
         { error: "Invalid input" },
         400
       );
+    }
+
+    if (
+      Number(
+        (cashAmount + upiAmount).toFixed(2)
+      ) !==
+      Number(
+        purchaseCost.toFixed(2)
+      )
+    ) {
+      return c.json(
+        {
+          error:
+            "Cash + UPI must equal purchase total"
+        },
+        400
+      );
+    }
+
+    /* ======================================================
+       PAYMENT METHOD
+    ====================================================== */
+
+    let paymentMethod = "CASH";
+
+    if (
+      cashAmount > 0 &&
+      upiAmount > 0
+    ) {
+      paymentMethod = "SPLIT";
+    }
+    else if (
+      upiAmount > 0 &&
+      cashAmount === 0
+    ) {
+      paymentMethod = "UPI";
     }
 
     /* ======================================================
@@ -170,7 +214,9 @@ app.post("/inventory/purchase", async (c) => {
         qty_added: qty,
         old_cost: item.avg_cost_per_unit,
         new_cost: newAvgCost,
-        payment_method: paymentMethod
+        payment_method: paymentMethod,
+        cash_amount: cashAmount,
+        upi_amount: upiAmount
       }
     );
 
@@ -205,12 +251,14 @@ app.post("/inventory/purchase", async (c) => {
         item_id,
         quantity_added,
         total_purchase_cost,
+        cash_amount,
+        upi_amount,
         payment_method,
         purchased_at
       )
       VALUES
       (
-        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
         datetime(
           'now',
           '+5 hours',
@@ -223,6 +271,8 @@ app.post("/inventory/purchase", async (c) => {
       item_id,
       qty,
       purchaseCost,
+      cashAmount,
+      upiAmount,
       paymentMethod
     )
     .run();
@@ -310,6 +360,10 @@ app.post("/inventory/purchase", async (c) => {
       quantity_added: qty,
 
       purchase_cost: purchaseCost,
+
+      cash_amount: cashAmount,
+
+      upi_amount: upiAmount,
 
       purchase_unit_cost:
         purchaseUnitCost,
@@ -1360,7 +1414,7 @@ app.post("/inventory/produce", async (c) => {
 
 
 /* ============================================================
-   OVERHEAD EXPENSES
+   OVERHEAD EXPENSES (CASH / UPI / SPLIT)
 =========================================================== */
 
 app.post("/overhead/add", async (c) => {
@@ -1381,95 +1435,183 @@ app.post("/overhead/add", async (c) => {
 
   }
 
-  // =====================================================
-  // INPUT
-  // =====================================================
+  try {
 
-  const {
-    category,
-    name,
-    amount,
-    expense_date,
-    payment_method
-  } = await c.req.json();
+    // =====================================================
+    // INPUT
+    // =====================================================
 
-  const paymentMethod =
-    payment_method || "CASH";
+    const {
+      category,
+      name,
+      amount,
+      expense_date,
+      cash_amount = 0,
+      upi_amount = 0
+    } = await c.req.json();
 
-  // =====================================================
-  // VALIDATION
-  // =====================================================
+    const totalAmount =
+      Number(amount);
 
-  if (!name || !amount) {
+    const cashAmount =
+      Number(cash_amount || 0);
+
+    const upiAmount =
+      Number(upi_amount || 0);
+
+    // =====================================================
+    // VALIDATION
+    // =====================================================
+
+    if (
+      !name ||
+      !isFinite(totalAmount) ||
+      totalAmount <= 0
+    ) {
+
+      return c.json(
+        { error: "Missing fields" },
+        400
+      );
+
+    }
+
+    if (
+      Number(
+        (cashAmount + upiAmount).toFixed(2)
+      ) !==
+      Number(
+        totalAmount.toFixed(2)
+      )
+    ) {
+
+      return c.json(
+        {
+          error:
+            "Cash + UPI must equal expense amount"
+        },
+        400
+      );
+
+    }
+
+    // =====================================================
+    // PAYMENT METHOD
+    // =====================================================
+
+    let paymentMethod = "CASH";
+
+    if (
+      cashAmount > 0 &&
+      upiAmount > 0
+    ) {
+
+      paymentMethod = "SPLIT";
+
+    }
+    else if (
+      upiAmount > 0 &&
+      cashAmount === 0
+    ) {
+
+      paymentMethod = "UPI";
+
+    }
+
+    // =====================================================
+    // INSERT
+    // =====================================================
+
+    await c.env.DB.prepare(`
+
+      INSERT INTO overhead_expenses
+      (
+        location_id,
+        category,
+        name,
+        amount,
+        cash_amount,
+        upi_amount,
+        payment_method,
+        expense_date,
+        created_at
+      )
+
+      VALUES
+      (
+        ?, ?, ?, ?, ?, ?, ?, ?,
+
+        datetime(
+          'now',
+          '+5 hours',
+          '+30 minutes'
+        )
+      )
+
+    `)
+    .bind(
+
+      payload.location_id,
+
+      category,
+
+      name,
+
+      totalAmount,
+
+      cashAmount,
+
+      upiAmount,
+
+      paymentMethod,
+
+      expense_date ||
+        new Date()
+          .toISOString()
+          .split("T")[0]
+
+    )
+    .run();
+
+    // =====================================================
+    // SUCCESS
+    // =====================================================
+
+    return c.json({
+
+      success: true,
+
+      amount:
+        totalAmount,
+
+      cash_amount:
+        cashAmount,
+
+      upi_amount:
+        upiAmount,
+
+      payment_method:
+        paymentMethod
+
+    });
+
+  } catch (err) {
+
+    console.error(
+      "❌ Overhead expense error:",
+      err
+    );
 
     return c.json(
-      { error: "Missing fields" },
+      {
+        error:
+          err.message ||
+          "Failed to add expense"
+      },
       400
     );
 
   }
-
-  // =====================================================
-  // INSERT
-  // =====================================================
-
-  await c.env.DB.prepare(`
-
-    INSERT INTO overhead_expenses
-    (
-      location_id,
-      category,
-      name,
-      amount,
-      payment_method,
-      expense_date,
-      created_at
-    )
-
-    VALUES
-    (
-      ?, ?, ?, ?, ?, ?,
-
-      datetime(
-        'now',
-        '+5 hours',
-        '+30 minutes'
-      )
-    )
-
-  `)
-  .bind(
-
-    payload.location_id,
-
-    category,
-
-    name,
-
-    amount,
-
-    paymentMethod,
-
-    expense_date ||
-      new Date()
-        .toISOString()
-        .split("T")[0]
-
-  )
-  .run();
-
-  // =====================================================
-  // SUCCESS
-  // =====================================================
-
-  return c.json({
-
-    success: true,
-
-    payment_method:
-      paymentMethod
-
-  });
 
 });
 
@@ -1512,103 +1654,165 @@ app.get("/expenses/log", async (c) => {
 
   }
 
-  // =====================================================
-  // PURCHASES
-  // =====================================================
+  try {
 
-  const purchases =
-    await c.env.DB.prepare(`
+    // =====================================================
+    // PURCHASES
+    // =====================================================
 
-      SELECT
+    const purchases =
+      await c.env.DB.prepare(`
 
-        'PURCHASE' as type,
+        SELECT
 
-        ii.name as label,
+          'PURCHASE' as type,
 
-        ip.quantity_added as qty,
+          ii.name as label,
 
-        ip.total_purchase_cost as amount,
+          ip.quantity_added as qty,
 
-        ip.payment_method as payment_method,
+          ip.total_purchase_cost as amount,
 
-        ip.purchased_at as date
+          COALESCE(
+            ip.cash_amount,
+            CASE
+              WHEN ip.payment_method = 'CASH'
+              THEN ip.total_purchase_cost
+              ELSE 0
+            END
+          ) as cash_amount,
 
-      FROM inventory_purchases ip
+          COALESCE(
+            ip.upi_amount,
+            CASE
+              WHEN ip.payment_method = 'UPI'
+              THEN ip.total_purchase_cost
+              ELSE 0
+            END
+          ) as upi_amount,
 
-      JOIN inventory_items ii
-        ON ip.item_id = ii.id
+          ip.payment_method as payment_method,
 
-      WHERE ip.location_id = ?
+          ip.purchased_at as date
 
-    `)
-    .bind(
-      payload.location_id
-    )
-    .all();
+        FROM inventory_purchases ip
 
-  // =====================================================
-  // OVERHEAD
-  // =====================================================
+        JOIN inventory_items ii
+          ON ip.item_id = ii.id
 
-  const overhead =
-    await c.env.DB.prepare(`
+        WHERE ip.location_id = ?
 
-      SELECT
+      `)
+      .bind(
+        payload.location_id
+      )
+      .all();
 
-        'OVERHEAD' as type,
+    // =====================================================
+    // OVERHEAD
+    // =====================================================
 
-        name as label,
+    const overhead =
+      await c.env.DB.prepare(`
 
-        NULL as qty,
+        SELECT
 
-        amount,
+          'OVERHEAD' as type,
 
-        payment_method,
+          name as label,
 
-        expense_date as date
+          NULL as qty,
 
-      FROM overhead_expenses
+          amount,
 
-      WHERE location_id = ?
+          COALESCE(
+            cash_amount,
+            CASE
+              WHEN payment_method = 'CASH'
+              THEN amount
+              ELSE 0
+            END
+          ) as cash_amount,
 
-    `)
-    .bind(
-      payload.location_id
-    )
-    .all();
+          COALESCE(
+            upi_amount,
+            CASE
+              WHEN payment_method = 'UPI'
+              THEN amount
+              ELSE 0
+            END
+          ) as upi_amount,
 
-  // =====================================================
-  // MERGE
-  // =====================================================
+          payment_method,
 
-  const logs = [
+          expense_date as date
 
-    ...(purchases.results || []),
+        FROM overhead_expenses
 
-    ...(overhead.results || [])
+        WHERE location_id = ?
 
-  ];
+      `)
+      .bind(
+        payload.location_id
+      )
+      .all();
 
-  // =====================================================
-  // SORT LATEST FIRST
-  // =====================================================
+    // =====================================================
+    // MERGE
+    // =====================================================
 
-  logs.sort((a, b) =>
+    const logs = [
 
-    new Date(b.date) -
-    new Date(a.date)
+      ...(purchases.results || []),
 
-  );
+      ...(overhead.results || [])
 
-  // =====================================================
-  // RESPONSE
-  // =====================================================
+    ];
 
-  return c.json({ logs });
+    // =====================================================
+    // SORT LATEST FIRST
+    // =====================================================
+
+    logs.sort((a, b) =>
+
+      new Date(b.date) -
+      new Date(a.date)
+
+    );
+
+    // =====================================================
+    // RESPONSE
+    // =====================================================
+
+    return c.json({
+
+      success: true,
+
+      logs
+
+    });
+
+  } catch (err) {
+
+    console.error(
+      "❌ Expenses log error:",
+      err
+    );
+
+    return c.json(
+      {
+        error:
+          err.message ||
+          "Failed to load expenses"
+      },
+      400
+    );
+
+  }
 
 });
 
-/* ============================================================
+/*==========================================================
    WASTAGE
 =========================================================== */
 
