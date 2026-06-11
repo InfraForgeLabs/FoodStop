@@ -94,6 +94,87 @@
     </div>
   </div>
 
+<!-- ADD PURCHASE -->
+<div class="card">
+
+  <h3>
+    Add Purchase (Stock In)
+  </h3>
+
+  <div class="form-group">
+
+    <!-- ITEM -->
+    <select id="purchaseItem"></select>
+
+    <!-- QUANTITY -->
+    <input
+      type="number"
+      id="purchaseQty"
+      placeholder="Quantity"
+    >
+
+    <!-- TOTAL COST -->
+    <input
+      type="number"
+      id="purchaseCost"
+      placeholder="Total Cost Rs."
+    >
+
+    <!-- PAYMENT METHOD -->
+    <select
+      id="purchasePaymentMethod"
+      onchange="togglePurchaseSplit()"
+    >
+
+      <option value="CASH">
+        Cash
+      </option>
+
+      <option value="UPI">
+        UPI
+      </option>
+
+      <option value="SPLIT">
+        Split
+      </option>
+
+    </select>
+
+    <!-- SPLIT PAYMENT -->
+    <div
+      id="purchaseSplitFields"
+      style="
+        display:none;
+        margin-top:10px;
+      "
+    >
+
+      <input
+        type="number"
+        id="purchaseCashAmount"
+        placeholder="Cash Amount"
+        min="0"
+        step="0.01"
+      >
+
+      <input
+        type="number"
+        id="purchaseUpiAmount"
+        placeholder="UPI Amount"
+        min="0"
+        step="0.01"
+      >
+
+    </div>
+
+    <button onclick="addPurchase()">
+      Add
+    </button>
+
+  </div>
+
+</div>
+  
 <div class="card">
   <h3>Log Wastage</h3>
 
