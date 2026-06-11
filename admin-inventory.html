@@ -94,53 +94,21 @@
     </div>
   </div>
 
-<!-- ADD PURCHASE -->
-<div class="card">
+function togglePurchaseSplit() {
 
-  <h3>
-    Add Purchase (Stock In)
-  </h3>
+  const method =
+    document.getElementById(
+      "purchasePaymentMethod"
+    ).value;
 
-  <div class="form-group">
+  document.getElementById(
+    "purchaseSplitFields"
+  ).style.display =
 
-    <!-- ITEM -->
-    <select id="purchaseItem"></select>
-
-    <!-- QUANTITY -->
-    <input
-      type="number"
-      id="purchaseQty"
-      placeholder="Quantity"
-    >
-
-    <!-- TOTAL COST -->
-    <input
-      type="number"
-      id="purchaseCost"
-      placeholder="Total Cost Rs."
-    >
-
-    <!-- PAYMENT METHOD -->
-    <select id="purchasePaymentMethod">
-
-      <option value="CASH">
-        Cash
-      </option>
-
-      <option value="UPI">
-        UPI
-      </option>
-
-    </select>
-
-    <!-- BUTTON -->
-    <button onclick="addPurchase()">
-      Add
-    </button>
-
-  </div>
-
-</div>
+    method === "SPLIT"
+      ? "block"
+      : "none";
+}
 
 <div class="card">
   <h3>Log Wastage</h3>
@@ -206,7 +174,10 @@
     >
 
     <!-- PAYMENT METHOD -->
-    <select id="overheadPaymentMethod">
+    <select
+      id="overheadPaymentMethod"
+      onchange="toggleOverheadSplit()"
+    >
 
       <option value="CASH">
         Cash
@@ -216,7 +187,38 @@
         UPI
       </option>
 
+      <option value="SPLIT">
+        Split
+      </option>
+
     </select>
+
+    <!-- SPLIT PAYMENT FIELDS -->
+    <div
+      id="overheadSplitFields"
+      style="
+        display:none;
+        margin-top:10px;
+      "
+    >
+
+      <input
+        type="number"
+        id="overheadCashAmount"
+        placeholder="Cash Amount"
+        min="0"
+        step="0.01"
+      >
+
+      <input
+        type="number"
+        id="overheadUpiAmount"
+        placeholder="UPI Amount"
+        min="0"
+        step="0.01"
+      >
+
+    </div>
 
     <!-- DATE -->
     <input
@@ -708,6 +710,23 @@ async function replaceItem(oldId, newId) {
   loadInventory();
 }  
 
+
+function togglePurchaseSplit() {
+
+  const method =
+    document.getElementById(
+      "purchasePaymentMethod"
+    ).value;
+
+  document.getElementById(
+    "purchaseSplitFields"
+  ).style.display =
+
+    method === "SPLIT"
+      ? "block"
+      : "none";
+}
+  
 async function addPurchase() {
 
   // =====================================================
@@ -715,16 +734,22 @@ async function addPurchase() {
   // =====================================================
 
   const itemId =
-    document.getElementById("purchaseItem").value;
+    document.getElementById(
+      "purchaseItem"
+    ).value;
 
   const qty =
     parseFloat(
-      document.getElementById("purchaseQty").value
+      document.getElementById(
+        "purchaseQty"
+      ).value
     );
 
   const cost =
     parseFloat(
-      document.getElementById("purchaseCost").value
+      document.getElementById(
+        "purchaseCost"
+      ).value
     );
 
   const payment_method =
@@ -736,10 +761,68 @@ async function addPurchase() {
   // VALIDATION
   // =====================================================
 
-  if (!itemId || qty <= 0 || cost <= 0) {
+  if (
+    !itemId ||
+    !qty ||
+    qty <= 0 ||
+    !cost ||
+    cost <= 0
+  ) {
 
-    return alert("Enter valid values");
+    return alert(
+      "Enter valid values"
+    );
 
+  }
+
+  // =====================================================
+  // PAYMENT SPLIT
+  // =====================================================
+
+  let cash_amount = 0;
+  let upi_amount = 0;
+
+  if (payment_method === "CASH") {
+
+    cash_amount = cost;
+
+  }
+  else if (payment_method === "UPI") {
+
+    upi_amount = cost;
+
+  }
+  else {
+
+    cash_amount = Number(
+      document.getElementById(
+        "purchaseCashAmount"
+      ).value || 0
+    );
+
+    upi_amount = Number(
+      document.getElementById(
+        "purchaseUpiAmount"
+      ).value || 0
+    );
+
+    if (
+      Number(
+        (
+          cash_amount +
+          upi_amount
+        ).toFixed(2)
+      ) !==
+      Number(
+        cost.toFixed(2)
+      )
+    ) {
+
+      return alert(
+        "Cash + UPI must equal purchase cost"
+      );
+
+    }
   }
 
   // =====================================================
@@ -754,9 +837,14 @@ async function addPurchase() {
 
     {
       item_id: itemId,
+
       quantity_added: qty,
+
       total_purchase_cost: cost,
-      payment_method
+
+      cash_amount,
+
+      upi_amount
     }
 
   );
@@ -785,11 +873,29 @@ async function addPurchase() {
     "purchaseCost"
   ).value = "";
 
+  document.getElementById(
+    "purchaseCashAmount"
+  ).value = "";
+
+  document.getElementById(
+    "purchaseUpiAmount"
+  ).value = "";
+
+  document.getElementById(
+    "purchasePaymentMethod"
+  ).value = "CASH";
+
+  document.getElementById(
+    "purchaseSplitFields"
+  ).style.display = "none";
+
   // =====================================================
   // SUCCESS
   // =====================================================
 
-  alert("Stock added successfully ✅");
+  alert(
+    "Stock added successfully ✅"
+  );
 
   // =====================================================
   // REFRESH
@@ -823,6 +929,23 @@ async function addWastage() {
 
   loadInventory();
   loadMovements();
+}
+
+
+function toggleOverheadSplit() {
+
+  const method =
+    document.getElementById(
+      "overheadPaymentMethod"
+    ).value;
+
+  document.getElementById(
+    "overheadSplitFields"
+  ).style.display =
+
+    method === "SPLIT"
+      ? "block"
+      : "none";
 }
   
 async function addOverhead() {
@@ -862,12 +985,66 @@ async function addOverhead() {
   // VALIDATION
   // =====================================================
 
-  if (!name || amount <= 0) {
+  if (
+    !name ||
+    !amount ||
+    amount <= 0
+  ) {
 
     return alert(
       "Enter valid expense"
     );
 
+  }
+
+  // =====================================================
+  // PAYMENT SPLIT
+  // =====================================================
+
+  let cash_amount = 0;
+  let upi_amount = 0;
+
+  if (payment_method === "CASH") {
+
+    cash_amount = amount;
+
+  }
+  else if (payment_method === "UPI") {
+
+    upi_amount = amount;
+
+  }
+  else {
+
+    cash_amount = Number(
+      document.getElementById(
+        "overheadCashAmount"
+      ).value || 0
+    );
+
+    upi_amount = Number(
+      document.getElementById(
+        "overheadUpiAmount"
+      ).value || 0
+    );
+
+    if (
+      Number(
+        (
+          cash_amount +
+          upi_amount
+        ).toFixed(2)
+      ) !==
+      Number(
+        amount.toFixed(2)
+      )
+    ) {
+
+      return alert(
+        "Cash + UPI must equal expense amount"
+      );
+
+    }
   }
 
   // =====================================================
@@ -885,7 +1062,10 @@ async function addOverhead() {
       name,
       amount,
       expense_date,
-      payment_method
+
+      cash_amount,
+
+      upi_amount
     }
 
   );
@@ -915,6 +1095,22 @@ async function addOverhead() {
   ).value = "";
 
   document.getElementById(
+    "overheadCashAmount"
+  ).value = "";
+
+  document.getElementById(
+    "overheadUpiAmount"
+  ).value = "";
+
+  document.getElementById(
+    "overheadPaymentMethod"
+  ).value = "CASH";
+
+  document.getElementById(
+    "overheadSplitFields"
+  ).style.display = "none";
+
+  document.getElementById(
     "overheadDate"
   ).value =
     new Date()
@@ -926,8 +1122,9 @@ async function addOverhead() {
   // =====================================================
 
   alert("Expense added ✅");
-}
 
+}
+  
 async function loadOverhead() {
 
   // =====================================================
