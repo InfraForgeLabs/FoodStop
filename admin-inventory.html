@@ -384,6 +384,10 @@
 
   <th>Amount</th>
 
+  <th>Cash</th>
+
+  <th>UPI</th>
+
   <th>Payment</th>
 
   <th>Date</th>
@@ -1397,6 +1401,7 @@ async function loadExpenses() {
       );
 
     });
+
   }
 
   // =====================================================
@@ -1423,28 +1428,20 @@ async function loadExpenses() {
     const amount =
       Number(e.amount || 0);
 
+    const cashAmount =
+      Number(e.cash_amount || 0);
+
+    const upiAmount =
+      Number(e.upi_amount || 0);
+
     total += amount;
 
     // ===================================================
     // PAYMENT TOTALS
     // ===================================================
 
-    if (
-      (e.payment_method || "CASH")
-      === "CASH"
-    ) {
-
-      cashTotal += amount;
-
-    }
-
-    if (
-      e.payment_method === "UPI"
-    ) {
-
-      upiTotal += amount;
-
-    }
+    cashTotal += cashAmount;
+    upiTotal += upiAmount;
 
     // ===================================================
     // DATE
@@ -1482,6 +1479,16 @@ async function loadExpenses() {
           Rs.${amount.toFixed(2)}
         </td>
 
+        <!-- CASH -->
+        <td>
+          Rs.${cashAmount.toFixed(2)}
+        </td>
+
+        <!-- UPI -->
+        <td>
+          Rs.${upiAmount.toFixed(2)}
+        </td>
+
         <!-- PAYMENT -->
         <td>
           ${e.payment_method || "CASH"}
@@ -1495,6 +1502,7 @@ async function loadExpenses() {
       </tr>
 
     `;
+
   });
 
   // =====================================================
@@ -1510,7 +1518,7 @@ async function loadExpenses() {
       "
     >
 
-      <td colspan="6"
+      <td colspan="8"
           style="
             padding:15px;
             text-align:center;
@@ -1533,8 +1541,9 @@ async function loadExpenses() {
     </tr>
 
   `;
-}
 
+}
+  
 async function downloadExpensesPDF() {
 
   // =====================================================
@@ -1605,6 +1614,7 @@ async function downloadExpensesPDF() {
       );
 
     });
+
   }
 
   // =====================================================
@@ -1638,28 +1648,20 @@ async function downloadExpensesPDF() {
     const amount =
       Number(e.amount || 0);
 
+    const cashAmount =
+      Number(e.cash_amount || 0);
+
+    const upiAmount =
+      Number(e.upi_amount || 0);
+
     total += amount;
 
     // ===================================================
     // PAYMENT TOTALS
     // ===================================================
 
-    if (
-      (e.payment_method || "CASH")
-      === "CASH"
-    ) {
-
-      cashTotal += amount;
-
-    }
-
-    if (
-      e.payment_method === "UPI"
-    ) {
-
-      upiTotal += amount;
-
-    }
+    cashTotal += cashAmount;
+    upiTotal += upiAmount;
 
     return [
 
@@ -1675,6 +1677,12 @@ async function downloadExpensesPDF() {
       // AMOUNT
       "Rs." + amount.toFixed(2),
 
+      // CASH
+      "Rs." + cashAmount.toFixed(2),
+
+      // UPI
+      "Rs." + upiAmount.toFixed(2),
+
       // PAYMENT
       e.payment_method || "CASH",
 
@@ -1684,6 +1692,7 @@ async function downloadExpensesPDF() {
       ).toLocaleDateString("en-IN")
 
     ];
+
   });
 
   // =====================================================
@@ -1694,11 +1703,17 @@ async function downloadExpensesPDF() {
 
     startY: 85,
 
+    styles: {
+      fontSize: 8
+    },
+
     head: [[
       "Type",
       "Item",
       "Qty",
       "Amount",
+      "Cash",
+      "UPI",
       "Payment",
       "Date"
     ]],
@@ -1751,6 +1766,7 @@ async function downloadExpensesPDF() {
   doc.save(
     `${brand.brand_name}-expense-report.pdf`
   );
+
 }
   
 async function downloadOverheadPDF() {
@@ -1818,6 +1834,7 @@ async function downloadOverheadPDF() {
       e.expense_date <= to
 
     );
+
   }
 
   // =====================================================
@@ -1851,28 +1868,20 @@ async function downloadOverheadPDF() {
     const amount =
       Number(e.amount || 0);
 
+    const cashAmount =
+      Number(e.cash_amount || 0);
+
+    const upiAmount =
+      Number(e.upi_amount || 0);
+
     total += amount;
 
     // ===================================================
     // PAYMENT TOTALS
     // ===================================================
 
-    if (
-      (e.payment_method || "CASH")
-      === "CASH"
-    ) {
-
-      cashTotal += amount;
-
-    }
-
-    if (
-      e.payment_method === "UPI"
-    ) {
-
-      upiTotal += amount;
-
-    }
+    cashTotal += cashAmount;
+    upiTotal += upiAmount;
 
     return [
 
@@ -1885,6 +1894,12 @@ async function downloadOverheadPDF() {
       // AMOUNT
       "Rs." + amount.toFixed(2),
 
+      // CASH
+      "Rs." + cashAmount.toFixed(2),
+
+      // UPI
+      "Rs." + upiAmount.toFixed(2),
+
       // PAYMENT
       e.payment_method || "CASH",
 
@@ -1894,6 +1909,7 @@ async function downloadOverheadPDF() {
       ).toLocaleDateString("en-IN")
 
     ];
+
   });
 
   // =====================================================
@@ -1904,10 +1920,16 @@ async function downloadOverheadPDF() {
 
     startY: 85,
 
+    styles: {
+      fontSize: 8
+    },
+
     head: [[
       "Category",
       "Name",
       "Amount",
+      "Cash",
+      "UPI",
       "Payment",
       "Date"
     ]],
@@ -1960,6 +1982,7 @@ async function downloadOverheadPDF() {
   doc.save(
     `${brand.brand_name}-overhead-report.pdf`
   );
+
 }
   
 async function downloadMovementsPDF() {
