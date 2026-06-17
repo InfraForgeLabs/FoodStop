@@ -452,113 +452,73 @@
 
   </div>
 
-  <!-- ================= HISTORY ================= -->
+ <!-- FILTERS -->
 
-  <div class="card">
+<div class="filter-grid">
 
-    <h3>
-      Transaction History
-    </h3>
+  <div class="input-box">
 
-    <!-- FILTERS -->
+    <label>
+      From Date
+    </label>
 
-    <div class="filter-grid">
+    <input
+      type="date"
+      id="fromDate"
+    />
 
-      <div class="input-box">
+  </div>
 
-        <label>
-          From Date
-        </label>
+  <div class="input-box">
 
-        <input
-          type="date"
-          id="fromDate"
-        />
+    <label>
+      To Date
+    </label>
 
-      </div>
+    <input
+      type="date"
+      id="toDate"
+    />
 
-      <div class="input-box">
+  </div>
 
-        <label>
-          To Date
-        </label>
+  <div class="input-box">
 
-        <input
-          type="date"
-          id="toDate"
-        />
+    <label>
+      Filter
+    </label>
 
-      </div>
+    <select id="transactionFilter">
 
-      <div
-        class="input-box"
-      >
+      <option value="all">
+        All Transactions
+      </option>
 
-        <label>
-         &nbsp;
-        </label>
-        
-        <button
-          class="btn-primary"
-          onclick="loadFinanceData()"
-        >
-          Load History
-        </button>
+      <option value="finance">
+        Financial Only
+      </option>
 
-      </div>
+    </select>
 
-    </div>
+  </div>
 
-    <!-- TABLE -->
+  <div class="input-box">
 
-    <div class="table-box">
+    <label>
+      &nbsp;
+    </label>
 
-      <table>
-
-        <thead>
-
-          <tr>
-
-            <th>
-              Source
-            </th>
-
-            <th>
-              Cash
-            </th>
-
-            <th>
-              UPI
-            </th>
-
-            <th>
-              Total
-            </th>
-
-            <th>
-              Note
-            </th>
-
-            <th>
-              Time
-            </th>
-
-          </tr>
-
-        </thead>
-
-        <tbody id="transactionTable">
-
-        </tbody>
-
-      </table>
-
-    </div>
+    <button
+      class="btn-primary"
+      onclick="loadFinanceData()"
+    >
+      Load History
+    </button>
 
   </div>
 
 </div>
-
+  
 <!-- ================= API ================= -->
 
 <script src="/js/api.js"></script>
@@ -710,9 +670,14 @@ async function loadTransactions(){
       "toDate"
     ).value;
 
+  const filter =
+    document.getElementById(
+      "transactionFilter"
+    ).value;
+
   const rows = await api(
 
-    `/api/finance/transactions?from=${from}&to=${to}`
+    `/api/finance/transactions?from=${from}&to=${to}&filter=${filter}`
 
   );
 
