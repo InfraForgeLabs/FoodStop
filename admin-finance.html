@@ -452,68 +452,124 @@
 
   </div>
 
- <!-- FILTERS -->
+<!-- ================= HISTORY ================= -->
 
-<div class="filter-grid">
+<div class="card">
 
-  <div class="input-box">
+  <h3>
+    Transaction History
+  </h3>
 
-    <label>
-      From Date
-    </label>
+  <!-- FILTERS -->
 
-    <input
-      type="date"
-      id="fromDate"
-    />
+  <div class="filter-grid">
+
+    <div class="input-box">
+
+      <label>
+        From Date
+      </label>
+
+      <input
+        type="date"
+        id="fromDate"
+      />
+
+    </div>
+
+    <div class="input-box">
+
+      <label>
+        To Date
+      </label>
+
+      <input
+        type="date"
+        id="toDate"
+      />
+
+    </div>
+
+    <div class="input-box">
+
+      <label>
+        Filter
+      </label>
+
+      <select id="transactionFilter">
+
+        <option value="all">
+          All Transactions
+        </option>
+
+        <option value="finance">
+          Financial Only
+        </option>
+
+      </select>
+
+    </div>
+
+    <div class="input-box">
+
+      <label>
+        &nbsp;
+      </label>
+
+      <button
+        class="btn-primary"
+        onclick="loadFinanceData()"
+      >
+        Load History
+      </button>
+
+    </div>
 
   </div>
 
-  <div class="input-box">
+  <!-- TABLE -->
 
-    <label>
-      To Date
-    </label>
+  <div class="table-box">
 
-    <input
-      type="date"
-      id="toDate"
-    />
+    <table>
 
-  </div>
+      <thead>
 
-  <div class="input-box">
+        <tr>
 
-    <label>
-      Filter
-    </label>
+          <th>
+            Source
+          </th>
 
-    <select id="transactionFilter">
+          <th>
+            Cash
+          </th>
 
-      <option value="all">
-        All Transactions
-      </option>
+          <th>
+            UPI
+          </th>
 
-      <option value="finance">
-        Financial Only
-      </option>
+          <th>
+            Total
+          </th>
 
-    </select>
+          <th>
+            Note
+          </th>
 
-  </div>
+          <th>
+            Time
+          </th>
 
-  <div class="input-box">
+        </tr>
 
-    <label>
-      &nbsp;
-    </label>
+      </thead>
 
-    <button
-      class="btn-primary"
-      onclick="loadFinanceData()"
-    >
-      Load History
-    </button>
+      <tbody id="transactionTable">
+
+      </tbody>
+
+    </table>
 
   </div>
 
