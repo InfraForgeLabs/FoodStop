@@ -546,6 +546,9 @@ app.get("/finance/transactions", async (c) => {
     const to =
       c.req.query("to");
 
+    const filter =
+      c.req.query("filter") || "all";
+
     // =====================================
     // SALES
     // =====================================
@@ -579,7 +582,11 @@ app.get("/finance/transactions", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+      location_id,
+      from,
+      to
+    )
     .all();
 
     // =====================================
@@ -620,11 +627,15 @@ app.get("/finance/transactions", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+      location_id,
+      from,
+      to
+    )
     .all();
 
     // =====================================
-    // EXPENSES
+    // OVERHEAD EXPENSES
     // =====================================
 
     const expenses = await c.env.DB.prepare(`
@@ -659,11 +670,15 @@ app.get("/finance/transactions", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+      location_id,
+      from,
+      to
+    )
     .all();
 
     // =====================================
-    // MANUAL ENTRIES
+    // FINANCE TRANSACTIONS
     // =====================================
 
     const manual = await c.env.DB.prepare(`
@@ -708,48 +723,77 @@ app.get("/finance/transactions", async (c) => {
 
     `)
 
-    .bind(location_id, from, to)
+    .bind(
+      location_id,
+      from,
+      to
+    )
     .all();
 
     // =====================================
-    // MERGE
+    // MERGE RESULTS
     // =====================================
 
-    const rows = [
+    let rows = [];
 
-      ...(orders?.results || []),
+    if (
+      filter === "finance"
+    ) {
 
-      ...(purchases?.results || []),
+      // Financial Only:
+      // - overhead_expenses
+      // - finance_transactions
 
-      ...(expenses?.results || []),
+      rows = [
 
-      ...(manual?.results || [])
+        ...(manual?.results || [])
 
-    ];
+      ];
+
+    } else {
+
+      // All Transactions
+
+      rows = [
+
+        ...(orders?.results || []),
+
+        ...(purchases?.results || []),
+
+        ...(expenses?.results || []),
+
+        ...(manual?.results || [])
+
+      ];
+
+    }
 
     // =====================================
-    // SORT DESC
+    // SORT BY LATEST
     // =====================================
 
-    rows.sort((a, b) => {
+    rows.sort(
+      (a, b) =>
 
-      return (
-
-        new Date(b.created_at)
+        new Date(
+          b.created_at
+        )
 
         -
 
-        new Date(a.created_at)
+        new Date(
+          a.created_at
+        )
 
-      );
-
-    });
+    );
 
     // =====================================
     // RESPONSE
     // =====================================
 
-    return c.json(rows);
+    return c.json(
+      rows
+    );
 
   } catch (err) {
 
@@ -758,12 +802,17 @@ app.get("/finance/transactions", async (c) => {
       err
     );
 
-    return c.json({
+    return c.json(
+      {
 
-      error:
-        "Transactions failed"
+        error:
+          "Transactions failed"
 
-    }, 500);
+      },
+
+      500
+
+    );
 
   }
 
