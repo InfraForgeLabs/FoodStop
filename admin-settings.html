@@ -171,6 +171,31 @@
   </button>
 
 </div>
+
+
+<div class="card">
+  <h3>🚚 Delivery Partners</h3>
+
+  <input
+    id="deliveryPartnerName"
+    placeholder="Partner Name (Swiggy, Unbox)"
+  >
+
+  <input
+    id="deliveryCommission"
+    type="number"
+    placeholder="Commission %"
+  >
+
+  <button id="btnAddDeliveryPartner">
+    Add Partner
+  </button>
+
+  <div
+    id="deliveryPartnersList"
+    style="margin-top:20px;">
+  </div>
+</div>
   
   <!-- ========================= -->
   <!-- DELETE ACCOUNT (ADDED) -->
@@ -238,30 +263,43 @@ document.addEventListener("DOMContentLoaded", async () => {
     ?.addEventListener("click", saveGST);
 
   // =====================
-  // 🌐 LANGUAGE EVENTS (ADD THIS 🔥)
+  // 🚚 DELIVERY PARTNERS
+  // =====================
+  document.getElementById("btnAddDeliveryPartner")
+    ?.addEventListener(
+      "click",
+      addDeliveryPartner
+    );
+
+  // =====================
+  // 🌐 LANGUAGE EVENTS
   // =====================
   document.getElementById("btnAddLang")
-  ?.addEventListener("click", () => {
+    ?.addEventListener("click", () => {
 
-    const select = document.getElementById("langSelect");
-    const val = select.value;
+      const select =
+        document.getElementById("langSelect");
 
-    if (!val) return;
+      const val = select.value;
 
-    if (selectedLangs.includes(val)) {
-      alert("Already added");
-      return;
-    }
+      if (!val) return;
 
-    selectedLangs.push(val);
-    renderSelectedLangs();
+      if (selectedLangs.includes(val)) {
+        alert("Already added");
+        return;
+      }
 
-    // ✅ CLEAR SELECTION (ADD THIS)
-    select.value = "";
-  });
+      selectedLangs.push(val);
+      renderSelectedLangs();
+
+      select.value = "";
+    });
 
   document.getElementById("btnSaveLanguages")
-    ?.addEventListener("click", saveLanguages);
+    ?.addEventListener(
+      "click",
+      saveLanguages
+    );
 
   // =====================
   // MAP PREVIEW
@@ -269,8 +307,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("mapURL")
     ?.addEventListener("input", function () {
 
-      const coords = parseGoogleMapsURL(this.value);
-      const preview = document.getElementById("coordsPreview");
+      const coords =
+        parseGoogleMapsURL(this.value);
+
+      const preview =
+        document.getElementById(
+          "coordsPreview"
+        );
 
       preview.innerText = coords
         ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
@@ -278,28 +321,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
   // =====================
-  // LOAD LOCATION
+  // LOAD SETTINGS
   // =====================
-  await loadLocation(); // 🔥 this will also load languages
+  await loadLocation();
+
+  // 🚚 LOAD DELIVERY PARTNERS
+  await loadDeliveryPartners();
 
   // =====================
   // 🔥 DEMO / LICENSE UI
   // =====================
-  const isDemo = localStorage.getItem("is_demo") === "1";
+  const isDemo =
+    localStorage.getItem("is_demo") === "1";
 
-  const title = document.getElementById("licenseTitle");
-  const input = document.getElementById("newLicenseKey");
-  const btn = document.getElementById("btnUpdateLicense");
-  const el = document.getElementById("licenseInfo");
+  const title =
+    document.getElementById(
+      "licenseTitle"
+    );
+
+  const input =
+    document.getElementById(
+      "newLicenseKey"
+    );
+
+  const btn =
+    document.getElementById(
+      "btnUpdateLicense"
+    );
+
+  const el =
+    document.getElementById(
+      "licenseInfo"
+    );
 
   if (isDemo) {
-    if (title) title.innerText = "Activate License";
-    if (input) input.placeholder = "Enter license key to activate";
-    if (btn) btn.innerText = "Activate License";
+    if (title)
+      title.innerText = "Activate License";
+
+    if (input)
+      input.placeholder =
+        "Enter license key to activate";
+
+    if (btn)
+      btn.innerText = "Activate License";
   } else {
-    if (title) title.innerText = "Renew License";
-    if (input) input.placeholder = "Enter license key to renew";
-    if (btn) btn.innerText = "Renew License";
+    if (title)
+      title.innerText = "Renew License";
+
+    if (input)
+      input.placeholder =
+        "Enter license key to renew";
+
+    if (btn)
+      btn.innerText = "Renew License";
   }
 
   try {
@@ -308,7 +382,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (isDemo) {
 
-      const daysLeft = localStorage.getItem("demo_days_left");
+      const daysLeft =
+        localStorage.getItem(
+          "demo_days_left"
+        );
 
       el.innerText = daysLeft
         ? `🚀 Demo Mode • ${daysLeft} day(s) left`
@@ -318,24 +395,36 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     } else {
 
-      const license = await api("/api/license/validate");
+      const license =
+        await api(
+          "/api/license/validate"
+        );
 
       if (license && license.valid) {
 
-        const expiry = new Date(license.expiry).toLocaleDateString();
+        const expiry =
+          new Date(
+            license.expiry
+          ).toLocaleDateString();
 
-        el.innerText = `Plan: ${license.plan} | Expiry: ${expiry}`;
+        el.innerText =
+          `Plan: ${license.plan} | Expiry: ${expiry}`;
+
         el.style.color = "#00ff88";
 
       } else {
 
-        el.innerText = "⚠ License expired. Please renew.";
+        el.innerText =
+          "⚠ License expired. Please renew.";
+
         el.style.color = "#ff4444";
       }
     }
 
   } catch (e) {
-    console.log("License info not available");
+    console.log(
+      "License info not available"
+    );
   }
 
 });
@@ -632,6 +721,7 @@ async function updateAccount() {
     alert(res?.error || "Update failed");
   }
 }
+  
 // =====================
 // UPDATE LICENSE
 // =====================
@@ -788,6 +878,135 @@ async function saveGST() {
     alert(res?.error || "Failed to save GST");
   }
 }
+  
+// =====================
+// DELIVERY PARTNERS
+// =====================
+let deliveryPartners = [];
+
+async function loadDeliveryPartners() {
+
+  const res =
+    await api("/api/delivery-partners");
+
+  if (!res?.partners) return;
+
+  deliveryPartners = res.partners;
+
+  const list =
+    document.getElementById(
+      "deliveryPartnersList"
+    );
+
+  if (!list) return;
+
+  list.innerHTML = "";
+
+  deliveryPartners.forEach(p => {
+
+    list.innerHTML += `
+      <div
+        style="
+          display:flex;
+          justify-content:space-between;
+          padding:10px;
+          border-bottom:1px solid #333;
+        "
+      >
+        <div>
+          <b>${p.name}</b>
+          <br>
+          Commission:
+          ${p.commission_percent}%
+        </div>
+
+        <button
+          onclick="deleteDeliveryPartner(${p.id})"
+          style="background:#b30000;">
+          Delete
+        </button>
+      </div>
+    `;
+  });
+}
+
+async function addDeliveryPartner() {
+
+  const name =
+    document
+      .getElementById(
+        "deliveryPartnerName"
+      )
+      .value
+      .trim();
+
+  const commission =
+    Number(
+      document
+        .getElementById(
+          "deliveryCommission"
+        )
+        .value
+    );
+
+  if (!name) {
+    alert("Enter partner name");
+    return;
+  }
+
+  const res = await api(
+    "/api/delivery-partners/add",
+    "POST",
+    {
+      name,
+      commission_percent:
+        commission || 0
+    }
+  );
+
+  if (!res?.success) {
+    alert(
+      res?.error ||
+      "Failed to add partner"
+    );
+    return;
+  }
+
+  document.getElementById(
+    "deliveryPartnerName"
+  ).value = "";
+
+  document.getElementById(
+    "deliveryCommission"
+  ).value = "";
+
+  await loadDeliveryPartners();
+}
+
+window.deleteDeliveryPartner =
+async function(id) {
+
+  if (
+    !confirm(
+      "Delete this delivery partner?"
+    )
+  ) {
+    return;
+  }
+
+  const res = await api(
+    "/api/delivery-partners/delete",
+    "POST",
+    { id }
+  );
+
+  if (!res?.success) {
+    alert("Delete failed");
+    return;
+  }
+
+  await loadDeliveryPartners();
+};
   
 // =====================
 // DELETE ACCOUNT
