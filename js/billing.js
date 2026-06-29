@@ -925,23 +925,36 @@ async function loadPromos() {
 
 function addToCart(item) {
 
+  // =====================
+  // 🚚 DELIVERY PRICE
+  // =====================
+  const orderType =
+    document.getElementById("orderType")?.value;
+
+  const isDelivery =
+    orderType === "DELIVERY";
+
+  const sellingPrice = isDelivery
+    ? Number(item.online_price || item.price || 0)
+    : Number(item.price || 0);
+
   const isCombo =
     Array.isArray(item.combo_items) &&
     item.combo_items.length > 0;
 
   // =====================
-  // 🔥 COMBO (SAFE VERSION)
+  // 🔥 COMBO
   // =====================
   if (isCombo) {
 
-    // 🚨 HARD VALIDATION
     if (!item.combo_items || item.combo_items.length === 0) {
       alert("❌ Combo misconfigured. Please refresh or contact admin.");
       console.error("Broken combo detected:", item);
       return;
     }
 
-    const existing = cart.find(i => i.combo_id === item.id);
+    const existing =
+      cart.find(i => i.combo_id === item.id);
 
     if (existing) {
       existing.quantity++;
@@ -951,12 +964,11 @@ function addToCart(item) {
         combo_id: item.id,
         isCombo: true,
         item_name: item.item_name,
-        price: Number(item.price || 0),
+        price: sellingPrice,
         quantity: 1,
         section: item.section,
         isExisting: false,
 
-        // ✅ GUARANTEED STRUCTURE
         items: item.combo_items.map(c => ({
           id: c.id,
           name: c.item_name,
@@ -965,7 +977,12 @@ function addToCart(item) {
       });
     }
 
-    console.log("✅ Combo added:", item.item_name);
+    console.log(
+      "✅ Combo added:",
+      item.item_name,
+      "Price:",
+      sellingPrice
+    );
 
     renderCart();
     return;
@@ -974,22 +991,34 @@ function addToCart(item) {
   // =====================
   // 🔥 NORMAL ITEM
   // =====================
-  const existing = cart.find(i => i.id === item.id && !i.combo_id);
+  const existing =
+    cart.find(
+      i =>
+        i.id === item.id &&
+        !i.combo_id
+    );
 
   if (existing) {
     existing.quantity++;
   } else {
+
     cart.push({
       id: item.id,
       item_name: item.item_name,
-      price: Number(item.price || 0),
+      price: sellingPrice,
       quantity: 1,
       section: item.section,
       isExisting: false
     });
   }
 
-  console.log("🧾 Normal item added:", item.item_name);
+  console.log(
+    "🧾 Item added:",
+    item.item_name,
+    "Price:",
+    sellingPrice,
+    isDelivery ? "(Online Price)" : "(POS Price)"
+  );
 
   renderCart();
 }
@@ -3021,26 +3050,20 @@ async function liveSalesUpdater() {
 }
 
 async function loadDeliveryPartners() {
-
   const res = await api("/api/delivery-partners");
 
-  if (!res?.partners) return;
+  deliveryPartners = res?.partners || [];
 
-  deliveryPartners = res.partners;
+  console.log("DELIVERY PARTNERS:", deliveryPartners);
 
-  const select =
-    document.getElementById("deliveryPartner");
-
+  const select = document.getElementById("deliveryPartner");
   if (!select) return;
 
   select.innerHTML = `
-    <option value="">
-      Select Delivery Partner
-    </option>
+    <option value="">Select Delivery Partner</option>
   `;
 
-  res.partners.forEach(p => {
-
+  deliveryPartners.forEach(p => {
     select.innerHTML += `
       <option value="${p.id}">
         ${p.name}
