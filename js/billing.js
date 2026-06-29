@@ -29,6 +29,9 @@ let searching = false;
 let orderMode = "QUICK";   // QUICK or TABLE
 let selectedTable = null;
 
+let selectedDeliveryPartner = null;
+let deliveryPartners = [];
+
 let editingOrderId = null;
 let paymentLock = new Set();
 let editingBillId = null;
@@ -218,6 +221,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await checkLicenseStatus();
   await loadShiftStatus();
   await loadMenu();
+  await loadDeliveryPartners();
   await loadPromos();
   await loadTodaySales();
   await loadPaymentQueue();
@@ -539,18 +543,47 @@ function applyLicenseRestrictions() {
 }
 
 function handleOrderTypeChange() {
-  const orderType = document.getElementById("orderType")?.value;
-  const tableInput = document.getElementById("tableInput");
+
+  const orderType =
+    document.getElementById("orderType")?.value;
+
+  const tableInput =
+    document.getElementById("tableInput");
+
+  const partnerBox =
+    document.getElementById("deliveryPartnerBox");
 
   if (!tableInput) return;
 
-  // 🔥 BEST: toggle using visibility + height
+  // 🪑 DINE IN
   if (orderType === "DINE_IN") {
     tableInput.style.display = "block";
-  } else {
+
+    if (partnerBox) {
+      partnerBox.style.display = "none";
+    }
+  }
+
+  // 🚚 DELIVERY
+  else if (orderType === "DELIVERY") {
     tableInput.style.display = "none";
     tableInput.value = "";
     selectedTable = null;
+
+    if (partnerBox) {
+      partnerBox.style.display = "block";
+    }
+  }
+
+  // 🥡 TAKEAWAY
+  else {
+    tableInput.style.display = "none";
+    tableInput.value = "";
+    selectedTable = null;
+
+    if (partnerBox) {
+      partnerBox.style.display = "none";
+    }
   }
 }
 
@@ -1503,7 +1536,17 @@ async function generateKOT() {
         }
 
         else if (orderType === "DELIVERY") {
-          tableValue = "DELIVERY"; // 🚚
+
+          const partner =
+            document.getElementById("deliveryPartner");
+
+          if (!partner.value) {
+            alert("Select delivery partner");
+            creatingOrder = false;
+            return;
+          }
+
+          tableValue = "DELIVERY";
         }
       }
 
@@ -2975,6 +3018,35 @@ async function liveSalesUpdater() {
     lastSalesValue = newTotal;
     document.getElementById("todaySales").innerText = newTotal;
   }
+}
+
+async function loadDeliveryPartners() {
+
+  const res = await api("/api/delivery-partners");
+
+  if (!res?.partners) return;
+
+  deliveryPartners = res.partners;
+
+  const select =
+    document.getElementById("deliveryPartner");
+
+  if (!select) return;
+
+  select.innerHTML = `
+    <option value="">
+      Select Delivery Partner
+    </option>
+  `;
+
+  res.partners.forEach(p => {
+
+    select.innerHTML += `
+      <option value="${p.id}">
+        ${p.name}
+      </option>
+    `;
+  });
 }
 
 async function loadTodaySales() {
