@@ -115,6 +115,12 @@
     <input id="itemName" placeholder="Item Name">
     <input id="itemPrice" type="number" placeholder="Price">
 
+    <input
+       id="itemOnlinePrice"
+       type="number"
+       placeholder="Online Price (Optional)"
+    >
+
     <select id="itemSection">
       <option value="Rolls">Rolls</option>
       <option value="Fries">Fries</option>
@@ -342,8 +348,17 @@ async function loadMenu() {
         card.innerHTML = `
           <strong>${item.item_name}</strong>
 
-          <div style="margin-top:4px;">₹${item.price}</div>
+          <div style="margin-top:4px;">
+            ₹${item.price}
 
+            ${
+              item.online_price
+               ? `<br><small style="color:#00e676">
+                  Online: ₹${item.online_price}
+                 </small>`
+               : ""
+            }
+          </div>
           <div style="margin-top:8px;">
             Cost:
              <span>
