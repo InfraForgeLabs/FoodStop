@@ -428,10 +428,16 @@ async function addMenuItem() {
 
   const nameInput = document.getElementById("itemName");
   const priceInput = document.getElementById("itemPrice");
-  const sectionSelect = document.getElementById("itemSection");
+  const onlinePriceInput =
+    document.getElementById("itemOnlinePrice");
+  const sectionSelect =
+    document.getElementById("itemSection");
 
   const name = nameInput.value.trim();
   const price = parseFloat(priceInput.value);
+  const onlinePrice = parseFloat(
+    onlinePriceInput.value
+  );
   const section = sectionSelect.value;
 
   if (!name || isNaN(price) || price <= 0) {
@@ -439,36 +445,63 @@ async function addMenuItem() {
     return;
   }
 
+  if (
+    !isNaN(onlinePrice) &&
+    onlinePrice <= 0
+  ) {
+    alert(
+      "Online price must be greater than 0"
+    );
+    return;
+  }
+
   let comboItems = null;
-  
 
-  // COMBO
-  if(section === "Combos"){
-    const selected = document.querySelectorAll(".comboItem:checked");
-    comboItems = Array.from(selected).map(el => Number(el.value));
+  if (section === "Combos") {
 
-    if(comboItems.length === 0){
-      alert("Select at least one combo item");
+    const selected =
+      document.querySelectorAll(
+        ".comboItem:checked"
+      );
+
+    comboItems = Array
+      .from(selected)
+      .map(el => Number(el.value));
+
+    if (comboItems.length === 0) {
+      alert(
+        "Select at least one combo item"
+      );
       return;
     }
   }
 
-  const res = await api("/api/menu/add","POST",{
-    name,
-    price,
-    section,
-    combo_items: comboItems
-  });
+  const res = await api(
+    "/api/menu/add",
+    "POST",
+    {
+      name,
+      price,
+      online_price: isNaN(onlinePrice)
+        ? null
+        : onlinePrice,
+      section,
+      combo_items: comboItems
+    }
+  );
 
-  if(!res?.success){
+  if (!res?.success) {
     alert("Failed to add item");
     return;
   }
 
-  nameInput.value="";
-  priceInput.value="";
+  nameInput.value = "";
+  priceInput.value = "";
+  onlinePriceInput.value = "";
 
-  document.querySelectorAll(".comboItem").forEach(el=>{
+  document.querySelectorAll(
+    ".comboItem"
+  ).forEach(el => {
     el.checked = false;
   });
 
