@@ -727,42 +727,108 @@ input:checked + .slider:before { transform: translateX(20px); }
 
       </div>
 
-      <!-- 🔥 TABLE SECTION (UPDATED) -->
-      <div id="tableSection" style="display:none; margin-bottom:10px;">
+      <!-- 🔥 TABLE SECTION -->
+      <div
+        id="tableSection"
+        style="
+          display:none;
+          margin-bottom:10px;
+        "
+      >
 
         <!-- TABLE NUMBER -->
         <input
           id="tableInput"
           placeholder="Enter Table Number"
-          oninput="selectedTable = this.value.toUpperCase().trim()"
-          style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#111;color:#fff;margin-bottom:8px;"
+          oninput="
+            selectedTable =
+              this.value
+                .toUpperCase()
+                .trim()
+          "
+          style="
+            width:100%;
+            padding:10px;
+            border-radius:8px;
+            border:1px solid #444;
+            background:#111;
+            color:#fff;
+            margin-bottom:8px;
+          "
         >
 
-        <!-- 🔥 ORDER TYPE INSIDE TABLE -->
-        <select id="orderType" onchange="handleOrderTypeChange()" style="
-          width:100%;
-          padding:10px;
-          border-radius:8px;
-          background:#1a1a1a;
-          color:#fff;
-          border:1px solid #444;
-          font-weight:bold;
-        ">
-          <option value="DINE_IN">🪑 Dine In</option>
-          <option value="TAKEAWAY">🥡 Takeaway</option>
-          <option value="DELIVERY">🚚 Delivery</option>
+        <!-- ORDER TYPE -->
+        <select
+          id="orderType"
+          onchange="handleOrderTypeChange()"
+          style="
+            width:100%;
+            padding:10px;
+            border-radius:8px;
+            background:#1a1a1a;
+            color:#fff;
+            border:1px solid #444;
+            font-weight:bold;
+            margin-bottom:8px;
+          "
+        >
+          <option value="DINE_IN">
+            🪑 Dine In
+          </option>
+
+          <option value="TAKEAWAY">
+            🥡 Takeaway
+          </option>
+
+          <option value="DELIVERY">
+            🚚 Delivery
+          </option>
         </select>
+
+        <!-- 🚚 DELIVERY PARTNER -->
+        <div
+          id="deliveryPartnerBox"
+          style="
+            display:none;
+            margin-top:8px;
+          "
+        >
+
+          <select
+            id="deliveryPartner"
+            style="
+              width:100%;
+              padding:10px;
+              border-radius:8px;
+              background:#1a1a1a;
+              color:#fff;
+              border:1px solid #444;
+              font-weight:bold;
+            "
+          >
+            <option value="">
+              Select Delivery Partner
+            </option>
+          </select>
+
+        </div>
 
       </div>
 
       <!-- CATEGORY BAR -->
-      <div id="modalCategoryBar" class="category-bar"></div>
+      <div
+        id="modalCategoryBar"
+        class="category-bar"
+      ></div>
 
       <!-- SCROLLABLE MENU -->
-      <div id="modalMenuGrid" class="menu-grid"></div>
+      <div
+        id="modalMenuGrid"
+        class="menu-grid"
+      ></div>
 
     </div>
-    
+
     <!-- RIGHT: CART -->
     <div class="order-right">
 
@@ -770,15 +836,24 @@ input:checked + .slider:before { transform: translateX(20px); }
 
       <div id="cartList"></div>
 
-      <div id="modalTotal" class="modal-total">
+      <div
+        id="modalTotal"
+        class="modal-total"
+      >
         Total: ₹0
       </div>
 
-      <button id="btnGenerateKOT" class="btn-primary">
+      <button
+        id="btnGenerateKOT"
+        class="btn-primary"
+      >
         Generate KOT
       </button>
 
-      <button class="btn-close" onclick="closeCart()">
+      <button
+        class="btn-close"
+        onclick="closeCart()"
+      >
         Close
       </button>
 
