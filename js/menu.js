@@ -48,48 +48,65 @@ async function loadMenu() {
     return;
   }
 
+  // needed for combo name lookup
+  menuItems = res.items;
+
   res.items.forEach(item => {
 
     const recipeName =
-      finalRecipes.find(r => Number(r.id) === Number(item.recipe_id))?.name
-      || "Not Linked";
+      finalRecipes.find(
+        r => Number(r.id) === Number(item.recipe_id)
+      )?.name || "Not Linked";
 
     const cost = Number(item.cost_per_unit || 0);
     const margin = Number(item.margin || 0);
-    const marginPercent = Number(item.margin_percent || 0);
+    const marginPercent =
+      Number(item.margin_percent || 0);
 
     const marginColor =
-      margin > 0 ? "#00e676" :
-      margin < 0 ? "#ff5252" :
-      "#bbb";
+      margin > 0
+        ? "#00e676"
+        : margin < 0
+          ? "#ff5252"
+          : "#bbb";
 
-    const safeName = item.item_name.replace(/'/g, "\\'");
+    const safeName =
+      item.item_name.replace(/'/g, "\\'");
 
-    // 🔥 combo display
+    // =====================
+    // COMBO DISPLAY
+    // =====================
     let comboDisplay = "";
 
     if (item.combo_items) {
-
       try {
 
-        const comboIds = JSON.parse(item.combo_items);
+        const comboIds =
+          JSON.parse(item.combo_items);
 
         const comboNames = comboIds.map(id => {
-          const found = menuItems.find(m => Number(m.id) === Number(id));
-          return found ? found.item_name : `Item ${id}`;
+          const found =
+            menuItems.find(
+              m => Number(m.id) === Number(id)
+            );
+
+          return found
+            ? found.item_name
+            : `Item ${id}`;
         });
-        
+
         comboDisplay = `
           Combo Items:
           <ul>
-            ${comboNames.map(n => `<li>${n}</li>`).join("")}
+            ${comboNames
+              .map(n => `<li>${n}</li>`)
+              .join("")}
           </ul>
         `;
 
       } catch {
         comboDisplay = "Invalid combo data";
       }
-
     }
 
     list.innerHTML += `
@@ -97,53 +114,97 @@ async function loadMenu() {
 
         <div id="view-${item.id}">
 
-          <strong>${item.item_name}</strong> - ₹${item.price}
+          <strong>${item.item_name}</strong>
+
+          <br>
+          Price: ₹${item.price}
+
+          <br>
+          Online Price:
+          ${
+            item.online_price
+              ? `₹${item.online_price}`
+              : `<span style="color:#888">
+                   Not Set
+                 </span>`
+          }
 
           <br>
           Cost: ₹${cost.toFixed(2)}
 
           <br>
           Margin:
-          <span style="color:${marginColor}; font-weight:bold;">
-            ₹${margin.toFixed(2)} (${marginPercent}%)
+          <span
+            style="
+              color:${marginColor};
+              font-weight:bold;
+            "
+          >
+            ₹${margin.toFixed(2)}
+            (${marginPercent}%)
           </span>
 
           <br>
           Section: ${item.section}
 
           <br>
-          Recipe: ${item.recipe_id ? recipeName : "None"}
+          Recipe:
+          ${item.recipe_id
+            ? recipeName
+            : "None"}
 
           ${comboDisplay}
 
           <br>
 
-          <button onclick="startEdit(${item.id})">
+          <button
+            onclick="startEdit(${item.id})">
             Edit
           </button>
 
-          <button onclick="deleteMenuItem(${item.id})" style="color:red;">
+          <button
+            onclick="deleteMenuItem(${item.id})"
+            style="color:red;">
             Delete
           </button>
 
         </div>
 
+        <div
+          id="edit-${item.id}"
+          style="display:none;">
 
-        <div id="edit-${item.id}" style="display:none;">
+          <input
+            type="text"
+            id="editName-${item.id}"
+            value="${safeName}" />
 
-          <input type="text"
-                 id="editName-${item.id}"
-                 value="${safeName}" />
+          <input
+            type="number"
+            id="editPrice-${item.id}"
+            value="${item.price}"
+            placeholder="Price" />
 
-          <input type="number"
-                 id="editPrice-${item.id}"
-                 value="${item.price}" />
+          <input
+            type="number"
+            id="editOnlinePrice-${item.id}"
+            value="${item.online_price || ""}"
+            placeholder="Online Price (Optional)" />
 
           <select id="editRecipe-${item.id}">
-            <option value="">-- Select Recipe --</option>
+            <option value="">
+              -- Select Recipe --
+            </option>
+
             ${finalRecipes.map(r => `
-              <option value="${r.id}"
-                ${Number(r.id) === Number(item.recipe_id) ? "selected" : ""}>
+              <option
+                value="${r.id}"
+                ${
+                  Number(r.id) ===
+                  Number(item.recipe_id)
+                    ? "selected"
+                    : ""
+                }>
                 ${r.name}
               </option>
             `).join("")}
@@ -151,11 +212,13 @@ async function loadMenu() {
 
           <br><br>
 
-          <button onclick="saveEdit(${item.id})">
+          <button
+            onclick="saveEdit(${item.id})">
             Save
           </button>
 
-          <button onclick="cancelEdit(${item.id})">
+          <button
+            onclick="cancelEdit(${item.id})">
             Cancel
           </button>
 
@@ -174,6 +237,10 @@ async function addMenuItem() {
 
   const name = document.getElementById("itemName").value.trim();
   const price = parseFloat(document.getElementById("itemPrice").value);
+  const onlinePrice = parseFloat(
+    document.getElementById("itemOnlinePrice").value
+  );
+
   const recipeId = document.getElementById("menuRecipeSelect").value;
   const section = document.getElementById("itemSection").value;
 
@@ -182,7 +249,9 @@ async function addMenuItem() {
 
   if (section === "Combo") {
 
-    const selected = document.querySelectorAll(".combo-item-checkbox:checked");
+    const selected = document.querySelectorAll(
+      ".combo-item-checkbox:checked"
+    );
 
     comboItems = Array.from(selected).map(el => Number(el.value));
 
@@ -192,17 +261,27 @@ async function addMenuItem() {
     }
   }
 
-  if (!name || isNaN(price)) {
+  if (!name || isNaN(price) || price <= 0) {
     alert("Valid item name and price required");
+    return;
+  }
+
+  if (!isNaN(onlinePrice) && onlinePrice <= 0) {
+    alert("Online price must be greater than 0");
     return;
   }
 
   const res = await api("/api/menu/add", "POST", {
     name,
     price,
+    online_price: isNaN(onlinePrice)
+      ? null
+      : onlinePrice,
     section,
     recipe_id: recipeId ? Number(recipeId) : null,
-    combo_items: section === "Combo" ? comboItems : null
+    combo_items: section === "Combo"
+      ? comboItems
+      : null
   });
 
   if (!res || !res.success) {
@@ -213,11 +292,14 @@ async function addMenuItem() {
   // reset inputs
   document.getElementById("itemName").value = "";
   document.getElementById("itemPrice").value = "";
+  document.getElementById("itemOnlinePrice").value = "";
   document.getElementById("menuRecipeSelect").value = "";
   document.getElementById("itemSection").value = "";
 
   // reset combo selections
-  const checkboxes = document.querySelectorAll(".combo-item-checkbox");
+  const checkboxes = document.querySelectorAll(
+    ".combo-item-checkbox"
+  );
 
   if (checkboxes.length) {
     checkboxes.forEach(c => c.checked = false);
@@ -251,12 +333,29 @@ function cancelEdit(id) {
 // =====================
 async function saveEdit(id) {
 
-  const name = document.getElementById(`editName-${id}`).value.trim();
-  const price = parseFloat(document.getElementById(`editPrice-${id}`).value);
-  const recipeId = document.getElementById(`editRecipe-${id}`).value;
+  const name =
+    document.getElementById(`editName-${id}`)
+      .value
+      .trim();
 
-  if (!name || isNaN(price)) {
+  const price = parseFloat(
+    document.getElementById(`editPrice-${id}`).value
+  );
+
+  const onlinePrice = parseFloat(
+    document.getElementById(`editOnlinePrice-${id}`).value
+  );
+
+  const recipeId =
+    document.getElementById(`editRecipe-${id}`).value;
+
+  if (!name || isNaN(price) || price <= 0) {
     alert("Valid name and price required");
+    return;
+  }
+
+  if (!isNaN(onlinePrice) && onlinePrice <= 0) {
+    alert("Online price must be greater than 0");
     return;
   }
 
@@ -264,7 +363,12 @@ async function saveEdit(id) {
     id,
     name,
     price,
-    recipe_id: recipeId ? Number(recipeId) : null
+    online_price: isNaN(onlinePrice)
+      ? null
+      : onlinePrice,
+    recipe_id: recipeId
+      ? Number(recipeId)
+      : null
   });
 
   if (!res || !res.success) {
@@ -274,7 +378,6 @@ async function saveEdit(id) {
 
   await loadMenu();
 }
-
 
 // =====================
 // DELETE MENU ITEM
