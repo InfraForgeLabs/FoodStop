@@ -343,76 +343,129 @@ async function loadMenu() {
         }
 
         const card = document.createElement("div");
-        card.className = `menu-card ${margin < 0 ? "loss-card" : ""}`;
+card.className = `menu-card ${margin < 0 ? "loss-card" : ""}`;
 
-        card.innerHTML = `
-          <strong>${item.item_name}</strong>
+card.innerHTML = `
+  <strong>${item.item_name}</strong>
 
-          <div style="margin-top:4px;">
-            ₹${item.price}
+  <div style="margin-top:8px;">
 
-            ${
-              item.online_price
-               ? `<br><small style="color:#00e676">
-                  Online: ₹${item.online_price}
-                 </small>`
-               : ""
-            }
-          </div>
-          <div style="margin-top:8px;">
-            Cost:
-             <span>
-               ₹${cost.toFixed(2)} (${costPercent}%)
-             </span>
-          </div>
+    <div style="font-size:12px;color:#aaa;">
+      Walk-in Price
+    </div>
 
-          <div>
-            Margin:
-            <span class="${marginClass}">
-              ₹${margin.toFixed(2)} (${marginPercent}%)
-            </span>
-          </div>
+    <input
+      type="number"
+      id="price-${item.id}"
+      value="${item.price}"
+      style="width:100%;margin-top:4px;"
+    >
 
-          <div style="margin-top:10px;">
+    <div
+      style="
+        font-size:12px;
+        color:#aaa;
+        margin-top:8px;
+      ">
+      Online Price
+    </div>
 
-            ${!item.combo_items ? `
-            <select id="recipe-${item.id}">
-              <option value="">-- No Recipe --</option>
-              ${finalRecipes.map(r =>
-                `<option value="${r.id}" ${r.id === item.recipe_id ? "selected" : ""}>
-                  ${r.name}
-                </option>`
-              ).join("")}
-            </select>
+    <input
+      type="number"
+      id="online-price-${item.id}"
+      value="${item.online_price || ""}"
+      placeholder="Optional"
+      style="width:100%;margin-top:4px;"
+    >
 
-            <button class="secondary"
-              onclick="updateRecipe(${item.id})">
-              Save Recipe
-            </button>
-            ` : ""}
+    <button
+      class="secondary"
+      onclick="updatePrices(${item.id})"
+      style="margin-top:8px;">
+      Save Prices
+    </button>
 
-            <button class="secondary"
-              onclick="deleteMenuItem(${item.id})"
-              style="margin-top:8px;background:#b30000;">
-              Delete
-            </button>
+  </div>
 
-            <button class="secondary"
-              onclick="toggleItem(${item.id})"
-              style="background:${item.is_active ? '#ff9800' : '#00b894'};">
-              ${item.is_active ? "Out of Stock" : "Make Available"}
-            </button>
+  <div style="margin-top:10px;">
+    Cost:
+    <span>
+      ₹${cost.toFixed(2)}
+      (${costPercent}%)
+    </span>
+  </div>
 
-          </div>
+  <div>
+    Margin:
+    <span class="${marginClass}">
+      ₹${margin.toFixed(2)}
+      (${marginPercent}%)
+    </span>
+  </div>
 
-          ${item.combo_items ? comboDisplay : `
-          <div style="margin-top:8px;color:#aaa;font-size:12px;">
-            Recipe: ${recipeName}
-          </div>
-          `}
-        `;
+  <div style="margin-top:10px;">
 
-        grid.appendChild(card);
+    ${!item.combo_items ? `
+      <select id="recipe-${item.id}">
+        <option value="">-- No Recipe --</option>
+        ${finalRecipes.map(r =>
+          `<option value="${r.id}"
+            ${r.id === item.recipe_id ? "selected" : ""}>
+            ${r.name}
+          </option>`
+        ).join("")}
+      </select>
+
+      <button
+        class="secondary"
+        onclick="updateRecipe(${item.id})">
+        Save Recipe
+      </button>
+    ` : ""}
+
+    <button
+      class="secondary"
+      onclick="deleteMenuItem(${item.id})"
+      style="margin-top:8px;background:#b30000;">
+      Delete
+    </button>
+
+    <button
+      class="secondary"
+      onclick="toggleItem(${item.id})"
+      style="
+        background:${
+          item.is_active
+            ? "#ff9800"
+            : "#00b894"
+        };
+      ">
+      ${
+        item.is_active
+          ? "Out of Stock"
+          : "Make Available"
+      }
+    </button>
+
+  </div>
+
+  ${
+    item.combo_items
+      ? comboDisplay
+      : `
+      <div
+        style="
+          margin-top:8px;
+          color:#aaa;
+          font-size:12px;
+        ">
+        Recipe: ${recipeName}
+      </div>
+    `
+  }
+`;
+
+grid.appendChild(card);
       });
 
     });
@@ -575,6 +628,48 @@ async function loadComboItems(){
 
 }
 
+async function updatePrices(id) {
+
+  const price = parseFloat(
+    document.getElementById(`price-${id}`).value
+  );
+
+  const onlinePrice = parseFloat(
+    document.getElementById(`online-price-${id}`).value
+  );
+
+  if (isNaN(price) || price <= 0) {
+    alert("Invalid walk-in price");
+    return;
+  }
+
+  if (
+    !isNaN(onlinePrice) &&
+    onlinePrice <= 0
+  ) {
+    alert("Invalid online price");
+    return;
+  }
+
+  const res = await api(
+    "/api/menu/update-prices",
+    "POST",
+    {
+      id,
+      price,
+      online_price: isNaN(onlinePrice)
+        ? null
+        : onlinePrice
+    }
+  );
+
+  if (!res?.success) {
+    alert("Failed to update prices");
+    return;
+  }
+
+  await loadMenu();
+}  
   
 // =====================
 // TOGGLE MENU ITEM ACTIVE
