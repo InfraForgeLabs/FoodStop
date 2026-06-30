@@ -826,15 +826,13 @@ async function loadTransactions(){
 
 async function loadDeliverySettlements() {
 
-  const rows =
-    await api(
-      "/api/finance/delivery-settlements"
-    );
+  const rows = await api(
+    "/api/finance/delivery-settlements"
+  );
 
-  const div =
-    document.getElementById(
-      "deliverySettlementContainer"
-    );
+  const div = document.getElementById(
+    "deliverySettlementContainer"
+  );
 
   div.innerHTML = "";
 
@@ -853,8 +851,7 @@ async function loadDeliverySettlements() {
 
         <div class="input-box">
           <label>
-            ${row.partner_name}
-            Pending
+            ${row.partner_name} Pending
           </label>
 
           <input
@@ -871,6 +868,7 @@ async function loadDeliverySettlements() {
           <input
             type="number"
             id="settle_${row.partner_id}"
+            placeholder="Enter amount"
           />
         </div>
 
@@ -880,45 +878,12 @@ async function loadDeliverySettlements() {
 
           <button
             class="btn-primary"
-            onclick="
-              settleDelivery(
-                ${row.partner_id},
-                '${row.partner_name}'
-              )
-            "
+            onclick="settleDelivery(
+              ${row.partner_id},
+              '${row.partner_name}'
+            )"
           >
-            Settleasync function settleDelivery(
-  partnerId,
-  partnerName
-){
-
-  const amount =
-    Number(
-      document.getElementById(
-        `settle_${partnerId}`
-      ).value
-    );
-
-  if(!amount){
-    alert("Enter amount");
-    return;
-  }
-
-  await api(
-    "/api/finance/settle-delivery",
-    "POST",
-    {
-      amount,
-      partner_name:
-        partnerName
-    }
-  );
-
-  await loadSummary();
-  await loadTransactions();
-  await loadDeliverySettlements();
-}
-
+            Settle
           </button>
 
         </div>
@@ -931,7 +896,44 @@ async function loadDeliverySettlements() {
 
 }
 
-  
+async function settleDelivery(
+  partnerId,
+  partnerName
+){
+
+  const amount = Number(
+    document.getElementById(
+      `settle_${partnerId}`
+    ).value
+  );
+
+  if (!amount) {
+    alert("Enter amount");
+    return;
+  }
+
+  const response = await api(
+    "/api/finance/settle-delivery",
+    "POST",
+    {
+      amount,
+      partner_name: partnerName
+    }
+  );
+
+  if (!response?.success) {
+    alert("Settlement failed");
+    return;
+  }
+
+  document.getElementById(
+    `settle_${partnerId}`
+  ).value = "";
+
+  await loadSummary();
+  await loadTransactions();
+  await loadDeliverySettlements();
+}  
       
 // ================= INIT =================
 
@@ -951,6 +953,7 @@ window.addEventListener("load", async () => {
   ).value = today;
 
   await loadFinanceData();
+  await loadDeliverySettlements();
 
 });
 
