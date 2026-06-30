@@ -727,7 +727,6 @@ async function loadMenu() {
     }
 
   });
-}
 
 // =====================
 // RENDER SECTION (FINAL FIXED)
@@ -953,6 +952,7 @@ function renderSection(section) {
       modalGrid.appendChild(div);
     });
   });
+}
 }
 
 // =====================
