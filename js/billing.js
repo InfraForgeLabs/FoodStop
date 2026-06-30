@@ -585,8 +585,19 @@ function handleOrderTypeChange() {
       partnerBox.style.display = "none";
     }
   }
-}
 
+  // =====================
+  // 🔄 REFRESH MENU PRICES
+  // =====================
+  const activeBtn =
+    document.querySelector(
+      "#modalCategoryBar .category-btn.active"
+    );
+
+  if (activeBtn) {
+    activeBtn.click();
+  }
+}
 function setOrderMode(mode){
   orderMode = mode;
 
@@ -728,35 +739,52 @@ function renderSection(section) {
   const singleItems = [];
 
   // =====================
+  // 🚚 CURRENT DISPLAY MODE
+  // =====================
+  const orderType =
+    document.getElementById("orderType")?.value;
+
+  const getDisplayPrice = (item) => {
+    return orderType === "DELIVERY"
+      ? Number(item.online_price ?? item.price ?? 0)
+      : Number(item.price ?? 0);
+  };
+
+  // =====================
   // ✅ SPLIT ITEMS
   // =====================
   sections[section].forEach(item => {
 
-    if(!item.group_name){
+    if (!item.group_name) {
       singleItems.push(item);
       return;
     }
 
-    const base = item.group_name.trim().toLowerCase();
+    const base =
+      item.group_name.trim().toLowerCase();
 
-    if(!groups[base]) groups[base] = [];
+    if (!groups[base]) {
+      groups[base] = [];
+    }
 
     groups[base].push(item);
-
   });
 
   // =====================
-  // ✅ 1. SINGLE ITEMS FIRST
+  // ✅ SINGLE ITEMS
   // =====================
   singleItems.forEach(item => {
 
     const div = document.createElement("div");
     div.className = "menu-item";
 
+    const displayPrice =
+      getDisplayPrice(item);
+
     const isCombo =
       Array.isArray(item.combo_items) &&
       item.combo_items.length > 0;
-    
+
     let comboHTML = "";
 
     if (isCombo) {
@@ -773,78 +801,111 @@ function renderSection(section) {
           border-radius:8px;
         ">
           <b style="color:#00ffaa">Includes:</b><br>
-          ${item.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
+          ${item.combo_items
+            .map(c => `• ${c.item_name}`)
+            .join("<br>")}
         </div>
       `;
     }
 
     div.innerHTML = `
-      <div class="menu-name">${item.item_name}</div>
-      <div class="menu-price">₹${item.price}</div>
+      <div class="menu-name">
+        ${item.item_name}
+      </div>
+
+      <div class="menu-price">
+        ₹${displayPrice}
+      </div>
+
       ${comboHTML}
     `;
 
     div.onclick = () => addToCart(item);
 
     modalGrid.appendChild(div);
-
   });
 
-
   // =====================
-  // ✅ 2. GROUPS BELOW
+  // ✅ GROUPS
   // =====================
   Object.entries(groups).forEach(([base, items]) => {
 
-    if(items.length < 2){
-      // treat as single
+    if (items.length < 2) {
+
       const item = items[0];
 
       const div = document.createElement("div");
       div.className = "menu-item";
 
+      const displayPrice =
+        getDisplayPrice(item);
+
       div.innerHTML = `
-        <div class="menu-name">${item.item_name}</div>
-        <div class="menu-price">₹${item.price}</div>
+        <div class="menu-name">
+          ${item.item_name}
+        </div>
+
+        <div class="menu-price">
+          ₹${displayPrice}
+        </div>
       `;
 
       div.onclick = () => addToCart(item);
 
       modalGrid.appendChild(div);
+
       return;
     }
 
-    // ✅ GROUP TITLE
+    // =====================
+    // GROUP TITLE
+    // =====================
     const title = document.createElement("div");
     title.className = "menu-group-title";
-    title.innerText = items[0].group_name.trim();
+    title.innerText =
+      items[0].group_name.trim();
 
     modalGrid.appendChild(title);
 
-    // SORT
-    items.sort((a,b)=>{
+    items.sort((a, b) => {
 
-      const aRumali = a.item_name.includes("Rumali");
-      const bRumali = b.item_name.includes("Rumali");
+      const aRumali =
+        a.item_name.includes("Rumali");
 
-      if(aRumali && !bRumali) return -1;
-      if(!aRumali && bRumali) return 1;
+      const bRumali =
+        b.item_name.includes("Rumali");
 
-      return a.item_name.localeCompare(b.item_name);
+      if (aRumali && !bRumali) return -1;
+      if (!aRumali && bRumali) return 1;
+
+      return a.item_name.localeCompare(
+        b.item_name
+      );
     });
 
-    // RENDER VARIANTS
+    // =====================
+    // VARIANTS
+    // =====================
     items.forEach(item => {
 
-      let displayName = item.item_name;
+      let displayName =
+        item.item_name;
 
-      const match = item.item_name.match(/\((.*?)\)/);
-      if(match){
-        displayName = match[1].trim();
+      const match =
+        item.item_name.match(/\((.*?)\)/);
+
+      if (match) {
+        displayName =
+          match[1].trim();
       }
 
-      const div = document.createElement("div");
+      const div =
+        document.createElement("div");
+
       div.className = "menu-item";
+
+      const displayPrice =
+        getDisplayPrice(item);
 
       const isCombo =
         Array.isArray(item.combo_items) &&
@@ -866,7 +927,9 @@ function renderSection(section) {
             border-radius:8px;
           ">
             <b style="color:#00ffaa">Includes:</b><br>
-            ${item.combo_items.map(c => `• ${c.item_name}`).join("<br>")}
+            ${item.combo_items
+              .map(c => `• ${c.item_name}`)
+              .join("<br>")}
           </div>
         `;
       }
@@ -876,20 +939,20 @@ function renderSection(section) {
           ${displayName}
           ${displayName.includes("Rumali") ? "★" : ""}
         </div>
-        <div class="menu-price">₹${item.price}</div>
+
+        <div class="menu-price">
+          ₹${displayPrice}
+        </div>
+
         ${comboHTML}
       `;
 
       div.onclick = () => addToCart(item);
 
       modalGrid.appendChild(div);
-
     });
-
   });
-
 }
-}  
 
 // =====================
 // MODAL CONTROL
