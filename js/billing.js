@@ -4175,3 +4175,4 @@ window.togglePaymentEditSplit = togglePaymentEditSplit;
 window.saveRecentBillPayment = saveRecentBillPayment;
 window.viewRecentBill = viewRecentBill;
 window.deliveryPartners = deliveryPartners;
+window.collectDeliveryPayment = collectDeliveryPayment;
