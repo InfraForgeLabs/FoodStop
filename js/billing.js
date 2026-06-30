@@ -727,6 +727,7 @@ async function loadMenu() {
     }
 
   });
+}
 
 // =====================
 // RENDER SECTION (FINAL FIXED)
