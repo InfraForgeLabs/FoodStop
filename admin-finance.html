@@ -452,6 +452,17 @@
 
   </div>
 
+<!-- ================= Delivery ================= -->
+<div class="card">
+
+  <h3>Delivery Settlements</h3>
+
+  <div id="deliverySettlementContainer">
+
+  </div>
+
+</div>
+  
 <!-- ================= HISTORY ================= -->
 
 <div class="card">
@@ -813,6 +824,115 @@ async function loadTransactions(){
 
 }
 
+async function loadDeliverySettlements() {
+
+  const rows =
+    await api(
+      "/api/finance/delivery-settlements"
+    );
+
+  const div =
+    document.getElementById(
+      "deliverySettlementContainer"
+    );
+
+  div.innerHTML = "";
+
+  rows.forEach(row => {
+
+    div.innerHTML += `
+
+      <div
+        class="form-grid"
+        style="
+          margin-bottom:20px;
+          border-bottom:1px solid #333;
+          padding-bottom:20px;
+        "
+      >
+
+        <div class="input-box">
+          <label>
+            ${row.partner_name}
+            Pending
+          </label>
+
+          <input
+            readonly
+            value="₹${row.pending}"
+          />
+        </div>
+
+        <div class="input-box">
+          <label>
+            Settlement Amount
+          </label>
+
+          <input
+            type="number"
+            id="settle_${row.partner_id}"
+          />
+        </div>
+
+        <div class="input-box">
+
+          <label>&nbsp;</label>
+
+          <button
+            class="btn-primary"
+            onclick="
+              settleDelivery(
+                ${row.partner_id},
+                '${row.partner_name}'
+              )
+            "
+          >
+            Settleasync function settleDelivery(
+  partnerId,
+  partnerName
+){
+
+  const amount =
+    Number(
+      document.getElementById(
+        `settle_${partnerId}`
+      ).value
+    );
+
+  if(!amount){
+    alert("Enter amount");
+    return;
+  }
+
+  await api(
+    "/api/finance/settle-delivery",
+    "POST",
+    {
+      amount,
+      partner_name:
+        partnerName
+    }
+  );
+
+  await loadSummary();
+  await loadTransactions();
+  await loadDeliverySettlements();
+}
+
+          </button>
+
+        </div>
+
+      </div>
+
+    `;
+
+  });
+
+}
+
+  
+      
 // ================= INIT =================
 
 window.addEventListener("load", async () => {
