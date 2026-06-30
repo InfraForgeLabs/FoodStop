@@ -34,7 +34,6 @@ function getBrandCode(brand_name) {
 // =====================
 // CREATE ORDER (FINAL FIXED - WITH USER + COMBO SUPPORT)
 // =====================
-
 app.post("/orders/create", async (c) => {
 
   const payload = await authenticate(c);
@@ -90,10 +89,57 @@ app.post("/orders/create", async (c) => {
     const tableNo =
       body?.table_no || null;
 
+    const deliveryPartnerId =
+      body?.delivery_partner_id || null;
+
+    let deliveryPartnerName = null;
+    let deliveryCommission = 0;
+
     const items =
       Array.isArray(body?.items)
         ? body.items
         : [];
+
+    // =====================
+    // DELIVERY PARTNER
+    // =====================
+    if (
+      tableNo === "DELIVERY" &&
+      deliveryPartnerId
+    ) {
+
+      const partner =
+        await c.env.DB.prepare(`
+          SELECT
+            id,
+            name,
+            commission_percent
+          FROM delivery_partners
+          WHERE id = ?
+          AND location_id = ?
+          AND is_active = 1
+          LIMIT 1
+        `)
+        .bind(
+          deliveryPartnerId,
+          locationId
+        )
+        .first();
+
+      if (!partner) {
+        return c.json({
+          error: "Invalid delivery partner"
+        }, 400);
+      }
+
+      deliveryPartnerName =
+        partner.name;
+
+      deliveryCommission =
+        Number(
+          partner.commission_percent || 0
+        );
+    }
 
     if (items.length === 0) {
       return c.json({
@@ -203,7 +249,10 @@ app.post("/orders/create", async (c) => {
           user_id,
           user_name,
 
-          table_no
+          table_no,
+          delivery_partner_id,
+          delivery_partner_name,
+          delivery_commission_percent
 
         )
         VALUES (
@@ -220,6 +269,7 @@ app.post("/orders/create", async (c) => {
             '+30 minutes'
           ),
 
+          ?, ?, ?,
           ?, ?, ?
 
         )
@@ -240,7 +290,10 @@ app.post("/orders/create", async (c) => {
         userId,
         userName,
 
-        tableNo
+        tableNo,
+        deliveryPartnerId,
+        deliveryPartnerName,
+        deliveryCommission
 
       )
       .run();
@@ -264,9 +317,6 @@ app.post("/orders/create", async (c) => {
       const itemQty =
         Number(item.quantity || 1);
 
-      // =====================
-      // MAIN ITEM FOOD COST
-      // =====================
       const recipe =
         await c.env.DB.prepare(`
           SELECT
@@ -286,17 +336,10 @@ app.post("/orders/create", async (c) => {
           recipe?.calculated_cost_per_unit || 0
         );
 
-      // =====================
-      // COMBO ITEMS
-      // =====================
       if (
-
         item?.isCombo &&
-
         Array.isArray(item?.items) &&
-
         item.items.length > 0
-
       ) {
 
         const comboId =
@@ -304,9 +347,6 @@ app.post("/orders/create", async (c) => {
             .toString(36)
             .slice(2,6)}`;
 
-        // =====================
-        // COMBO PARENT
-        // =====================
         queries.push(
 
           c.env.DB.prepare(`
@@ -347,9 +387,6 @@ app.post("/orders/create", async (c) => {
           )
         );
 
-        // =====================
-        // COMBO CHILDREN
-        // =====================
         for (const sub of item.items) {
 
           const subName =
@@ -362,9 +399,6 @@ app.post("/orders/create", async (c) => {
               sub.quantity || itemQty || 1
             );
 
-          // =====================
-          // CHILD FOOD COST
-          // =====================
           const subRecipe =
             await c.env.DB.prepare(`
               SELECT
@@ -428,9 +462,6 @@ app.post("/orders/create", async (c) => {
 
       } else {
 
-        // =====================
-        // NORMAL ITEM
-        // =====================
         queries.push(
 
           c.env.DB.prepare(`
@@ -472,9 +503,6 @@ app.post("/orders/create", async (c) => {
       }
     }
 
-    // =====================
-    // EXECUTE BATCH
-    // =====================
     await c.env.DB.batch(queries);
 
     return c.json({
@@ -2468,12 +2496,14 @@ app.post("/orders/split", async (c) => {
 });
 
 // =====================
-// COLLECT PAYMENT (FINAL - FIXED)
+// COLLECT PAYMENT (FINAL)
 // =====================
 app.post("/orders/collect-money", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
 
   const {
     order_id,
@@ -2482,7 +2512,7 @@ app.post("/orders/collect-money", async (c) => {
     promo_code,
     cash_amount,
     upi_amount,
-    final_amount   // 🔥 IMPORTANT FIX
+    final_amount
   } = await c.req.json();
 
   const DB = c.env.DB;
@@ -2490,12 +2520,16 @@ app.post("/orders/collect-money", async (c) => {
   try {
 
     // =====================
-    // 🔥 FETCH ORDER
+    // FETCH ORDER
     // =====================
     const order = await DB.prepare(`
       SELECT *,
-             (SELECT gst_type FROM location_tax_config 
-              WHERE location_id = orders.location_id LIMIT 1) as gst_type
+             (
+               SELECT gst_type
+               FROM location_tax_config
+               WHERE location_id = orders.location_id
+               LIMIT 1
+             ) AS gst_type
       FROM orders
       WHERE id = ?
       AND location_id = ?
@@ -2504,14 +2538,19 @@ app.post("/orders/collect-money", async (c) => {
       .first();
 
     if (!order) {
-      return c.json({ error: "Order not found" }, 404);
+      return c.json({
+        error: "Order not found"
+      }, 404);
     }
 
     // =====================
-    // 🔥 FETCH ITEMS
+    // FETCH ITEMS
     // =====================
     const itemsRes = await DB.prepare(`
-      SELECT item_name, price, quantity
+      SELECT
+        item_name,
+        price,
+        quantity
       FROM order_items
       WHERE order_id = ?
     `)
@@ -2521,18 +2560,21 @@ app.post("/orders/collect-money", async (c) => {
     const items = itemsRes.results || [];
 
     // =====================
-    // 💰 BASE CALC
+    // BASE TOTAL
     // =====================
     let base = 0;
+
     for (const item of items) {
-      base += Number(item.price) * Number(item.quantity);
+      base +=
+        Number(item.price || 0) *
+        Number(item.quantity || 0);
     }
 
     let loyaltyDiscount = 0;
     let promoDiscount = 0;
 
     // =====================
-    // ⚙️ CONFIG
+    // LOYALTY CONFIG
     // =====================
     const config = await DB.prepare(`
       SELECT reward_item_name
@@ -2543,138 +2585,197 @@ app.post("/orders/collect-money", async (c) => {
       .first();
 
     // =====================
-    // 🎁 LOYALTY
+    // LOYALTY DISCOUNT
     // =====================
     if (loyalty_code) {
 
-      const customer = await DB.prepare(`
-        SELECT id
-        FROM loyalty_customers
-        WHERE reward_code = ?
-        AND reward_status = 'available'
-      `)
+      const customer =
+        await DB.prepare(`
+          SELECT id
+          FROM loyalty_customers
+          WHERE reward_code = ?
+          AND reward_status = 'available'
+        `)
         .bind(loyalty_code)
         .first();
 
       if (!customer) {
-        return c.json({ error: "Invalid loyalty code" }, 400);
+        return c.json({
+          error: "Invalid loyalty code"
+        }, 400);
       }
 
-      const rewardItem = config?.reward_item_name?.trim()?.toLowerCase();
+      const rewardItem =
+        config?.reward_item_name
+          ?.trim()
+          ?.toLowerCase();
 
       for (const item of items) {
-        const dbName = item.item_name?.trim()?.toLowerCase();
 
-        if (dbName === rewardItem && item.quantity > 0) {
-          loyaltyDiscount = Number(item.price);
+        const dbName =
+          item.item_name
+            ?.trim()
+            ?.toLowerCase();
+
+        if (
+          dbName === rewardItem &&
+          Number(item.quantity) > 0
+        ) {
+          loyaltyDiscount =
+            Number(item.price || 0);
+
           break;
         }
       }
     }
 
     // =====================
-    // 💰 GST
+    // GST
     // =====================
-    const gstEnabled = Number(order.gst_enabled) === 1;
-    const gstRate = Number(order.gst_rate || 0);
+    const gstEnabled =
+      Number(order.gst_enabled) === 1;
+
+    const gstRate =
+      Number(order.gst_rate || 0);
 
     let totalWithGST = base;
 
     if (gstEnabled) {
       if (order.gst_type !== "inclusive") {
-        totalWithGST = base + (base * gstRate) / 100;
+        totalWithGST =
+          base +
+          (base * gstRate) / 100;
       }
     }
 
     // =====================
-    // 🏷️ PROMO
+    // PROMO DISCOUNT
     // =====================
     if (promo_code) {
 
-      const promo = await DB.prepare(`
-        SELECT *
-        FROM promotions
-        WHERE code = ?
-        AND is_active = 1
-      `)
+      const promo =
+        await DB.prepare(`
+          SELECT *
+          FROM promotions
+          WHERE code = ?
+          AND is_active = 1
+        `)
         .bind(promo_code)
         .first();
 
       if (promo) {
 
         if (promo.discount_type === "flat") {
-          promoDiscount = Number(promo.discount_value || 0);
+          promoDiscount =
+            Number(
+              promo.discount_value || 0
+            );
         }
 
         if (promo.discount_type === "percent") {
           promoDiscount = Math.round(
-            totalWithGST * Number(promo.discount_value || 0) / 100
+            totalWithGST *
+            Number(
+              promo.discount_value || 0
+            ) / 100
           );
         }
       }
     }
 
     // =====================
-    // 💰 FINAL
+    // FINAL TOTAL
     // =====================
     let final;
 
-    if (final_amount !== undefined && final_amount !== null) {
+    if (
+      final_amount !== undefined &&
+      final_amount !== null
+    ) {
       final = Number(final_amount);
-    } else {
+    }
+    else {
       final = Math.max(
-        totalWithGST - loyaltyDiscount - promoDiscount,
+        totalWithGST -
+          loyaltyDiscount -
+          promoDiscount,
         0
       );
     }
 
     // =====================
-    // 💳 PAYMENT LOGIC (🔥 FIXED CORE)
+    // PAYMENT LOGIC
     // =====================
     let cash = 0;
     let upi = 0;
 
-    // 💵 CASH
+    // CASH
     if (payment_type === "Cash") {
-      cash = Number(cash_amount || final);
+      cash = Number(
+        cash_amount || final
+      );
       upi = 0;
     }
 
-    // 📱 UPI
+    // UPI
     else if (payment_type === "UPI") {
-      upi = Number(upi_amount || final);
+      upi = Number(
+        upi_amount || final
+      );
       cash = 0;
     }
 
-    // 🔀 SPLIT
+    // ONLINE DELIVERY
+    else if (payment_type === "Online") {
+      cash = 0;
+      upi = 0;
+    }
+
+    // SPLIT
     else if (payment_type === "Split") {
 
-      cash = Number(cash_amount || 0);
-      upi = Number(upi_amount || 0);
+      cash = Number(
+        cash_amount || 0
+      );
 
-      const expected = Math.round(final * 100);
-      const entered = Math.round((cash + upi) * 100);
+      upi = Number(
+        upi_amount || 0
+      );
+
+      const expected =
+        Math.round(final * 100);
+
+      const entered =
+        Math.round(
+          (cash + upi) * 100
+        );
 
       if (entered !== expected) {
         return c.json({
-          error: `Split mismatch. Expected ${(expected / 100).toFixed(2)}`,
-          debug: { final, entered: entered / 100 }
+          error:
+            `Split mismatch. Expected ${(expected / 100).toFixed(2)}`,
+          debug: {
+            final,
+            entered:
+              entered / 100
+          }
         }, 400);
       }
     }
 
     // =====================
-    // 💾 UPDATE ORDER
+    // UPDATE ORDER
     // =====================
     await DB.prepare(`
       UPDATE orders
-      SET money_collected = 1,
-          payment_type = ?,
-          final_amount = ?,
-          loyalty_discount = ?,
-          promo_discount = ?,
-          cash_amount = ?,
-          upi_amount = ?
+      SET
+        money_collected = 1,
+        payment_type = ?,
+        final_amount = ?,
+        loyalty_discount = ?,
+        promo_discount = ?,
+        cash_amount = ?,
+        upi_amount = ?
       WHERE id = ?
     `)
       .bind(
@@ -2689,21 +2790,66 @@ app.post("/orders/collect-money", async (c) => {
       .run();
 
     // =====================
-    // ✅ RESPONSE
+    // DELIVERY COMMISSION 
+    // =====================
+    if (
+      payment_type === "Online" &&
+      order.delivery_partner_id &&
+      Number(order.delivery_commission_percent || 0) > 0
+    ) {
+
+      const commission = Number(
+        (
+          final *
+          Number(order.delivery_commission_percent || 0) /
+          100
+        ).toFixed(2)
+      );
+
+      await DB.prepare(`
+        INSERT INTO finance_transactions (
+          location_id,
+          type,
+          wallet,
+          amount,
+          note,
+          created_by
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+      `)
+        .bind(
+          payload.location_id,
+          "delivery_expense",
+          "ONLINE",
+          commission,
+          `Delivery Commission - ${order.delivery_partner_name}`,
+          payload.user_id
+        )
+        .run();
+     }
+
+    // =====================
+    // SUCCESS
     // =====================
     return c.json({
       success: true,
       original_amount: base,
-      loyalty_discount: loyaltyDiscount,
-      promo_discount: promoDiscount,
+      loyalty_discount:
+        loyaltyDiscount,
+      promo_discount:
+        promoDiscount,
       final_amount: final,
       cash_amount: cash,
       upi_amount: upi
     });
 
-  } catch (err) {
+  }
+  catch (err) {
 
-    console.error("❌ ERROR:", err);
+    console.error(
+      "❌ COLLECT MONEY ERROR:",
+      err
+    );
 
     return c.json({
       success: false,
@@ -2711,7 +2857,6 @@ app.post("/orders/collect-money", async (c) => {
     }, 500);
   }
 });
-
 
 // =====================
 // GET FOR PAYMENT (FINAL - WITH LOYALTY AUTO-FILL)

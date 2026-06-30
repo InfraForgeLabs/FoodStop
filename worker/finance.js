@@ -41,282 +41,237 @@ app.get("/finance/summary", async (c) => {
     const to =
       c.req.query("to");
 
-    // =====================================
-    // DEFAULT TODAY
-    // =====================================
-
     const endDate =
-
       to ||
-
       new Date()
         .toISOString()
         .split("T")[0];
 
     // =====================================
     // BUSINESS START DATE
-    // FIRST MANUAL ENTRY
     // =====================================
 
-    const opening = await c.env.DB.prepare(`
+    const opening =
+      await c.env.DB.prepare(`
 
-      SELECT created_at
+        SELECT created_at
 
-      FROM finance_transactions
+        FROM finance_transactions
 
-      WHERE location_id = ?
+        WHERE location_id = ?
 
-      AND type = 'Manual'
+        AND type = 'Manual'
 
-      ORDER BY created_at ASC
+        ORDER BY created_at ASC
 
-      LIMIT 1
+        LIMIT 1
 
-    `)
-
-    .bind(location_id)
-
-    .first();
+      `)
+      .bind(location_id)
+      .first();
 
     const startDate =
-
       opening?.created_at ||
-
       endDate;
 
     // =====================================
     // SALES
     // =====================================
 
-    const sales = await c.env.DB.prepare(`
+    const sales =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        COALESCE(
-          SUM(cash_amount),
-          0
-        ) AS cash_sales,
+          COALESCE(
+            SUM(cash_amount),
+            0
+          ) AS cash_sales,
 
-        COALESCE(
-          SUM(upi_amount),
-          0
-        ) AS upi_sales
+          COALESCE(
+            SUM(upi_amount),
+            0
+          ) AS upi_sales
 
-      FROM orders
+        FROM orders
 
-      WHERE location_id = ?
+        WHERE location_id = ?
 
-      AND DATE(created_at)
+        AND DATE(created_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-
-      location_id,
-
-      startDate,
-
-      endDate
-
-    )
-
-    .first();
+      `)
+      .bind(
+        location_id,
+        startDate,
+        endDate
+      )
+      .first();
 
     // =====================================
     // PURCHASES
     // =====================================
 
-    const purchases = await c.env.DB.prepare(`
+    const purchases =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        COALESCE(
-          SUM(cash_amount),
-          0
-        ) AS cash_purchase,
+          COALESCE(
+            SUM(cash_amount),
+            0
+          ) AS cash_purchase,
 
-        COALESCE(
-          SUM(upi_amount),
-          0
-        ) AS upi_purchase
+          COALESCE(
+            SUM(upi_amount),
+            0
+          ) AS upi_purchase
 
-      FROM inventory_purchases
+        FROM inventory_purchases
 
-      WHERE location_id = ?
+        WHERE location_id = ?
 
-      AND DATE(purchased_at)
+        AND DATE(purchased_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-
-      location_id,
-
-      startDate,
-
-      endDate
-
-    )
-
-    .first();
+      `)
+      .bind(
+        location_id,
+        startDate,
+        endDate
+      )
+      .first();
 
     // =====================================
     // EXPENSES
     // =====================================
 
-    const expenses = await c.env.DB.prepare(`
+    const expenses =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        COALESCE(
-          SUM(cash_amount),
-          0
-        ) AS cash_expense,
+          COALESCE(
+            SUM(cash_amount),
+            0
+          ) AS cash_expense,
 
-        COALESCE(
-          SUM(upi_amount),
-          0
-        ) AS upi_expense
+          COALESCE(
+            SUM(upi_amount),
+            0
+          ) AS upi_expense
 
-      FROM overhead_expenses
+        FROM overhead_expenses
 
-      WHERE location_id = ?
+        WHERE location_id = ?
 
-      AND DATE(created_at)
+        AND DATE(created_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-
-      location_id,
-
-      startDate,
-
-      endDate
-
-    )
-
-    .first();
+      `)
+      .bind(
+        location_id,
+        startDate,
+        endDate
+      )
+      .first();
 
     // =====================================
     // MANUAL
     // =====================================
 
-    const manual = await c.env.DB.prepare(`
+    const manual =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        COALESCE(
+          COALESCE(
+            SUM(
+              CASE
+                WHEN wallet = 'CASH'
+                AND type = 'Manual'
+                THEN amount
+                ELSE 0
+              END
+            ),
+            0
+          ) AS cash_add,
 
-          SUM(
+          COALESCE(
+            SUM(
+              CASE
+                WHEN wallet = 'UPI'
+                AND type IN (
+                  'Manual',
+                  'delivery_settlement'
+                )
+                THEN amount
+                ELSE 0
+              END
+            ),
+            0
+          ) AS upi_add,
 
-            CASE
+          COALESCE(
+            SUM(
+              CASE
+                WHEN wallet = 'CASH'
+                AND type = 'manual_expense'
+                THEN amount
+                ELSE 0
+              END
+            ),
+            0
+          ) AS cash_manual_expense,
 
-              WHEN wallet = 'CASH'
-              AND type = 'Manual'
+          COALESCE(
+            SUM(
+              CASE
+                WHEN wallet = 'UPI'
+                AND type = 'manual_expense'
+                THEN amount
+                ELSE 0
+              END
+            ),
+            0
+          ) AS upi_manual_expense
 
-              THEN amount
+        FROM finance_transactions
 
-              ELSE 0
+        WHERE location_id = ?
 
-            END
+        AND DATE(created_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-          ),
+      `)
+      .bind(
+        location_id,
+        startDate,
+        endDate
+      )
+      .first();
 
-          0
+    // =====================================
+    // PENDING ONLINE
+    // =====================================
 
-        ) AS cash_add,
+    const pendingOnline =
+      await c.env.DB.prepare(`
 
-        COALESCE(
+        SELECT
+          COALESCE(
+            SUM(final_amount),
+            0
+          ) AS total
 
-          SUM(
+        FROM orders
 
-            CASE
+        WHERE location_id = ?
+        AND payment_type = 'Online'
 
-              WHEN wallet = 'UPI'
-              AND type = 'Manual'
-
-              THEN amount
-
-              ELSE 0
-
-            END
-
-          ),
-
-          0
-
-        ) AS upi_add,
-
-        COALESCE(
-
-          SUM(
-
-            CASE
-
-              WHEN wallet = 'CASH'
-              AND type = 'manual_expense'
-
-              THEN amount
-
-              ELSE 0
-
-            END
-
-          ),
-
-          0
-
-        ) AS cash_manual_expense,
-
-        COALESCE(
-
-          SUM(
-
-            CASE
-
-              WHEN wallet = 'UPI'
-              AND type = 'manual_expense'
-
-              THEN amount
-
-              ELSE 0
-
-            END
-
-          ),
-
-          0
-
-        ) AS upi_manual_expense
-
-      FROM finance_transactions
-
-      WHERE location_id = ?
-
-      AND DATE(created_at)
-
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-
-      location_id,
-
-      startDate,
-
-      endDate
-
-    )
-
-    .first();
+      `)
+      .bind(location_id)
+      .first();
 
     // =====================================
     // FINAL
@@ -325,42 +280,74 @@ app.get("/finance/summary", async (c) => {
     const cash_balance =
 
       Number(sales?.cash_sales || 0)
-
       +
-
       Number(manual?.cash_add || 0)
-
       -
-
       Number(purchases?.cash_purchase || 0)
-
       -
-
       Number(expenses?.cash_expense || 0)
-
       -
-
       Number(manual?.cash_manual_expense || 0);
 
     const upi_balance =
 
       Number(sales?.upi_sales || 0)
-
       +
-
       Number(manual?.upi_add || 0)
-
       -
-
       Number(purchases?.upi_purchase || 0)
-
       -
-
       Number(expenses?.upi_expense || 0)
-
       -
-
       Number(manual?.upi_manual_expense || 0);
+
+    // =====================================
+    // DEBUG
+    // =====================================
+
+    console.log(
+      "========== FINANCE SUMMARY =========="
+    );
+
+    console.log({
+      location_id,
+      startDate,
+      endDate
+    });
+
+    console.log("SALES :", sales);
+
+    console.log(
+      "PURCHASES :",
+      purchases
+    );
+
+    console.log(
+      "EXPENSES :",
+      expenses
+    );
+
+    console.log(
+      "MANUAL :",
+      manual
+    );
+
+    console.log(
+      "PENDING ONLINE :",
+      pendingOnline.total
+    );
+
+    console.log({
+      cash_balance,
+      upi_balance,
+      total_balance:
+        cash_balance +
+        upi_balance
+    });
+
+    console.log(
+      "===================================="
+    );
 
     return c.json({
 
@@ -369,7 +356,13 @@ app.get("/finance/summary", async (c) => {
       upi_balance,
 
       total_balance:
-        cash_balance + upi_balance,
+        cash_balance +
+        upi_balance,
+
+      pending_online:
+        Number(
+          pendingOnline.total || 0
+        ),
 
       business_start_date:
         startDate
@@ -383,11 +376,12 @@ app.get("/finance/summary", async (c) => {
       err
     );
 
-    return c.json({
-
-      error: "Summary failed"
-
-    }, 500);
+    return c.json(
+      {
+        error: "Summary failed"
+      },
+      500
+    );
 
   }
 
@@ -553,206 +547,225 @@ app.get("/finance/transactions", async (c) => {
     // SALES
     // =====================================
 
-    const orders = await c.env.DB.prepare(`
+    const orders =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        'SALE' AS source,
+          'SALE' AS source,
 
-        created_at,
+          created_at,
 
-        cash_amount,
+          COALESCE(
+            cash_amount,
+            0
+          ) AS cash_amount,
 
-        upi_amount,
+          COALESCE(
+            upi_amount,
+            0
+          ) AS upi_amount,
 
-        (
-          cash_amount + upi_amount
-        ) AS total_amount,
+          CASE
+            WHEN payment_type = 'Online'
+            THEN final_amount
+            ELSE
+              COALESCE(cash_amount,0)
+              +
+              COALESCE(upi_amount,0)
+          END AS total_amount,
 
-        'Order Payment'
-        AS note
+          'Order Payment'
+          AS note
 
-      FROM orders
+        FROM orders
 
-      WHERE location_id = ?
+        WHERE location_id = ?
 
-      AND DATE(created_at)
+        AND DATE(created_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-      location_id,
-      from,
-      to
-    )
-    .all();
+      `)
+      .bind(
+        location_id,
+        from,
+        to
+      )
+      .all();
 
     // =====================================
     // PURCHASES
     // =====================================
 
-    const purchases = await c.env.DB.prepare(`
+    const purchases =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        'PURCHASE' AS source,
+          'PURCHASE' AS source,
 
-        purchased_at AS created_at,
+          purchased_at
+          AS created_at,
 
-        COALESCE(
-          cash_amount,
-          0
-        ) AS cash_amount,
+          COALESCE(
+            cash_amount,
+            0
+          ) AS cash_amount,
 
-        COALESCE(
-          upi_amount,
-          0
-        ) AS upi_amount,
+          COALESCE(
+            upi_amount,
+            0
+          ) AS upi_amount,
 
-        total_purchase_cost
-        AS total_amount,
+          total_purchase_cost
+          AS total_amount,
 
-        'Inventory Purchase'
-        AS note
+          'Inventory Purchase'
+          AS note
 
-      FROM inventory_purchases
+        FROM inventory_purchases
 
-      WHERE location_id = ?
+        WHERE location_id = ?
 
-      AND DATE(purchased_at)
+        AND DATE(purchased_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-      location_id,
-      from,
-      to
-    )
-    .all();
+      `)
+      .bind(
+        location_id,
+        from,
+        to
+      )
+      .all();
 
     // =====================================
     // OVERHEAD EXPENSES
     // =====================================
 
-    const expenses = await c.env.DB.prepare(`
+    const expenses =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        'EXPENSE' AS source,
+          'EXPENSE'
+          AS source,
 
-        created_at,
+          created_at,
 
-        COALESCE(
-          cash_amount,
-          0
-        ) AS cash_amount,
+          COALESCE(
+            cash_amount,
+            0
+          ) AS cash_amount,
 
-        COALESCE(
-          upi_amount,
-          0
-        ) AS upi_amount,
+          COALESCE(
+            upi_amount,
+            0
+          ) AS upi_amount,
 
-        amount AS total_amount,
+          amount
+          AS total_amount,
 
-        name AS note
+          name
+          AS note
 
-      FROM overhead_expenses
+        FROM overhead_expenses
 
-      WHERE location_id = ?
+        WHERE location_id = ?
 
-      AND DATE(created_at)
+        AND DATE(created_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-      location_id,
-      from,
-      to
-    )
-    .all();
+      `)
+      .bind(
+        location_id,
+        from,
+        to
+      )
+      .all();
 
     // =====================================
     // FINANCE TRANSACTIONS
     // =====================================
 
-    const manual = await c.env.DB.prepare(`
+    const manual =
+      await c.env.DB.prepare(`
 
-      SELECT
+        SELECT
 
-        type AS source,
+          type AS source,
 
-        created_at,
+          created_at,
 
-        CASE
+          CASE
+            WHEN wallet = 'CASH'
+            THEN amount
+            ELSE 0
+          END AS cash_amount,
 
-          WHEN wallet = 'CASH'
+          CASE
+            WHEN wallet = 'UPI'
+            THEN amount
+            ELSE 0
+          END AS upi_amount,
 
-          THEN amount
+          amount AS total_amount,
 
-          ELSE 0
+          note
 
-        END AS cash_amount,
+        FROM finance_transactions
 
-        CASE
+        WHERE location_id = ?
 
-          WHEN wallet = 'UPI'
+        AND DATE(created_at)
+        BETWEEN DATE(?) AND DATE(?)
 
-          THEN amount
-
-          ELSE 0
-
-        END AS upi_amount,
-
-        amount AS total_amount,
-
-        note
-
-      FROM finance_transactions
-
-      WHERE location_id = ?
-
-      AND DATE(created_at)
-
-      BETWEEN DATE(?) AND DATE(?)
-
-    `)
-
-    .bind(
-      location_id,
-      from,
-      to
-    )
-    .all();
+      `)
+      .bind(
+        location_id,
+        from,
+        to
+      )
+      .all();
 
     // =====================================
-    // MERGE RESULTS
+    // FILTERS
     // =====================================
 
     let rows = [];
 
-    if (
-      filter === "finance"
+    if (filter === "finance") {
+
+      rows = (manual?.results || []).filter(
+        row =>
+
+          row.source !==
+          "delivery_expense"
+
+          &&
+
+          row.source !==
+          "delivery_settlement"
+      );
+
+    }
+    else if (
+      filter === "delivery"
     ) {
 
-      // Financial Only:
-      // - overhead_expenses
-      // - finance_transactions
+      rows = (manual?.results || []).filter(
+        row =>
 
-      rows = [
+          row.source ===
+          "delivery_expense"
 
-        ...(manual?.results || [])
+          ||
 
-      ];
+          row.source ===
+          "delivery_settlement"
+      );
 
-    } else {
-
-      // All Transactions
+    }
+    else {
 
       rows = [
 
@@ -769,7 +782,7 @@ app.get("/finance/transactions", async (c) => {
     }
 
     // =====================================
-    // SORT BY LATEST
+    // SORT
     // =====================================
 
     rows.sort(
@@ -778,13 +791,10 @@ app.get("/finance/transactions", async (c) => {
         new Date(
           b.created_at
         )
-
         -
-
         new Date(
           a.created_at
         )
-
     );
 
     // =====================================
@@ -804,17 +814,208 @@ app.get("/finance/transactions", async (c) => {
 
     return c.json(
       {
-
         error:
           "Transactions failed"
-
       },
-
       500
-
     );
 
   }
+
+});
+
+// =========================================
+// DELIVERY
+// =========================================
+
+app.get(
+  "/finance/delivery-settlements",
+  async (c) => {
+
+    const user = c.get("user");
+
+    const partners =
+      await c.env.DB.prepare(`
+
+        SELECT
+          id,
+          name
+        FROM delivery_partners
+        WHERE location_id = ?
+        AND is_active = 1
+
+      `)
+      .bind(user.location_id)
+      .all();
+
+    const rows = [];
+
+    for (const p of partners.results) {
+
+      // =====================
+      // Total Online Sales
+      // =====================
+
+      const sales =
+        await c.env.DB.prepare(`
+
+          SELECT
+            COALESCE(
+              SUM(final_amount),
+              0
+            ) AS total
+
+          FROM orders
+
+          WHERE location_id = ?
+          AND payment_type = 'Online'
+          AND delivery_partner_id = ?
+
+        `)
+        .bind(
+          user.location_id,
+          p.id
+        )
+        .first();
+
+      // =====================
+      // Delivery Commission
+      // =====================
+
+      const commission =
+        await c.env.DB.prepare(`
+
+          SELECT
+            COALESCE(
+              SUM(amount),
+              0
+            ) AS total
+
+          FROM finance_transactions
+
+          WHERE location_id = ?
+          AND type = 'delivery_expense'
+          AND note = ?
+
+        `)
+        .bind(
+          user.location_id,
+          `Delivery Commission - ${p.name}`
+        )
+        .first();
+
+      // =====================
+      // Already Settled
+      // =====================
+
+      const settled =
+        await c.env.DB.prepare(`
+
+          SELECT
+            COALESCE(
+              SUM(amount),
+              0
+            ) AS total
+
+          FROM finance_transactions
+
+          WHERE location_id = ?
+          AND type = 'delivery_settlement'
+          AND note = ?
+
+        `)
+        .bind(
+          user.location_id,
+          p.name
+        )
+        .first();
+
+      const pending =
+
+        Number(sales?.total || 0)
+        -
+        Number(commission?.total || 0)
+        -
+        Number(settled?.total || 0);
+
+      rows.push({
+
+        partner_id: p.id,
+
+        partner_name: p.name,
+
+        total_sales:
+          Number(sales?.total || 0),
+
+        commission:
+          Number(commission?.total || 0),
+
+        settled:
+          Number(settled?.total || 0),
+
+        pending:
+          Math.max(0, pending)
+
+      });
+
+    }
+
+    return c.json(rows);
+
+  }
+);
+
+app.post(
+  "/finance/settle-delivery",
+  async (c) => {
+
+    const body =
+      await c.req.json();
+
+    const user =
+      c.get("user");
+
+    await c.env.DB.prepare(`
+
+      INSERT INTO
+      finance_transactions (
+
+        location_id,
+        type,
+        wallet,
+        amount,
+        note,
+        created_by,
+        created_at
+
+      )
+
+      VALUES (
+
+        ?,
+        'delivery_settlement',
+        'UPI',
+        ?,
+        ?,
+        ?,
+        datetime('now')
+
+      )
+
+    `)
+    .bind(
+
+      user.location_id,
+      body.amount,
+      body.partner_name,
+      user.user_id
+
+    )
+    .run();
+
+    return c.json({
+      success:true
+    });
 
 });
 

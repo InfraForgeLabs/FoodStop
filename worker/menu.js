@@ -5,7 +5,7 @@ const app = new Hono();
 
 
 // =====================
-// GET MENU ITEMS (SAFE + COMBO SUPPORT)
+// GET MENU ITEMS (SAFE + COMBO SUPPORT + ONLINE PRICE)
 // =====================
 app.get("/menu", async (c) => {
 
@@ -21,25 +21,43 @@ app.get("/menu", async (c) => {
         m.id,
         m.item_name,
         m.price,
+        m.online_price,
         m.section,
-        m.group_name,   -- ✅ ADDED
+        m.group_name,
         m.is_active,
         m.recipe_id,
         m.combo_items,
 
-        r.name as recipe_name,
+        r.name AS recipe_name,
 
-        IFNULL(r.calculated_cost_per_unit, 0) as cost_per_unit,
+        IFNULL(
+          r.calculated_cost_per_unit,
+          0
+        ) AS cost_per_unit,
 
-        (m.price - IFNULL(r.calculated_cost_per_unit, 0)) as margin,
+        (
+          m.price -
+          IFNULL(
+            r.calculated_cost_per_unit,
+            0
+          )
+        ) AS margin,
 
-        CASE 
-          WHEN m.price > 0 THEN 
+        CASE
+          WHEN m.price > 0 THEN
             ROUND(
-              ((m.price - IFNULL(r.calculated_cost_per_unit, 0)) / m.price) * 100
+              (
+                (
+                  m.price -
+                  IFNULL(
+                    r.calculated_cost_per_unit,
+                    0
+                  )
+                ) / m.price
+              ) * 100
             )
           ELSE 0
-        END as margin_percent
+        END AS margin_percent
 
       FROM menu_items m
 
@@ -75,66 +93,109 @@ app.get("/menu", async (c) => {
         continue;
       }
 
-      if (!Array.isArray(comboIds) || comboIds.length === 0) {
+      if (
+        !Array.isArray(comboIds) ||
+        comboIds.length === 0
+      ) {
         item.combo_items = [];
         continue;
       }
 
-      const placeholders = comboIds.map(() => "?").join(",");
+      const placeholders =
+        comboIds.map(() => "?").join(",");
 
-      // 🔥 FETCH COMBO ITEMS
-      let comboRows = { results: [] };
+      // =====================
+      // FETCH COMBO ITEMS
+      // =====================
+      let comboRows = {
+        results: []
+      };
 
       try {
 
         comboRows = await c.env.DB.prepare(`
-          SELECT id, item_name, price
+          SELECT
+            id,
+            item_name,
+            price,
+            online_price
           FROM menu_items
           WHERE id IN (${placeholders})
           AND location_id = ?
         `)
-        .bind(...comboIds, payload.location_id)
+        .bind(
+          ...comboIds,
+          payload.location_id
+        )
         .all();
 
       } catch (err) {
 
-        console.error("COMBO FETCH ERROR:", err);
+        console.error(
+          "COMBO FETCH ERROR:",
+          err
+        );
+
         item.combo_items = [];
         continue;
       }
 
-      item.combo_items = comboRows.results || [];
+      item.combo_items =
+        comboRows.results || [];
 
-      // 🔥 CALCULATE COMBO COST
-      let comboCostRow = { cost: 0 };
+      // =====================
+      // CALCULATE COMBO COST
+      // =====================
+      let comboCostRow = {
+        cost: 0
+      };
 
       try {
 
-        comboCostRow = await c.env.DB.prepare(`
-          SELECT 
-            SUM(IFNULL(r.calculated_cost_per_unit,0)) as cost
-          FROM menu_items m
-          LEFT JOIN production_recipes r
-            ON m.recipe_id = r.id
-          WHERE m.id IN (${placeholders})
-          AND m.location_id = ?
-        `)
-        .bind(...comboIds, payload.location_id)
-        .first();
+        comboCostRow =
+          await c.env.DB.prepare(`
+            SELECT
+              SUM(
+                IFNULL(
+                  r.calculated_cost_per_unit,
+                  0
+                )
+              ) AS cost
+            FROM menu_items m
+            LEFT JOIN production_recipes r
+              ON m.recipe_id = r.id
+            WHERE m.id IN (${placeholders})
+            AND m.location_id = ?
+          `)
+          .bind(
+            ...comboIds,
+            payload.location_id
+          )
+          .first();
 
       } catch (err) {
 
-        console.error("COMBO COST ERROR:", err);
+        console.error(
+          "COMBO COST ERROR:",
+          err
+        );
       }
 
-      const cost = Number(comboCostRow?.cost || 0);
+      const cost =
+        Number(comboCostRow?.cost || 0);
 
       item.cost_per_unit = cost;
-      item.margin = item.price - cost;
+      item.margin =
+        item.price - cost;
 
       item.margin_percent =
         item.price > 0
-          ? Math.round((item.margin / item.price) * 100)
+          ? Math.round(
+              (
+                item.margin /
+                item.price
+              ) * 100
+            )
           : 0;
     }
 
@@ -142,18 +203,24 @@ app.get("/menu", async (c) => {
 
   } catch (err) {
 
-    console.error("MENU API ERROR:", err);
+    console.error(
+      "MENU API ERROR:",
+      err
+    );
 
-    return c.json({
-      error: "Failed to load menu",
-      details: err.message
-    }, 500);
+    return c.json(
+      {
+        error: "Failed to load menu",
+        details: err.message
+      },
+      500
+    );
   }
 
 });
 
 // =====================
-// ADD MENU ITEM (UPDATED WITH GROUP_NAME)
+// ADD MENU ITEM (UPDATED WITH ONLINE_PRICE + GROUP_NAME)
 // =====================
 app.post("/menu/add", async (c) => {
 
@@ -162,22 +229,50 @@ app.post("/menu/add", async (c) => {
     return c.json({ error: "Unauthorized" }, 401);
   }
 
-  let { name, price, section, recipe_id, combo_items } = await c.req.json();
+  let {
+    name,
+    price,
+    online_price,
+    section,
+    recipe_id,
+    combo_items
+  } = await c.req.json();
 
   name = name?.trim();
   price = Number(price);
 
+  online_price =
+    online_price === null ||
+    online_price === undefined ||
+    online_price === ""
+      ? null
+      : Number(online_price);
+
   if (!name || !price || !section) {
-    return c.json({ error: "Missing required fields" }, 400);
+    return c.json(
+      { error: "Missing required fields" },
+      400
+    );
+  }
+
+  if (
+    online_price !== null &&
+    (isNaN(online_price) || online_price <= 0)
+  ) {
+    return c.json(
+      { error: "Invalid online price" },
+      400
+    );
   }
 
   // =====================
-  // ✅ AUTO GROUP NAME (FINAL FIX)
+  // AUTO GROUP NAME
   // =====================
   let group_name = null;
 
   if (name.includes("(")) {
     const match = name.match(/^(.+?)\s*\(/);
+
     if (match) {
       group_name = match[1].trim();
     }
@@ -195,13 +290,21 @@ app.post("/menu/add", async (c) => {
       AND location_id = ?
       AND recipe_type = 'final'
     `)
-    .bind(recipe_id, payload.location_id)
+    .bind(
+      recipe_id,
+      payload.location_id
+    )
     .first();
 
     if (!recipe) {
-      return c.json({ error: "Invalid final recipe selected" }, 400);
+      return c.json(
+        {
+          error:
+            "Invalid final recipe selected"
+        },
+        400
+      );
     }
-
   }
 
   // =====================
@@ -210,7 +313,13 @@ app.post("/menu/add", async (c) => {
   if (combo_items) {
 
     if (!Array.isArray(combo_items)) {
-      return c.json({ error: "combo_items must be an array" }, 400);
+      return c.json(
+        {
+          error:
+            "combo_items must be an array"
+        },
+        400
+      );
     }
 
     if (combo_items.length === 0) {
@@ -219,40 +328,50 @@ app.post("/menu/add", async (c) => {
 
     // combo cannot have recipe
     recipe_id = null;
-
   }
 
   // =====================
-  // INSERT MENU ITEM (UPDATED)
+  // INSERT MENU ITEM
   // =====================
   await c.env.DB.prepare(`
     INSERT INTO menu_items (
       location_id,
       item_name,
       price,
+      online_price,
       section,
-      group_name,   -- ✅ ADDED
+      group_name,
       recipe_id,
       combo_items,
       is_active,
       created_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1,
-      datetime('now', '+5 hours', '+30 minutes')
+    VALUES (
+      ?, ?, ?, ?, ?, ?, ?, ?, 1,
+      datetime(
+        'now',
+        '+5 hours',
+        '+30 minutes'
+      )
     )
   `)
   .bind(
     payload.location_id,
     name,
     price,
+    online_price,
     section,
-    group_name,   // ✅ ADDED
+    group_name,
     recipe_id || null,
-    combo_items ? JSON.stringify(combo_items) : null
+    combo_items
+      ? JSON.stringify(combo_items)
+      : null
   )
   .run();
 
-  return c.json({ success: true });
+  return c.json({
+    success: true
+  });
 
 });
 
@@ -262,12 +381,32 @@ app.post("/menu/add", async (c) => {
 app.post("/menu/update", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
 
-  const { id, name, price, section, recipe_id } = await c.req.json();
+  const {
+    id,
+    name,
+    price,
+    online_price,
+    section,
+    recipe_id
+  } = await c.req.json();
 
   if (!id || !name || typeof price !== "number") {
     return c.json({ error: "Invalid input data" }, 400);
+  }
+
+  if (
+    online_price !== null &&
+    online_price !== undefined &&
+    typeof online_price !== "number"
+  ) {
+    return c.json(
+      { error: "Invalid online price" },
+      400
+    );
   }
 
   if (recipe_id) {
@@ -282,7 +421,10 @@ app.post("/menu/update", async (c) => {
     .first();
 
     if (!recipe) {
-      return c.json({ error: "Invalid final recipe selected" }, 400);
+      return c.json(
+        { error: "Invalid final recipe selected" },
+        400
+      );
     }
   }
 
@@ -290,6 +432,7 @@ app.post("/menu/update", async (c) => {
     UPDATE menu_items
     SET item_name = ?,
         price = ?,
+        online_price = ?,
         section = ?,
         recipe_id = ?
     WHERE id = ?
@@ -299,6 +442,7 @@ app.post("/menu/update", async (c) => {
   .bind(
     name.trim(),
     price,
+    online_price ?? null,
     section,
     recipe_id || null,
     id,
@@ -308,7 +452,6 @@ app.post("/menu/update", async (c) => {
 
   return c.json({ success: true });
 });
-
 
 // =====================
 // UPDATE RECIPE LINK ONLY
@@ -426,6 +569,40 @@ app.post("/menu/toggle-active", async (c) => {
   return c.json({
     success: true,
     is_active: newStatus
+  });
+});
+
+app.post("/menu/update-prices", async (c) => {
+
+  const payload = await authenticate(c);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  const {
+    id,
+    price,
+    online_price
+  } = await c.req.json();
+
+  await c.env.DB.prepare(`
+    UPDATE menu_items
+    SET
+      price = ?,
+      online_price = ?
+    WHERE id = ?
+    AND location_id = ?
+  `)
+  .bind(
+    price,
+    online_price ?? null,
+    id,
+    payload.location_id
+  )
+  .run();
+
+  return c.json({
+    success: true
   });
 });
 
