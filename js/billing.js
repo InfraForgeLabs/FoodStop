@@ -1973,6 +1973,9 @@ async function loadPaymentQueue() {
       (loyaltyValue && loyaltyValue.length > 0) ||
       (promoValue && promoValue.length > 0);
 
+    const isDeliveryOrder =
+      order.table_no === "DELIVERY";
+
     // 🔥 ADD: KOT STATUS UI
     const kotBlock = `
       <div style="margin-top:6px;">
@@ -2066,60 +2069,117 @@ async function loadPaymentQueue() {
     ` : "";
 
     const actionBlock = !manageMode
-      ? (order.money_collected == 0
-          ? `
-            <button onclick="addMoreItems(${order.id})">➕ Add Items</button>
+  ? (
+      order.money_collected == 0
+        ? (
+            isDeliveryOrder
+              ? `
+                  <button
+                    onclick="collectDeliveryPayment(${order.id})"
+                    style="
+                      background:#00aa44;
+                      color:#fff;
+                      border:none;
+                      padding:12px;
+                      border-radius:8px;
+                      font-weight:bold;
+                    "
+                  >
+                    💰 Collect Online
+                  </button>
+                `
+              : `
+                  <button onclick="addMoreItems(${order.id})">
+                    ➕ Add Items
+                  </button>
 
-            <input 
-              id="loyalty-${order.id}" 
-              value="${loyaltyValue}"
-              placeholder="Loyalty Code"
-              maxlength="10"
-              style="text-transform: uppercase;"
-              onfocus="prefillPrefix(this)"
-              oninput="this.dataset.manual='1'; formatRewardCode(this); previewDiscount(${order.id})"
+                  <input
+                    id="loyalty-${order.id}"
+                    value="${loyaltyValue}"
+                    placeholder="Loyalty Code"
+                    maxlength="10"
+                    style="text-transform: uppercase;"
+                    onfocus="prefillPrefix(this)"
+                    oninput="this.dataset.manual='1'; formatRewardCode(this); previewDiscount(${order.id})"
+                  >
+
+                  <div id="preview-${order.id}" style="font-size:13px;"></div>
+
+                  <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
+                    <option value="">Promo</option>
+                    ${
+                      availablePromos.map(p => `
+                        <option value="${p.code}"
+                          ${promoValue === p.code ? "selected" : ""}>
+                          ${p.title || p.code}
+                        </option>
+                      `).join("")
+                    }
+                  </select>
+
+                  <select
+                    id="paymode-${order.id}"
+                    onchange="toggleSplit(${order.id})"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Split">Split</option>
+                  </select>
+
+                  <div
+                    id="split-${order.id}"
+                    style="
+                      display:${
+                        order.payment_type === "Split"
+                          ? "flex"
+                          : "none"
+                      };
+                      gap:5px;
+                    "
+                  >
+                    <input
+                      type="number"
+                      placeholder="Cash ₹"
+                      id="cash-${order.id}"
+                      value="${order.cash_amount || ""}"
+                      style="width:48%;"
+                    >
+
+                    <input
+                      type="number"
+                      placeholder="UPI ₹"
+                      id="upi-${order.id}"
+                      value="${order.upi_amount || ""}"
+                      style="width:48%;"
+                    >
+                  </div>
+
+                  <button
+                    onclick="collectMoney(${order.id})"
+                  >
+                    💰 Collect
+                  </button>
+                `
+          )
+        : !order.all_items_ready
+        ? `<div style="color:#ffaa00;text-align:center;">
+            👨‍🍳 Waiting for KOT
+          </div>`
+        : `
+            ${hasDiscount
+              ? `<div style="color:#00ff88;text-align:center;">
+                  🔒 Discount Applied
+                </div>`
+              : ""}
+
+            <button
+              onclick="finalizeOrder(${order.id}, ${order.kot_number})"
             >
-
-            <div id="preview-${order.id}" style="font-size:13px;"></div>
-
-            <select id="promo-${order.id}" onchange="previewDiscount(${order.id})">
-              <option value="">Promo</option>
-              ${
-                availablePromos.map(p => `
-                  <option value="${p.code}" ${promoValue === p.code ? "selected" : ""}>
-                    ${p.title || p.code}
-                  </option>
-                `).join("")
-              }
-            </select>
-
-            <select id="paymode-${order.id}" onchange="toggleSplit(${order.id})">
-              <option value="Cash" ${order.payment_type === "Cash" ? "selected" : ""}>Cash</option>
-              <option value="UPI" ${order.payment_type === "UPI" ? "selected" : ""}>UPI</option>
-              <option value="Split" ${order.payment_type === "Split" ? "selected" : ""}>Split</option>
-           </select>
-
-            <div id="split-${order.id}" style="
-               display:${order.payment_type === 'Split' ? 'flex' : 'none'};
-               gap:5px;
-            ">
-              <input type="number" placeholder="Cash ₹" id="cash-${order.id}" 
-                value="${order.cash_amount || ''}" style="width:48%;">
-
-              <input type="number" placeholder="UPI ₹" id="upi-${order.id}" 
-                value="${order.upi_amount || ''}" style="width:48%;">
-            </div>
-
-            <button onclick="collectMoney(${order.id})">💰 Collect</button>
+              ✅ Finalize
+            </button>
           `
-          : !order.all_items_ready
-          ? `<div style="color:#ffaa00;text-align:center;">👨‍🍳 Waiting for KOT</div>`
-          : `
-            ${hasDiscount ? `<div style="color:#00ff88;text-align:center;">🔒 Discount Applied</div>` : ""}
-            <button onclick="finalizeOrder(${order.id}, ${order.kot_number})">✅ Finalize</button>
-          `
-        )
-      : "";
+    )
+  : "";
 
     // 🔥 ONLY MODIFIED UI BLOCK
     card.innerHTML = `
@@ -2547,6 +2607,40 @@ Delete entire order?
     console.error(err);
     alert("Error deleting order");
   }
+}
+
+async function collectDeliveryPayment(orderId) {
+
+  const order =
+    paymentOrders.find(o => o.id === orderId);
+
+  if (!order) return;
+
+  const total =
+    Number(
+      order.final_amount ??
+      order.total_amount ??
+      0
+    );
+
+  const res = await api(
+    "/api/orders/collect-money",
+    "POST",
+    {
+      order_id: orderId,
+      payment_type: "Online",
+      cash_amount: 0,
+      upi_amount: 0,
+      final_amount: total
+    }
+  );
+
+  if (!res?.success) {
+    alert(res?.error || "Payment failed");
+    return;
+  }
+
+  await loadPaymentQueue();
 }
 
 function previewSplit(orderId) {
