@@ -1577,8 +1577,11 @@ async function generateKOT() {
       const order = paymentOrders.find(o => o.id === orderId);
 
       if (order) {
-        order.total_amount = res.total_amount || res.new_total;
-        order.final_amount = res.final_amount;
+        order.total_amount =
+          res.total_amount || res.new_total;
+
+        order.final_amount =
+          res.final_amount;
 
         newItems.forEach(item => {
           order.items.push({
@@ -1594,25 +1597,39 @@ async function generateKOT() {
 
       editingOrderId = null;
 
-    } else {
+    }
 
-      // =====================
-      // 🆕 NEW ORDER FLOW (FINAL FIX)
-      // =====================
+    // =====================
+    // 🆕 NEW ORDER
+    // =====================
+    else {
 
       let tableValue = null;
 
-      const orderTypeEl = document.getElementById("orderType");
-      const orderType = orderTypeEl?.value || "DINE_IN";
+      let deliveryPartnerId = null;
+      let deliveryPartnerName = null;
+      let deliveryCommissionPercent = 0;
+
+      const orderTypeEl =
+        document.getElementById("orderType");
+
+      const orderType =
+        orderTypeEl?.value || "DINE_IN";
 
       // =====================
       // 🪑 TABLE MODE
       // =====================
       if (orderMode === "TABLE") {
 
-        const input = document.getElementById("tableInput");
-        const tableInputValue = input?.value.trim();
+        const input =
+          document.getElementById("tableInput");
 
+        const tableInputValue =
+          input?.value.trim();
+
+        // =====================
+        // 🪑 DINE IN
+        // =====================
         if (orderType === "DINE_IN") {
 
           if (!tableInputValue) {
@@ -1621,25 +1638,58 @@ async function generateKOT() {
             return;
           }
 
-          tableValue = tableInputValue; // 🪑 Table number
+          tableValue = tableInputValue;
         }
 
+        // =====================
+        // 🥡 TAKEAWAY
+        // =====================
         else if (orderType === "TAKEAWAY") {
-          tableValue = "TAKEAWAY"; // 🥡
+          tableValue = "TAKEAWAY";
         }
 
+        // =====================
+        // 🚚 DELIVERY
+        // =====================
         else if (orderType === "DELIVERY") {
 
           const partner =
-            document.getElementById("deliveryPartner");
+            document.getElementById(
+              "deliveryPartner"
+            );
 
-          if (!partner.value) {
+          if (!partner || !partner.value) {
             alert("Select delivery partner");
             creatingOrder = false;
             return;
           }
 
           tableValue = "DELIVERY";
+
+          const selectedPartner =
+            deliveryPartners.find(
+              p =>
+                Number(p.id) ===
+                Number(partner.value)
+            );
+
+          if (!selectedPartner) {
+            alert("Invalid delivery partner");
+            creatingOrder = false;
+            return;
+          }
+
+          deliveryPartnerId =
+            selectedPartner.id;
+
+          deliveryPartnerName =
+            selectedPartner.name;
+
+          deliveryCommissionPercent =
+            Number(
+              selectedPartner
+                .commission_percent || 0
+            );
         }
       }
 
@@ -1647,26 +1697,93 @@ async function generateKOT() {
       // ⚡ QUICK MODE
       // =====================
       else {
-        tableValue = null;
+
+        if (orderType === "TAKEAWAY") {
+          tableValue = "TAKEAWAY";
+        }
+
+        else if (orderType === "DELIVERY") {
+
+          const partner =
+            document.getElementById(
+              "deliveryPartner"
+            );
+
+          if (!partner || !partner.value) {
+            alert("Select delivery partner");
+            creatingOrder = false;
+            return;
+          }
+
+          tableValue = "DELIVERY";
+
+          const selectedPartner =
+            deliveryPartners.find(
+              p =>
+                Number(p.id) ===
+                Number(partner.value)
+            );
+
+          if (!selectedPartner) {
+            alert("Invalid delivery partner");
+            creatingOrder = false;
+            return;
+          }
+
+          deliveryPartnerId =
+            selectedPartner.id;
+
+          deliveryPartnerName =
+            selectedPartner.name;
+
+          deliveryCommissionPercent =
+            Number(
+              selectedPartner
+                .commission_percent || 0
+            );
+        }
       }
 
       // =====================
-      // 🚀 API CALL
+      // 🚀 CREATE ORDER
       // =====================
-      res = await api("/api/orders/create", "POST", {
-        items: cart,
-        order_mode: orderMode,
-        table_no: tableValue
-      });
+      res = await api(
+        "/api/orders/create",
+        "POST",
+        {
+          items: cart,
+          order_mode: orderMode,
+          table_no: tableValue,
+
+          delivery_partner_id:
+            deliveryPartnerId,
+
+          delivery_partner_name:
+            deliveryPartnerName,
+
+          delivery_commission_percent:
+            deliveryCommissionPercent
+        }
+      );
 
       if (!res?.success) {
-        alert(res?.error || "Failed to generate KOT");
+        alert(
+          res?.error ||
+          "Failed to generate KOT"
+        );
         creatingOrder = false;
         return;
       }
 
-      if (localStorage.getItem("autoPrint") === "true") {
-        await printKOT(res.kot_number, cart);
+      if (
+        localStorage.getItem(
+          "autoPrint"
+        ) === "true"
+      ) {
+        await printKOT(
+          res.kot_number,
+          cart
+        );
       }
 
       await loadPaymentQueue();
@@ -1679,12 +1796,19 @@ async function generateKOT() {
     renderCart();
     closeCart();
 
-  } catch (err) {
+  }
+  catch (err) {
 
-    console.error("KOT ERROR:", err);
-    alert("Failed to generate order");
+    console.error(
+      "KOT ERROR:",
+      err
+    );
 
-  } finally {
+    alert(
+      "Failed to generate order"
+    );
+  }
+  finally {
     creatingOrder = false;
   }
 }
@@ -2006,7 +2130,7 @@ async function loadPaymentQueue() {
               ? order.table_no === "TAKEAWAY"
                 ? "🥡 Takeaway"
                 : order.table_no === "DELIVERY"
-                  ? "🚚 Delivery"
+                  ? `🚚 Delivery ${order.delivery_partner_name ? `- ${order.delivery_partner_name}` : ""}`
                   : `🪑 Table: ${order.table_no}`
               : (order.customer_mobile ? "📱 Online" : "💻 POS")
           } 
