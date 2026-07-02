@@ -276,6 +276,10 @@ app.get("/reports", async (c) => {
         loyalty_discount,
         promo_discount,
 
+        delivery_partner_id,
+        delivery_partner_name,
+        delivery_commission_percent,
+
         created_at as paid_at
 
       FROM orders
@@ -388,6 +392,76 @@ app.get("/reports", async (c) => {
         sales: Number(a.total_sales || 0)
       }));
 
+
+    // =====================
+    // 🔥 DELIVERY ANALYTICS
+    // =====================
+    const deliveriesRes =
+      await c.env.DB.prepare(`
+        SELECT
+          delivery_partner_name
+            AS partner_name,
+
+          COUNT(*) AS total_orders,
+
+          COALESCE(
+            SUM(final_amount),
+            0
+          ) AS total_sales,
+
+          COALESCE(
+            SUM(
+              final_amount *
+              COALESCE(
+                delivery_commission_percent,
+                0
+              ) / 100
+            ),
+            0
+          ) AS total_commission
+
+        FROM orders
+
+        WHERE location_id = ?
+        AND status = 'paid'
+        AND DATE(created_at) BETWEEN ? AND ?
+        AND delivery_partner_id IS NOT NULL
+
+        GROUP BY
+          delivery_partner_id,
+          delivery_partner_name
+
+        ORDER BY total_sales DESC
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
+      )
+      .all();
+
+      const deliveries =
+        (deliveriesRes?.results || [])
+          .map(d => ({
+            partner_name:
+              d.partner_name,
+
+            total_orders:
+              Number(
+                d.total_orders || 0
+              ),
+
+            total_sales:
+              Number(
+                d.total_sales || 0
+              ),
+
+            total_commission:
+              Number(
+                d.total_commission || 0
+              )
+         }));
+
     // =====================
     // 🔥 FINAL RESPONSE
     // =====================
@@ -448,6 +522,8 @@ app.get("/reports", async (c) => {
 
       analytics,
 
+      deliveries,
+
       orders: orders.map(o => ({
 
         ...o,
@@ -457,6 +533,11 @@ app.get("/reports", async (c) => {
 
         upi_amount:
           Number(o.upi_amount || 0),
+
+        delivery_commission_percent:
+          Number(
+            o.delivery_commission_percent || 0
+        ),
 
         items: itemsMap[o.id] || []
       }))
