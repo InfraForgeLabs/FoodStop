@@ -159,6 +159,7 @@ function renderReports(data, from, to) {
   const summary = data.summary || {};
   const orders = data.orders || [];
   const analytics = data.analytics || [];
+  const deliveries = data.deliveries || [];
 
   const totalSales = Number(summary.total_sales || 0);
   const cashTotal = Number(summary.cash_total || 0);
@@ -239,9 +240,7 @@ function renderReports(data, from, to) {
 
       <div style="color:#ff4444;">
 
-        <strong>
-          Wastage:
-        </strong>
+        <strong>Wastage:</strong>
 
         Rs.${wastage.toFixed(2)}
 
@@ -250,7 +249,6 @@ function renderReports(data, from, to) {
           margin-top:4px;
           color:#aaa;
         ">
-
           ↳ Orders:
           Rs.${orderWastage.toFixed(2)}
 
@@ -258,7 +256,6 @@ function renderReports(data, from, to) {
 
           ↳ Inventory:
           Rs.${inventoryWastage.toFixed(2)}
-
         </div>
 
       </div>
@@ -266,13 +263,8 @@ function renderReports(data, from, to) {
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
       <p style="font-size:16px;">
-
-        <strong>
-          Net Profit:
-        </strong>
-
+        <strong>Net Profit:</strong>
         Rs.${netProfit.toFixed(2)}
-
       </p>
 
       <p>
@@ -310,41 +302,85 @@ function renderReports(data, from, to) {
 
           ${
             analytics.length > 0
+              ? analytics.map(a => `
+                <tr>
 
-            ? analytics.map(a => `
+                  <td>${a.item_name}</td>
 
-              <tr>
+                  <td style="text-align:center;">
+                    ${a.qty_sold}
+                  </td>
 
-                <td>
-                  ${a.item_name}
-                </td>
+                  <td style="text-align:right;">
+                    Rs.${Number(a.sales || 0).toFixed(2)}
+                  </td>
 
-                <td style="text-align:center;">
-                  ${a.qty_sold}
-                </td>
+                </tr>
+              `).join("")
+              : `
+                <tr>
+                  <td colspan="3"
+                      style="text-align:center;color:#888;">
+                    No analytics data
+                  </td>
+                </tr>
+              `
+          }
 
-                <td style="text-align:right;">
-                  Rs.${Number(a.sales || 0).toFixed(2)}
-                </td>
+        </tbody>
 
-              </tr>
+      </table>
 
-            `).join("")
+    </div>
 
-            : `
+    <div class="card">
 
-              <tr>
+      <h3>Delivery Partners</h3>
 
-                <td colspan="3" style="
-                  text-align:center;
-                  color:#888;
-                ">
-                  No analytics data
-                </td>
+      <table class="table">
 
-              </tr>
+        <thead>
+          <tr>
+            <th>Partner</th>
+            <th>Orders</th>
+            <th>Sales</th>
+            <th>Commission</th>
+          </tr>
+        </thead>
 
-            `
+        <tbody>
+
+          ${
+            deliveries.length > 0
+              ? deliveries.map(d => `
+                <tr>
+
+                  <td>
+                    ${d.partner_name}
+                  </td>
+
+                  <td style="text-align:center;">
+                    ${d.total_orders}
+                  </td>
+
+                  <td style="text-align:right;">
+                    Rs.${Number(d.total_sales || 0).toFixed(2)}
+                  </td>
+
+                  <td style="text-align:right;">
+                    Rs.${Number(d.total_commission || 0).toFixed(2)}
+                  </td>
+
+                </tr>
+              `).join("")
+              : `
+                <tr>
+                  <td colspan="4"
+                      style="text-align:center;color:#888;">
+                    No delivery orders
+                  </td>
+                </tr>
+              `
           }
 
         </tbody>
@@ -356,7 +392,7 @@ function renderReports(data, from, to) {
     <div class="card">
 
       <h3>
-         Orders 
+         Orders
 
          <span style="
            font-size:12px;
@@ -396,20 +432,15 @@ function renderReports(data, from, to) {
     let paidTime = "";
 
     if (o.paid_at) {
-
       paidTime = new Date(
         o.paid_at.replace(" ", "T")
       ).toLocaleString("en-IN", {
-
         timeZone: "Asia/Kolkata",
-
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
-
         hour: "2-digit",
         minute: "2-digit",
-
         hour12: true
       });
     }
@@ -450,11 +481,9 @@ function renderReports(data, from, to) {
         id="items-${o.id}"
         style="display:none;"
       >
-
         <td colspan="7">
           ${renderItems(o)}
         </td>
-
       </tr>
     `;
 
@@ -483,6 +512,7 @@ async function downloadPDF() {
   const summary = res.summary || {};
   const orders = res.orders || [];
   const analytics = res.analytics || [];
+  const deliveries = res.deliveries || [];
 
   const doc = new jsPDF("p", "mm", "a4");
 
@@ -570,8 +600,6 @@ async function downloadPDF() {
     ]
   ];
 
-  console.log("Summary Rows:", summaryRows);
-
   doc.autoTable({
     startY: 85,
     head: [["Metric", "Value"]],
@@ -588,8 +616,6 @@ async function downloadPDF() {
     "Rs." + Number(a.sales || 0).toFixed(2)
   ]);
 
-  console.log("Analytics Rows:", analyticsRows);
-
   if (analyticsRows.length > 0) {
 
     doc.autoTable({
@@ -603,6 +629,48 @@ async function downloadPDF() {
       styles: {
         fontSize: 9
       }
+    });
+
+  }
+
+  // =========================
+  // DELIVERY PARTNERS TABLE
+  // =========================
+
+  const deliveryRows = deliveries.map(d => [
+
+    d.partner_name || "-",
+
+    Number(d.total_orders || 0),
+
+    "Rs." +
+    Number(d.total_sales || 0).toFixed(2),
+
+    "Rs." +
+    Number(d.total_commission || 0).toFixed(2)
+
+  ]);
+
+  if (deliveryRows.length > 0) {
+
+    doc.autoTable({
+
+      startY:
+        (doc.lastAutoTable?.finalY || 85) + 10,
+
+      head: [[
+        "Partner",
+        "Orders",
+        "Sales",
+        "Commission"
+      ]],
+
+      body: deliveryRows,
+
+      styles: {
+        fontSize: 9
+      }
+
     });
 
   }
@@ -672,7 +740,8 @@ async function downloadPDF() {
         rows.push([
 
           {
-            content: "   ↳ " + (i.name || "-"),
+            content:
+              "   ↳ " + (i.name || "-"),
             styles: {
               textColor: [120,120,120]
             }
@@ -743,13 +812,12 @@ async function downloadPDF() {
 
   });
 
-  console.log("Order Rows:", rows);
-
   if (rows.length > 0) {
 
     doc.autoTable({
 
-      startY: doc.lastAutoTable.finalY + 10,
+      startY:
+        (doc.lastAutoTable?.finalY || 85) + 10,
 
       head: [[
         "Bill #",
