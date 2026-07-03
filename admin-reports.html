@@ -636,47 +636,57 @@ async function downloadPDF() {
 
   }
 
-  // =========================
-  // DELIVERY PARTNERS TABLE
-  // =========================
+// =========================
+// DELIVERY PARTNERS TABLE
+// =========================
 
-  const deliveryRows = deliveries.map(d => [
+const deliveryRows =
+  deliveries.length > 0
+    ? deliveries.map(d => [
+        d.partner_name || "-",
+        Number(d.total_orders || 0),
+        "Rs." +
+          Number(d.total_sales || 0).toFixed(2),
+        "Rs." +
+          Number(d.total_commission || 0).toFixed(2)
+      ])
+    : [[
+        "No delivery orders",
+        "-",
+        "-",
+        "-"
+      ]];
 
-    d.partner_name || "-",
+const deliveryStartY =
+  (doc.lastAutoTable?.finalY || 85) + 10;
 
-    Number(d.total_orders || 0),
+doc.setFontSize(12);
+doc.setFont(undefined, "bold");
 
-    "Rs." +
-    Number(d.total_sales || 0).toFixed(2),
+doc.text(
+  "Delivery Partners",
+  14,
+  deliveryStartY
+);
 
-    "Rs." +
-    Number(d.total_commission || 0).toFixed(2)
+doc.setFont(undefined, "normal");
 
-  ]);
+doc.autoTable({
+  startY: deliveryStartY + 5,
 
-  if (deliveryRows.length > 0) {
+  head: [[
+    "Partner",
+    "Orders",
+    "Sales",
+    "Commission"
+  ]],
 
-    doc.autoTable({
+  body: deliveryRows,
 
-      startY:
-        (doc.lastAutoTable?.finalY || 85) + 10,
-
-      head: [[
-        "Partner",
-        "Orders",
-        "Sales",
-        "Commission"
-      ]],
-
-      body: deliveryRows,
-
-      styles: {
-        fontSize: 9
-      }
-
-    });
-
+  styles: {
+    fontSize: 9
   }
+});
 
   // =========================
   // ORDERS + ITEMS TABLE
