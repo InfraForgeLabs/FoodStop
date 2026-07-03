@@ -335,7 +335,7 @@ function renderReports(data, from, to) {
 
     <div class="card">
 
-      <h3>Delivery Partners</h3>
+      <h3>Delivery Orders</h3>
 
       <table class="table">
 
@@ -637,7 +637,7 @@ async function downloadPDF() {
   }
 
 // =========================
-// DELIVERY PARTNERS TABLE
+// DELIVERY ORDERS TABLE
 // =========================
 
 const deliveryRows =
@@ -664,7 +664,7 @@ doc.setFontSize(12);
 doc.setFont(undefined, "bold");
 
 doc.text(
-  "Delivery Partners",
+  "Delivery Orders",
   14,
   deliveryStartY
 );
