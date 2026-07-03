@@ -514,6 +514,9 @@ async function downloadPDF() {
   const analytics = res.analytics || [];
   const deliveries = res.deliveries || [];
 
+  console.log("API response:", res);
+  console.log("Deliveries:", deliveries);
+
   const doc = new jsPDF("p", "mm", "a4");
 
   // =========================
