@@ -418,6 +418,9 @@ app.post("/orders/create", async (c) => {
               subRecipe?.calculated_cost_per_unit || 0
             );
 
+          const childFoodCost =
+            subFoodCost * subQty;
+
           queries.push(
 
             c.env.DB.prepare(`
@@ -454,7 +457,7 @@ app.post("/orders/create", async (c) => {
 
               comboId,
 
-              subFoodCost
+              childFoodCost
 
             )
           );
@@ -504,6 +507,66 @@ app.post("/orders/create", async (c) => {
     }
 
     await c.env.DB.batch(queries);
+
+    // =====================
+    // UPDATE COMBO FOOD COST
+    // =====================
+
+    for (const item of items) {
+
+      if (
+        !item?.isCombo ||
+        !Array.isArray(item.items) ||
+        item.items.length === 0
+      ) {
+        continue;
+      }
+
+      let comboFoodCost = 0;
+
+      for (const sub of item.items) {
+
+        const subName =
+          sub.name ||
+          sub.item_name;
+
+        const subQty =
+          Number(sub.quantity || 1);
+
+        const recipe =
+          await c.env.DB.prepare(`
+            SELECT
+              pr.calculated_cost_per_unit
+            FROM menu_items mi
+            JOIN production_recipes pr
+            ON pr.id = mi.recipe_id
+            WHERE mi.item_name = ?
+            AND mi.location_id = ?
+            LIMIT 1
+          `)
+          .bind(subName, locationId)
+          .first();
+
+        comboFoodCost +=
+          Number(recipe?.calculated_cost_per_unit || 0) *
+          subQty;
+        }
+
+        await c.env.DB.prepare(`
+          UPDATE order_items
+          SET food_cost = ?
+          WHERE order_id = ?
+            AND combo_group_id IS NOT NULL
+            AND item_name = ?
+            AND price > 0
+        `)
+        .bind(
+          comboFoodCost,
+          orderId,
+          item.item_name || item.name
+        )
+        .run();
+      }
 
     return c.json({
 
@@ -630,24 +693,27 @@ app.post("/orders/add-items", async (c) => {
       // =====================
       // MAIN ITEM FOOD COST
       // =====================
-      const recipe =
-        await c.env.DB.prepare(`
-          SELECT
-            pr.calculated_cost_per_unit
-          FROM menu_items mi
-          JOIN production_recipes pr
-          ON pr.id = mi.recipe_id
-          WHERE mi.item_name = ?
-          AND mi.location_id = ?
-          LIMIT 1
-        `)
-        .bind(itemName, locationId)
-        .first();
+      let foodCost = 0;
 
-      const foodCost =
-        Number(
-          recipe?.calculated_cost_per_unit || 0
-        );
+      if (!item.isCombo) {
+
+        const recipe =
+          await c.env.DB.prepare(`
+            SELECT
+              pr.calculated_cost_per_unit
+            FROM menu_items mi
+            JOIN production_recipes pr
+            ON pr.id = mi.recipe_id
+            WHERE mi.item_name = ?
+            AND mi.location_id = ?
+            LIMIT 1
+          `)
+          .bind(itemName, locationId)
+          .first();
+
+       foodCost =
+         Number(recipe?.calculated_cost_per_unit || 0);
+       }
 
       // =====================
       // COMBO ITEMS
@@ -749,6 +815,9 @@ app.post("/orders/add-items", async (c) => {
               subRecipe?.calculated_cost_per_unit || 0
             );
 
+          const childFoodCost =
+            subFoodCost * subQty;
+
           queries.push(
 
             c.env.DB.prepare(`
@@ -785,7 +854,7 @@ app.post("/orders/add-items", async (c) => {
 
               comboId,
 
-              subFoodCost
+              childFoodCost
 
             )
           );
@@ -843,6 +912,65 @@ app.post("/orders/add-items", async (c) => {
     // =====================
     await c.env.DB.batch(queries);
 
+    // =====================
+    // UPDATE COMBO FOOD COST
+    // =====================
+
+    for (const item of items) {
+
+      if (
+        !item?.isCombo ||
+        !Array.isArray(item.items) ||
+        item.items.length === 0
+      ) {
+        continue;
+      }
+
+      let comboFoodCost = 0;
+
+      for (const sub of item.items) {
+
+         const subName =
+           sub.name ||
+           sub.item_name;
+
+         const subQty =
+           Number(sub.quantity || 1);
+
+         const recipe =
+           await c.env.DB.prepare(`
+             SELECT
+               pr.calculated_cost_per_unit
+             FROM menu_items mi
+             JOIN production_recipes pr
+             ON pr.id = mi.recipe_id
+             WHERE mi.item_name = ?
+             AND mi.location_id = ?
+             LIMIT 1
+           `)
+           .bind(subName, locationId)
+           .first();
+
+         comboFoodCost +=
+           Number(recipe?.calculated_cost_per_unit || 0) *
+           subQty;
+       }
+
+       await c.env.DB.prepare(`
+         UPDATE order_items
+         SET food_cost = ?
+         WHERE order_id = ?
+         AND combo_group_id IS NOT NULL
+         AND item_name = ?
+         AND price > 0
+       `)
+       .bind(
+         comboFoodCost,
+         order_id,
+         item.item_name || item.name
+       )
+       .run();
+     }
     // =====================
     // RECALCULATE TOTALS
     // =====================

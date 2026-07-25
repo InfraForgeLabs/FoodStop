@@ -353,9 +353,11 @@ app.get("/reports", async (c) => {
 
         item_name,
 
-        SUM(quantity) as total_qty,
+        SUM(quantity) AS total_qty,
 
-        SUM(quantity * price) as total_sales
+        SUM(quantity * price) AS total_sales,
+
+        SUM(quantity * COALESCE(food_cost,0)) AS total_food_cost
 
       FROM order_items
 
@@ -386,12 +388,31 @@ app.get("/reports", async (c) => {
     .all();
 
     const analytics =
-      (analyticsRes?.results || []).map(a => ({
-        item_name: a.item_name,
-        qty_sold: Number(a.total_qty || 0),
-        sales: Number(a.total_sales || 0)
-      }));
+      (analyticsRes?.results || []).map(a => {
 
+        const sales = Number(a.total_sales || 0);
+        const foodCost = Number(a.total_food_cost || 0);
+        const grossProfit = sales - foodCost;
+
+        return {
+
+          item_name: a.item_name,
+
+          qty_sold: Number(a.total_qty || 0),
+
+          sales,
+
+          food_cost: foodCost,
+
+          gross_profit: grossProfit,
+
+          food_cost_percent:
+            sales > 0
+              ? ((foodCost / sales) * 100).toFixed(2)
+              : "0.00"
+        };
+
+     });
 
     // =====================
     // 🔥 DELIVERY ANALYTICS
