@@ -295,6 +295,9 @@ function renderReports(data, from, to) {
             <th>Item</th>
             <th>Qty Sold</th>
             <th>Total Sales</th>
+            <th>Food Cost</th>
+            <th>Gross Profit</th>
+            <th>FC %</th>
           </tr>
         </thead>
 
@@ -308,18 +311,30 @@ function renderReports(data, from, to) {
                   <td>${a.item_name}</td>
 
                   <td style="text-align:center;">
-                    ${a.qty_sold}
+                      ${a.qty_sold}
                   </td>
 
                   <td style="text-align:right;">
-                    Rs.${Number(a.sales || 0).toFixed(2)}
+                      Rs.${Number(a.sales || 0).toFixed(2)}
+                  </td>
+
+                  <td style="text-align:right;">
+                      Rs.${Number(a.food_cost || 0).toFixed(2)}
+                  </td>
+
+                  <td style="text-align:right;">
+                      Rs.${Number(a.gross_profit || 0).toFixed(2)}
+                  </td>
+
+                  <td style="text-align:center;">
+                      ${a.food_cost_percent || "0.00"}%
                   </td>
 
                 </tr>
               `).join("")
               : `
                 <tr>
-                  <td colspan="3"
+                  <td colspan="6"
                       style="text-align:center;color:#888;">
                     No analytics data
                   </td>
@@ -614,9 +629,12 @@ async function downloadPDF() {
   // =========================
 
   const analyticsRows = analytics.map(a => [
-    a.item_name || "-",
-    Number(a.qty_sold || 0),
-    "Rs." + Number(a.sales || 0).toFixed(2)
+      a.item_name || "-",
+      Number(a.qty_sold || 0),
+      "Rs." + Number(a.sales || 0).toFixed(2),
+      "Rs." + Number(a.food_cost || 0).toFixed(2),
+      "Rs." + Number(a.gross_profit || 0).toFixed(2),
+      (a.food_cost_percent || "0.00") + "%"
   ]);
 
   if (analyticsRows.length > 0) {
@@ -624,10 +642,13 @@ async function downloadPDF() {
     doc.autoTable({
       startY: doc.lastAutoTable.finalY + 10,
       head: [[
-        "Selling Item",
-        "Qty Sold",
-        "Sales"
-      ]],
+          "Selling Item",
+          "Qty Sold",
+          "Sales",
+          "Food Cost",
+          "Gross Profit",
+          "FC %"
+     ]],
       body: analyticsRows,
       styles: {
         fontSize: 9
