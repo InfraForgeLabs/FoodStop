@@ -54,7 +54,7 @@ app.get("/reports", async (c) => {
             COALESCE(food_cost, 0)
           ),
           0
-        ) as gross_profit,
+        ) AS gross_profit,
 
         COALESCE(
           SUM(COALESCE(loyalty_discount, 0)),
@@ -223,14 +223,6 @@ app.get("/reports", async (c) => {
     const totalOverheads =
       Number(overhead?.total_overheads || 0);
 
-    // =====================
-    // 🔥 NET PROFIT
-    // =====================
-    const netProfit =
-      totalSales -
-      totalFoodCost -
-      totalWastage -
-      totalOverheads;
 
     // =====================
     // 🔥 PERCENTAGES
@@ -483,6 +475,21 @@ app.get("/reports", async (c) => {
               )
          }));
 
+      const totalDeliveryCommission =
+        deliveries.reduce(
+          (sum, d) => sum + d.total_commission,
+          0
+      );
+
+      // =====================
+      // 🔥 NET PROFIT
+      // =====================
+      const netProfit =
+        grossProfit -
+        totalWastage -
+        totalOverheads -
+        totalDeliveryCommission;
+
     // =====================
     // 🔥 FINAL RESPONSE
     // =====================
@@ -516,6 +523,8 @@ app.get("/reports", async (c) => {
         gross_profit: grossProfit,
 
         net_profit: netProfit,
+
+        total_delivery_commission: totalDeliveryCommission,
 
         food_cost_percent: foodCostPercent,
 
