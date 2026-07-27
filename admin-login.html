@@ -51,7 +51,7 @@
       <input id="locationName" placeholder="Location Name (e.g. Panvel Outlet)">
       <input type="file" id="logoFile" accept="image/*">
       <input id="email" type="email" placeholder="Email">
-      <input id="licenseKey" placeholder="Enter License Key (Leave Empty For Demo)">
+      <input id="licenseKey" placeholder="Enter License Key (Leave Blank For Demo)">
 
       <input id="reviewURL" placeholder="Google Review URL">
       <input id="mapURL" placeholder="Google Maps URL">
@@ -74,8 +74,7 @@
       <input id="staffUsername" placeholder="Username">
       <input id="staffPin" placeholder="4-digit PIN" maxlength="4" inputmode="numeric"> 
     </div>
-    <button id="btnSubmit">Login / Create Account</button>
-
+    <button id="btnSubmit">Login</button>
   </div>
 </div>
 
@@ -102,13 +101,14 @@ function setMode(newMode) {
   const staffUsername = document.getElementById("staffUsername");
   const staffPin = document.getElementById("staffPin");
 
-  // 🔥 CLEAR ALL INPUTS (UX FIX)
+  // 🔥 CLEAR ALL INPUTS
   if (usernameInput) usernameInput.value = "";
   if (passwordInput) passwordInput.value = "";
   if (staffUsername) staffUsername.value = "";
   if (staffPin) staffPin.value = "";
 
   if (mode === "login") {
+
     registerFields.style.display = "none";
     staffBox.style.display = "none";
 
@@ -124,11 +124,14 @@ function setMode(newMode) {
     btnRegister.style.background = "#222";
     btnStaff.style.background = "#222";
 
+    // ✅ Submit button text
+    btnSubmit.textContent = "Login";
+
     // 🎯 AUTO FOCUS
     usernameInput.focus();
-  }
 
-  else if (mode === "register") {
+  } else if (mode === "register") {
+
     registerFields.style.display = "block";
     staffBox.style.display = "none";
 
@@ -144,11 +147,14 @@ function setMode(newMode) {
     btnLogin.style.background = "#222";
     btnStaff.style.background = "#222";
 
+    // ✅ Submit button text
+    btnSubmit.textContent = "Create Account";
+
     // 🎯 AUTO FOCUS
     document.getElementById("brandNameInput")?.focus();
-  }
 
-  else if (mode === "staff") {
+  } else if (mode === "staff") {
+
     registerFields.style.display = "none";
     staffBox.style.display = "block";
 
@@ -164,19 +170,22 @@ function setMode(newMode) {
     btnLogin.style.background = "#222";
     btnRegister.style.background = "#222";
 
+    // ✅ Submit button text
+    btnSubmit.textContent = "Login";
+
     // 🎯 AUTO FOCUS
     staffUsername?.focus();
   }
 }
-  
+
 // =====================
 // 🔘 BUTTON EVENTS
 // =====================
-btnLogin?.addEventListener("click", () => setMode("login"));
-btnRegister?.addEventListener("click", () => setMode("register"));
 const btnStaff = document.getElementById("btnStaffMode");
 
-btnStaff?.addEventListener("click", () => setMode("staff"));  
+btnLogin?.addEventListener("click", () => setMode("login"));
+btnRegister?.addEventListener("click", () => setMode("register"));
+btnStaff?.addEventListener("click", () => setMode("staff"));
 
 // =====================
 // 🚀 SUBMIT
@@ -216,7 +225,7 @@ bindEnter("instagramHandle");
 // Staff fields
 bindEnter("staffUsername");
 bindEnter("staffPin");
-  
+
 // =====================
 // 🔥 DEFAULT STATE
 // =====================
@@ -226,16 +235,14 @@ const params = new URLSearchParams(window.location.search);
 
 if (params.get("demo") === "1") {
 
-  // 🔥 switch to register mode
   setMode("register");
 
-  // 🔥 show message
   const hint = document.getElementById("demoHint");
   if (hint) {
     hint.innerText =
       "🚀 Create account and leave license key blank to start demo";
   }
-}  
+}
 
 async function handleSubmit() {
 
