@@ -2631,36 +2631,132 @@ Delete entire order?
 
 async function collectDeliveryPayment(orderId) {
 
-  const order =
-    paymentOrders.find(o => o.id === orderId);
-
-  if (!order) return;
-
-  const total =
-    Number(
-      order.final_amount ??
-      order.total_amount ??
-      0
-    );
-
-  const res = await api(
-    "/api/orders/collect-money",
-    "POST",
-    {
-      order_id: orderId,
-      payment_type: "Online",
-      cash_amount: 0,
-      upi_amount: 0,
-      final_amount: total
-    }
-  );
-
-  if (!res?.success) {
-    alert(res?.error || "Payment failed");
+  if (!shiftOpen) {
+    alert("Shift is closed. Cannot collect payment.");
     return;
   }
 
-  await loadPaymentQueue();
+  if (paymentLock.has(orderId)) return;
+
+  paymentLock.add(orderId);
+
+  const order =
+    paymentOrders.find(o => o.id === orderId);
+
+  if (!order) {
+    paymentLock.delete(orderId);
+    return;
+  }
+
+  try {
+
+    // =====================
+    // 🎟️ PROMO / LOYALTY
+    // =====================
+    const promoCode =
+      order.promo_code || null;
+
+    const loyaltyCode =
+      order.loyalty_code || null;
+
+    // =====================
+    // 💰 FINAL AMOUNT
+    // =====================
+    const total =
+      Number(
+        order.final_amount ??
+        order.total_amount ??
+        0
+      );
+
+    // =====================
+    // ❌ INVALID DISCOUNT
+    // =====================
+    if (order.loyalty_error) {
+      throw new Error(order.loyalty_error);
+    }
+
+    // =====================
+    // 🚀 COLLECT ONLINE PAYMENT
+    // =====================
+    const res = await api(
+      "/api/orders/collect-money",
+      "POST",
+      {
+        order_id: orderId,
+
+        loyalty_code: loyaltyCode,
+        promo_code: promoCode,
+
+        payment_type: "Online",
+
+        cash_amount: 0,
+        upi_amount: 0,
+
+        final_amount: total
+      }
+    );
+
+    // =====================
+    // ❌ PAYMENT FAILED
+    // =====================
+    if (!res?.success) {
+      throw new Error(
+        res?.error || "Payment failed"
+      );
+    }
+
+    // =====================
+    // 🔒 LOCK PAYMENT STATE
+    // =====================
+    order.money_collected = 1;
+
+    order.total_amount =
+      Number(res.original_amount ?? total);
+
+    order.final_amount =
+      Number(res.final_amount ?? total);
+
+    order.payment_type = "Online";
+    order.cash_amount = 0;
+    order.upi_amount = 0;
+
+    order.discount_locked = true;
+
+    loyaltyCheckedMap.add(orderId);
+
+    // =====================
+    // 🔒 LOCK PROMO FIELD
+    // =====================
+    document
+      .getElementById(`promo-${orderId}`)
+      ?.setAttribute("disabled", true);
+
+    // =====================
+    // ✅ DONE
+    // =====================
+    alert(
+      `✅ Payment Done\nFinal Paid: ₹${res.final_amount}`
+    );
+
+    await loadPaymentQueue();
+
+  } catch (err) {
+
+    console.error(
+      "❌ DELIVERY PAYMENT ERROR:",
+      err
+    );
+
+    alert(
+      err.message || "Payment failed"
+    );
+
+  } finally {
+
+    paymentLock.delete(orderId);
+
+  }
 }
 
 function previewSplit(orderId) {
