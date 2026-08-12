@@ -2074,20 +2074,40 @@ async function loadPaymentQueue() {
         ? (
             isDeliveryOrder
               ? `
+                  <select
+                    id="promo-${order.id}"
+                    onchange="previewDiscount(${order.id})"
+                  >
+                    <option value="">Promo Code</option>
+                    ${
+                      availablePromos.map(p => `
+                        <option value="${p.code}"
+                          ${promoValue === p.code ? "selected" : ""}>
+                          ${p.title || p.code}
+                        </option>
+                      `).join("")
+                    }
+                   </select>
+
+                   <div
+                       id="preview-${order.id}"
+                       style="font-size:13px;"
+                   ></div>
+
                   <button
                     onclick="collectDeliveryPayment(${order.id})"
-                    style="
-                      background:#00aa44;
-                      color:#fff;
-                      border:none;
-                      padding:12px;
-                      border-radius:8px;
-                      font-weight:bold;
-                    "
-                  >
-                    💰 Collect Online
-                  </button>
-                `
+                     style="
+                       background:#00aa44;
+                       color:#fff;
+                       border:none;
+                       padding:12px;
+                       border-radius:8px;
+                       font-weight:bold;
+                      "
+                   >
+                     💰 Collect Online
+                   </button>
+                 `
               : `
                   <button onclick="addMoreItems(${order.id})">
                     ➕ Add Items
