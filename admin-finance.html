@@ -872,7 +872,7 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-             SETTLEMENT AMOUNT
+             SETTLEMENT
         ========================== -->
 
         <div class="input-box">
@@ -914,7 +914,7 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-             COMMISSION AMOUNT
+             COMMISSION
         ========================== -->
 
         <div class="input-box">
@@ -935,7 +935,7 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-             ADD COMMISSION BUTTON
+             ADD COMMISSION
         ========================== -->
 
         <div class="input-box">
@@ -954,6 +954,48 @@ async function loadDeliverySettlements() {
 
         </div>
 
+
+        <!-- =========================
+             ADS PAYMENT
+        ========================== -->
+
+        <div class="input-box">
+
+          <label>
+            Ads Payment
+          </label>
+
+          <input
+            type="number"
+            id="ads_${row.partner_id}"
+            placeholder="Enter ads payment"
+            step="0.01"
+            min="0"
+          />
+
+        </div>
+
+
+        <!-- =========================
+             ADD ADS PAYMENT
+        ========================== -->
+
+        <div class="input-box">
+
+          <label>&nbsp;</label>
+
+          <button
+            class="btn-primary"
+            onclick="addDeliveryAdsPayment(
+              ${row.partner_id},
+              '${row.partner_name}'
+            )"
+          >
+            Add Ads Payment
+          </button>
+
+        </div>
+
       </div>
 
     `;
@@ -961,7 +1003,7 @@ async function loadDeliverySettlements() {
   });
 
 }
-
+  
 async function addDeliveryCommission(
   partnerId,
   partnerName
@@ -1017,6 +1059,65 @@ async function addDeliveryCommission(
 
   alert(
     `₹${amount.toFixed(2)} commission added`
+  );
+
+}
+
+async function addDeliveryAdsPayment(
+  partnerId,
+  partnerName
+) {
+
+  const amount = Number(
+    document.getElementById(
+      `ads_${partnerId}`
+    ).value
+  );
+
+  if (!amount || amount <= 0) {
+
+    alert(
+      "Enter a valid ads payment amount"
+    );
+
+    return;
+  }
+
+  const response = await api(
+
+    "/api/finance/add-delivery-ads",
+
+    "POST",
+
+    {
+      amount,
+      partner_name: partnerName
+    }
+
+  );
+
+  if (!response?.success) {
+
+    alert(
+      response?.error ||
+      "Ads payment addition failed"
+    );
+
+    return;
+  }
+
+  document.getElementById(
+    `ads_${partnerId}`
+  ).value = "";
+
+  await loadSummary();
+
+  await loadTransactions();
+
+  await loadDeliverySettlements();
+
+  alert(
+    `₹${amount.toFixed(2)} ads payment added`
   );
 
 }
