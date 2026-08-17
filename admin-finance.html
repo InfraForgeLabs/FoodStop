@@ -1157,14 +1157,47 @@ async function settleDelivery(
   await loadDeliverySettlements();
 }  
       
+// ================= IST DATE =================
+
+function getISTDate() {
+
+  const parts =
+    new Intl.DateTimeFormat(
+      "en-CA",
+      {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }
+    ).formatToParts(new Date());
+
+  const year =
+    parts.find(
+      p => p.type === "year"
+    ).value;
+
+  const month =
+    parts.find(
+      p => p.type === "month"
+    ).value;
+
+  const day =
+    parts.find(
+      p => p.type === "day"
+    ).value;
+
+  return `${year}-${month}-${day}`;
+
+}
+
+
 // ================= INIT =================
 
 window.addEventListener("load", async () => {
 
-  const today =
-    new Date()
-      .toISOString()
-      .split("T")[0];
+  // Always use today's date in IST
+  const today = getISTDate();
 
   document.getElementById(
     "fromDate"
@@ -1175,6 +1208,7 @@ window.addEventListener("load", async () => {
   ).value = today;
 
   await loadFinanceData();
+
   await loadDeliverySettlements();
 
 });
