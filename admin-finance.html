@@ -853,7 +853,12 @@ async function loadDeliverySettlements() {
         "
       >
 
+        <!-- =========================
+             PENDING
+        ========================== -->
+
         <div class="input-box">
+
           <label>
             ${row.partner_name} Pending
           </label>
@@ -862,9 +867,16 @@ async function loadDeliverySettlements() {
             readonly
             value="₹${row.pending}"
           />
+
         </div>
 
+
+        <!-- =========================
+             SETTLEMENT AMOUNT
+        ========================== -->
+
         <div class="input-box">
+
           <label>
             Settlement Amount
           </label>
@@ -873,8 +885,16 @@ async function loadDeliverySettlements() {
             type="number"
             id="settle_${row.partner_id}"
             placeholder="Enter amount"
+            step="0.01"
+            min="0"
           />
+
         </div>
+
+
+        <!-- =========================
+             SETTLE BUTTON
+        ========================== -->
 
         <div class="input-box">
 
@@ -892,6 +912,48 @@ async function loadDeliverySettlements() {
 
         </div>
 
+
+        <!-- =========================
+             COMMISSION AMOUNT
+        ========================== -->
+
+        <div class="input-box">
+
+          <label>
+            Commission Amount
+          </label>
+
+          <input
+            type="number"
+            id="commission_${row.partner_id}"
+            placeholder="Enter commission"
+            step="0.01"
+            min="0"
+          />
+
+        </div>
+
+
+        <!-- =========================
+             ADD COMMISSION BUTTON
+        ========================== -->
+
+        <div class="input-box">
+
+          <label>&nbsp;</label>
+
+          <button
+            class="btn-primary"
+            onclick="addDeliveryCommission(
+              ${row.partner_id},
+              '${row.partner_name}'
+            )"
+          >
+            Add Commission
+          </button>
+
+        </div>
+
       </div>
 
     `;
@@ -900,6 +962,65 @@ async function loadDeliverySettlements() {
 
 }
 
+async function addDeliveryCommission(
+  partnerId,
+  partnerName
+) {
+
+  const amount = Number(
+    document.getElementById(
+      `commission_${partnerId}`
+    ).value
+  );
+
+  if (!amount || amount <= 0) {
+
+    alert(
+      "Enter a valid commission amount"
+    );
+
+    return;
+  }
+
+  const response = await api(
+
+    "/api/finance/add-delivery-commission",
+
+    "POST",
+
+    {
+      amount,
+      partner_name: partnerName
+    }
+
+  );
+
+  if (!response?.success) {
+
+    alert(
+      response?.error ||
+      "Commission addition failed"
+    );
+
+    return;
+  }
+
+  document.getElementById(
+    `commission_${partnerId}`
+  ).value = "";
+
+  await loadSummary();
+
+  await loadTransactions();
+
+  await loadDeliverySettlements();
+
+  alert(
+    `₹${amount.toFixed(2)} commission added`
+  );
+
+}
+  
 async function settleDelivery(
   partnerId,
   partnerName
