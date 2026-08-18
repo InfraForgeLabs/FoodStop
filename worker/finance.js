@@ -878,6 +878,7 @@ app.get(
         )
         .first();
 
+
       // =====================
       // Delivery Commission
       // =====================
@@ -903,6 +904,34 @@ app.get(
           `Delivery Commission - ${p.name}`
         )
         .first();
+
+
+      // =====================
+      // Ads Payment
+      // =====================
+
+      const adsPayment =
+        await c.env.DB.prepare(`
+
+          SELECT
+            COALESCE(
+              SUM(amount),
+              0
+            ) AS total
+
+          FROM finance_transactions
+
+          WHERE location_id = ?
+          AND type = 'delivery_expense'
+          AND note = ?
+
+        `)
+        .bind(
+          user.location_id,
+          `Ads Payment - ${p.name}`
+        )
+        .first();
+
 
       // =====================
       // Already Settled
@@ -930,31 +959,63 @@ app.get(
         )
         .first();
 
+
+      // =====================
+      // Calculate Pending
+      // =====================
+
+      const totalSales =
+        Number(sales?.total || 0);
+
+      const totalCommission =
+        Number(commission?.total || 0);
+
+      const totalAdsPayment =
+        Number(adsPayment?.total || 0);
+
+      const totalSettled =
+        Number(settled?.total || 0);
+
       const pending =
 
-        Number(sales?.total || 0)
+        totalSales
         -
-        Number(commission?.total || 0)
+        totalCommission
         -
-        Number(settled?.total || 0);
+        totalAdsPayment
+        -
+        totalSettled;
+
+
+      // =====================
+      // Response
+      // =====================
 
       rows.push({
 
-        partner_id: p.id,
+        partner_id:
+          p.id,
 
-        partner_name: p.name,
+        partner_name:
+          p.name,
 
         total_sales:
-          Number(sales?.total || 0),
+          totalSales,
 
         commission:
-          Number(commission?.total || 0),
+          totalCommission,
+
+        ads_payment:
+          totalAdsPayment,
 
         settled:
-          Number(settled?.total || 0),
+          totalSettled,
 
         pending:
-          Math.max(0, pending)
+          Math.max(
+            0,
+            pending
+          )
 
       });
 
@@ -1018,5 +1079,263 @@ app.post(
     });
 
 });
+
+// =========================================
+// ADD DELIVERY COMMISSION
+// =========================================
+
+app.post(
+  "/finance/add-delivery-commission",
+  async (c) => {
+
+    try {
+
+      const body = await c.req.json();
+      const user = c.get("user");
+
+      const amount = Number(body.amount);
+      const partnerName = body.partner_name;
+
+      // ==============================
+      // VALIDATION
+      // ==============================
+
+      if (
+        !amount ||
+        amount <= 0 ||
+        !partnerName
+      ) {
+
+        return c.json({
+          error: "Invalid commission amount"
+        }, 400);
+
+      }
+
+      // ==============================
+      // IST TIME
+      // ==============================
+
+      const istTime =
+        new Date().toLocaleString(
+          "sv-SE",
+          {
+            timeZone: "Asia/Kolkata"
+          }
+        );
+
+      // ==============================
+      // INSERT COMMISSION
+      // ==============================
+
+      await c.env.DB.prepare(`
+
+        INSERT INTO finance_transactions (
+
+          location_id,
+          type,
+          wallet,
+          amount,
+          note,
+          created_by,
+          created_at
+
+        )
+
+        VALUES (
+
+          ?,
+          'delivery_expense',
+          'UPI',
+          ?,
+          ?,
+          ?,
+          ?
+
+        )
+
+      `)
+
+      .bind(
+
+        user.location_id,
+
+        amount,
+
+        `Delivery Commission - ${partnerName}`,
+
+        user.user_id,
+
+        istTime
+
+      )
+
+      .run();
+
+      // ==============================
+      // RESPONSE
+      // ==============================
+
+      return c.json({
+
+        success: true,
+
+        message:
+          "Delivery commission added successfully"
+
+      });
+
+    } catch (err) {
+
+      console.error(
+        "Delivery commission error:",
+        err
+      );
+
+      return c.json({
+
+        error:
+          "Commission addition failed"
+
+      }, 500);
+
+    }
+
+  }
+);
+
+// =========================================
+// ADD DELIVERY ADS PAYMENT
+// =========================================
+
+app.post(
+  "/finance/add-delivery-ads",
+  async (c) => {
+
+    try {
+
+      const body =
+        await c.req.json();
+
+      const user =
+        c.get("user");
+
+      const amount =
+        Number(body.amount);
+
+      const partnerName =
+        body.partner_name;
+
+      // ==============================
+      // VALIDATION
+      // ==============================
+
+      if (
+        !amount ||
+        amount <= 0 ||
+        !partnerName
+      ) {
+
+        return c.json({
+
+          error:
+            "Invalid ads payment amount"
+
+        }, 400);
+
+      }
+
+      // ==============================
+      // IST TIME
+      // ==============================
+
+      const istTime =
+        new Date().toLocaleString(
+          "sv-SE",
+          {
+            timeZone:
+              "Asia/Kolkata"
+          }
+        );
+
+      // ==============================
+      // INSERT
+      // ==============================
+
+      await c.env.DB.prepare(`
+
+        INSERT INTO finance_transactions (
+
+          location_id,
+          type,
+          wallet,
+          amount,
+          note,
+          created_by,
+          created_at
+
+        )
+
+        VALUES (
+
+          ?,
+          'delivery_expense',
+          'UPI',
+          ?,
+          ?,
+          ?,
+          ?
+
+        )
+
+      `)
+
+      .bind(
+
+        user.location_id,
+
+        amount,
+
+        `Ads Payment - ${partnerName}`,
+
+        user.user_id,
+
+        istTime
+
+      )
+
+      .run();
+
+      // ==============================
+      // RESPONSE
+      // ==============================
+
+      return c.json({
+
+        success: true,
+
+        message:
+          "Ads payment added successfully"
+
+      });
+
+    } catch (err) {
+
+      console.error(
+        "Delivery ads payment error:",
+        err
+      );
+
+      return c.json({
+
+        error:
+          "Ads payment addition failed"
+
+      }, 500);
+
+    }
+
+  }
+);
 
 export default app;
