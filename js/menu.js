@@ -229,86 +229,318 @@ async function loadMenu() {
   });
 }
 
+// =====================
+// LOAD ADD-ON ITEMS
+// =====================
+async function loadAddonItems() {
+
+  const res = await api("/api/menu");
+
+  if (!res || !res.items) {
+    console.error("Failed to load add-ons");
+    return;
+  }
+
+  const container =
+    document.getElementById("addonItemList");
+
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  const addons = res.items.filter(item =>
+    item.section === "Add-ons" &&
+    Number(item.is_active) === 1
+  );
+
+  if (addons.length === 0) {
+    container.innerHTML =
+      `<div style="color:#888;">
+        No add-ons available
+      </div>`;
+
+    return;
+  }
+
+  addons.forEach(addon => {
+
+    const div = document.createElement("div");
+
+    div.innerHTML = `
+      <label style="display:block;margin-bottom:6px;">
+        <input
+          type="checkbox"
+          class="addon-item-checkbox"
+          value="${addon.id}"
+        >
+
+        ${addon.item_name}
+        — ₹${Number(addon.price || 0).toFixed(2)}
+      </label>
+    `;
+
+    container.appendChild(div);
+  });
+}
 
 // =====================
 // ADD MENU ITEM
 // =====================
 async function addMenuItem() {
 
-  const name = document.getElementById("itemName").value.trim();
-  const price = parseFloat(document.getElementById("itemPrice").value);
-  const onlinePrice = parseFloat(
-    document.getElementById("itemOnlinePrice").value
-  );
+  const name =
+    document.getElementById("itemName").value.trim();
 
-  const recipeId = document.getElementById("menuRecipeSelect").value;
-  const section = document.getElementById("itemSection").value;
+  const price =
+    parseFloat(
+      document.getElementById("itemPrice").value
+    );
 
-  // combo items selector (optional)
+  const onlinePrice =
+    parseFloat(
+      document.getElementById("itemOnlinePrice").value
+    );
+
+  const recipeId =
+    document.getElementById("menuRecipeSelect").value;
+
+  const section =
+    document.getElementById("itemSection").value;
+
+
+  // =====================
+  // COMBO ITEMS
+  // =====================
+
   let comboItems = [];
 
   if (section === "Combo") {
 
-    const selected = document.querySelectorAll(
-      ".combo-item-checkbox:checked"
-    );
+    const selected =
+      document.querySelectorAll(
+        ".combo-item-checkbox:checked"
+      );
 
-    comboItems = Array.from(selected).map(el => Number(el.value));
+    comboItems =
+      Array
+        .from(selected)
+        .map(el => Number(el.value));
 
     if (comboItems.length === 0) {
-      alert("Select at least one item for combo");
+
+      alert(
+        "Select at least one item for combo"
+      );
+
       return;
     }
   }
 
-  if (!name || isNaN(price) || price <= 0) {
-    alert("Valid item name and price required");
+
+  // =====================
+  // ADD-ON ITEMS
+  // =====================
+
+  let addonItems = [];
+
+  // Add-ons themselves cannot have add-ons
+  if (section !== "Add-ons") {
+
+    const selectedAddons =
+      document.querySelectorAll(
+        ".addon-item-checkbox:checked"
+      );
+
+    addonItems =
+      Array
+        .from(selectedAddons)
+        .map(el => Number(el.value));
+  }
+
+
+  // =====================
+  // VALIDATE NAME + PRICE
+  // =====================
+
+  if (
+    !name ||
+    isNaN(price) ||
+    price <= 0
+  ) {
+
+    alert(
+      "Valid item name and price required"
+    );
+
     return;
   }
 
-  if (!isNaN(onlinePrice) && onlinePrice <= 0) {
-    alert("Online price must be greater than 0");
+
+  // =====================
+  // VALIDATE ONLINE PRICE
+  // =====================
+
+  if (
+    !isNaN(onlinePrice) &&
+    onlinePrice <= 0
+  ) {
+
+    alert(
+      "Online price must be greater than 0"
+    );
+
     return;
   }
 
-  const res = await api("/api/menu/add", "POST", {
-    name,
-    price,
-    online_price: isNaN(onlinePrice)
-      ? null
-      : onlinePrice,
-    section,
-    recipe_id: recipeId ? Number(recipeId) : null,
-    combo_items: section === "Combo"
-      ? comboItems
-      : null
-  });
 
-  if (!res || !res.success) {
-    alert("Failed to add item");
+  // =====================
+  // SAVE MENU ITEM
+  // =====================
+
+  const res =
+    await api(
+      "/api/menu/add",
+      "POST",
+      {
+        name,
+
+        price,
+
+        online_price:
+          isNaN(onlinePrice)
+            ? null
+            : onlinePrice,
+
+        section,
+
+        recipe_id:
+          recipeId
+            ? Number(recipeId)
+            : null,
+
+        combo_items:
+          section === "Combo"
+            ? comboItems
+            : null,
+
+        addon_items:
+          addonItems
+      }
+    );
+
+
+  // =====================
+  // CHECK RESPONSE
+  // =====================
+
+  if (
+    !res ||
+    !res.success
+  ) {
+
+    alert(
+      "Failed to add item"
+    );
+
     return;
   }
 
-  // reset inputs
-  document.getElementById("itemName").value = "";
-  document.getElementById("itemPrice").value = "";
-  document.getElementById("itemOnlinePrice").value = "";
-  document.getElementById("menuRecipeSelect").value = "";
-  document.getElementById("itemSection").value = "";
 
-  // reset combo selections
-  const checkboxes = document.querySelectorAll(
-    ".combo-item-checkbox"
-  );
+  // =====================
+  // RESET INPUTS
+  // =====================
 
-  if (checkboxes.length) {
-    checkboxes.forEach(c => c.checked = false);
+  document.getElementById(
+    "itemName"
+  ).value = "";
+
+  document.getElementById(
+    "itemPrice"
+  ).value = "";
+
+  document.getElementById(
+    "itemOnlinePrice"
+  ).value = "";
+
+  document.getElementById(
+    "menuRecipeSelect"
+  ).value = "";
+
+  document.getElementById(
+    "itemSection"
+  ).value = "";
+
+
+  // =====================
+  // RESET COMBO SELECTIONS
+  // =====================
+
+  const comboCheckboxes =
+    document.querySelectorAll(
+      ".combo-item-checkbox"
+    );
+
+  if (comboCheckboxes.length) {
+
+    comboCheckboxes.forEach(
+      checkbox => {
+        checkbox.checked = false;
+      }
+    );
   }
+
+
+  // =====================
+  // RESET ADD-ON SELECTIONS
+  // =====================
+
+  const addonCheckboxes =
+    document.querySelectorAll(
+      ".addon-item-checkbox"
+    );
+
+  if (addonCheckboxes.length) {
+
+    addonCheckboxes.forEach(
+      checkbox => {
+        checkbox.checked = false;
+      }
+    );
+  }
+
+
+  // =====================
+  // HIDE BUILDERS
+  // =====================
+
+  const comboBuilder =
+    document.getElementById(
+      "comboBuilder"
+    );
+
+  const addonBuilder =
+    document.getElementById(
+      "addonBuilder"
+    );
+
+  if (comboBuilder) {
+    comboBuilder.style.display = "none";
+  }
+
+  if (addonBuilder) {
+    addonBuilder.style.display = "none";
+  }
+
+
+  // =====================
+  // RELOAD DATA
+  // =====================
 
   await loadRecipeOptions();
-  await loadMenu();
-}
 
+  await loadMenu();
+
+}
 
 // =====================
 // START EDIT
