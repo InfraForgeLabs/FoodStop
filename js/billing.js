@@ -2420,6 +2420,7 @@ async function previewDiscount(orderId) {
 
 // =====================
 // GENERATE KOT (FINAL FIXED - ADMIN SAFE)
+// + ADD ITEMS ADD-ON SUPPORT
 // =====================
 async function generateKOT() {
 
@@ -2441,87 +2442,289 @@ async function generateKOT() {
 
     let res;
 
-    // =====================
+    // =====================================================
     // 🔥 ADD ITEMS FLOW
-    // =====================
+    // =====================================================
     if (editingOrderId) {
 
       const orderId = editingOrderId;
 
+      // =================================================
+      // 🔥 PREPARE ONLY NEW ITEMS
+      // =================================================
       const newItems = cart
         .filter(i => !i.isExisting)
         .map(item => {
 
+          // =============================================
+          // 🍱 COMBO ITEM
+          // =============================================
           if (item.combo_id) {
+
             return {
-              combo_id: item.combo_id,
-              isCombo: true,
-              item_name: item.item_name,
-              price: Number(item.price || 0),
-              quantity: Number(item.quantity || 1),
-              section: item.section,
-              items: item.items || []
+              combo_id:
+                item.combo_id,
+
+              isCombo:
+                true,
+
+              item_name:
+                item.item_name,
+
+              // Final selling price
+              price:
+                Number(item.price || 0),
+
+              // Keep base/addon breakdown
+              base_price:
+                Number(
+                  item.base_price ||
+                  0
+                ),
+
+              addon_total:
+                Number(
+                  item.addon_total ||
+                  0
+                ),
+
+              quantity:
+                Number(
+                  item.quantity || 1
+                ),
+
+              section:
+                item.section,
+
+              // Combo children
+              items:
+                Array.isArray(item.items)
+                  ? item.items
+                  : [],
+
+              // 🔥 CRITICAL:
+              // PRESERVE SELECTED ADD-ONS
+              addons:
+                Array.isArray(item.addons)
+                  ? item.addons
+                  : []
             };
           }
 
+
+          // =============================================
+          // 🍔 NORMAL ITEM
+          // =============================================
+
           return {
-            id: item.id,
-            item_name: item.item_name,
-            price: Number(item.price || 0),
-            quantity: Number(item.quantity || 1),
-            section: item.section
+
+            id:
+              item.id,
+
+            item_name:
+              item.item_name,
+
+            // Final selling price
+            price:
+              Number(item.price || 0),
+
+            // Keep base/addon breakdown
+            base_price:
+              Number(
+                item.base_price ||
+                0
+              ),
+
+            addon_total:
+              Number(
+                item.addon_total ||
+                0
+              ),
+
+            quantity:
+              Number(
+                item.quantity || 1
+              ),
+
+            section:
+              item.section,
+
+            // 🔥 CRITICAL:
+            // PRESERVE SELECTED ADD-ONS
+            addons:
+              Array.isArray(item.addons)
+                ? item.addons
+                : []
           };
+
         });
 
+
+      // =================================================
+      // ❌ NO NEW ITEMS
+      // =================================================
       if (newItems.length === 0) {
-        alert("No new items added");
+
+        alert(
+          "No new items added"
+        );
+
         creatingOrder = false;
+
         return;
       }
 
-      res = await api("/api/orders/add-items", "POST", {
-        order_id: orderId,
-        items: newItems
-      });
 
+      // =================================================
+      // 🔍 DEBUG PAYLOAD
+      // =================================================
+      console.log(
+        "🔥 ADD ITEMS PAYLOAD:",
+        JSON.stringify(
+          {
+            order_id: orderId,
+            items: newItems
+          },
+          null,
+          2
+        )
+      );
+
+
+      // =================================================
+      // 🚀 ADD ITEMS API
+      // =================================================
+      res = await api(
+        "/api/orders/add-items",
+        "POST",
+        {
+          order_id:
+            orderId,
+
+          items:
+            newItems
+        }
+      );
+
+
+      // =================================================
+      // ❌ API ERROR
+      // =================================================
       if (!res?.success) {
-        alert(res?.error || "Failed to add items");
+
+        alert(
+          res?.error ||
+          "Failed to add items"
+        );
+
         creatingOrder = false;
+
         return;
       }
 
-      if (localStorage.getItem("autoPrint") === "true") {
-        await printKOT(res.kot_number, newItems, true);
+
+      // =================================================
+      // 🖨️ PRINT ADD-ITEM KOT
+      // =================================================
+      if (
+        localStorage.getItem(
+          "autoPrint"
+        ) === "true"
+      ) {
+
+        await printKOT(
+          res.kot_number,
+          newItems,
+          true
+        );
       }
 
-      const order = paymentOrders.find(o => o.id === orderId);
+
+      // =================================================
+      // 🔄 UPDATE LOCAL PAYMENT ORDER
+      // =================================================
+      const order =
+        paymentOrders.find(
+          o =>
+            Number(o.id) ===
+            Number(orderId)
+        );
+
 
       if (order) {
+
         order.total_amount =
-          res.total_amount || res.new_total;
+          res.total_amount ??
+          res.new_total ??
+          order.total_amount;
+
 
         order.final_amount =
-          res.final_amount;
+          res.final_amount ??
+          order.final_amount;
 
+
+        // =============================================
+        // 🔥 ADD NEW ITEMS TO LOCAL ORDER
+        // =============================================
         newItems.forEach(item => {
+
           order.items.push({
-            id: Date.now() + Math.random(),
-            item_name: item.item_name,
-            quantity: item.quantity,
-            price: item.price
+
+            id:
+              Date.now() +
+              Math.random(),
+
+            item_name:
+              item.item_name,
+
+            quantity:
+              item.quantity,
+
+            price:
+              item.price,
+
+            // 🔥 PRESERVE ADD-ONS LOCALLY TOO
+            addons:
+              Array.isArray(
+                item.addons
+              )
+                ? item.addons
+                : [],
+
+            base_price:
+              Number(
+                item.base_price ||
+                0
+              ),
+
+            addon_total:
+              Number(
+                item.addon_total ||
+                0
+              )
+
           });
+
         });
 
+
+        // Reload from backend
         await loadPaymentQueue();
       }
 
+
+      // =================================================
+      // 🔥 RESET EDIT MODE
+      // =================================================
       editingOrderId = null;
 
     }
 
-    // =====================
+
+    // =====================================================
     // 🆕 NEW ORDER
-    // =====================
+    // =====================================================
     else {
 
       let tableValue = null;
@@ -2530,150 +2733,255 @@ async function generateKOT() {
       let deliveryPartnerName = null;
       let deliveryCommissionPercent = 0;
 
+
       const orderTypeEl =
-        document.getElementById("orderType");
+        document.getElementById(
+          "orderType"
+        );
+
 
       const orderType =
-        orderTypeEl?.value || "DINE_IN";
+        orderTypeEl?.value ||
+        "DINE_IN";
 
-      // =====================
+
+      // =================================================
       // 🪑 TABLE MODE
-      // =====================
-      if (orderMode === "TABLE") {
+      // =================================================
+      if (
+        orderMode === "TABLE"
+      ) {
 
         const input =
-          document.getElementById("tableInput");
+          document.getElementById(
+            "tableInput"
+          );
+
 
         const tableInputValue =
           input?.value.trim();
 
-        // =====================
+
+        // =============================================
         // 🪑 DINE IN
-        // =====================
-        if (orderType === "DINE_IN") {
+        // =============================================
+        if (
+          orderType ===
+          "DINE_IN"
+        ) {
 
           if (!tableInputValue) {
-            alert("Please enter table number");
+
+            alert(
+              "Please enter table number"
+            );
+
             creatingOrder = false;
+
             return;
           }
 
-          tableValue = tableInputValue;
+          tableValue =
+            tableInputValue;
         }
 
-        // =====================
+
+        // =============================================
         // 🥡 TAKEAWAY
-        // =====================
-        else if (orderType === "TAKEAWAY") {
-          tableValue = "TAKEAWAY";
+        // =============================================
+        else if (
+          orderType ===
+          "TAKEAWAY"
+        ) {
+
+          tableValue =
+            "TAKEAWAY";
         }
 
-        // =====================
+
+        // =============================================
         // 🚚 DELIVERY
-        // =====================
-        else if (orderType === "DELIVERY") {
+        // =============================================
+        else if (
+          orderType ===
+          "DELIVERY"
+        ) {
 
           const partner =
             document.getElementById(
               "deliveryPartner"
             );
 
-          if (!partner || !partner.value) {
-            alert("Select delivery partner");
+
+          if (
+            !partner ||
+            !partner.value
+          ) {
+
+            alert(
+              "Select delivery partner"
+            );
+
             creatingOrder = false;
+
             return;
           }
 
-          tableValue = "DELIVERY";
+
+          tableValue =
+            "DELIVERY";
+
 
           const selectedPartner =
             deliveryPartners.find(
               p =>
                 Number(p.id) ===
-                Number(partner.value)
+                Number(
+                  partner.value
+                )
             );
 
+
           if (!selectedPartner) {
-            alert("Invalid delivery partner");
+
+            alert(
+              "Invalid delivery partner"
+            );
+
             creatingOrder = false;
+
             return;
           }
+
 
           deliveryPartnerId =
             selectedPartner.id;
 
+
           deliveryPartnerName =
             selectedPartner.name;
+
 
           deliveryCommissionPercent =
             Number(
               selectedPartner
-                .commission_percent || 0
+                .commission_percent ||
+              0
             );
         }
       }
 
-      // =====================
+
+      // =================================================
       // ⚡ QUICK MODE
-      // =====================
+      // =================================================
       else {
 
-        if (orderType === "TAKEAWAY") {
-          tableValue = "TAKEAWAY";
+        // =============================================
+        // 🥡 TAKEAWAY
+        // =============================================
+        if (
+          orderType ===
+          "TAKEAWAY"
+        ) {
+
+          tableValue =
+            "TAKEAWAY";
         }
 
-        else if (orderType === "DELIVERY") {
+
+        // =============================================
+        // 🚚 DELIVERY
+        // =============================================
+        else if (
+          orderType ===
+          "DELIVERY"
+        ) {
 
           const partner =
             document.getElementById(
               "deliveryPartner"
             );
 
-          if (!partner || !partner.value) {
-            alert("Select delivery partner");
+
+          if (
+            !partner ||
+            !partner.value
+          ) {
+
+            alert(
+              "Select delivery partner"
+            );
+
             creatingOrder = false;
+
             return;
           }
 
-          tableValue = "DELIVERY";
+
+          tableValue =
+            "DELIVERY";
+
 
           const selectedPartner =
             deliveryPartners.find(
               p =>
                 Number(p.id) ===
-                Number(partner.value)
+                Number(
+                  partner.value
+                )
             );
 
+
           if (!selectedPartner) {
-            alert("Invalid delivery partner");
+
+            alert(
+              "Invalid delivery partner"
+            );
+
             creatingOrder = false;
+
             return;
           }
+
 
           deliveryPartnerId =
             selectedPartner.id;
 
+
           deliveryPartnerName =
             selectedPartner.name;
+
 
           deliveryCommissionPercent =
             Number(
               selectedPartner
-                .commission_percent || 0
+                .commission_percent ||
+              0
             );
         }
       }
 
-      // =====================
-      // 🚀 CREATE ORDER
-      // =====================
+
+      // =================================================
+      // 🚀 CREATE NEW ORDER
+      // =================================================
       res = await api(
         "/api/orders/create",
         "POST",
         {
-          items: cart,
-          order_mode: orderMode,
-          table_no: tableValue,
+
+          // 🔥 IMPORTANT:
+          // Send complete cart.
+          // This already contains addons.
+          items:
+            cart,
+
+          order_mode:
+            orderMode,
+
+          table_no:
+            tableValue,
 
           delivery_partner_id:
             deliveryPartnerId,
@@ -2683,38 +2991,60 @@ async function generateKOT() {
 
           delivery_commission_percent:
             deliveryCommissionPercent
+
         }
       );
 
+
+      // =================================================
+      // ❌ CREATE ERROR
+      // =================================================
       if (!res?.success) {
+
         alert(
           res?.error ||
           "Failed to generate KOT"
         );
+
         creatingOrder = false;
+
         return;
       }
 
+
+      // =================================================
+      // 🖨️ PRINT NEW ORDER KOT
+      // =================================================
       if (
         localStorage.getItem(
           "autoPrint"
         ) === "true"
       ) {
+
         await printKOT(
           res.kot_number,
           cart
         );
       }
 
+
+      // =================================================
+      // 🔄 REFRESH PAYMENT QUEUE
+      // =================================================
       await loadPaymentQueue();
     }
 
-    // =====================
-    // ✅ CLEANUP
-    // =====================
+
+    // =====================================================
+    // ✅ COMMON CLEANUP
+    // =====================================================
+
     cart = [];
+
     renderCart();
+
     closeCart();
+
 
   }
   catch (err) {
@@ -2727,9 +3057,12 @@ async function generateKOT() {
     alert(
       "Failed to generate order"
     );
+
   }
   finally {
+
     creatingOrder = false;
+
   }
 }
 
