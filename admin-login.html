@@ -258,7 +258,6 @@ if (isDemoMode) {
 
   // Hide license field
   document.getElementById("licenseKey").style.display = "none";
-  document.getElementById("email").style.display = "none";
 
   // Hide normal register/login mode buttons
   btnRegister.style.display = "none";
@@ -533,9 +532,8 @@ async function register(username, password) {
       document.getElementById("password").value.trim();
   }
 
-  const email = isDemoMode
-    ? `${username}@foodstop.demo`
-    : document.getElementById("email").value.trim();
+  const email =
+    document.getElementById("email").value.trim();
 
   const location_name =
     document.getElementById("locationName").value.trim();
