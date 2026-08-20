@@ -1892,14 +1892,21 @@ function renderCart() {
   // =====================
   // 🔥 GST CONFIG
   // =====================
-  const gstEnabled = localStorage.getItem("gst_enabled") === "1";
-  const gstRate = Number(localStorage.getItem("gst_rate") || 5);
-  const gstType = localStorage.getItem("gst_type") || "exclusive";
+  const gstEnabled =
+    localStorage.getItem("gst_enabled") === "1";
+
+  const gstRate =
+    Number(localStorage.getItem("gst_rate") || 5);
+
+  const gstType =
+    localStorage.getItem("gst_type") || "exclusive";
+
 
   // =====================
   // 🔥 EMPTY CART
   // =====================
   if (cart.length === 0) {
+
     cartList.innerHTML = `
       <div style="
         text-align:center;
@@ -1910,49 +1917,151 @@ function renderCart() {
         Cart is empty
       </div>
     `;
-    if (totalBox) totalBox.innerText = "Total: ₹0";
+
+    if (totalBox) {
+      totalBox.innerText = "Total: ₹0";
+    }
+
     return;
   }
+
 
   // =====================
   // 🔥 RENDER ITEMS
   // =====================
   cart.forEach((item, index) => {
 
-    const itemTotal = item.price * item.quantity;
+    const itemTotal =
+      Number(item.price || 0) *
+      Number(item.quantity || 1);
+
     subtotal += itemTotal;
 
-    const div = document.createElement("div");
+
+    const div =
+      document.createElement("div");
+
     div.classList.add("cart-row");
 
+
+    // =====================
+    // 🔥 COMBO ITEMS
+    // =====================
+    const comboHTML =
+      item.combo_id &&
+      Array.isArray(item.items)
+        ? `
+          <div style="
+            font-size:12px;
+            color:#aaa;
+            margin-top:4px;
+            line-height:1.5;
+          ">
+            ${item.items
+              .map(i =>
+                `↳ ${i.name}`
+              )
+              .join("<br>")}
+          </div>
+        `
+        : "";
+
+
+    // =====================
+    // 🔥 SELECTED ADD-ONS
+    // =====================
+    const addonHTML =
+      Array.isArray(item.addons) &&
+      item.addons.length > 0
+        ? `
+          <div style="
+            font-size:12px;
+            color:#00d9a5;
+            margin-top:5px;
+            line-height:1.5;
+          ">
+            ${item.addons
+              .map(addon => `
+                <div>
+                  ↳ + ${addon.item_name}
+                  <span style="
+                    color:#888;
+                    margin-left:4px;
+                  ">
+                    ₹${Number(
+                      addon.price || 0
+                    ).toFixed(0)}
+                  </span>
+                </div>
+              `)
+              .join("")}
+          </div>
+        `
+        : "";
+
+
+    // =====================
+    // 🔥 CART HTML
+    // =====================
     div.innerHTML = `
       <div>
-       ${item.item_name} x ${item.quantity}
 
-       ${
-         item.combo_id && item.items
-          ? `<div style="font-size:12px;color:#aaa;margin-top:4px;">
-              ${item.items.map(i => `↳ ${i.name}`).join("<br>")}
-             </div>`
-          : ""
-      }
-        <br>₹${itemTotal}
+        <div>
+          ${item.item_name} x ${item.quantity}
+        </div>
+
+        ${comboHTML}
+
+        ${addonHTML}
+
+        <div style="margin-top:4px;">
+          ₹${itemTotal}
+        </div>
+
       </div>
+
+
       <div class="cart-actions">
+
         ${
           item.isExisting
-            ? `<span style="color:#888;font-size:12px;padding:6px;">Locked</span>`
+
+            ? `
+              <span style="
+                color:#888;
+                font-size:12px;
+                padding:6px;
+              ">
+                Locked
+              </span>
+            `
+
             : `
-             <button onclick="decreaseItem(${index})">-</button>
-             <button onclick="increaseItem(${index})">+</button>
-             <button onclick="removeItem(${index})">🗑</button>
-      `
-         }
+              <button
+                onclick="decreaseItem(${index})">
+                -
+              </button>
+
+              <button
+                onclick="increaseItem(${index})">
+                +
+              </button>
+
+              <button
+                onclick="removeItem(${index})">
+                🗑
+              </button>
+            `
+        }
+
       </div>
     `;
 
+
     cartList.appendChild(div);
+
   });
+
 
   // =====================
   // 🔥 GST CALCULATION
@@ -1963,15 +2072,30 @@ function renderCart() {
   if (gstEnabled) {
 
     if (gstType === "inclusive") {
+
       // GST already included in price
-      gstAmount = subtotal - (subtotal / (1 + gstRate / 100));
+      gstAmount =
+        subtotal -
+        (
+          subtotal /
+          (1 + gstRate / 100)
+        );
+
       finalTotal = subtotal;
+
     } else {
+
       // GST added on top
-      gstAmount = (subtotal * gstRate) / 100;
-      finalTotal = subtotal + gstAmount;
+      gstAmount =
+        (subtotal * gstRate) / 100;
+
+      finalTotal =
+        subtotal + gstAmount;
+
     }
+
   }
+
 
   // =====================
   // 🔥 UI UPDATE
@@ -1979,29 +2103,53 @@ function renderCart() {
   if (totalBox) {
 
     totalBox.innerHTML = `
-      <div>Subtotal: ₹${subtotal.toFixed(2)}</div>
+
+      <div>
+        Subtotal:
+        ₹${subtotal.toFixed(2)}
+      </div>
 
       ${
         gstEnabled
-          ? `<div style="font-size:13px;color:#00c853;">
-               GST (${gstRate}%): ₹${gstAmount.toFixed(2)}
-             </div>`
+          ? `
+            <div style="
+              font-size:13px;
+              color:#00c853;
+            ">
+              GST (${gstRate}%):
+              ₹${gstAmount.toFixed(2)}
+            </div>
+          `
           : ""
       }
 
       ${
-        gstEnabled && gstType === "inclusive"
-          ? `<div style="font-size:11px;color:#888;">
-               (Inclusive GST)
-             </div>`
+        gstEnabled &&
+        gstType === "inclusive"
+          ? `
+            <div style="
+              font-size:11px;
+              color:#888;
+            ">
+              (Inclusive GST)
+            </div>
+          `
           : ""
       }
 
-      <div style="font-size:18px;font-weight:bold;margin-top:5px;">
-        Estimated Total: ₹${finalTotal.toFixed(2)}
+      <div style="
+        font-size:18px;
+        font-weight:bold;
+        margin-top:5px;
+      ">
+        Estimated Total:
+        ₹${finalTotal.toFixed(2)}
       </div>
+
     `;
+
   }
+
 }
 
 function syncPaymentState(orderId) {
