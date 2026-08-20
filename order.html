@@ -2569,6 +2569,10 @@ function confirmAddonSelection(){
   let addonTotal = 0;
 
 
+  // =====================================================
+  // BUILD SELECTED ADDONS
+  // =====================================================
+
   item.addon_items.forEach(addon => {
 
     const qty =
@@ -2593,7 +2597,7 @@ function confirmAddonSelection(){
     selected.push({
 
       id:
-        addon.id,
+        Number(addon.id),
 
       name:
         addon.item_name,
@@ -2609,9 +2613,9 @@ function confirmAddonSelection(){
   });
 
 
-  // ===================================================
-  // FIND SAME ITEM + SAME ADDONS
-  // ===================================================
+  // =====================================================
+  // FIND SAME ITEM + SAME ADDON CONFIGURATION
+  // =====================================================
 
   const existing =
     cart.find(
@@ -2631,16 +2635,53 @@ function confirmAddonSelection(){
     );
 
 
+  // =====================================================
+  // SAME CONFIGURATION ALREADY IN CART
+  // =====================================================
+
   if(existing){
 
-    existing.quantity++;
+    existing.quantity =
+      Number(existing.quantity || 0) + 1;
 
-  }else{
+    /*
+     * Addon quantities represent addons PER main item.
+     *
+     * Example:
+     *
+     * Tacos x 2
+     * + Mozzarella x 1
+     *
+     * means each taco has one mozzarella.
+     *
+     * Therefore we DO NOT multiply
+     * addon.quantity here.
+     */
+
+    existing.addon_total =
+      selected.reduce(
+        (sum, addon) =>
+          sum +
+          (
+            Number(addon.price || 0) *
+            Number(addon.quantity || 0)
+          ),
+        0
+      );
+
+  }
+
+
+  // =====================================================
+  // NEW ITEM + ADDON CONFIGURATION
+  // =====================================================
+
+  else{
 
     cart.push({
 
       id:
-        item.id,
+        Number(item.id),
 
       name:
         item.item_name,
@@ -2655,18 +2696,29 @@ function confirmAddonSelection(){
         selected,
 
       addon_total:
-        addonTotal
+        addonTotal,
+
+      isCombo:
+        false
 
     });
 
   }
 
 
+  // =====================================================
+  // CLOSE MODAL
+  // =====================================================
+
   closeAddonSelector();
+
+
+  // =====================================================
+  // REFRESH CART
+  // =====================================================
 
   renderCart();
 }
-
 
 // =====================================================
 // NORMALIZE ADDONS
