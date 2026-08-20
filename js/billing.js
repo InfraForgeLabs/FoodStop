@@ -659,39 +659,71 @@ function startOrder(){
 }
 
 // =====================
-// LOAD MENU (MODAL ONLY + SECTIONED + GROUPED VARIANTS)
+// LOAD MENU
+// MODAL ONLY + SECTIONED + GROUPED VARIANTS
+// + PER-ITEM ADD-ONS
 // =====================
 async function loadMenu() {
 
   const res = await api("/api/menu");
+
   if (!res || !res.items) return;
 
-  // ✅ NORMALIZE DATA (prevents random bugs)
-  res.items.forEach(i => {
-    if (!Array.isArray(i.combo_items)) {
-      i.combo_items = [];
+  // =====================
+  // NORMALIZE MENU DATA
+  // =====================
+  res.items.forEach(item => {
+
+    // Combo items
+    if (!Array.isArray(item.combo_items)) {
+      item.combo_items = [];
     }
+
+    // Add-on items
+    if (!Array.isArray(item.addon_items)) {
+      item.addon_items = [];
+    }
+
   });
 
-  const modalGrid = document.getElementById("modalMenuGrid");
-  const modalCategoryBar = document.getElementById("modalCategoryBar");
+  const modalGrid =
+    document.getElementById("modalMenuGrid");
+
+  const modalCategoryBar =
+    document.getElementById("modalCategoryBar");
 
   if (!modalGrid) return;
 
   modalGrid.innerHTML = "";
-  if (modalCategoryBar) modalCategoryBar.innerHTML = "";
 
-  // only active items
-  const activeItems = res.items.filter(i => i.is_active == 1);
+  if (modalCategoryBar) {
+    modalCategoryBar.innerHTML = "";
+  }
 
-  // group by section
+  // =====================
+  // ONLY ACTIVE ITEMS
+  // =====================
+  // Add-on items should NOT appear
+  // as their own POS category.
+  const activeItems =
+    res.items.filter(item =>
+      item.is_active == 1 &&
+      item.section !== "Add-ons"
+    );
+
+  // =====================
+  // GROUP BY SECTION
+  // =====================
   const sections = {};
 
   activeItems.forEach(item => {
 
-    const section = item.section || "Other";
+    const section =
+      item.section || "Other";
 
-    if (!sections[section]) sections[section] = [];
+    if (!sections[section]) {
+      sections[section] = [];
+    }
 
     sections[section].push(item);
 
@@ -699,214 +731,133 @@ async function loadMenu() {
 
   let first = true;
 
+  // =====================
+  // CREATE CATEGORY BUTTONS
+  // =====================
   Object.keys(sections).forEach(section => {
 
-    // =====================
-    // CATEGORY BUTTON
-    // =====================
-    const btn = document.createElement("div");
-    btn.className = "category-btn";
-    btn.innerText = section;
+    const btn =
+      document.createElement("div");
+
+    btn.className =
+      "category-btn";
+
+    btn.innerText =
+      section;
 
     btn.onclick = () => {
 
-      document.querySelectorAll("#modalCategoryBar .category-btn")
-        .forEach(b => b.classList.remove("active"));
+      document
+        .querySelectorAll(
+          "#modalCategoryBar .category-btn"
+        )
+        .forEach(b =>
+          b.classList.remove("active")
+        );
 
       btn.classList.add("active");
 
       renderSection(section);
     };
 
-    if (modalCategoryBar) modalCategoryBar.appendChild(btn);
+    if (modalCategoryBar) {
+      modalCategoryBar.appendChild(btn);
+    }
 
+    // Open first category automatically
     if (first) {
+
       btn.classList.add("active");
+
       renderSection(section);
+
       first = false;
     }
 
   });
 
-// =====================
-// RENDER SECTION (FINAL FIXED)
-// =====================
-function renderSection(section) {
-
-  modalGrid.innerHTML = "";
-
-  const groups = {};
-  const singleItems = [];
 
   // =====================
-  // 🚚 CURRENT DISPLAY MODE
+  // RENDER SECTION
   // =====================
-  const orderType =
-    document.getElementById("orderType")?.value;
+  function renderSection(section) {
 
-  const getDisplayPrice = (item) => {
-    return orderType === "DELIVERY"
-      ? Number(item.online_price ?? item.price ?? 0)
-      : Number(item.price ?? 0);
-  };
+    modalGrid.innerHTML = "";
 
-  // =====================
-  // ✅ SPLIT ITEMS
-  // =====================
-  sections[section].forEach(item => {
-
-    if (!item.group_name) {
-      singleItems.push(item);
-      return;
-    }
-
-    const base =
-      item.group_name.trim().toLowerCase();
-
-    if (!groups[base]) {
-      groups[base] = [];
-    }
-
-    groups[base].push(item);
-  });
-
-  // =====================
-  // ✅ SINGLE ITEMS
-  // =====================
-  singleItems.forEach(item => {
-
-    const div = document.createElement("div");
-    div.className = "menu-item";
-
-    const displayPrice =
-      getDisplayPrice(item);
-
-    const isCombo =
-      Array.isArray(item.combo_items) &&
-      item.combo_items.length > 0;
-
-    let comboHTML = "";
-
-    if (isCombo) {
-      comboHTML = `
-        <div style="
-          margin-top:8px;
-          font-size:11px;
-          color:#bbb;
-          line-height:1.4;
-          text-align:left;
-          background:#1f1f1f;
-          border:1px dashed #444;
-          padding:6px;
-          border-radius:8px;
-        ">
-          <b style="color:#00ffaa">Includes:</b><br>
-          ${item.combo_items
-            .map(c => `• ${c.item_name}`)
-            .join("<br>")}
-        </div>
-      `;
-    }
-
-    div.innerHTML = `
-      <div class="menu-name">
-        ${item.item_name}
-      </div>
-
-      <div class="menu-price">
-        ₹${displayPrice}
-      </div>
-
-      ${comboHTML}
-    `;
-
-    div.onclick = () => addToCart(item);
-
-    modalGrid.appendChild(div);
-  });
-
-  // =====================
-  // ✅ GROUPS
-  // =====================
-  Object.entries(groups).forEach(([base, items]) => {
-
-    if (items.length < 2) {
-
-      const item = items[0];
-
-      const div = document.createElement("div");
-      div.className = "menu-item";
-
-      const displayPrice =
-        getDisplayPrice(item);
-
-      div.innerHTML = `
-        <div class="menu-name">
-          ${item.item_name}
-        </div>
-
-        <div class="menu-price">
-          ₹${displayPrice}
-        </div>
-      `;
-
-      div.onclick = () => addToCart(item);
-
-      modalGrid.appendChild(div);
-
-      return;
-    }
+    const groups = {};
+    const singleItems = [];
 
     // =====================
-    // GROUP TITLE
+    // CURRENT DISPLAY MODE
     // =====================
-    const title = document.createElement("div");
-    title.className = "menu-group-title";
-    title.innerText =
-      items[0].group_name.trim();
+    const orderType =
+      document
+        .getElementById("orderType")
+        ?.value;
 
-    modalGrid.appendChild(title);
+    // =====================
+    // DISPLAY PRICE
+    // =====================
+    const getDisplayPrice = item => {
 
-    items.sort((a, b) => {
+      return orderType === "DELIVERY"
+        ? Number(
+            item.online_price ??
+            item.price ??
+            0
+          )
+        : Number(
+            item.price ??
+            0
+          );
 
-      const aRumali =
-        a.item_name.includes("Rumali");
+    };
 
-      const bRumali =
-        b.item_name.includes("Rumali");
 
-      if (aRumali && !bRumali) return -1;
-      if (!aRumali && bRumali) return 1;
+    // =====================
+    // SPLIT ITEMS
+    // =====================
+    sections[section].forEach(item => {
 
-      return a.item_name.localeCompare(
-        b.item_name
-      );
+      // No group
+      if (!item.group_name) {
+
+        singleItems.push(item);
+
+        return;
+      }
+
+      const base =
+        item.group_name
+          .trim()
+          .toLowerCase();
+
+      if (!groups[base]) {
+        groups[base] = [];
+      }
+
+      groups[base].push(item);
+
     });
 
+
     // =====================
-    // VARIANTS
+    // RENDER SINGLE ITEMS
     // =====================
-    items.forEach(item => {
-
-      let displayName =
-        item.item_name;
-
-      const match =
-        item.item_name.match(/\((.*?)\)/);
-
-      if (match) {
-        displayName =
-          match[1].trim();
-      }
+    singleItems.forEach(item => {
 
       const div =
         document.createElement("div");
 
-      div.className = "menu-item";
+      div.className =
+        "menu-item";
 
       const displayPrice =
         getDisplayPrice(item);
 
+      // =====================
+      // COMBO
+      // =====================
       const isCombo =
         Array.isArray(item.combo_items) &&
         item.combo_items.length > 0;
@@ -914,6 +865,7 @@ function renderSection(section) {
       let comboHTML = "";
 
       if (isCombo) {
+
         comboHTML = `
           <div style="
             margin-top:8px;
@@ -926,33 +878,327 @@ function renderSection(section) {
             padding:6px;
             border-radius:8px;
           ">
-            <b style="color:#00ffaa">Includes:</b><br>
+
+            <b style="color:#00ffaa">
+              Includes:
+            </b>
+
+            <br>
+
             ${item.combo_items
-              .map(c => `• ${c.item_name}`)
+              .map(c =>
+                `• ${c.item_name}`
+              )
               .join("<br>")}
+
           </div>
         `;
       }
 
+      // =====================
+      // ADD-ON INDICATOR
+      // =====================
+      const hasAddons =
+        Array.isArray(item.addon_items) &&
+        item.addon_items.length > 0;
+
+      const addonHTML =
+        hasAddons
+          ? `
+            <div style="
+              margin-top:6px;
+              font-size:11px;
+              color:#00d9a5;
+            ">
+              + Add-ons available
+            </div>
+          `
+          : "";
+
+      // =====================
+      // ITEM HTML
+      // =====================
       div.innerHTML = `
+
         <div class="menu-name">
-          ${displayName}
-          ${displayName.includes("Rumali") ? "★" : ""}
+          ${item.item_name}
         </div>
 
         <div class="menu-price">
           ₹${displayPrice}
         </div>
 
+        ${addonHTML}
+
         ${comboHTML}
+
       `;
 
-      div.onclick = () => addToCart(item);
+      // =====================
+      // CLICK
+      // =====================
+      div.onclick = () =>
+        addToCart(item);
 
       modalGrid.appendChild(div);
+
     });
-  });
-}
+
+
+    // =====================
+    // RENDER GROUPS
+    // =====================
+    Object.entries(groups)
+      .forEach(([base, items]) => {
+
+        // =====================
+        // ONLY ONE ITEM
+        // =====================
+        if (items.length < 2) {
+
+          const item =
+            items[0];
+
+          const div =
+            document.createElement("div");
+
+          div.className =
+            "menu-item";
+
+          const displayPrice =
+            getDisplayPrice(item);
+
+          const hasAddons =
+            Array.isArray(item.addon_items) &&
+            item.addon_items.length > 0;
+
+          const addonHTML =
+            hasAddons
+              ? `
+                <div style="
+                  margin-top:6px;
+                  font-size:11px;
+                  color:#00d9a5;
+                ">
+                  + Add-ons available
+                </div>
+              `
+              : "";
+
+          div.innerHTML = `
+
+            <div class="menu-name">
+              ${item.item_name}
+            </div>
+
+            <div class="menu-price">
+              ₹${displayPrice}
+            </div>
+
+            ${addonHTML}
+
+          `;
+
+          div.onclick = () =>
+            addToCart(item);
+
+          modalGrid.appendChild(div);
+
+          return;
+        }
+
+
+        // =====================
+        // GROUP TITLE
+        // =====================
+        const title =
+          document.createElement("div");
+
+        title.className =
+          "menu-group-title";
+
+        title.innerText =
+          items[0]
+            .group_name
+            .trim();
+
+        modalGrid.appendChild(title);
+
+
+        // =====================
+        // SORT VARIANTS
+        // =====================
+        items.sort((a, b) => {
+
+          const aRumali =
+            a.item_name.includes("Rumali");
+
+          const bRumali =
+            b.item_name.includes("Rumali");
+
+          if (
+            aRumali &&
+            !bRumali
+          ) {
+            return -1;
+          }
+
+          if (
+            !aRumali &&
+            bRumali
+          ) {
+            return 1;
+          }
+
+          return a.item_name.localeCompare(
+            b.item_name
+          );
+
+        });
+
+
+        // =====================
+        // RENDER VARIANTS
+        // =====================
+        items.forEach(item => {
+
+          let displayName =
+            item.item_name;
+
+          // =====================
+          // REMOVE (...) FOR
+          // VARIANT DISPLAY
+          // =====================
+          const match =
+            item.item_name.match(
+              /\((.*?)\)/
+            );
+
+          if (match) {
+
+            displayName =
+              match[1].trim();
+
+          }
+
+
+          const div =
+            document.createElement("div");
+
+          div.className =
+            "menu-item";
+
+
+          const displayPrice =
+            getDisplayPrice(item);
+
+
+          // =====================
+          // COMBO
+          // =====================
+          const isCombo =
+            Array.isArray(item.combo_items) &&
+            item.combo_items.length > 0;
+
+          let comboHTML = "";
+
+          if (isCombo) {
+
+            comboHTML = `
+              <div style="
+                margin-top:8px;
+                font-size:11px;
+                color:#bbb;
+                line-height:1.4;
+                text-align:left;
+                background:#1f1f1f;
+                border:1px dashed #444;
+                padding:6px;
+                border-radius:8px;
+              ">
+
+                <b style="color:#00ffaa">
+                  Includes:
+                </b>
+
+                <br>
+
+                ${item.combo_items
+                  .map(c =>
+                    `• ${c.item_name}`
+                  )
+                  .join("<br>")}
+
+              </div>
+            `;
+
+          }
+
+
+          // =====================
+          // ADD-ON INDICATOR
+          // =====================
+          const hasAddons =
+            Array.isArray(item.addon_items) &&
+            item.addon_items.length > 0;
+
+          const addonHTML =
+            hasAddons
+              ? `
+                <div style="
+                  margin-top:6px;
+                  font-size:11px;
+                  color:#00d9a5;
+                ">
+                  + Add-ons available
+                </div>
+              `
+              : "";
+
+
+          // =====================
+          // ITEM HTML
+          // =====================
+          div.innerHTML = `
+
+            <div class="menu-name">
+
+              ${displayName}
+
+              ${
+                displayName.includes("Rumali")
+                  ? "★"
+                  : ""
+              }
+
+            </div>
+
+            <div class="menu-price">
+              ₹${displayPrice}
+            </div>
+
+            ${addonHTML}
+
+            ${comboHTML}
+
+          `;
+
+
+          // =====================
+          // CLICK ITEM
+          // =====================
+          div.onclick = () =>
+            addToCart(item);
+
+
+          modalGrid.appendChild(div);
+
+        });
+
+      });
+
+  }
+
 }
 
 // =====================
@@ -987,10 +1233,14 @@ async function loadPromos() {
   availablePromos = res.promotions;
 }
 
+// =====================
+// ADD ITEM TO CART
+// + PER-ITEM ADD-ONS
+// =====================
 function addToCart(item) {
 
   // =====================
-  // 🚚 DELIVERY PRICE
+  // DELIVERY PRICE
   // =====================
   const orderType =
     document.getElementById("orderType")?.value;
@@ -999,92 +1249,614 @@ function addToCart(item) {
     orderType === "DELIVERY";
 
   const sellingPrice = isDelivery
-    ? Number(item.online_price || item.price || 0)
-    : Number(item.price || 0);
+    ? Number(
+        item.online_price ??
+        item.price ??
+        0
+      )
+    : Number(
+        item.price ??
+        0
+      );
 
+
+  // =====================
+  // NORMALIZE ADD-ONS
+  // =====================
+  const addonItems =
+    Array.isArray(item.addon_items)
+      ? item.addon_items
+      : [];
+
+
+  // =====================
+  // COMBO
+  // =====================
   const isCombo =
     Array.isArray(item.combo_items) &&
     item.combo_items.length > 0;
 
+
   // =====================
-  // 🔥 COMBO
+  // ITEM HAS ADD-ONS
   // =====================
-  if (isCombo) {
+  if (addonItems.length > 0) {
 
-    if (!item.combo_items || item.combo_items.length === 0) {
-      alert("❌ Combo misconfigured. Please refresh or contact admin.");
-      console.error("Broken combo detected:", item);
-      return;
-    }
-
-    const existing =
-      cart.find(i => i.combo_id === item.id);
-
-    if (existing) {
-      existing.quantity++;
-    } else {
-
-      cart.push({
-        combo_id: item.id,
-        isCombo: true,
-        item_name: item.item_name,
-        price: sellingPrice,
-        quantity: 1,
-        section: item.section,
-        isExisting: false,
-
-        items: item.combo_items.map(c => ({
-          id: c.id,
-          name: c.item_name,
-          section: c.section || item.section
-        }))
-      });
-    }
-
-    console.log(
-      "✅ Combo added:",
-      item.item_name,
-      "Price:",
-      sellingPrice
+    showAddonSelector(
+      item,
+      sellingPrice,
+      addonItems,
+      isCombo
     );
 
-    renderCart();
     return;
   }
 
+
   // =====================
-  // 🔥 NORMAL ITEM
+  // NO ADD-ONS
+  // ADD DIRECTLY
   // =====================
-  const existing =
-    cart.find(
-      i =>
-        i.id === item.id &&
-        !i.combo_id
+  addItemToCartDirect(
+    item,
+    sellingPrice,
+    [],
+    isCombo
+  );
+}
+
+// =====================
+// SHOW PER-ITEM ADD-ONS
+// =====================
+function showAddonSelector(
+  item,
+  sellingPrice,
+  addonItems,
+  isCombo
+) {
+
+  // Remove previous popup
+  document
+    .getElementById("addonSelectorModal")
+    ?.remove();
+
+
+  // =====================
+  // OVERLAY
+  // =====================
+  const overlay =
+    document.createElement("div");
+
+  overlay.id =
+    "addonSelectorModal";
+
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.75);
+    z-index:99999;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  `;
+
+
+  // =====================
+  // MODAL
+  // =====================
+  const box =
+    document.createElement("div");
+
+  box.style.cssText = `
+    width:min(500px,95vw);
+    max-height:85vh;
+    overflow-y:auto;
+    background:#151515;
+    border:1px solid #333;
+    border-radius:14px;
+    padding:20px;
+    box-shadow:0 10px 40px rgba(0,0,0,0.6);
+  `;
+
+
+  box.innerHTML = `
+
+    <div style="
+      font-size:20px;
+      font-weight:bold;
+      margin-bottom:5px;
+    ">
+      ${escapeHtml(item.item_name)}
+    </div>
+
+    <div style="
+      color:#aaa;
+      font-size:13px;
+      margin-bottom:18px;
+    ">
+      Base Price:
+      ₹${sellingPrice.toFixed(2)}
+    </div>
+
+    <div style="
+      font-size:16px;
+      font-weight:bold;
+      margin-bottom:10px;
+    ">
+      Select Add-ons
+    </div>
+
+    <div id="addonSelectorList">
+    </div>
+
+    <div
+      id="addonSelectorTotal"
+      style="
+        margin-top:18px;
+        padding-top:12px;
+        border-top:1px solid #333;
+        font-size:18px;
+        font-weight:bold;
+      "
+    >
+      Total:
+      ₹${sellingPrice.toFixed(2)}
+    </div>
+
+    <div style="
+      display:flex;
+      gap:10px;
+      margin-top:18px;
+    ">
+
+      <button
+        id="addonCancelBtn"
+        style="
+          flex:1;
+          padding:12px;
+          border:none;
+          border-radius:8px;
+          background:#333;
+          color:#fff;
+          cursor:pointer;
+        "
+      >
+        Cancel
+      </button>
+
+      <button
+        id="addonConfirmBtn"
+        style="
+          flex:1;
+          padding:12px;
+          border:none;
+          border-radius:8px;
+          background:#00b894;
+          color:#fff;
+          font-weight:bold;
+          cursor:pointer;
+        "
+      >
+        Add to Cart
+      </button>
+
+    </div>
+  `;
+
+
+  overlay.appendChild(box);
+
+  document.body.appendChild(overlay);
+
+
+  // =====================
+  // ADD-ON LIST
+  // =====================
+  const list =
+    document.getElementById(
+      "addonSelectorList"
     );
 
+
+  addonItems.forEach(addon => {
+
+    const addonPrice =
+      Number(addon.price || 0);
+
+
+    const row =
+      document.createElement("label");
+
+
+    row.style.cssText = `
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:12px;
+      margin-bottom:8px;
+      background:#1e1e1e;
+      border:1px solid #333;
+      border-radius:8px;
+      cursor:pointer;
+    `;
+
+
+    row.innerHTML = `
+
+      <div style="
+        display:flex;
+        align-items:center;
+        gap:10px;
+      ">
+
+        <input
+          type="checkbox"
+          class="selected-addon"
+          value="${addon.id}"
+          data-name="${escapeHtml(
+            addon.item_name
+          )}"
+          data-price="${addonPrice}"
+          style="
+            width:18px;
+            height:18px;
+          "
+        >
+
+        <span>
+          ${escapeHtml(
+            addon.item_name
+          )}
+        </span>
+
+      </div>
+
+      <strong>
+        +₹${addonPrice.toFixed(2)}
+      </strong>
+
+    `;
+
+
+    list.appendChild(row);
+
+  });
+
+
+  // =====================
+  // UPDATE TOTAL
+  // =====================
+  function updateAddonTotal() {
+
+    let total =
+      Number(sellingPrice || 0);
+
+
+    document
+      .querySelectorAll(
+        "#addonSelectorList .selected-addon:checked"
+      )
+      .forEach(checkbox => {
+
+        total +=
+          Number(
+            checkbox.dataset.price || 0
+          );
+
+      });
+
+
+    const totalElement =
+      document.getElementById(
+        "addonSelectorTotal"
+      );
+
+
+    if (totalElement) {
+
+      totalElement.textContent =
+        `Total: ₹${total.toFixed(2)}`;
+
+    }
+
+  }
+
+
+  document
+    .querySelectorAll(
+      "#addonSelectorList .selected-addon"
+    )
+    .forEach(checkbox => {
+
+      checkbox.addEventListener(
+        "change",
+        updateAddonTotal
+      );
+
+    });
+
+
+  // =====================
+  // CANCEL
+  // =====================
+  document
+    .getElementById(
+      "addonCancelBtn"
+    )
+    .onclick = () => {
+
+      overlay.remove();
+
+    };
+
+
+  // =====================
+  // CONFIRM
+  // =====================
+  document
+    .getElementById(
+      "addonConfirmBtn"
+    )
+    .onclick = () => {
+
+      const selectedAddons =
+        Array.from(
+          document.querySelectorAll(
+            "#addonSelectorList .selected-addon:checked"
+          )
+        )
+        .map(checkbox => ({
+
+          id:
+            Number(
+              checkbox.value
+            ),
+
+          item_name:
+            checkbox.dataset.name,
+
+          price:
+            Number(
+              checkbox.dataset.price || 0
+            )
+
+        }));
+
+
+      overlay.remove();
+
+
+      addItemToCartDirect(
+        item,
+        sellingPrice,
+        selectedAddons,
+        isCombo
+      );
+
+    };
+
+}
+
+// =====================
+// ADD TO CART DIRECTLY
+// =====================
+function addItemToCartDirect(
+  item,
+  sellingPrice,
+  selectedAddons = [],
+  isCombo = false
+) {
+
+  // =====================
+  // ADD-ON TOTAL
+  // =====================
+  const addonTotal =
+    selectedAddons.reduce(
+      (sum, addon) =>
+        sum +
+        Number(
+          addon.price || 0
+        ),
+      0
+    );
+
+
+  // =====================
+  // FINAL UNIT PRICE
+  // =====================
+  const finalUnitPrice =
+    Number(sellingPrice || 0) +
+    addonTotal;
+
+
+  // =====================
+  // COMBO
+  // =====================
+  if (isCombo) {
+
+    const existing =
+      cart.find(i =>
+        i.combo_id === item.id &&
+        JSON.stringify(
+          i.addons || []
+        ) ===
+        JSON.stringify(
+          selectedAddons
+        )
+      );
+
+
+    if (existing) {
+
+      existing.quantity++;
+
+    } else {
+
+      cart.push({
+
+        combo_id:
+          item.id,
+
+        isCombo:
+          true,
+
+        item_name:
+          item.item_name,
+
+        price:
+          finalUnitPrice,
+
+        base_price:
+          Number(
+            sellingPrice || 0
+          ),
+
+        addon_total:
+          addonTotal,
+
+        quantity:
+          1,
+
+        section:
+          item.section,
+
+        isExisting:
+          false,
+
+        addons:
+          selectedAddons,
+
+        items:
+          item.combo_items.map(c => ({
+
+            id:
+              c.id,
+
+            name:
+              c.item_name,
+
+            section:
+              c.section ||
+              item.section
+
+          }))
+
+      });
+
+    }
+
+
+    renderCart();
+
+    return;
+  }
+
+
+  // =====================
+  // NORMAL ITEM
+  // =====================
+  const existing =
+    cart.find(i =>
+      i.id === item.id &&
+      !i.combo_id &&
+      JSON.stringify(
+        i.addons || []
+      ) ===
+      JSON.stringify(
+        selectedAddons
+      )
+    );
+
+
   if (existing) {
+
     existing.quantity++;
+
   } else {
 
     cart.push({
-      id: item.id,
-      item_name: item.item_name,
-      price: sellingPrice,
-      quantity: 1,
-      section: item.section,
-      isExisting: false
+
+      id:
+        item.id,
+
+      item_name:
+        item.item_name,
+
+      price:
+        finalUnitPrice,
+
+      base_price:
+        Number(
+          sellingPrice || 0
+        ),
+
+      addon_total:
+        addonTotal,
+
+      quantity:
+        1,
+
+      section:
+        item.section,
+
+      isExisting:
+        false,
+
+      addons:
+        selectedAddons
+
     });
+
   }
+
 
   console.log(
     "🧾 Item added:",
     item.item_name,
-    "Price:",
+    "Base:",
     sellingPrice,
-    isDelivery ? "(Online Price)" : "(POS Price)"
+    "Add-ons:",
+    selectedAddons,
+    "Final:",
+    finalUnitPrice
   );
 
+
   renderCart();
+
+}
+
+// =====================
+// ESCAPE HTML
+// =====================
+function escapeHtml(value) {
+
+  return String(
+    value ?? ""
+  )
+    .replace(
+      /&/g,
+      "&amp;"
+    )
+    .replace(
+      /</g,
+      "&lt;"
+    )
+    .replace(
+      />/g,
+      "&gt;"
+    )
+    .replace(
+      /"/g,
+      "&quot;"
+    )
+    .replace(
+      /'/g,
+      "&#039;"
+    );
+
 }
 
 function increaseItem(index) {
