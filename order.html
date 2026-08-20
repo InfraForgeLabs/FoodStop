@@ -2172,8 +2172,556 @@ function decreaseQty(id){
 }
 
 function handleAddClick(id, name, price){
-  increaseQty(id, name, price);
+
+  appliedPointsDiscount = 0;
+
+  const menuItem =
+    lastMenu.find(i => Number(i.id) === Number(id));
+
+  if(!menuItem){
+    console.warn("Menu item not found:", id);
+    return;
+  }
+
+  // =====================================================
+  // 🔥 ITEM HAS ADDONS
+  // =====================================================
+
+  if(
+    Array.isArray(menuItem.addon_items) &&
+    menuItem.addon_items.length > 0
+  ){
+
+    openAddonSelector(menuItem);
+
+    return;
+  }
+
+  // =====================================================
+  // NORMAL ITEM
+  // =====================================================
+
+  increaseQty(
+    id,
+    name,
+    price
+  );
 }
+
+// =====================================================
+// ADDON MODAL STATE
+// =====================================================
+
+let addonModalItem = null;
+let selectedAddons = {};
+
+
+// =====================================================
+// OPEN ADDON SELECTOR
+// =====================================================
+
+function openAddonSelector(item){
+
+  addonModalItem = item;
+  selectedAddons = {};
+
+  // remove old modal if somehow still exists
+  const oldModal =
+    document.getElementById("addonSelectorModal");
+
+  if(oldModal){
+    oldModal.remove();
+  }
+
+  const addons =
+    Array.isArray(item.addon_items)
+      ? item.addon_items
+      : [];
+
+  if(addons.length === 0){
+
+    increaseQty(
+      item.id,
+      item.item_name,
+      item.price
+    );
+
+    return;
+  }
+
+  const modal =
+    document.createElement("div");
+
+  modal.id =
+    "addonSelectorModal";
+
+  modal.className =
+    "modal";
+
+  modal.style.display =
+    "flex";
+
+  modal.innerHTML = `
+
+    <div
+      class="modal-box"
+      style="
+        width:94%;
+        max-width:420px;
+        max-height:85vh;
+        overflow-y:auto;
+        text-align:left;
+        align-items:stretch;
+      "
+    >
+
+      <h2 style="
+        margin:0;
+        text-align:center;
+      ">
+        ${item.item_name}
+      </h2>
+
+      <div style="
+        text-align:center;
+        color:#aaa;
+        font-size:14px;
+        margin-top:4px;
+      ">
+        ₹${item.price}
+      </div>
+
+      <div style="
+        margin-top:18px;
+        margin-bottom:10px;
+        color:#00ffaa;
+        font-weight:bold;
+      ">
+        Add-ons
+      </div>
+
+      <div id="addonOptions">
+
+        ${addons.map(addon => {
+
+          const addonId =
+            Number(addon.id);
+
+          const addonPrice =
+            Number(
+              addon.online_price ??
+              addon.price ??
+              0
+            );
+
+          return `
+
+            <div
+              style="
+                display:flex;
+                justify-content:space-between;
+                align-items:center;
+                gap:10px;
+                padding:12px;
+                margin-bottom:8px;
+                background:#141414;
+                border:1px solid #333;
+                border-radius:10px;
+              "
+            >
+
+              <div style="flex:1">
+
+                <div style="
+                  font-weight:bold;
+                ">
+                  ${addon.item_name}
+                </div>
+
+                <div style="
+                  color:#aaa;
+                  font-size:13px;
+                  margin-top:3px;
+                ">
+                  +₹${addonPrice}
+                </div>
+
+              </div>
+
+              <div style="
+                display:flex;
+                align-items:center;
+                gap:8px;
+              ">
+
+                <button
+                  type="button"
+                  class="small-btn"
+                  onclick="
+                    changeAddonQty(
+                      ${addonId},
+                      -1
+                    )
+                  "
+                >
+                  −
+                </button>
+
+                <span
+                  id="addonQty_${addonId}"
+                  style="
+                    min-width:20px;
+                    text-align:center;
+                    font-weight:bold;
+                  "
+                >
+                  0
+                </span>
+
+                <button
+                  type="button"
+                  class="small-btn"
+                  onclick="
+                    changeAddonQty(
+                      ${addonId},
+                      1
+                    )
+                  "
+                >
+                  +
+                </button>
+
+              </div>
+
+            </div>
+
+          `;
+
+        }).join("")}
+
+      </div>
+
+
+      <!-- TOTAL -->
+
+      <div
+        id="addonModalTotal"
+        style="
+          margin-top:8px;
+          padding:14px 0;
+          border-top:1px solid #333;
+          text-align:right;
+          font-size:18px;
+          font-weight:bold;
+        "
+      >
+        ₹${Number(item.price || 0)}
+      </div>
+
+
+      <!-- ADD -->
+
+      <button
+        type="button"
+        onclick="confirmAddonSelection()"
+        style="width:100%"
+      >
+        ${t("add")}
+      </button>
+
+
+      <!-- CANCEL -->
+
+      <button
+        type="button"
+        onclick="closeAddonSelector()"
+        style="
+          width:100%;
+          background:#444;
+          margin-top:4px;
+        "
+      >
+        ${t("cancel") || "Cancel"}
+      </button>
+
+    </div>
+
+  `;
+
+  document.body.appendChild(modal);
+
+  document.body.style.overflow =
+    "hidden";
+}
+
+
+// =====================================================
+// CHANGE ADDON QUANTITY
+// =====================================================
+
+function changeAddonQty(addonId, change){
+
+  if(!addonModalItem){
+    return;
+  }
+
+  const addon =
+    addonModalItem.addon_items.find(
+      a =>
+        Number(a.id) === Number(addonId)
+    );
+
+  if(!addon){
+    return;
+  }
+
+  const current =
+    Number(
+      selectedAddons[addonId] || 0
+    );
+
+  const next =
+    Math.max(
+      0,
+      current + change
+    );
+
+  selectedAddons[addonId] =
+    next;
+
+  const qty =
+    document.getElementById(
+      "addonQty_" + addonId
+    );
+
+  if(qty){
+    qty.innerText =
+      next;
+  }
+
+  updateAddonModalTotal();
+}
+
+
+// =====================================================
+// UPDATE MODAL TOTAL
+// =====================================================
+
+function updateAddonModalTotal(){
+
+  if(!addonModalItem){
+    return;
+  }
+
+  let total =
+    Number(
+      addonModalItem.price || 0
+    );
+
+  addonModalItem.addon_items.forEach(addon => {
+
+    const qty =
+      Number(
+        selectedAddons[addon.id] || 0
+      );
+
+    const price =
+      Number(
+        addon.online_price ??
+        addon.price ??
+        0
+      );
+
+    total +=
+      price * qty;
+
+  });
+
+  const totalEl =
+    document.getElementById(
+      "addonModalTotal"
+    );
+
+  if(totalEl){
+
+    totalEl.innerText =
+      "₹" + total;
+
+  }
+}
+
+
+// =====================================================
+// CONFIRM ADDON SELECTION
+// =====================================================
+
+function confirmAddonSelection(){
+
+  if(!addonModalItem){
+    return;
+  }
+
+  const item =
+    addonModalItem;
+
+  const selected = [];
+
+  let addonTotal = 0;
+
+
+  item.addon_items.forEach(addon => {
+
+    const qty =
+      Number(
+        selectedAddons[addon.id] || 0
+      );
+
+    if(qty <= 0){
+      return;
+    }
+
+    const price =
+      Number(
+        addon.online_price ??
+        addon.price ??
+        0
+      );
+
+    addonTotal +=
+      price * qty;
+
+    selected.push({
+
+      id:
+        addon.id,
+
+      name:
+        addon.item_name,
+
+      price:
+        price,
+
+      quantity:
+        qty
+
+    });
+
+  });
+
+
+  // ===================================================
+  // FIND SAME ITEM + SAME ADDONS
+  // ===================================================
+
+  const existing =
+    cart.find(
+      x =>
+        Number(x.id) === Number(item.id) &&
+        !x.isCombo &&
+        JSON.stringify(
+          normalizeAddons(
+            x.addons || []
+          )
+        ) ===
+        JSON.stringify(
+          normalizeAddons(
+            selected
+          )
+        )
+    );
+
+
+  if(existing){
+
+    existing.quantity++;
+
+  }else{
+
+    cart.push({
+
+      id:
+        item.id,
+
+      name:
+        item.item_name,
+
+      price:
+        Number(item.price || 0),
+
+      quantity:
+        1,
+
+      addons:
+        selected,
+
+      addon_total:
+        addonTotal
+
+    });
+
+  }
+
+
+  closeAddonSelector();
+
+  renderCart();
+}
+
+
+// =====================================================
+// NORMALIZE ADDONS
+// =====================================================
+
+function normalizeAddons(addons){
+
+  return (addons || [])
+    .map(a => ({
+
+      id:
+        Number(a.id),
+
+      name:
+        a.name ||
+        a.item_name,
+
+      price:
+        Number(a.price || 0),
+
+      quantity:
+        Number(a.quantity || 0)
+
+    }))
+    .sort(
+      (a,b) =>
+        a.id - b.id
+    );
+}
+
+
+// =====================================================
+// CLOSE ADDON MODAL
+// =====================================================
+
+function closeAddonSelector(){
+
+  const modal =
+    document.getElementById(
+      "addonSelectorModal"
+    );
+
+  if(modal){
+    modal.remove();
+  }
+
+  document.body.style.overflow =
+    "auto";
+
+  addonModalItem =
+    null;
+
+  selectedAddons =
+    {};
+}  
   
 function getItemQty(id){
   const item = cart.find(i => i.id === id);
