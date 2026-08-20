@@ -238,13 +238,17 @@ async function loadRecipeOptions() {
 
 // =====================
 // LOAD MENU
-// CLEAN + COMBO + ADD-ON SUPPORT
+// + NORMAL MENU SECTIONS
+// + COMBO SUPPORT
+// + ADD-ON CARDS
+// + ADD-ON FOOD COST
+// + ADD-ON RECIPE
 // =====================
 async function loadMenu() {
 
   const res = await api("/api/menu");
 
-  if (!res?.items) {
+  if (!res || !res.items) {
     console.error("Failed to load menu");
     return;
   }
@@ -252,23 +256,59 @@ async function loadMenu() {
   const list =
     document.getElementById("menuList");
 
-  if (!list) return;
+  if (!list) {
+    console.error("menuList not found");
+    return;
+  }
 
   list.innerHTML = "";
 
+  // =====================
+  // SAVE ALL MENU ITEMS
+  // =====================
+
+  menuItems = res.items;
+
+
+  // =====================
+  // NORMAL MENU ITEMS
+  // =====================
+
+  const normalItems =
+    res.items.filter(
+      item => item.section !== "Add-ons"
+    );
+
+
+  // =====================
+  // ADD-ON ITEMS
+  // =====================
+
+  const addonItems =
+    res.items.filter(
+      item =>
+        item.section === "Add-ons"
+    );
+
+
+  console.log(
+    "MENU ITEMS:",
+    normalItems
+  );
+
+  console.log(
+    "ADD-ON ITEMS:",
+    addonItems
+  );
+
+
+  // ==================================================
+  // GROUP NORMAL ITEMS BY SECTION
+  // ==================================================
+
   const sections = {};
 
-  // =====================
-  // GROUP BY SECTION
-  // =====================
-
-  res.items.forEach(item => {
-
-    // Add-ons are master options only.
-    // Do not show them as a normal menu section.
-    if (item.section === "Add-ons") {
-      return;
-    }
+  normalItems.forEach(item => {
 
     const section =
       item.section || "Other";
@@ -278,26 +318,15 @@ async function loadMenu() {
     }
 
     sections[section].push(item);
+
   });
 
 
-  // =====================
-  // RENDER SECTIONS
-  // =====================
+  // ==================================================
+  // RENDER NORMAL SECTIONS
+  // ==================================================
 
   Object.keys(sections).forEach(section => {
-
-    const safeSection =
-      section
-        .replace(
-          /[^a-zA-Z0-9 ]/g,
-          ""
-        )
-        .replace(
-          /\s+/g,
-          "-"
-        )
-        .toLowerCase();
 
     const sectionWrapper =
       document.createElement("div");
@@ -305,48 +334,54 @@ async function loadMenu() {
     sectionWrapper.className =
       "menu-section";
 
+
     sectionWrapper.innerHTML = `
       <h3>${section}</h3>
-
-      <div id="section-${safeSection}">
-      </div>
     `;
 
-    list.appendChild(sectionWrapper);
 
     const sectionDiv =
-      document.getElementById(
-        `section-${safeSection}`
-      );
+      document.createElement("div");
 
-    if (!sectionDiv) return;
 
-    const variantGroups = {};
+    sectionWrapper.appendChild(
+      sectionDiv
+    );
 
 
     // =====================
     // GROUP VARIANTS
     // =====================
 
+    const variantGroups = {};
+
+
     sections[section].forEach(item => {
 
       let baseName =
         item.item_name;
 
+
       if (
+        item.item_name &&
         item.item_name.includes("(")
       ) {
+
         baseName =
           item.item_name
             .split("(")[0]
             .trim();
+
       }
+
 
       if (!variantGroups[baseName]) {
         variantGroups[baseName] = [];
       }
 
+
       variantGroups[baseName].push(item);
+
     });
 
 
@@ -354,558 +389,645 @@ async function loadMenu() {
     // RENDER GROUPS
     // =====================
 
-    Object.keys(
-      variantGroups
-    ).forEach(base => {
+    Object.keys(variantGroups)
+      .forEach(base => {
 
-      const safeBase =
-        base
-          .replace(
-            /[^a-zA-Z0-9 ]/g,
-            ""
-          )
-          .replace(
-            /\s+/g,
-            "-"
-          )
-          .toLowerCase();
+        const group =
+          variantGroups[base];
 
-      sectionDiv.innerHTML += `
-        <div class="menu-group">
 
-          <div class="menu-group-title">
-            ${base}
-          </div>
+        const groupWrapper =
+          document.createElement("div");
 
-          <div
-            class="menu-grid"
-            id="group-${safeSection}-${safeBase}">
-          </div>
+        groupWrapper.className =
+          "menu-group";
 
-        </div>
-      `;
 
-      const grid =
-        document.getElementById(
-          `group-${safeSection}-${safeBase}`
+        const groupTitle =
+          document.createElement("div");
+
+        groupTitle.className =
+          "menu-group-title";
+
+        groupTitle.innerText =
+          base;
+
+
+        groupWrapper.appendChild(
+          groupTitle
         );
 
-      if (!grid) return;
+
+        const grid =
+          document.createElement("div");
+
+        grid.className =
+          "menu-grid";
 
 
-      // =====================
-      // SORT VARIANTS
-      // =====================
+        // =====================
+        // SORT
+        // =====================
 
-      variantGroups[base].sort(
-        (a, b) =>
+        group.sort((a, b) =>
           a.item_name.localeCompare(
             b.item_name
           )
+        );
+
+
+        // =====================
+        // CARDS
+        // =====================
+
+        group.forEach(item => {
+
+          const card =
+            createMenuCard(item);
+
+          grid.appendChild(card);
+
+        });
+
+
+        groupWrapper.appendChild(
+          grid
+        );
+
+
+        sectionDiv.appendChild(
+          groupWrapper
+        );
+
+      });
+
+
+    list.appendChild(
+      sectionWrapper
+    );
+
+  });
+
+
+  // ==================================================
+  // ADD-ONS SECTION
+  // ==================================================
+
+  if (addonItems.length > 0) {
+
+    const addonSection =
+      document.createElement("div");
+
+    addonSection.className =
+      "menu-section";
+
+
+    addonSection.innerHTML = `
+      <h3
+        style="
+          color:#00e676;
+          margin-bottom:12px;
+        "
+      >
+        Add-ons
+      </h3>
+    `;
+
+
+    const addonGrid =
+      document.createElement("div");
+
+    addonGrid.className =
+      "menu-grid";
+
+
+    // =====================
+    // RENDER ADD-ON CARDS
+    // =====================
+
+    addonItems.forEach(addon => {
+
+      const card =
+        createMenuCard(addon);
+
+      addonGrid.appendChild(
+        card
       );
 
-
-      // =====================
-      // RENDER ITEMS
-      // =====================
-
-      variantGroups[base].forEach(item => {
-
-        const recipe =
-          finalRecipes.find(
-            r =>
-              Number(r.id) ===
-              Number(item.recipe_id)
-          );
-
-        const recipeName =
-          recipe
-            ? recipe.name
-            : "Not Linked";
+    });
 
 
-        const price =
-          Number(item.price || 0);
-
-        const cost =
-          Number(
-            item.cost_per_unit || 0
-          );
-
-        const margin =
-          Number(
-            item.margin || 0
-          );
-
-        const marginPercent =
-          Number(
-            item.margin_percent || 0
-          );
+    addonSection.appendChild(
+      addonGrid
+    );
 
 
-        const costPercent =
-          price > 0
-            ? (
-                (cost / price) *
-                100
-              ).toFixed(1)
-            : "0.0";
+    list.appendChild(
+      addonSection
+    );
+
+  } else {
+
+    console.warn(
+      "No Add-ons returned from API"
+    );
+
+  }
+
+}
+
+// ==================================================
+// CREATE MENU CARD
+// ==================================================
+
+function createMenuCard(item) {
+
+  const card =
+    document.createElement("div");
 
 
-        let marginClass =
-          "neutral";
+  // =====================
+  // PRICE
+  // =====================
 
-        if (margin > 0) {
-          marginClass = "profit";
-        }
-
-        if (margin < 0) {
-          marginClass = "loss";
-        }
+  const price =
+    Number(item.price || 0);
 
 
-        // =====================
-        // COMBO DISPLAY
-        // =====================
+  // =====================
+  // FOOD COST
+  // =====================
 
-        let comboDisplay = "";
+  const cost =
+    Number(
+      item.cost_per_unit || 0
+    );
 
-        if (
-          Array.isArray(
+
+  // =====================
+  // MARGIN
+  // =====================
+
+  const margin =
+    Number(
+      item.margin ??
+      (price - cost)
+    );
+
+
+  const marginPercent =
+    Number(
+      item.margin_percent ??
+      (
+        price > 0
+          ? Math.round(
+              (margin / price) * 100
+            )
+          : 0
+      )
+    );
+
+
+  const costPercent =
+    price > 0
+      ? (
+          (cost / price) *
+          100
+        ).toFixed(1)
+      : "0.0";
+
+
+  let marginClass =
+    "neutral";
+
+
+  if (margin > 0) {
+    marginClass = "profit";
+  }
+
+  if (margin < 0) {
+    marginClass = "loss";
+  }
+
+
+  // =====================
+  // RECIPE
+  // =====================
+
+  const recipe =
+    finalRecipes.find(
+      r =>
+        Number(r.id) ===
+        Number(item.recipe_id)
+    );
+
+
+  const recipeName =
+    recipe
+      ? recipe.name
+      : "Not Linked";
+
+
+  // =====================
+  // COMBO
+  // =====================
+
+  let comboDisplay = "";
+
+
+  if (
+    Array.isArray(item.combo_items) &&
+    item.combo_items.length > 0
+  ) {
+
+    comboDisplay = `
+      <div
+        style="
+          margin-top:10px;
+          color:#aaa;
+          font-size:12px;
+        "
+      >
+
+        <strong>
+          Combo Items
+        </strong>
+
+        <ul
+          style="
+            margin-top:4px;
+            padding-left:18px;
+          "
+        >
+
+          ${
             item.combo_items
-          ) &&
-          item.combo_items.length > 0
-        ) {
-
-          const comboNames =
-            item.combo_items.map(
-              combo => {
+              .map(combo => {
 
                 const found =
-                  res.items.find(
+                  menuItems.find(
                     m =>
                       Number(m.id) ===
                       Number(combo.id)
                   );
 
-                return found
-                  ? found.item_name
-                  : (
-                      combo.item_name ||
-                      `Item ${combo.id}`
-                    );
-              }
-            );
-
-
-          comboDisplay = `
-            <div
-              style="
-                margin-top:10px;
-                color:#aaa;
-                font-size:12px;
-              "
-            >
-
-              <strong
-                style="color:#ddd;"
-              >
-                Combo Items
-              </strong>
-
-              <ul
-                style="
-                  margin-top:4px;
-                  padding-left:18px;
-                "
-              >
-
-                ${
-                  comboNames
-                    .map(
-                      name =>
-                        `<li>${name}</li>`
-                    )
-                    .join("")
-                }
-
-              </ul>
-
-            </div>
-          `;
-        }
-
-
-        // =====================
-        // ADD-ON DISPLAY
-        // =====================
-
-        let addonDisplay = "";
-
-        if (
-          Array.isArray(
-            item.addon_items
-          ) &&
-          item.addon_items.length > 0
-        ) {
-
-          addonDisplay = `
-            <div
-              style="
-                margin-top:10px;
-                padding-top:8px;
-                border-top:1px solid #333;
-              "
-            >
-
-              <strong
-                style="
-                  display:block;
-                  margin-bottom:5px;
-                  color:#fff;
-                "
-              >
-                Add-ons
-              </strong>
-
-              <ul
-                style="
-                  margin:0;
-                  padding-left:18px;
-                  color:#bbb;
-                  font-size:12px;
-                "
-              >
-
-                ${
-                  item.addon_items
-                    .map(addon => `
-                      <li>
-                        ${addon.item_name}
-                        +₹${Number(
-                          addon.price || 0
-                        ).toFixed(0)}
-                      </li>
-                    `)
-                    .join("")
-                }
-
-              </ul>
-
-            </div>
-          `;
-
-        } else {
-
-          addonDisplay = `
-            <div
-              style="
-                margin-top:10px;
-                color:#777;
-                font-size:12px;
-              "
-            >
-              No Add-ons
-            </div>
-          `;
-        }
-
-
-        // =====================
-        // CREATE CARD
-        // =====================
-
-        const card =
-          document.createElement(
-            "div"
-          );
-
-        card.className =
-          `menu-card ${
-            margin < 0
-              ? "loss-card"
-              : ""
-          }`;
-
-
-        card.innerHTML = `
-
-          <strong>
-            ${item.item_name}
-          </strong>
-
-
-          <!-- ================= -->
-          <!-- PRICES -->
-          <!-- ================= -->
-
-          <div
-            style="margin-top:8px;"
-          >
-
-            <div
-              style="
-                font-size:12px;
-                color:#aaa;
-              "
-            >
-              Walk-in Price
-            </div>
-
-            <input
-              type="number"
-              id="price-${item.id}"
-              value="${item.price}"
-              style="
-                width:100%;
-                margin-top:4px;
-              "
-            >
-
-
-            <div
-              style="
-                font-size:12px;
-                color:#aaa;
-                margin-top:8px;
-              "
-            >
-              Online Price
-            </div>
-
-            <input
-              type="number"
-              id="online-price-${item.id}"
-              value="${
-                item.online_price || ""
-              }"
-              placeholder="Optional"
-              style="
-                width:100%;
-                margin-top:4px;
-              "
-            >
-
-
-            <button
-              class="secondary"
-              onclick="
-                updatePrices(${item.id})
-              "
-              style="
-                margin-top:8px;
-              "
-            >
-              Save Prices
-            </button>
-
-          </div>
-
-
-          <!-- ================= -->
-          <!-- COST -->
-          <!-- ================= -->
-
-          <div
-            style="margin-top:10px;"
-          >
-            Cost:
-
-            <span>
-              ₹${cost.toFixed(2)}
-              (${costPercent}%)
-            </span>
-          </div>
-
-
-          <!-- ================= -->
-          <!-- MARGIN -->
-          <!-- ================= -->
-
-          <div>
-
-            Margin:
-
-            <span
-              class="${marginClass}"
-            >
-              ₹${margin.toFixed(2)}
-              (${marginPercent}%)
-            </span>
-
-          </div>
-
-
-          <!-- ================= -->
-          <!-- RECIPE -->
-          <!-- ================= -->
-
-          <div
-            style="margin-top:10px;"
-          >
-
-            ${
-              !item.combo_items
-                ? `
-
-                  <select
-                    id="recipe-${item.id}"
-                  >
-
-                    <option value="">
-                      -- No Recipe --
-                    </option>
-
+                return `
+                  <li>
                     ${
-                      finalRecipes
-                        .map(r => `
-
-                          <option
-                            value="${r.id}"
-                            ${
-                              Number(r.id) ===
-                              Number(
-                                item.recipe_id
-                              )
-                                ? "selected"
-                                : ""
-                            }
-                          >
-                            ${r.name}
-                          </option>
-
-                        `)
-                        .join("")
+                      found
+                        ? found.item_name
+                        : (
+                            combo.item_name ||
+                            `Item ${combo.id}`
+                          )
                     }
+                  </li>
+                `;
 
-                  </select>
-
-
-                  <button
-                    class="secondary"
-                    onclick="
-                      updateRecipe(
-                        ${item.id}
-                      )
-                    "
-                  >
-                    Save Recipe
-                  </button>
-
-                `
-                : ""
-            }
-
-
-            <!-- ================= -->
-            <!-- ADD-ON BUTTON -->
-            <!-- ================= -->
-
-            <button
-              class="secondary"
-              onclick="
-                editAddons(
-                  ${item.id}
-                )
-              "
-              style="
-                margin-top:8px;
-                background:#6c5ce7;
-              "
-            >
-              Edit Add-ons
-            </button>
-
-
-            <!-- ================= -->
-            <!-- DELETE -->
-            <!-- ================= -->
-
-            <button
-              class="secondary"
-              onclick="
-                deleteMenuItem(
-                  ${item.id}
-                )
-              "
-              style="
-                margin-top:8px;
-                background:#b30000;
-              "
-            >
-              Delete
-            </button>
-
-
-            <!-- ================= -->
-            <!-- STOCK -->
-            <!-- ================= -->
-
-            <button
-              class="secondary"
-              onclick="
-                toggleItem(
-                  ${item.id}
-                )
-              "
-              style="
-                background:${
-                  item.is_active
-                    ? "#ff9800"
-                    : "#00b894"
-                };
-              "
-            >
-              ${
-                item.is_active
-                  ? "Out of Stock"
-                  : "Make Available"
-              }
-            </button>
-
-          </div>
-
-
-          <!-- ================= -->
-          <!-- COMBO INFO -->
-          <!-- ================= -->
-
-          ${
-            item.combo_items
-              ? comboDisplay
-              : `
-                <div
-                  style="
-                    margin-top:8px;
-                    color:#aaa;
-                    font-size:12px;
-                  "
-                >
-                  Recipe:
-                  ${recipeName}
-                </div>
-              `
+              })
+              .join("")
           }
 
+        </ul>
 
-          <!-- ================= -->
-          <!-- ADD-ON INFO -->
-          <!-- ================= -->
+      </div>
+    `;
 
-          ${addonDisplay}
-
-        `;
+  }
 
 
-        grid.appendChild(card);
+  // =====================
+  // ADD-ONS
+  // =====================
 
-      });
+  let addonDisplay = "";
 
-    });
 
-  });
+  if (
+    Array.isArray(item.addon_items) &&
+    item.addon_items.length > 0
+  ) {
 
-}
+    addonDisplay = `
+      <div
+        style="
+          margin-top:10px;
+          padding-top:8px;
+          border-top:1px solid #333;
+        "
+      >
+
+        <strong
+          style="
+            display:block;
+            margin-bottom:5px;
+            color:#00e676;
+          "
+        >
+          Add-ons
+        </strong>
+
+        <ul
+          style="
+            margin:0;
+            padding-left:18px;
+            color:#bbb;
+            font-size:12px;
+          "
+        >
+
+          ${
+            item.addon_items
+              .map(addon => `
+                <li>
+                  ${addon.item_name}
+                  — ₹${Number(
+                    addon.price || 0
+                  ).toFixed(0)}
+                </li>
+              `)
+              .join("")
+          }
+
+        </ul>
+
+      </div>
+    `;
+
+  } else if (
+    item.section !== "Add-ons"
+  ) {
+
+    addonDisplay = `
+      <div
+        style="
+          margin-top:8px;
+          color:#777;
+          font-size:12px;
+        "
+      >
+        No Add-ons
+      </div>
+    `;
+
+  }
+
+
+  // ==================================================
+  // CARD
+  // ==================================================
+
+  card.className =
+    `menu-card ${
+      margin < 0
+        ? "loss-card"
+        : ""
+    }`;
+
+
+  card.innerHTML = `
+
+    <strong>
+      ${item.item_name}
+    </strong>
+
+
+    <!-- PRICE -->
+
+    <div
+      style="
+        margin-top:8px;
+      "
+    >
+
+      <div
+        style="
+          font-size:12px;
+          color:#aaa;
+        "
+      >
+        Walk-in Price
+      </div>
+
+      <input
+        type="number"
+        id="price-${item.id}"
+        value="${price}"
+        style="
+          width:100%;
+          margin-top:4px;
+        "
+      >
+
+
+      <div
+        style="
+          font-size:12px;
+          color:#aaa;
+          margin-top:8px;
+        "
+      >
+        Online Price
+      </div>
+
+      <input
+        type="number"
+        id="online-price-${item.id}"
+        value="${
+          item.online_price ?? ""
+        }"
+        placeholder="Optional"
+        style="
+          width:100%;
+          margin-top:4px;
+        "
+      >
+
+
+      <button
+        class="secondary"
+        onclick="
+          updatePrices(${item.id})
+        "
+        style="
+          margin-top:8px;
+        "
+      >
+        Save Prices
+      </button>
+
+    </div>
+
+
+    <!-- COST -->
+
+    <div
+      style="
+        margin-top:10px;
+      "
+    >
+
+      Cost:
+
+      <span>
+        ₹${cost.toFixed(2)}
+        (${costPercent}%)
+      </span>
+
+    </div>
+
+
+    <!-- MARGIN -->
+
+    <div>
+
+      Margin:
+
+      <span
+        class="${marginClass}"
+      >
+        ₹${margin.toFixed(2)}
+        (${marginPercent}%)
+      </span>
+
+    </div>
+
+
+    <!-- RECIPE -->
+
+    <div
+      style="
+        margin-top:10px;
+      "
+    >
+
+      <select
+        id="recipe-${item.id}"
+      >
+
+        <option value="">
+          -- No Recipe --
+        </option>
+
+        ${
+          finalRecipes
+            .map(r => `
+              <option
+                value="${r.id}"
+                ${
+                  Number(r.id) ===
+                  Number(item.recipe_id)
+                    ? "selected"
+                    : ""
+                }
+              >
+                ${r.name}
+              </option>
+            `)
+            .join("")
+        }
+
+      </select>
+
+
+      <button
+        class="secondary"
+        onclick="
+          updateRecipe(${item.id})
+        "
+        style="
+          margin-top:6px;
+        "
+      >
+        Save Recipe
+      </button>
+
+    </div>
+
+
+    <!-- EDIT ADD-ONS -->
+
+    ${
+      item.section !== "Add-ons"
+        ? `
+          <button
+            class="secondary"
+            onclick="
+              editAddons(${item.id})
+            "
+            style="
+              margin-top:8px;
+              background:#6c5ce7;
+            "
+          >
+            Edit Add-ons
+          </button>
+        `
+        : ""
+    }
+
+
+    <!-- DELETE -->
+
+    <button
+      class="secondary"
+      onclick="
+        deleteMenuItem(${item.id})
+      "
+      style="
+        margin-top:8px;
+        background:#b30000;
+      "
+    >
+      Delete
+    </button>
+
+
+    <!-- STOCK -->
+
+    <button
+      class="secondary"
+      onclick="
+        toggleItem(${item.id})
+      "
+      style="
+        margin-top:8px;
+        background:${
+          Number(item.is_active) === 1
+            ? "#ff9800"
+            : "#00b894"
+        };
+      "
+    >
+
+      ${
+        Number(item.is_active) === 1
+          ? "Out of Stock"
+          : "Make Available"
+      }
+
+    </button>
+
+
+    <!-- COMBO INFO -->
+
+    ${
+      item.combo_items
+        ? comboDisplay
+        : ""
+    }
+
+
+    <!-- ADD-ON INFO -->
+
+    ${addonDisplay}
+
+  `;
+
+
+  return card;
+
+}  
 
 // =====================
 // ADD MENU ITEM
