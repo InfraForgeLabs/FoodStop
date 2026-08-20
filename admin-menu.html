@@ -810,11 +810,28 @@ async function toggleItem(id) {
 
   await loadMenu();
 }  
+
+// =====================
 // INIT
+// =====================
 (async function() {
+
   await loadRecipeOptions();
+
   await loadMenu();
-})();
+
+  // Initialize builders for the
+  // currently selected section
+  const sectionSelect =
+    document.getElementById("itemSection");
+
+  if (sectionSelect) {
+    sectionSelect.dispatchEvent(
+      new Event("change")
+    );
+  }
+
+})();  
 
 </script>
 
