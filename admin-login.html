@@ -602,12 +602,16 @@ async function register(username, password) {
   // VALIDATION
   // =====================
 
-  if (!email || !location_name || !brand_name) {
-
-    alert("Required information is missing");
+  if (!brand_name || !location_name || !email || !username || !password) {
+    alert("Brand name, location name, email, username and password are required");
     return;
   }
 
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    alert("Please enter a valid email address");
+    return;
+  }
+  
   const is_demo = isDemoMode;
 
   // =====================
