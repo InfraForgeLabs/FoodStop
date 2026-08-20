@@ -1146,6 +1146,289 @@ async function loadAddonItems() {
   });
 
 }
+
+// =====================
+// EDIT ADD-ONS
+// =====================
+async function editAddons(menuId) {
+
+  const item = await getMenuItemById(menuId);
+
+  if (!item) {
+    alert("Menu item not found");
+    return;
+  }
+
+  // Get all available Add-ons
+  const res = await api("/api/menu");
+
+  if (!res?.items) {
+    alert("Failed to load add-ons");
+    return;
+  }
+
+  const addons = res.items.filter(item =>
+    item.section === "Add-ons" &&
+    Number(item.is_active) === 1
+  );
+
+  if (addons.length === 0) {
+    alert("No add-ons available");
+    return;
+  }
+
+  // Existing selected add-on IDs
+  let selectedIds = [];
+
+  if (Array.isArray(item.addon_items)) {
+
+    selectedIds = item.addon_items.map(
+      addon => Number(addon.id)
+    );
+
+  }
+
+  // Create modal
+  const overlay =
+    document.createElement("div");
+
+  overlay.id = "addonEditOverlay";
+
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.75);
+    z-index:9999;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  `;
+
+  const modal =
+    document.createElement("div");
+
+  modal.style.cssText = `
+    background:#181818;
+    border:1px solid #333;
+    border-radius:10px;
+    padding:20px;
+    width:100%;
+    max-width:420px;
+    max-height:80vh;
+    overflow-y:auto;
+  `;
+
+  modal.innerHTML = `
+    <h3 style="margin-top:0;">
+      Edit Add-ons
+    </h3>
+
+    <div
+      style="
+        color:#aaa;
+        font-size:13px;
+        margin-bottom:12px;
+      "
+    >
+      ${item.item_name}
+    </div>
+
+    <div id="editAddonList"></div>
+
+    <div
+      style="
+        margin-top:15px;
+        display:flex;
+        gap:8px;
+      "
+    >
+
+      <button
+        class="primary"
+        id="saveAddonChanges"
+      >
+        Save Add-ons
+      </button>
+
+      <button
+        class="secondary"
+        id="cancelAddonChanges"
+      >
+        Cancel
+      </button>
+
+    </div>
+  `;
+
+  overlay.appendChild(modal);
+
+  document.body.appendChild(overlay);
+
+
+  // =====================
+  // BUILD CHECKBOXES
+  // =====================
+
+  const addonList =
+    modal.querySelector(
+      "#editAddonList"
+    );
+
+  addons.forEach(addon => {
+
+    const checked =
+      selectedIds.includes(
+        Number(addon.id)
+      );
+
+    const row =
+      document.createElement("label");
+
+    row.style.cssText = `
+      display:block;
+      padding:9px 5px;
+      border-bottom:1px solid #292929;
+      cursor:pointer;
+    `;
+
+    row.innerHTML = `
+      <input
+        type="checkbox"
+        class="editAddonCheckbox"
+        value="${addon.id}"
+        ${checked ? "checked" : ""}
+      >
+
+      <span style="margin-left:6px;">
+        ${addon.item_name}
+      </span>
+
+      <span
+        style="
+          float:right;
+          color:#aaa;
+        "
+      >
+        ₹${Number(
+          addon.price || 0
+        ).toFixed(0)}
+      </span>
+    `;
+
+    addonList.appendChild(row);
+  });
+
+
+  // =====================
+  // CANCEL
+  // =====================
+
+  modal
+    .querySelector(
+      "#cancelAddonChanges"
+    )
+    .addEventListener(
+      "click",
+      () => {
+        overlay.remove();
+      }
+    );
+
+
+  // =====================
+  // SAVE
+  // =====================
+
+  modal
+    .querySelector(
+      "#saveAddonChanges"
+    )
+    .addEventListener(
+      "click",
+      async () => {
+
+        const selected =
+          modal.querySelectorAll(
+            ".editAddonCheckbox:checked"
+          );
+
+        const addonItems =
+          Array
+            .from(selected)
+            .map(
+              checkbox =>
+                Number(checkbox.value)
+            );
+
+
+        const saveButton =
+          modal.querySelector(
+            "#saveAddonChanges"
+          );
+
+        saveButton.disabled = true;
+        saveButton.textContent =
+          "Saving...";
+
+
+        const saveRes =
+          await api(
+            "/api/menu/update-addons",
+            "POST",
+            {
+              id: menuId,
+              addon_items: addonItems
+            }
+          );
+
+
+        if (
+          !saveRes ||
+          !saveRes.success
+        ) {
+
+          alert(
+            saveRes?.error ||
+            "Failed to update add-ons"
+          );
+
+          saveButton.disabled = false;
+          saveButton.textContent =
+            "Save Add-ons";
+
+          return;
+        }
+
+
+        overlay.remove();
+
+        await loadMenu();
+      }
+    );
+}
+
+
+// =====================
+// FIND MENU ITEM
+// =====================
+async function getMenuItemById(id) {
+
+  const res =
+    await api("/api/menu");
+
+  if (!res?.items) {
+    return null;
+  }
+
+  return (
+    res.items.find(
+      item =>
+        Number(item.id) ===
+        Number(id)
+    ) || null
+  );
+}
   
 async function updatePrices(id) {
 
