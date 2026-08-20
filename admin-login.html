@@ -545,9 +545,8 @@ async function register(username, password) {
     ? `${username}@foodstop.demo`
     : document.getElementById("email").value.trim();
 
-  const location_name = isDemoMode
-    ? `Demo Outlet ${username.replace("demo_", "")}`
-    : document.getElementById("locationName").value.trim();
+  const location_name =
+    document.getElementById("locationName").value.trim();
 
   const google_review_url = isDemoMode
     ? ""
@@ -557,9 +556,8 @@ async function register(username, password) {
     ? ""
     : document.getElementById("mapURL").value.trim();
 
-  const brand_name = isDemoMode
-    ? `FoodStop Demo ${username.replace("demo_", "")}`
-    : document.getElementById("brandNameInput").value.trim();
+  const brand_name =
+    document.getElementById("brandNameInput").value.trim();
 
   const license_key = isDemoMode
     ? ""
