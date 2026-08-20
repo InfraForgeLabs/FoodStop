@@ -57,9 +57,33 @@
 
 .menu-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+  width: 100%;
 }
+
+.menu-card {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1200px) {
+  .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .menu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 550px) {
+  .menu-grid {
+    grid-template-columns: 1fr;
+  }
+}    
 
 .menu-card {
   background: #121212;
@@ -261,6 +285,7 @@ async function loadMenu() {
     return;
   }
 
+  // Clear existing menu
   list.innerHTML = "";
 
   // =====================
@@ -286,8 +311,7 @@ async function loadMenu() {
 
   const addonItems =
     res.items.filter(
-      item =>
-        item.section === "Add-ons"
+      item => item.section === "Add-ons"
     );
 
 
@@ -328,6 +352,10 @@ async function loadMenu() {
 
   Object.keys(sections).forEach(section => {
 
+    // =====================
+    // SECTION WRAPPER
+    // =====================
+
     const sectionWrapper =
       document.createElement("div");
 
@@ -335,132 +363,72 @@ async function loadMenu() {
       "menu-section";
 
 
-    sectionWrapper.innerHTML = `
-      <h3>${section}</h3>
-    `;
+    // =====================
+    // SECTION TITLE
+    // =====================
 
+    const sectionTitle =
+      document.createElement("h3");
 
-    const sectionDiv =
-      document.createElement("div");
-
+    sectionTitle.innerText =
+      section;
 
     sectionWrapper.appendChild(
-      sectionDiv
+      sectionTitle
     );
 
 
     // =====================
-    // GROUP VARIANTS
+    // ONE GRID FOR ENTIRE SECTION
     // =====================
 
-    const variantGroups = {};
+    const grid =
+      document.createElement("div");
+
+    grid.className =
+      "menu-grid";
 
 
-    sections[section].forEach(item => {
+    // =====================
+    // SORT ITEMS
+    // =====================
 
-      let baseName =
-        item.item_name;
-
-
-      if (
-        item.item_name &&
-        item.item_name.includes("(")
-      ) {
-
-        baseName =
-          item.item_name
-            .split("(")[0]
-            .trim();
-
-      }
+    const items =
+      [...sections[section]].sort((a, b) =>
+        a.item_name.localeCompare(
+          b.item_name
+        )
+      );
 
 
-      if (!variantGroups[baseName]) {
-        variantGroups[baseName] = [];
-      }
+    // =====================
+    // RENDER ALL CARDS
+    // =====================
 
+    items.forEach(item => {
 
-      variantGroups[baseName].push(item);
+      const card =
+        createMenuCard(item);
+
+      grid.appendChild(
+        card
+      );
 
     });
 
 
     // =====================
-    // RENDER GROUPS
+    // ADD GRID TO SECTION
     // =====================
 
-    Object.keys(variantGroups)
-      .forEach(base => {
-
-        const group =
-          variantGroups[base];
+    sectionWrapper.appendChild(
+      grid
+    );
 
 
-        const groupWrapper =
-          document.createElement("div");
-
-        groupWrapper.className =
-          "menu-group";
-
-
-        const groupTitle =
-          document.createElement("div");
-
-        groupTitle.className =
-          "menu-group-title";
-
-        groupTitle.innerText =
-          base;
-
-
-        groupWrapper.appendChild(
-          groupTitle
-        );
-
-
-        const grid =
-          document.createElement("div");
-
-        grid.className =
-          "menu-grid";
-
-
-        // =====================
-        // SORT
-        // =====================
-
-        group.sort((a, b) =>
-          a.item_name.localeCompare(
-            b.item_name
-          )
-        );
-
-
-        // =====================
-        // CARDS
-        // =====================
-
-        group.forEach(item => {
-
-          const card =
-            createMenuCard(item);
-
-          grid.appendChild(card);
-
-        });
-
-
-        groupWrapper.appendChild(
-          grid
-        );
-
-
-        sectionDiv.appendChild(
-          groupWrapper
-        );
-
-      });
-
+    // =====================
+    // ADD SECTION TO MENU
+    // =====================
 
     list.appendChild(
       sectionWrapper
@@ -482,6 +450,10 @@ async function loadMenu() {
       "menu-section";
 
 
+    // =====================
+    // ADD-ONS TITLE
+    // =====================
+
     addonSection.innerHTML = `
       <h3
         style="
@@ -494,6 +466,10 @@ async function loadMenu() {
     `;
 
 
+    // =====================
+    // ADD-ON GRID
+    // =====================
+
     const addonGrid =
       document.createElement("div");
 
@@ -502,10 +478,22 @@ async function loadMenu() {
 
 
     // =====================
+    // SORT ADD-ONS
+    // =====================
+
+    const sortedAddons =
+      [...addonItems].sort((a, b) =>
+        a.item_name.localeCompare(
+          b.item_name
+        )
+      );
+
+
+    // =====================
     // RENDER ADD-ON CARDS
     // =====================
 
-    addonItems.forEach(addon => {
+    sortedAddons.forEach(addon => {
 
       const card =
         createMenuCard(addon);
@@ -517,10 +505,18 @@ async function loadMenu() {
     });
 
 
+    // =====================
+    // ADD GRID TO SECTION
+    // =====================
+
     addonSection.appendChild(
       addonGrid
     );
 
+
+    // =====================
+    // ADD SECTION TO MENU
+    // =====================
 
     list.appendChild(
       addonSection
@@ -535,7 +531,7 @@ async function loadMenu() {
   }
 
 }
-
+  
 // ==================================================
 // CREATE MENU CARD
 // ==================================================
