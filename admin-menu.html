@@ -172,21 +172,56 @@ function logout() {
 
 let finalRecipes = [];
 
-document.getElementById("itemSection").addEventListener("change", function(){
+document.getElementById("itemSection").addEventListener("change", function () {
 
-const comboDiv = document.getElementById("comboBuilder");
+  const comboDiv = document.getElementById("comboBuilder");
+  const addonDiv = document.getElementById("addonBuilder");
 
-// clear old selections
-document.querySelectorAll(".comboItem").forEach(el=>{
-  el.checked = false;
-});
+  // Clear old selections
+  document.querySelectorAll(".comboItem").forEach(el => {
+    el.checked = false;
+  });
 
-if(this.value === "Combos"){
-  comboDiv.style.display = "block";
-  loadComboItems();
-}else{
-  comboDiv.style.display = "none";
-}
+  document.querySelectorAll(".addonItem").forEach(el => {
+    el.checked = false;
+  });
+
+  // =====================
+  // COMBO BUILDER
+  // =====================
+
+  if (this.value === "Combos") {
+
+    comboDiv.style.display = "block";
+
+    // Combos don't need add-on builder for now
+    addonDiv.style.display = "none";
+
+    loadComboItems();
+
+  } else {
+
+    comboDiv.style.display = "none";
+
+    // =====================
+    // ADD-ON BUILDER
+    // =====================
+
+    // Add-ons themselves cannot have add-ons
+    if (this.value === "Add-ons") {
+
+      addonDiv.style.display = "none";
+
+    } else {
+
+      addonDiv.style.display = "block";
+
+      // Load add-ons dynamically from menu_items
+      loadAddonItems();
+
+    }
+
+  }
 
 });
   
@@ -510,6 +545,10 @@ async function addMenuItem() {
     return;
   }
 
+  // =====================
+  // COMBO ITEMS
+  // =====================
+
   let comboItems = null;
 
   if (section === "Combos") {
@@ -531,6 +570,28 @@ async function addMenuItem() {
     }
   }
 
+  // =====================
+  // ADD-ON ITEMS
+  // =====================
+
+  let addonItems = [];
+
+  if (section !== "Add-ons") {
+
+    const selectedAddons =
+      document.querySelectorAll(
+        ".addonItem:checked"
+      );
+
+    addonItems = Array
+      .from(selectedAddons)
+      .map(el => Number(el.value));
+  }
+
+  // =====================
+  // SAVE MENU ITEM
+  // =====================
+
   const res = await api(
     "/api/menu/add",
     "POST",
@@ -540,8 +601,12 @@ async function addMenuItem() {
       online_price: isNaN(onlinePrice)
         ? null
         : onlinePrice,
+
       section,
-      combo_items: comboItems
+
+      combo_items: comboItems,
+
+      addon_items: addonItems
     }
   );
 
@@ -550,12 +615,22 @@ async function addMenuItem() {
     return;
   }
 
+  // =====================
+  // CLEAR FORM
+  // =====================
+
   nameInput.value = "";
   priceInput.value = "";
   onlinePriceInput.value = "";
 
   document.querySelectorAll(
     ".comboItem"
+  ).forEach(el => {
+    el.checked = false;
+  });
+
+  document.querySelectorAll(
+    ".addonItem"
   ).forEach(el => {
     el.checked = false;
   });
@@ -613,7 +688,10 @@ async function loadComboItems(){
 
   res.items.forEach(item => {
 
-    if(item.section === "Combos") return;
+    if (
+      item.section === "Combos" ||
+      item.section === "Add-ons"
+    ) return;
 
     const div = document.createElement("div");
 
@@ -630,6 +708,49 @@ async function loadComboItems(){
 
 }
 
+async function loadAddonItems() {
+
+  const res = await api("/api/menu");
+
+  if (!res?.items) return;
+
+  const container =
+    document.getElementById("addonItemList");
+
+  container.innerHTML = "";
+
+  const addonItems = res.items.filter(item =>
+    item.section === "Add-ons" &&
+    Number(item.is_active) === 1
+  );
+
+  if (addonItems.length === 0) {
+    container.innerHTML =
+      `<div style="color:#aaa;">No add-ons available</div>`;
+    return;
+  }
+
+  addonItems.forEach(item => {
+
+    const div = document.createElement("div");
+
+    div.innerHTML = `
+      <label style="display:block;margin-bottom:6px;">
+        <input
+          type="checkbox"
+          class="addonItem"
+          value="${item.id}"
+        >
+        ${item.item_name} — ₹${Number(item.price || 0).toFixed(0)}
+      </label>
+    `;
+
+    container.appendChild(div);
+
+  });
+
+}
+  
 async function updatePrices(id) {
 
   const price = parseFloat(
