@@ -233,15 +233,39 @@ setMode("login");
 
 const params = new URLSearchParams(window.location.search);
 
-if (params.get("demo") === "1") {
+const isDemoMode = params.get("demo") === "1";
+
+if (isDemoMode) {
 
   setMode("register");
 
   const hint = document.getElementById("demoHint");
+
   if (hint) {
     hint.innerText =
-      "🚀 Create account and leave license key blank to start demo";
+      "🚀 FoodStop Live Demo • No license required • 7-day demo";
   }
+
+  // Hide fields that are not needed for demo
+  document.getElementById("logoFile").style.display = "none";
+  document.getElementById("reviewURL").style.display = "none";
+  document.getElementById("mapURL").style.display = "none";
+  document.getElementById("instagramHandle").style.display = "none";
+
+  // Hide the helper text and coordinate preview
+  document.querySelector(".gps-info")?.style.setProperty("display", "none");
+  document.getElementById("coordsPreview").style.display = "none";
+
+  // Hide license field
+  document.getElementById("licenseKey").style.display = "none";
+
+  // Hide normal register/login mode buttons
+  btnRegister.style.display = "none";
+  btnLogin.style.display = "none";
+  btnStaff.style.display = "none";
+
+  // Change button
+  btnSubmit.textContent = "🚀 Start Demo";
 }
 
 async function handleSubmit() {
@@ -495,26 +519,55 @@ document.getElementById("mapURL").addEventListener("input", function(){
 
 async function register(username, password) {
 
-  const email =
-    document.getElementById("email").value.trim();
+  // =====================
+  // 🚀 DEMO DATA
+  // =====================
 
-  const location_name =
-    document.getElementById("locationName").value.trim();
+  if (isDemoMode) {
 
-  const google_review_url =
-    document.getElementById("reviewURL").value.trim();
+    const demoId =
+      crypto.randomUUID()
+        .replace(/-/g, "")
+        .substring(0, 10);
 
-  const google_map_url =
-    document.getElementById("mapURL").value.trim();
+    username = `demo_${demoId}`;
 
-  const brand_name =
-    document.getElementById("brandNameInput").value.trim();
+    password =
+      crypto.randomUUID()
+        .replace(/-/g, "")
+        .substring(0, 12);
 
-  const license_key =
-    document.getElementById("licenseKey").value.trim();
+    document.getElementById("username").value = username;
+    document.getElementById("password").value = password;
+  }
 
-  const instagram_input =
-    document.getElementById("instagramHandle")?.value.trim() || "";
+  const email = isDemoMode
+    ? `${username}@foodstop.demo`
+    : document.getElementById("email").value.trim();
+
+  const location_name = isDemoMode
+    ? `Demo Outlet ${username.replace("demo_", "")}`
+    : document.getElementById("locationName").value.trim();
+
+  const google_review_url = isDemoMode
+    ? ""
+    : document.getElementById("reviewURL").value.trim();
+
+  const google_map_url = isDemoMode
+    ? ""
+    : document.getElementById("mapURL").value.trim();
+
+  const brand_name = isDemoMode
+    ? `FoodStop Demo ${username.replace("demo_", "")}`
+    : document.getElementById("brandNameInput").value.trim();
+
+  const license_key = isDemoMode
+    ? ""
+    : document.getElementById("licenseKey").value.trim();
+
+  const instagram_input = isDemoMode
+    ? ""
+    : document.getElementById("instagramHandle")?.value.trim() || "";
 
   const file = document.getElementById("logoFile").files[0];
 
@@ -539,7 +592,7 @@ async function register(username, password) {
   // =====================
   // 📤 LOGO UPLOAD
   // =====================
-  if (file) {
+  if (file && !isDemoMode) {
     const formData = new FormData();
     formData.append("file", file);
 
@@ -560,22 +613,46 @@ async function register(username, password) {
   // =====================
   // VALIDATION
   // =====================
-  if (!email || !location_name || !google_map_url || !brand_name) {
-    alert("All fields required (license optional for demo)");
+
+  if (!email || !location_name || !brand_name) {
+
+    alert("Required information is missing");
     return;
   }
 
-  const is_demo = !license_key;
+  const is_demo = isDemoMode;
 
-  const coords = extractCoordinatesFromMap(google_map_url);
+  // =====================
+  // 📍 COORDINATES
+  // =====================
 
-  if (!coords) {
-    alert("Invalid Google Maps URL");
-    return;
+  let latitude;
+  let longitude;
+
+  if (isDemoMode) {
+
+    // Fixed harmless demo location
+    latitude = 19.0760;
+    longitude = 72.8777;
+
+  } else {
+
+    if (!google_map_url) {
+      alert("Google Maps URL required");
+      return;
+    }
+
+    const coords =
+      extractCoordinatesFromMap(google_map_url);
+
+    if (!coords) {
+      alert("Invalid Google Maps URL");
+      return;
+    }
+
+    latitude = coords.lat;
+    longitude = coords.lng;
   }
-
-  const latitude = coords.lat;
-  const longitude = coords.lng;
 
   // =====================
   // 🚀 SIGNUP
