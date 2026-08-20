@@ -10,6 +10,30 @@
   
 <div class="container">
 
+<!-- ========================= -->
+<!-- 🚀 DEMO SETUP NOTICE -->
+<!-- ========================= -->
+<div id="demoSetupNotice" class="card" style="display:none;">
+  <h3>🚀 Complete Your FoodStop Setup</h3>
+
+  <p style="font-size:14px;opacity:0.85;">
+    You are currently using the 7-day demo.
+    These business details are optional during registration
+    and can be completed now or after activating your license.
+  </p>
+
+  <ul style="line-height:1.8;">
+    <li>🖼 Brand Logo</li>
+    <li>⭐ Google Review URL</li>
+    <li>📍 Google Maps / GPS Location</li>
+    <li>📸 Instagram</li>
+  </ul>
+
+  <p style="font-size:13px;opacity:0.7;">
+    You can activate your license anytime from the section below.
+  </p>
+</div>  
+
   <!-- ========================= -->
   <!-- FOODSTOP CART LOCATION -->
   <!-- ========================= -->
@@ -333,6 +357,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =====================
   const isDemo =
     localStorage.getItem("is_demo") === "1";
+
+  // =====================
+  // 🚀 DEMO SETUP NOTICE
+  // =====================
+  const demoSetupNotice =
+    document.getElementById("demoSetupNotice");
+
+  if (demoSetupNotice) {
+    demoSetupNotice.style.display =
+      isDemo ? "block" : "none";
+  }
 
   const title =
     document.getElementById(
