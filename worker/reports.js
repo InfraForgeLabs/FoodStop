@@ -6,23 +6,32 @@ const app = new Hono();
 // =====================
 // REPORTS
 // =====================
-
 app.get("/reports", async (c) => {
 
   const payload = await authenticate(c);
 
   if (!payload) {
-    return c.json({ error: "Unauthorized" }, 401);
+    return c.json(
+      { error: "Unauthorized" },
+      401
+    );
   }
 
   let from = c.req.query("from");
   let to = c.req.query("to");
 
+  // =====================
+  // DEFAULT DATE = TODAY
+  // =====================
   if (!from || !to) {
 
-    const today = new Date().toLocaleDateString("en-CA", {
-      timeZone: "Asia/Kolkata"
-    });
+    const today =
+      new Date().toLocaleDateString(
+        "en-CA",
+        {
+          timeZone: "Asia/Kolkata"
+        }
+      );
 
     from = today;
     to = today;
@@ -30,388 +39,678 @@ app.get("/reports", async (c) => {
 
   try {
 
-    // =====================
+    // =====================================================
     // 🔥 SUMMARY
-    // =====================
-    const summary = await c.env.DB.prepare(`
-      SELECT 
+    // =====================================================
 
-        COUNT(*) as total_orders,
+    const summary =
+      await c.env.DB.prepare(`
+        SELECT
 
-        COALESCE(
-          SUM(final_amount),
-          0
-        ) as total_sales,
+          COUNT(*) AS total_orders,
 
-        COALESCE(
-          SUM(COALESCE(food_cost, 0)),
-          0
-        ) as total_food_cost,
+          COALESCE(
+            SUM(final_amount),
+            0
+          ) AS total_sales,
 
-        COALESCE(
-          SUM(
-            final_amount -
-            COALESCE(food_cost, 0)
-          ),
-          0
-        ) AS gross_profit,
+          COALESCE(
+            SUM(
+              COALESCE(food_cost, 0)
+            ),
+            0
+          ) AS total_food_cost,
 
-        COALESCE(
-          SUM(COALESCE(loyalty_discount, 0)),
-          0
-        ) as total_loyalty_discount,
+          COALESCE(
+            SUM(
+              final_amount -
+              COALESCE(food_cost, 0)
+            ),
+            0
+          ) AS gross_profit,
 
-        COALESCE(
-          SUM(COALESCE(promo_discount, 0)),
-          0
-        ) as total_promo_discount,
+          COALESCE(
+            SUM(
+              COALESCE(loyalty_discount, 0)
+            ),
+            0
+          ) AS total_loyalty_discount,
 
-        SUM(
-          CASE
-            WHEN loyalty_discount > 0
-            THEN 1
-            ELSE 0
-          END
-        ) as loyalty_used,
+          COALESCE(
+            SUM(
+              COALESCE(promo_discount, 0)
+            ),
+            0
+          ) AS total_promo_discount,
 
-        SUM(
-          CASE
-            WHEN promo_discount > 0
-            THEN 1
-            ELSE 0
-          END
-        ) as promo_used
-
-      FROM orders
-
-      WHERE location_id = ?
-      AND status = 'paid'
-      AND DATE(created_at) BETWEEN ? AND ?
-    `)
-    .bind(payload.location_id, from, to)
-    .first();
-
-    // =====================
-    // 🔥 PAYMENT SPLIT
-    // =====================
-    const paymentSplit = await c.env.DB.prepare(`
-      SELECT 
-
-        COALESCE(
           SUM(
             CASE
-
-              WHEN payment_type = 'Cash'
-              THEN final_amount
-
-              WHEN payment_type = 'Split'
-              THEN COALESCE(cash_amount, 0)
-
+              WHEN loyalty_discount > 0
+              THEN 1
               ELSE 0
-
             END
-          ),
-          0
-        ) as cash_total,
+          ) AS loyalty_used,
 
-        COALESCE(
           SUM(
             CASE
-
-              WHEN payment_type = 'UPI'
-              THEN final_amount
-
-              WHEN payment_type = 'Split'
-              THEN COALESCE(upi_amount, 0)
-
+              WHEN promo_discount > 0
+              THEN 1
               ELSE 0
-
             END
-          ),
-          0
-        ) as upi_total
+          ) AS promo_used
 
-      FROM orders
+        FROM orders
 
-      WHERE location_id = ?
-      AND status = 'paid'
-      AND DATE(created_at) BETWEEN ? AND ?
-    `)
-    .bind(payload.location_id, from, to)
-    .first();
+        WHERE location_id = ?
 
-    // =====================
-    // 🔥 ORDER WASTAGE
-    // =====================
-    const orderWastage = await c.env.DB.prepare(`
-      SELECT 
+        AND status = 'paid'
 
-        COALESCE(
-          SUM(
-            COALESCE(oi.food_cost,0) * oi.quantity
-          ),
-          0
-        ) as total
-
-      FROM order_items oi
-
-      JOIN orders o
-      ON o.id = oi.order_id
-
-      WHERE o.location_id = ?
-      AND oi.status = 'wasted'
-      AND DATE(o.created_at) BETWEEN ? AND ?
-    `)
-    .bind(payload.location_id, from, to)
-    .first();
-
-    // =====================
-    // 🔥 INVENTORY WASTAGE
-    // =====================
-    const invWastage = await c.env.DB.prepare(`
-      SELECT 
-
-        COALESCE(
-          SUM(quantity * cost_per_unit),
-          0
-        ) as total
-
-      FROM inventory_movements
-
-      WHERE location_id = ?
-      AND reference_type IN (
-        'WASTAGE',
-        'WASTAGE_SUB_RECIPE'
+        AND DATE(created_at)
+          BETWEEN ? AND ?
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
       )
-      AND DATE(created_at) BETWEEN ? AND ?
-    `)
-    .bind(payload.location_id, from, to)
-    .first();
+      .first();
+
+
+    // =====================================================
+    // 🔥 PAYMENT SPLIT
+    // =====================================================
+
+    const paymentSplit =
+      await c.env.DB.prepare(`
+        SELECT
+
+          COALESCE(
+            SUM(
+              CASE
+
+                WHEN payment_type = 'Cash'
+                THEN final_amount
+
+                WHEN payment_type = 'Split'
+                THEN COALESCE(
+                  cash_amount,
+                  0
+                )
+
+                ELSE 0
+
+              END
+            ),
+            0
+          ) AS cash_total,
+
+          COALESCE(
+            SUM(
+              CASE
+
+                WHEN payment_type = 'UPI'
+                THEN final_amount
+
+                WHEN payment_type = 'Split'
+                THEN COALESCE(
+                  upi_amount,
+                  0
+                )
+
+                ELSE 0
+
+              END
+            ),
+            0
+          ) AS upi_total
+
+        FROM orders
+
+        WHERE location_id = ?
+
+        AND status = 'paid'
+
+        AND DATE(created_at)
+          BETWEEN ? AND ?
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
+      )
+      .first();
+
+
+    // =====================================================
+    // 🔥 ORDER WASTAGE
+    // =====================================================
+
+    const orderWastage =
+      await c.env.DB.prepare(`
+        SELECT
+
+          COALESCE(
+            SUM(
+              COALESCE(
+                oi.food_cost,
+                0
+              ) * oi.quantity
+            ),
+            0
+          ) AS total
+
+        FROM order_items oi
+
+        JOIN orders o
+          ON o.id = oi.order_id
+
+        WHERE o.location_id = ?
+
+        AND oi.status = 'wasted'
+
+        AND DATE(o.created_at)
+          BETWEEN ? AND ?
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
+      )
+      .first();
+
+
+    // =====================================================
+    // 🔥 INVENTORY WASTAGE
+    // =====================================================
+
+    const invWastage =
+      await c.env.DB.prepare(`
+        SELECT
+
+          COALESCE(
+            SUM(
+              quantity *
+              cost_per_unit
+            ),
+            0
+          ) AS total
+
+        FROM inventory_movements
+
+        WHERE location_id = ?
+
+        AND reference_type IN (
+          'WASTAGE',
+          'WASTAGE_SUB_RECIPE'
+        )
+
+        AND DATE(created_at)
+          BETWEEN ? AND ?
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
+      )
+      .first();
+
+
+    // =====================================================
+    // 🔥 BASIC TOTALS
+    // =====================================================
 
     const totalSales =
-      Number(summary?.total_sales || 0);
+      Number(
+        summary?.total_sales || 0
+      );
 
     const totalFoodCost =
-      Number(summary?.total_food_cost || 0);
+      Number(
+        summary?.total_food_cost || 0
+      );
 
     const totalWastage =
-      Number(orderWastage?.total || 0) +
-      Number(invWastage?.total || 0);
+      Number(
+        orderWastage?.total || 0
+      ) +
+      Number(
+        invWastage?.total || 0
+      );
 
     const grossProfit =
-      Number(summary?.gross_profit || 0);
+      Number(
+        summary?.gross_profit || 0
+      );
 
-    // =====================
+
+    // =====================================================
     // 🔥 OVERHEADS
-    // =====================
-    const overhead = await c.env.DB.prepare(`
-      SELECT 
+    // =====================================================
 
-        COALESCE(
-          SUM(amount),
-          0
-        ) as total_overheads
+    const overhead =
+      await c.env.DB.prepare(`
+        SELECT
 
-      FROM overhead_expenses
+          COALESCE(
+            SUM(amount),
+            0
+          ) AS total_overheads
 
-      WHERE location_id = ?
-      AND expense_date BETWEEN ? AND ?
-    `)
-    .bind(payload.location_id, from, to)
-    .first();
+        FROM overhead_expenses
+
+        WHERE location_id = ?
+
+        AND expense_date
+          BETWEEN ? AND ?
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
+      )
+      .first();
+
 
     const totalOverheads =
-      Number(overhead?.total_overheads || 0);
+      Number(
+        overhead?.total_overheads || 0
+      );
 
 
-    // =====================
+    // =====================================================
     // 🔥 PERCENTAGES
-    // =====================
+    // =====================================================
+
     const foodCostPercent =
       totalSales > 0
         ? (
-            (totalFoodCost / totalSales) * 100
+            (
+              totalFoodCost /
+              totalSales
+            ) * 100
           ).toFixed(2)
         : "0.00";
+
 
     const grossMarginPercent =
       totalSales > 0
         ? (
-            (grossProfit / totalSales) * 100
+            (
+              grossProfit /
+              totalSales
+            ) * 100
           ).toFixed(2)
         : "0.00";
 
-    // =====================
+
+    // =====================================================
     // 🔥 ORDERS
-    // =====================
-    const ordersRes = await c.env.DB.prepare(`
-      SELECT 
+    // =====================================================
 
-        id,
-        bill_number,
-        kot_number,
+    const ordersRes =
+      await c.env.DB.prepare(`
+        SELECT
 
-        final_amount as total_amount,
+          id,
 
-        COALESCE(food_cost, 0)
-        as food_cost,
+          bill_number,
 
-        (
-          final_amount -
-          COALESCE(food_cost, 0)
-        ) as profit,
+          kot_number,
 
-        payment_type,
-        cash_amount,
-        upi_amount,
+          final_amount
+            AS total_amount,
 
-        loyalty_discount,
-        promo_discount,
+          COALESCE(
+            food_cost,
+            0
+          ) AS food_cost,
 
-        delivery_partner_id,
-        delivery_partner_name,
-        delivery_commission_percent,
+          (
+            final_amount -
+            COALESCE(
+              food_cost,
+              0
+            )
+          ) AS profit,
 
-        created_at as paid_at
+          payment_type,
 
-      FROM orders
+          cash_amount,
 
-      WHERE location_id = ?
-      AND status = 'paid'
-      AND DATE(created_at) BETWEEN ? AND ?
+          upi_amount,
 
-      ORDER BY created_at ASC
-    `)
-    .bind(payload.location_id, from, to)
-    .all();
+          loyalty_discount,
 
-    const orders = ordersRes?.results || [];
+          promo_discount,
 
-    // =====================
-    // 🔥 ITEMS
-    // =====================
-    const orderItemsRes = await c.env.DB.prepare(`
-      SELECT 
+          delivery_partner_id,
 
-        order_id,
+          delivery_partner_name,
 
-        item_name as name,
+          delivery_commission_percent,
 
-        quantity,
-        price
+          created_at AS paid_at
 
-      FROM order_items
-
-      WHERE status NOT IN (
-        'cancelled',
-        'wasted'
-      )
-
-      AND order_id IN (
-
-        SELECT id
         FROM orders
 
         WHERE location_id = ?
-        AND status = 'paid'
-        AND DATE(created_at) BETWEEN ? AND ?
-      )
 
-      ORDER BY order_id DESC
-    `)
-    .bind(payload.location_id, from, to)
-    .all();
+        AND status = 'paid'
+
+        AND DATE(created_at)
+          BETWEEN ? AND ?
+
+        ORDER BY created_at ASC
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
+      )
+      .all();
+
+
+    const orders =
+      ordersRes?.results || [];
+
+
+    // =====================================================
+    // 🔥 ITEMS FOR ORDER DETAILS
+    // =====================================================
+
+    const orderItemsRes =
+      await c.env.DB.prepare(`
+        SELECT
+
+          order_id,
+
+          item_name AS name,
+
+          quantity,
+
+          price
+
+        FROM order_items
+
+        WHERE status NOT IN (
+          'cancelled',
+          'wasted'
+        )
+
+        AND order_id IN (
+
+          SELECT id
+
+          FROM orders
+
+          WHERE location_id = ?
+
+          AND status = 'paid'
+
+          AND DATE(created_at)
+            BETWEEN ? AND ?
+        )
+
+        ORDER BY order_id DESC
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
+      )
+      .all();
+
 
     const itemsMap = {};
 
-    (orderItemsRes.results || []).forEach(i => {
 
-      if (!itemsMap[i.order_id]) {
-        itemsMap[i.order_id] = [];
-      }
+    (orderItemsRes.results || [])
+      .forEach(i => {
 
-      itemsMap[i.order_id].push({
-        name: i.name,
-        qty: Number(i.quantity),
-        price: Number(i.price)
+        if (!itemsMap[i.order_id]) {
+          itemsMap[i.order_id] = [];
+        }
+
+        itemsMap[i.order_id].push({
+
+          name:
+            i.name,
+
+          qty:
+            Number(
+              i.quantity || 0
+            ),
+
+          price:
+            Number(
+              i.price || 0
+            )
+
+        });
+
       });
-    });
 
-    // =====================
+
+    // =====================================================
     // 🔥 PRODUCT SALES ANALYTICS
-    // =====================
-    const analyticsRes = await c.env.DB.prepare(`
-      SELECT
+    //
+    // MAIN ITEM + ADD-ONS
+    //
+    // Example:
+    //
+    // Smoked Chilli Veg Tacos
+    // Sales:    ₹125
+    // Food Cost: ₹36.85
+    //
+    // Main:
+    // ₹100 sales / ₹27.85 FC
+    //
+    // Add-on:
+    // ₹25 sales / ₹9 FC
+    //
+    // Add-on is NOT shown as a separate
+    // selling item.
+    // =====================================================
 
-        item_name,
+    const analyticsRes =
+      await c.env.DB.prepare(`
+        WITH parent_items AS (
 
-        SUM(quantity) AS total_qty,
+          SELECT
 
-        SUM(quantity * price) AS total_sales,
+            oi.id,
 
-        SUM(quantity * COALESCE(food_cost,0)) AS total_food_cost
+            oi.item_name,
 
-      FROM order_items
+            oi.quantity,
 
-      WHERE status NOT IN (
-        'cancelled',
-        'wasted'
+            oi.price,
+
+            oi.food_cost,
+
+            oi.addon_group_id
+
+          FROM order_items oi
+
+          JOIN orders o
+            ON o.id = oi.order_id
+
+          WHERE o.location_id = ?
+
+          AND o.status = 'paid'
+
+          AND DATE(o.created_at)
+            BETWEEN ? AND ?
+
+          AND oi.status NOT IN (
+            'cancelled',
+            'wasted'
+          )
+
+          AND oi.item_name NOT LIKE '↳%'
+
+          AND oi.item_name NOT LIKE '->%'
+
+          AND oi.item_name NOT LIKE '→%'
+
+        ),
+
+        addon_totals AS (
+
+          SELECT
+
+            addon_group_id,
+
+            SUM(
+              quantity * price
+            ) AS addon_sales,
+
+            SUM(
+              quantity *
+              COALESCE(
+                food_cost,
+                0
+              )
+            ) AS addon_food_cost
+
+          FROM order_items
+
+          WHERE addon_group_id IS NOT NULL
+
+          AND (
+            item_name LIKE '↳%'
+
+            OR item_name LIKE '->%'
+
+            OR item_name LIKE '→%'
+          )
+
+          AND status NOT IN (
+            'cancelled',
+            'wasted'
+          )
+
+          GROUP BY addon_group_id
+
+        )
+
+        SELECT
+
+          p.item_name,
+
+          SUM(
+            p.quantity
+          ) AS total_qty,
+
+          SUM(
+            p.quantity * p.price
+          )
+          +
+          COALESCE(
+            SUM(
+              a.addon_sales
+            ),
+            0
+          ) AS total_sales,
+
+          SUM(
+            p.quantity *
+            COALESCE(
+              p.food_cost,
+              0
+            )
+          )
+          +
+          COALESCE(
+            SUM(
+              a.addon_food_cost
+            ),
+            0
+          ) AS total_food_cost
+
+        FROM parent_items p
+
+        LEFT JOIN addon_totals a
+
+          ON a.addon_group_id =
+             p.addon_group_id
+
+        GROUP BY
+          p.item_name
+
+        ORDER BY
+          total_qty DESC
+      `)
+      .bind(
+        payload.location_id,
+        from,
+        to
       )
+      .all();
 
-      AND item_name NOT LIKE '↳%'
-      AND item_name NOT LIKE '->%'
-      AND item_name NOT LIKE '→%'
-
-      AND order_id IN (
-
-        SELECT id
-        FROM orders
-
-        WHERE location_id = ?
-        AND status = 'paid'
-        AND DATE(created_at) BETWEEN ? AND ?
-      )
-
-      GROUP BY item_name
-
-      ORDER BY total_qty DESC
-    `)
-    .bind(payload.location_id, from, to)
-    .all();
 
     const analytics =
-      (analyticsRes?.results || []).map(a => {
+      (analyticsRes?.results || [])
+        .map(a => {
 
-        const sales = Number(a.total_sales || 0);
-        const foodCost = Number(a.total_food_cost || 0);
-        const grossProfit = sales - foodCost;
+          const sales =
+            Number(
+              a.total_sales || 0
+            );
 
-        return {
+          const foodCost =
+            Number(
+              a.total_food_cost || 0
+            );
 
-          item_name: a.item_name,
+          const grossProfit =
+            sales -
+            foodCost;
 
-          qty_sold: Number(a.total_qty || 0),
 
-          sales,
+          return {
 
-          food_cost: foodCost,
+            item_name:
+              a.item_name,
 
-          gross_profit: grossProfit,
+            qty_sold:
+              Number(
+                a.total_qty || 0
+              ),
 
-          food_cost_percent:
-            sales > 0
-              ? ((foodCost / sales) * 100).toFixed(2)
-              : "0.00"
-        };
+            sales,
 
-     });
+            food_cost:
+              foodCost,
 
-    // =====================
+            gross_profit:
+              grossProfit,
+
+            food_cost_percent:
+              sales > 0
+
+                ? (
+                    (
+                      foodCost /
+                      sales
+                    ) * 100
+                  ).toFixed(2)
+
+                : "0.00"
+
+          };
+
+        });
+
+
+    // =====================================================
     // 🔥 DELIVERY ANALYTICS
-    // =====================
+    // =====================================================
+
     const deliveriesRes =
       await c.env.DB.prepare(`
         SELECT
+
           delivery_partner_name
             AS partner_name,
 
@@ -436,15 +735,23 @@ app.get("/reports", async (c) => {
         FROM orders
 
         WHERE location_id = ?
+
         AND status = 'paid'
-        AND DATE(created_at) BETWEEN ? AND ?
-        AND delivery_partner_id IS NOT NULL
+
+        AND DATE(created_at)
+          BETWEEN ? AND ?
+
+        AND delivery_partner_id
+          IS NOT NULL
 
         GROUP BY
+
           delivery_partner_id,
+
           delivery_partner_name
 
-        ORDER BY total_sales DESC
+        ORDER BY
+          total_sales DESC
       `)
       .bind(
         payload.location_id,
@@ -453,46 +760,60 @@ app.get("/reports", async (c) => {
       )
       .all();
 
-      const deliveries =
-        (deliveriesRes?.results || [])
-          .map(d => ({
-            partner_name:
-              d.partner_name,
 
-            total_orders:
-              Number(
-                d.total_orders || 0
-              ),
+    const deliveries =
+      (deliveriesRes?.results || [])
+        .map(d => ({
 
-            total_sales:
-              Number(
-                d.total_sales || 0
-              ),
+          partner_name:
+            d.partner_name,
 
-            total_commission:
-              Number(
-                d.total_commission || 0
-              )
-         }));
+          total_orders:
+            Number(
+              d.total_orders || 0
+            ),
 
-      const totalDeliveryCommission =
-        deliveries.reduce(
-          (sum, d) => sum + d.total_commission,
-          0
+          total_sales:
+            Number(
+              d.total_sales || 0
+            ),
+
+          total_commission:
+            Number(
+              d.total_commission || 0
+            )
+
+        }));
+
+
+    // =====================================================
+    // 🔥 TOTAL DELIVERY COMMISSION
+    // =====================================================
+
+    const totalDeliveryCommission =
+      deliveries.reduce(
+        (sum, d) =>
+          sum +
+          d.total_commission,
+        0
       );
 
-      // =====================
-      // 🔥 NET PROFIT
-      // =====================
-      const netProfit =
-        grossProfit -
-        totalWastage -
-        totalOverheads -
-        totalDeliveryCommission;
 
-    // =====================
+    // =====================================================
+    // 🔥 NET PROFIT
+    // =====================================================
+
+    const netProfit =
+      grossProfit -
+      totalWastage -
+      totalOverheads -
+      totalDeliveryCommission;
+
+
+    // =====================================================
     // 🔥 FINAL RESPONSE
-    // =====================
+    // =====================================================
+
     return c.json({
 
       success: true,
@@ -500,38 +821,56 @@ app.get("/reports", async (c) => {
       summary: {
 
         total_orders:
-          Number(summary?.total_orders || 0),
+          Number(
+            summary?.total_orders || 0
+          ),
 
-        total_sales: totalSales,
+        total_sales:
+          totalSales,
 
         cash_total:
-          Number(paymentSplit?.cash_total || 0),
+          Number(
+            paymentSplit?.cash_total || 0
+          ),
 
         upi_total:
-          Number(paymentSplit?.upi_total || 0),
+          Number(
+            paymentSplit?.upi_total || 0
+          ),
 
-        total_food_cost: totalFoodCost,
+        total_food_cost:
+          totalFoodCost,
 
-        total_wastage: totalWastage,
+        total_wastage:
+          totalWastage,
 
         order_wastage:
-          Number(orderWastage?.total || 0),
+          Number(
+            orderWastage?.total || 0
+          ),
 
         inventory_wastage:
-          Number(invWastage?.total || 0),
+          Number(
+            invWastage?.total || 0
+          ),
 
-        gross_profit: grossProfit,
+        gross_profit:
+          grossProfit,
 
-        net_profit: netProfit,
+        net_profit:
+          netProfit,
 
-        total_delivery_commission: totalDeliveryCommission,
+        total_delivery_commission:
+          totalDeliveryCommission,
 
-        food_cost_percent: foodCostPercent,
+        food_cost_percent:
+          foodCostPercent,
 
         gross_margin_percent:
           grossMarginPercent,
 
-        total_overheads: totalOverheads,
+        total_overheads:
+          totalOverheads,
 
         total_loyalty_discount:
           Number(
@@ -544,33 +883,46 @@ app.get("/reports", async (c) => {
           ),
 
         loyalty_used:
-          Number(summary?.loyalty_used || 0),
+          Number(
+            summary?.loyalty_used || 0
+          ),
 
         promo_used:
-          Number(summary?.promo_used || 0)
+          Number(
+            summary?.promo_used || 0
+          )
+
       },
 
       analytics,
 
       deliveries,
 
-      orders: orders.map(o => ({
+      orders:
+        orders.map(o => ({
 
-        ...o,
+          ...o,
 
-        cash_amount:
-          Number(o.cash_amount || 0),
+          cash_amount:
+            Number(
+              o.cash_amount || 0
+            ),
 
-        upi_amount:
-          Number(o.upi_amount || 0),
+          upi_amount:
+            Number(
+              o.upi_amount || 0
+            ),
 
-        delivery_commission_percent:
-          Number(
-            o.delivery_commission_percent || 0
-        ),
+          delivery_commission_percent:
+            Number(
+              o.delivery_commission_percent || 0
+            ),
 
-        items: itemsMap[o.id] || []
-      }))
+          items:
+            itemsMap[o.id] || []
+
+        }))
+
     });
 
   } catch (err) {
@@ -580,10 +932,16 @@ app.get("/reports", async (c) => {
       err.message
     );
 
-    return c.json({
-      error: err.message
-    }, 500);
+    return c.json(
+      {
+        error:
+          err.message
+      },
+      500
+    );
+
   }
+
 });
 
 export default app;

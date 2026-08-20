@@ -46,104 +46,241 @@ app.get("/shift/status", async (c) => {
 app.post("/shift/open", async (c) => {
 
   const payload = await authenticate(c);
+
   if (!payload) {
-    return c.json({ error: "Unauthorized" }, 401);
+    return c.json({
+      error: "Unauthorized"
+    }, 401);
   }
 
-  const locationId = payload.location_id;
+  const locationId =
+    payload.location_id;
 
   try {
 
     // =====================
     // 🔥 GET LOCATION
     // =====================
-    const location = await c.env.DB.prepare(`
-      SELECT license_key FROM locations WHERE id = ?
-    `)
-    .bind(locationId)
-    .first();
+
+    const location =
+      await c.env.DB.prepare(`
+        SELECT
+          license_key
+        FROM locations
+        WHERE id = ?
+      `)
+      .bind(locationId)
+      .first();
+
 
     // =====================
-    // 🟢 DEMO MODE (NO LICENSE)
+    // 🟢 DEMO MODE
     // =====================
-    if (!location || !location.license_key) {
-      console.log("🧪 Demo account → skipping license check");
+
+    if (
+      !location ||
+      !location.license_key
+    ) {
+
+      console.log(
+        "🧪 Demo account → skipping license check"
+      );
+
     } else {
 
       // =====================
       // 🔥 VALIDATE LICENSE
       // =====================
-      const license = await c.env.DB.prepare(`
-        SELECT * FROM licenses WHERE license_key = ?
-      `)
-      .bind(location.license_key)
-      .first();
+
+      const license =
+        await c.env.DB.prepare(`
+          SELECT *
+          FROM licenses
+          WHERE license_key = ?
+        `)
+        .bind(
+          location.license_key
+        )
+        .first();
 
       if (!license) {
-        return c.json({ error: "Invalid license" }, 403);
+
+        return c.json({
+          error: "Invalid license"
+        }, 403);
+
       }
 
-      const now = new Date();
+      const now =
+        new Date();
 
       const isLifetime =
         license.plan_type &&
-        license.plan_type.toLowerCase() === "lifetime";
+        license.plan_type
+          .toLowerCase() === "lifetime";
 
       if (
         license.status !== "active" ||
-        (!isLifetime && new Date(license.expiry_date) < now)
+        (
+          !isLifetime &&
+          new Date(
+            license.expiry_date
+          ) < now
+        )
       ) {
+
         return c.json({
-          error: "License expired. Please renew."
+          error:
+            "License expired. Please renew."
         }, 403);
       }
     }
 
+
     // =====================
     // 🔁 CHECK EXISTING SHIFT
     // =====================
-    const existing = await c.env.DB.prepare(`
-      SELECT id
-      FROM shifts
-      WHERE location_id = ?
-      AND is_open = 1
-      LIMIT 1
-    `)
-    .bind(locationId)
-    .first();
+
+    const existing =
+      await c.env.DB.prepare(`
+        SELECT
+          id
+        FROM shifts
+        WHERE location_id = ?
+        AND is_open = 1
+        LIMIT 1
+      `)
+      .bind(locationId)
+      .first();
 
     if (existing) {
+
       return c.json({
         success: false,
         error: "Shift already open"
       }, 400);
+
     }
 
+
     // =====================
-    // 🚀 OPEN SHIFT
+    // 🚀 OPEN NEW SHIFT
     // =====================
+    // KOT counter starts from 0
+    // BILL counter starts from 0
+    //
+    // First KOT  -> 1
+    // First BILL -> 1
+    //
+    // Every new shift gets
+    // its own independent bill sequence.
+
     await c.env.DB.prepare(`
       INSERT INTO shifts (
         location_id,
         opened_at,
-        is_open
+        is_open,
+        current_kot,
+        kot_counter,
+        bill_counter
       )
-      VALUES (?, datetime('now', '+5 hours', '+30 minutes'), 1)
+      VALUES (
+        ?,
+        datetime(
+          'now',
+          '+5 hours',
+          '+30 minutes'
+        ),
+        1,
+        0,
+        0,
+        0
+      )
     `)
-    .bind(locationId)
+    .bind(
+      locationId
+    )
     .run();
 
-    return c.json({ success: true });
+
+    // =====================
+    // 🔎 GET NEW SHIFT
+    // =====================
+
+    const newShift =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          location_id,
+          opened_at,
+          is_open,
+          current_kot,
+          kot_counter,
+          bill_counter
+        FROM shifts
+        WHERE location_id = ?
+        AND is_open = 1
+        ORDER BY id DESC
+        LIMIT 1
+      `)
+      .bind(locationId)
+      .first();
+
+
+    // =====================
+    // ✅ SUCCESS
+    // =====================
+
+    console.log(
+      "🟢 SHIFT OPENED:",
+      {
+        shift_id: newShift?.id,
+        location_id: locationId,
+        kot_counter:
+          newShift?.kot_counter || 0,
+        bill_counter:
+          newShift?.bill_counter || 0
+      }
+    );
+
+    return c.json({
+
+      success: true,
+
+      shift_id:
+        newShift?.id,
+
+      kot_counter:
+        Number(
+          newShift?.kot_counter || 0
+        ),
+
+      bill_counter:
+        Number(
+          newShift?.bill_counter || 0
+        )
+
+    });
+
 
   } catch (err) {
-    console.error("SHIFT OPEN ERROR:", err);
+
+    console.error(
+      "SHIFT OPEN ERROR:",
+      err
+    );
+
     return c.json({
+
       success: false,
-      error: err.message
+
+      error:
+        err.message ||
+        "Failed to open shift"
+
     }, 500);
   }
 });
-
 
 // =====================
 // CLOSE SHIFT (SPLIT SUPPORT - FINAL)

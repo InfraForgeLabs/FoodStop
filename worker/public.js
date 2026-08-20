@@ -3,407 +3,714 @@ import { processLoyalty, generateRewardCode, redeemPoints } from "./loyalty.js";
 
 const app = new Hono();
 
-
 // =====================
 // GET PUBLIC MENU
+// + COMBO SUPPORT
+// + ADD-ON SUPPORT
+// + BADGES
+// + LOYALTY
 // =====================
+
 app.get("/public/menu/:code", async (c) => {
 
   const code = c.req.param("code");
 
-  // =====================
-  // 1️⃣ LOCATION
-  // =====================
-  const location = await c.env.DB.prepare(`
-    SELECT
-      id,
-      location_name,
-      brand_name,
-      logo_url,
-      latitude,
-      longitude,
-      google_review_url,
-      google_map_url,
-      instagram_handle,
-      languages,
-      location_secret
-    FROM locations
-    WHERE code = ?
-  `)
-  .bind(code)
-  .first();
-
-  if (!location) {
-
-    return c.json({
-      error: "Invalid location"
-    }, 404);
-
-  }
-
-  const locationId = location.id;
-
-  // =====================
-  // 🌐 PARSE LANGUAGES
-  // =====================
-  let languages = ["en"];
-
   try {
 
-    if(location.languages){
-      languages = JSON.parse(location.languages);
+    // =====================================================
+    // 1. LOCATION
+    // =====================================================
+
+    const location = await c.env.DB.prepare(`
+      SELECT
+        id,
+        location_name,
+        brand_name,
+        logo_url,
+        latitude,
+        longitude,
+        google_review_url,
+        google_map_url,
+        instagram_handle,
+        languages,
+        location_secret
+      FROM locations
+      WHERE code = ?
+    `)
+    .bind(code)
+    .first();
+
+    if (!location) {
+      return c.json({
+        error: "Invalid location"
+      }, 404);
     }
 
-  } catch {
+    const locationId = location.id;
 
-    languages = ["en"];
 
-  }
+    // =====================================================
+    // 2. LANGUAGES
+    // =====================================================
 
-  // =====================
-  // 2️⃣ MENU ITEMS
-  // =====================
-  const items = await c.env.DB.prepare(`
-    SELECT
-      id,
-      item_name,
-      price,
-      section,
-      combo_items
-    FROM menu_items
-    WHERE location_id = ?
-    AND is_active = 1
-  `)
-  .bind(locationId)
-  .all();
+    let languages = ["en"];
 
-  const allItems =
-    items.results || [];
+    try {
 
-  const itemMap = {};
+      if (location.languages) {
+        languages = JSON.parse(location.languages);
+      }
 
-  allItems.forEach(i => {
-    itemMap[i.id] = i;
-  });
+    } catch {
 
-  // =====================
-  // 3️⃣ SHIFT STATUS
-  // =====================
-  const shift = await c.env.DB.prepare(`
-    SELECT id
-    FROM shifts
-    WHERE location_id = ?
-    AND is_open = 1
-    LIMIT 1
-  `)
-  .bind(locationId)
-  .first();
+      languages = ["en"];
 
-  // =====================
-  // 4️⃣ LOYALTY CONFIG
-  // =====================
-  const loyalty = await c.env.DB.prepare(`
-    SELECT 
-      enabled,
-      type,
-      visit_target,
-      points_per_order,
-      reward_type,
-      reward_value,
-      reward_item_name,
-      reward_item_price,
-      trigger_mode
-    FROM loyalty_configs
-    WHERE location_id = ?
-  `)
-  .bind(locationId)
-  .first();
+    }
 
-  // =====================
-  // 5️⃣ PROMO
-  // =====================
-  const promoExists = await c.env.DB.prepare(`
-    SELECT id
-    FROM promotions
-    WHERE location_id = ?
-    AND is_active = 1
-    AND valid_until >= datetime(
-      'now',
-      '+5 hours',
-      '+30 minutes'
-    )
-    LIMIT 1
-  `)
-  .bind(locationId)
-  .first();
 
-  // =====================
-  // 6️⃣ BESTSELLER (30 DAYS)
-  // =====================
-  const bestsellerData = await c.env.DB.prepare(`
-    SELECT
-      oi.item_name,
-      SUM(oi.quantity) as total_orders
-    FROM order_items oi
-    JOIN orders o
-      ON oi.order_id = o.id
-    WHERE o.location_id = ?
-    AND o.created_at >= datetime(
-      'now',
-      '-30 days'
-    )
-    GROUP BY oi.item_name
-    ORDER BY total_orders DESC
-    LIMIT 1;
-  `)
-  .bind(locationId)
-  .all();
+    // =====================================================
+    // 3. LOAD ALL ACTIVE MENU ITEMS
+    // =====================================================
+    //
+    // We load Add-ons too.
+    //
+    // They will NOT be displayed as a normal menu section.
+    // They are only used to resolve addon_items.
+    //
+    // =====================================================
 
-  const bestsellerList =
-    bestsellerData.results || [];
+    const itemsResult = await c.env.DB.prepare(`
+      SELECT
+        id,
+        item_name,
+        price,
+        online_price,
+        section,
+        group_name,
+        is_active,
+        recipe_id,
+        combo_items,
+        addon_items
+      FROM menu_items
+      WHERE location_id = ?
+      AND is_active = 1
+      ORDER BY id ASC
+    `)
+    .bind(locationId)
+    .all();
 
-  // =====================
-  // 7️⃣ POPULAR (7 DAYS)
-  // =====================
-  const popularData = await c.env.DB.prepare(`
-    SELECT
-      oi.item_name,
-      SUM(oi.quantity) as total_orders
-    FROM order_items oi
-    JOIN orders o
-      ON oi.order_id = o.id
-    WHERE o.location_id = ?
-    AND o.created_at >= datetime(
-      'now',
-      '-7 days'
-    )
-    GROUP BY oi.item_name
-    ORDER BY total_orders DESC
-    LIMIT 3;
-  `)
-  .bind(locationId)
-  .all();
+    const allItems =
+      itemsResult.results || [];
 
-  const popularList =
-    popularData.results || [];
 
-  // =====================
-  // 8️⃣ MOST LOVED
-  // REPEAT CUSTOMERS ALL TIME
-  // =====================
-  const lovedData = await c.env.DB.prepare(`
-    SELECT
-      oi.item_name,
-       COUNT(DISTINCT
-         COALESCE(
-           o.customer_mobile,
-           o.id
-         )
-       ) as repeat_customers
-    FROM order_items oi
-    JOIN orders o
-      ON oi.order_id = o.id
-    WHERE o.location_id = ?
-    GROUP BY oi.item_name
-    HAVING repeat_customers >= 2
-    ORDER BY repeat_customers DESC
-    LIMIT 2;
-  `)
-  .bind(locationId)
-  .all();
+    // =====================================================
+    // 4. CREATE ITEM MAP
+    // =====================================================
 
-  const lovedList =
-    lovedData.results || [];
+    const itemMap = {};
 
-  // =====================
-  // 9️⃣ BUILD MENU
-  // =====================
-  const menuItems = allItems.map(item => {
+    allItems.forEach(item => {
+      itemMap[item.id] = item;
+    });
 
-    // =====================
-    // 🔥 COMBO HANDLING
-    // =====================
-    if(item.combo_items){
 
-      let ids = [];
+    // =====================================================
+    // 5. SHIFT STATUS
+    // =====================================================
 
-      try {
+    const shift = await c.env.DB.prepare(`
+      SELECT id
+      FROM shifts
+      WHERE location_id = ?
+      AND is_open = 1
+      LIMIT 1
+    `)
+    .bind(locationId)
+    .first();
 
-        ids = JSON.parse(
-          item.combo_items
+
+    // =====================================================
+    // 6. LOYALTY CONFIG
+    // =====================================================
+
+    const loyalty = await c.env.DB.prepare(`
+      SELECT
+        enabled,
+        type,
+        visit_target,
+        points_per_order,
+        reward_type,
+        reward_value,
+        reward_item_name,
+        reward_item_price,
+        trigger_mode
+      FROM loyalty_configs
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .first();
+
+
+    // =====================================================
+    // 7. PROMO
+    // =====================================================
+
+    const promoExists = await c.env.DB.prepare(`
+      SELECT id
+      FROM promotions
+      WHERE location_id = ?
+      AND is_active = 1
+      AND valid_until >= datetime(
+        'now',
+        '+5 hours',
+        '+30 minutes'
+      )
+      LIMIT 1
+    `)
+    .bind(locationId)
+    .first();
+
+
+    // =====================================================
+    // 8. BESTSELLER - 30 DAYS
+    // =====================================================
+
+    const bestsellerData = await c.env.DB.prepare(`
+      SELECT
+        oi.item_name,
+        SUM(oi.quantity) AS total_orders
+      FROM order_items oi
+      JOIN orders o
+        ON oi.order_id = o.id
+      WHERE o.location_id = ?
+      AND o.created_at >= datetime(
+        'now',
+        '-30 days'
+      )
+      AND oi.item_name NOT LIKE '↳%'
+      GROUP BY oi.item_name
+      ORDER BY total_orders DESC
+      LIMIT 1
+    `)
+    .bind(locationId)
+    .all();
+
+    const bestsellerList =
+      bestsellerData.results || [];
+
+
+    // =====================================================
+    // 9. POPULAR - 7 DAYS
+    // =====================================================
+
+    const popularData = await c.env.DB.prepare(`
+      SELECT
+        oi.item_name,
+        SUM(oi.quantity) AS total_orders
+      FROM order_items oi
+      JOIN orders o
+        ON oi.order_id = o.id
+      WHERE o.location_id = ?
+      AND o.created_at >= datetime(
+        'now',
+        '-7 days'
+      )
+      AND oi.item_name NOT LIKE '↳%'
+      GROUP BY oi.item_name
+      ORDER BY total_orders DESC
+      LIMIT 3
+    `)
+    .bind(locationId)
+    .all();
+
+    const popularList =
+      popularData.results || [];
+
+
+    // =====================================================
+    // 10. MOST LOVED
+    // =====================================================
+
+    const lovedData = await c.env.DB.prepare(`
+      SELECT
+        oi.item_name,
+
+        COUNT(
+          DISTINCT COALESCE(
+            o.customer_mobile,
+            o.id
+          )
+        ) AS repeat_customers
+
+      FROM order_items oi
+
+      JOIN orders o
+        ON oi.order_id = o.id
+
+      WHERE o.location_id = ?
+
+      AND oi.item_name NOT LIKE '↳%'
+
+      GROUP BY oi.item_name
+
+      HAVING repeat_customers >= 2
+
+      ORDER BY repeat_customers DESC
+
+      LIMIT 2
+    `)
+    .bind(locationId)
+    .all();
+
+    const lovedList =
+      lovedData.results || [];
+
+
+    // =====================================================
+    // 11. BUILD PUBLIC MENU
+    // =====================================================
+
+    const menuItems = [];
+
+
+    for (const originalItem of allItems) {
+
+      // ===================================================
+      // ADD-ON ITEMS
+      // ===================================================
+      //
+      // Add-ons should NOT appear as normal menu cards.
+      //
+      // They remain in itemMap so other products can reference
+      // them through addon_items.
+      //
+      // ===================================================
+
+      if (
+        originalItem.section === "Add-ons"
+      ) {
+        continue;
+      }
+
+
+      // Make a clean copy
+      const item = {
+        id: originalItem.id,
+        item_name: originalItem.item_name,
+        price: Number(originalItem.price || 0),
+        online_price:
+          originalItem.online_price !== null &&
+          originalItem.online_price !== undefined
+            ? Number(originalItem.online_price)
+            : null,
+
+        section:
+          originalItem.section,
+
+        group_name:
+          originalItem.group_name || null,
+
+        is_active:
+          originalItem.is_active,
+
+        recipe_id:
+          originalItem.recipe_id || null,
+
+        combo_items: [],
+
+        addon_items: []
+      };
+
+
+      // ===================================================
+      // COMBO SUPPORT
+      // ===================================================
+
+      if (originalItem.combo_items) {
+
+        let comboIds = [];
+
+        try {
+
+          comboIds =
+            JSON.parse(
+              originalItem.combo_items
+            );
+
+        } catch {
+
+          comboIds = [];
+
+        }
+
+        if (
+          Array.isArray(comboIds) &&
+          comboIds.length > 0
+        ) {
+
+          item.type = "combo";
+
+          item.combo_items =
+            comboIds
+              .map(id => {
+
+                const comboItem =
+                  itemMap[id];
+
+                if (!comboItem) {
+                  return null;
+                }
+
+                return {
+                  id: comboItem.id,
+                  item_name:
+                    comboItem.item_name,
+                  price:
+                    Number(
+                      comboItem.price || 0
+                    ),
+                  online_price:
+                    comboItem.online_price !== null &&
+                    comboItem.online_price !== undefined
+                      ? Number(
+                          comboItem.online_price
+                        )
+                      : null,
+                  section:
+                    comboItem.section || null,
+                  is_active:
+                    comboItem.is_active
+                };
+
+              })
+              .filter(Boolean);
+        }
+      }
+
+
+      // ===================================================
+      // ADD-ON SUPPORT
+      // ===================================================
+
+      if (originalItem.addon_items) {
+
+        let addonIds = [];
+
+        try {
+
+          addonIds =
+            JSON.parse(
+              originalItem.addon_items
+            );
+
+        } catch {
+
+          addonIds = [];
+
+        }
+
+        if (
+          Array.isArray(addonIds) &&
+          addonIds.length > 0
+        ) {
+
+          item.addon_items =
+            addonIds
+              .map(id => {
+
+                const addon =
+                  itemMap[id];
+
+                if (!addon) {
+                  return null;
+                }
+
+                // Safety:
+                // only return actual Add-ons
+                if (
+                  addon.section !== "Add-ons"
+                ) {
+                  return null;
+                }
+
+                return {
+                  id: addon.id,
+
+                  item_name:
+                    addon.item_name,
+
+                  price:
+                    Number(
+                      addon.price || 0
+                    ),
+
+                  online_price:
+                    addon.online_price !== null &&
+                    addon.online_price !== undefined
+                      ? Number(
+                          addon.online_price
+                        )
+                      : null,
+
+                  section:
+                    addon.section,
+
+                  is_active:
+                    addon.is_active
+                };
+
+              })
+              .filter(Boolean);
+        }
+      }
+
+
+      // ===================================================
+      // BADGES
+      // ===================================================
+
+      const bestsellerIndex =
+        bestsellerList.findIndex(
+          r =>
+            r.item_name ===
+            originalItem.item_name
         );
 
-      } catch {
+      const popularIndex =
+        popularList.findIndex(
+          r =>
+            r.item_name ===
+            originalItem.item_name
+        );
 
-        ids = [];
+      const lovedIndex =
+        lovedList.findIndex(
+          r =>
+            r.item_name ===
+            originalItem.item_name
+        );
+
+
+      // ===================================================
+      // MOST LOVED
+      // =====================================================
+
+      if (
+        lovedIndex >= 0 &&
+        lovedIndex <= 2
+      ) {
+
+        item.badge =
+          "most_loved";
 
       }
 
-      item.type = "combo";
+      // ===================================================
+      // BESTSELLER
+      // =====================================================
 
-      item.combo_items = ids.map(id => ({
-        item_name:
-          itemMap[id]?.item_name || "Item"
-      }));
+      else if (
+        bestsellerIndex >= 0 &&
+        bestsellerIndex <= 2
+      ) {
+
+        item.badge =
+          "bestseller";
+
+      }
+
+      // ===================================================
+      // POPULAR
+      // =====================================================
+
+      else if (
+        popularIndex >= 0 &&
+        popularIndex <= 4
+      ) {
+
+        item.badge =
+          "popular";
+
+      }
+
+
+      // ===================================================
+      // ADD TO PUBLIC MENU
+      // ===================================================
+
+      menuItems.push(item);
     }
 
-    // =====================
-    // 🔥 BADGES
-    // =====================
-    const bestsellerIndex =
-      bestsellerList.findIndex(
-        r => r.item_name === item.item_name
-      );
 
-    const popularIndex =
-      popularList.findIndex(
-        r => r.item_name === item.item_name
-      );
+    // =====================================================
+    // 12. LOYALTY RESPONSE
+    // =====================================================
 
-    const lovedIndex =
-      lovedList.findIndex(
-        r => r.item_name === item.item_name
-      );
-
-    // ❤️ MOST LOVED
-    if(lovedIndex >= 0 && lovedIndex <= 2){
-
-      item.badge = "most_loved";
-
-    }
-
-    // 🔥 BESTSELLER
-    else if(
-      bestsellerIndex >= 0 &&
-      bestsellerIndex <= 2
-    ){
-
-      item.badge = "bestseller";
-
-    }
-
-    // ⭐ POPULAR
-    else if(
-      popularIndex >= 0 &&
-      popularIndex <= 4
-    ){
-
-      item.badge = "popular";
-
-    }
-
-    return item;
-
-  });
-
-  // =====================
-  // 🔟 LOYALTY RESPONSE
-  // =====================
-  let loyaltyResponse = {
-    enabled: false
-  };
-
-  if(loyalty && loyalty.enabled){
-
-    loyaltyResponse = {
-
-      enabled: true,
-
-      type:
-        loyalty.type
-        || "visit_based",
-
-      visit_target:
-        loyalty.visit_target || 10,
-
-      points_per_order:
-        loyalty.points_per_order || 0,
-
-      reward_type:
-        loyalty.reward_type
-        || "free_item",
-
-      reward_value:
-        loyalty.reward_value || null,
-
-      reward_item_name:
-        loyalty.reward_item_name || null,
-
-      reward_item_price:
-        loyalty.reward_item_price || null,
-
-      trigger_mode:
-        loyalty.trigger_mode || "order"
+    let loyaltyResponse = {
+      enabled: false
     };
 
-    // =====================
-    // ⭐ POINTS MODE
-    // =====================
-    if(loyalty.type === "points_based"){
+    if (
+      loyalty &&
+      loyalty.enabled
+    ) {
 
-      loyaltyResponse.reward_item_name = null;
+      loyaltyResponse = {
 
-      loyaltyResponse.reward_item_price = null;
+        enabled: true,
 
+        type:
+          loyalty.type ||
+          "visit_based",
+
+        visit_target:
+          loyalty.visit_target || 10,
+
+        points_per_order:
+          loyalty.points_per_order || 0,
+
+        reward_type:
+          loyalty.reward_type ||
+          "free_item",
+
+        reward_value:
+          loyalty.reward_value || null,
+
+        reward_item_name:
+          loyalty.reward_item_name || null,
+
+        reward_item_price:
+          loyalty.reward_item_price || null,
+
+        trigger_mode:
+          loyalty.trigger_mode ||
+          "order"
+      };
+
+
+      // =================================================
+      // POINTS MODE
+      // =================================================
+
+      if (
+        loyalty.type ===
+        "points_based"
+      ) {
+
+        loyaltyResponse
+          .reward_item_name = null;
+
+        loyaltyResponse
+          .reward_item_price = null;
+      }
     }
+
+
+    console.log(
+      "🎯 PUBLIC LOYALTY CONFIG:",
+      loyaltyResponse
+    );
+
+
+    // =====================================================
+    // DEBUG ADD-ONS
+    // =====================================================
+
+    console.log(
+      "🧀 PUBLIC MENU ADD-ON CHECK:"
+    );
+
+    menuItems.forEach(item => {
+
+      if (
+        Array.isArray(
+          item.addon_items
+        ) &&
+        item.addon_items.length > 0
+      ) {
+
+        console.log(
+          `➕ ${item.item_name}:`,
+          item.addon_items
+        );
+
+      }
+
+    });
+
+
+    // =====================================================
+    // 13. RESPONSE
+    // =====================================================
+
+    return c.json({
+
+      location_name:
+        location.location_name,
+
+      brand_name:
+        location.brand_name ||
+        "FoodStop",
+
+      logo_url:
+        location.logo_url ||
+        "/logo.png",
+
+      latitude:
+        location.latitude,
+
+      longitude:
+        location.longitude,
+
+      google_review_url:
+        location.google_review_url,
+
+      google_map_url:
+        location.google_map_url,
+
+      instagram_handle:
+        location.instagram_handle,
+
+      location_secret:
+        location.location_secret,
+
+      shift_open:
+        !!shift,
+
+      // 🌐 LANGUAGES
+      languages,
+
+      // 🎯 LOYALTY
+      loyalty:
+        loyaltyResponse,
+
+      // 🎁 PROMOS
+      promo_enabled:
+        !!promoExists,
+
+      // 🍔 MENU
+      items:
+        menuItems
+
+    });
+
+  } catch (err) {
+
+    console.error(
+      "🔥 PUBLIC MENU ERROR:",
+      err
+    );
+
+    return c.json({
+
+      success: false,
+
+      error:
+        err.message ||
+        "Failed to load public menu"
+
+    }, 500);
   }
-
-  console.log(
-    "🎯 PUBLIC LOYALTY CONFIG:",
-    loyaltyResponse
-  );
-
-  // =====================
-  // 1️⃣1️⃣ RESPONSE
-  // =====================
-  return c.json({
-
-    location_name:
-      location.location_name,
-
-    brand_name:
-      location.brand_name || "FoodStop",
-
-    logo_url:
-      location.logo_url || "/logo.png",
-
-    latitude:
-      location.latitude,
-
-    longitude:
-      location.longitude,
-
-    google_review_url:
-      location.google_review_url,
-
-    google_map_url:
-      location.google_map_url,
-
-    instagram_handle:
-      location.instagram_handle,
-
-    location_secret:
-      location.location_secret,
-
-    shift_open:
-      !!shift,
-
-    // 🌐 LANGUAGES
-    languages,
-
-    // 🎯 LOYALTY
-    loyalty:
-      loyaltyResponse,
-
-    // 🎁 PROMOS
-    promo_enabled:
-      !!promoExists,
-
-    // 🍔 MENU
-    items:
-      menuItems
-
-  });
 
 });
 
@@ -496,7 +803,9 @@ app.post("/public/start-session/:code", async (c) => {
 });
 
 // =====================
-// PUBLIC ORDER (WITH COMBO SUPPORT + FOOD COST READY)
+// PUBLIC ORDER
+// COMBO + ADD-ON + FOOD COST READY
+// SHIFT / KOT SAFE
 // =====================
 
 app.post("/public/order", async (c) => {
@@ -515,10 +824,18 @@ app.post("/public/order", async (c) => {
       success: false,
       error: "Invalid JSON"
     }, 400);
+
   }
 
+
+  // =====================================================
+  // REQUEST DATA
+  // =====================================================
+
   const location_code =
-    String(body?.location_code || "").trim();
+    String(
+      body?.location_code || ""
+    ).trim();
 
   const items =
     Array.isArray(body?.items)
@@ -526,33 +843,46 @@ app.post("/public/order", async (c) => {
       : [];
 
   const mobile =
-    String(body?.mobile || "")
-      .replace(/\D/g, "");
+    String(
+      body?.mobile || ""
+    ).replace(/\D/g, "");
 
   const tableNo =
     body?.table_no || null;
 
-  if (!location_code || items.length === 0) {
+
+  if (
+    !location_code ||
+    items.length === 0
+  ) {
 
     return c.json({
       success: false,
       error: "Invalid request"
     }, 400);
+
   }
+
 
   try {
 
-    // =====================
+    // =====================================================
     // LOCATION
-    // =====================
+    // =====================================================
+
     const location =
       await c.env.DB.prepare(`
-        SELECT id
+        SELECT
+          id
         FROM locations
         WHERE code = ?
+        LIMIT 1
       `)
-      .bind(location_code)
+      .bind(
+        location_code
+      )
       .first();
+
 
     if (!location) {
 
@@ -560,24 +890,34 @@ app.post("/public/order", async (c) => {
         success: false,
         error: "Invalid location"
       }, 404);
+
     }
 
-    const locationId =
-      location.id;
 
-    // =====================
+    const locationId =
+      Number(location.id);
+
+
+    // =====================================================
     // ACTIVE SHIFT
-    // =====================
+    // =====================================================
+
     const shift =
       await c.env.DB.prepare(`
-        SELECT id
+        SELECT
+          id,
+          kot_counter,
+          bill_counter
         FROM shifts
         WHERE location_id = ?
         AND is_open = 1
         LIMIT 1
       `)
-      .bind(locationId)
+      .bind(
+        locationId
+      )
       .first();
+
 
     if (!shift) {
 
@@ -585,11 +925,60 @@ app.post("/public/order", async (c) => {
         success: false,
         error: "NO_ACTIVE_SHIFT"
       }, 400);
+
     }
 
-    // =====================
+
+    // =====================================================
+    // NEXT KOT
+    // =====================================================
+
+    const kotUpdate =
+      await c.env.DB.prepare(`
+        UPDATE shifts
+
+        SET
+          kot_counter =
+            COALESCE(
+              kot_counter,
+              0
+            ) + 1
+
+        WHERE id = ?
+        AND location_id = ?
+        AND is_open = 1
+
+        RETURNING
+          kot_counter
+      `)
+      .bind(
+        shift.id,
+        locationId
+      )
+      .first();
+
+
+    if (!kotUpdate) {
+
+      return c.json({
+        success: false,
+        error:
+          "Unable to generate KOT"
+      }, 400);
+
+    }
+
+
+    const kotNumber =
+      Number(
+        kotUpdate.kot_counter
+      );
+
+
+    // =====================================================
     // GST CONFIG
-    // =====================
+    // =====================================================
+
     const tax =
       await c.env.DB.prepare(`
         SELECT
@@ -600,70 +989,174 @@ app.post("/public/order", async (c) => {
         WHERE location_id = ?
         LIMIT 1
       `)
-      .bind(locationId)
+      .bind(
+        locationId
+      )
       .first();
 
-    // =====================
-    // NEXT KOT
-    // =====================
-    const kotUpdate =
-      await c.env.DB.prepare(`
-        UPDATE shifts
-        SET kot_counter = kot_counter + 1
-        WHERE id = ?
-        RETURNING kot_counter
-      `)
-      .bind(shift.id)
-      .first();
 
-    const kotNumber =
-      Number(kotUpdate.kot_counter);
+    const gstEnabled =
+      Number(
+        tax?.gst_enabled || 0
+      ) === 1;
 
-    // =====================
+    const gstRate =
+      Number(
+        tax?.gst_rate || 0
+      );
+
+
+    // =====================================================
     // TOTALS
-    // =====================
-    let subtotal = items.reduce(
+    // =====================================================
 
-      (sum, i) =>
+    let subtotal = 0;
 
-        sum +
 
-        (
-          Number(i.price || 0) *
-          Number(i.quantity || 1)
-        ),
+    // =====================================================
+    // CALCULATE MAIN ITEMS + ADD-ONS
+    // =====================================================
 
-      0
-    );
+    for (
+      const item of items
+    ) {
+
+      const itemPrice =
+        Number(
+          item?.price || 0
+        );
+
+      const itemQty =
+        Number(
+          item?.quantity || 1
+        );
+
+
+      // ---------------------------------------------------
+      // MAIN ITEM
+      // ---------------------------------------------------
+
+      subtotal +=
+        itemPrice *
+        itemQty;
+
+
+      // ---------------------------------------------------
+      // ADD-ONS
+      // ---------------------------------------------------
+
+      const addons =
+        Array.isArray(
+          item?.addons
+        )
+          ? item.addons
+          : [];
+
+
+      for (
+        const addon of addons
+      ) {
+
+        const addonPrice =
+          Number(
+            addon?.price || 0
+          );
+
+        const addonQty =
+          Number(
+            addon?.quantity || 1
+          );
+
+
+        subtotal +=
+          addonPrice *
+          addonQty;
+
+      }
+
+    }
+
+
+    // =====================================================
+    // GST
+    // =====================================================
 
     let gstAmount = 0;
 
-    let finalTotal = subtotal;
+    let finalTotal =
+      subtotal;
 
-    if (tax?.gst_enabled) {
 
-      if (tax.gst_type === "inclusive") {
+    if (
+      gstEnabled &&
+      gstRate > 0
+    ) {
+
+      // ---------------------------------------------------
+      // GST INCLUSIVE
+      // ---------------------------------------------------
+
+      if (
+        tax.gst_type ===
+        "inclusive"
+      ) {
 
         gstAmount =
           subtotal -
           (
             subtotal /
-            (1 + tax.gst_rate / 100)
+            (
+              1 +
+              gstRate / 100
+            )
           );
 
-      } else {
+        finalTotal =
+          subtotal;
+
+      }
+
+      // ---------------------------------------------------
+      // GST EXCLUSIVE
+      // ---------------------------------------------------
+
+      else {
 
         gstAmount =
-          (subtotal * tax.gst_rate) / 100;
+          (
+            subtotal *
+            gstRate
+          ) / 100;
 
         finalTotal =
-          subtotal + gstAmount;
+          subtotal +
+          gstAmount;
+
       }
+
     }
 
-    // =====================
+
+    subtotal =
+      Number(
+        subtotal.toFixed(2)
+      );
+
+    gstAmount =
+      Number(
+        gstAmount.toFixed(2)
+      );
+
+    finalTotal =
+      Number(
+        finalTotal.toFixed(2)
+      );
+
+
+    // =====================================================
     // CREATE ORDER
-    // =====================
+    // =====================================================
+
     const result =
       await c.env.DB.prepare(`
         INSERT INTO orders (
@@ -687,11 +1180,15 @@ app.post("/public/order", async (c) => {
           table_no
 
         )
+
         VALUES (
 
           ?, ?, ?,
+
           ?, ?,
+
           ?, ?, ?,
+
           ?,
 
           'pending',
@@ -718,9 +1215,9 @@ app.post("/public/order", async (c) => {
 
         finalTotal,
 
-        tax?.gst_enabled ? 1 : 0,
+        gstEnabled ? 1 : 0,
 
-        tax?.gst_rate || 0,
+        gstRate,
 
         gstAmount,
 
@@ -731,66 +1228,104 @@ app.post("/public/order", async (c) => {
       )
       .run();
 
+
     const orderId =
       result.meta.last_row_id;
 
+
+    // =====================================================
+    // BATCH QUERIES
+    // =====================================================
+
     const queries = [];
 
-    // =====================
-    // INSERT ORDER ITEMS
-    // =====================
-    for (const item of items) {
+
+    // =====================================================
+    // PROCESS ITEMS
+    // =====================================================
+
+    for (
+      const item of items
+    ) {
 
       const name =
-        item.item_name || item.name;
+        String(
+          item?.item_name ||
+          item?.name ||
+          ""
+        ).trim();
+
+
+      if (!name) {
+        continue;
+      }
+
 
       const price =
-        Number(item.price || 0);
+        Number(
+          item?.price || 0
+        );
 
       const qty =
-        Number(item.quantity || 1);
+        Number(
+          item?.quantity || 1
+        );
 
-      // =====================
-      // MAIN ITEM FOOD COST
-      // =====================
+
+      // ===================================================
+      // MAIN ITEM RECIPE / FOOD COST
+      // ===================================================
+
       const recipe =
         await c.env.DB.prepare(`
           SELECT
+            pr.id AS recipe_id,
             pr.calculated_cost_per_unit
           FROM menu_items mi
+
           JOIN production_recipes pr
-          ON pr.id = mi.recipe_id
+            ON pr.id = mi.recipe_id
+
           WHERE mi.item_name = ?
           AND mi.location_id = ?
+
           LIMIT 1
         `)
-        .bind(name, locationId)
+        .bind(
+          name,
+          locationId
+        )
         .first();
+
 
       const foodCost =
         Number(
-          recipe?.calculated_cost_per_unit || 0
+          recipe?.calculated_cost_per_unit ||
+          0
         );
 
-      // =====================
-      // COMBO ITEMS
-      // =====================
+
+      // ===================================================
+      // COMBO
+      // ===================================================
+
       if (
-
         item?.isCombo &&
-
-        Array.isArray(item?.items)
-
+        Array.isArray(
+          item?.items
+        )
       ) {
 
         const comboId =
           `cmb_${Date.now()}_${Math.random()
             .toString(36)
-            .slice(2,6)}`;
+            .slice(2, 8)}`;
 
-        // =====================
+
+        // -------------------------------------------------
         // COMBO PARENT
-        // =====================
+        // -------------------------------------------------
+
         queries.push(
 
           c.env.DB.prepare(`
@@ -809,10 +1344,16 @@ app.post("/public/order", async (c) => {
               food_cost
 
             )
+
             VALUES (
-              ?, ?, ?, ?, ?,
+
+              ?, ?, ?, ?,
+
+              ?,
               'pending',
+
               ?, ?
+
             )
           `)
           .bind(
@@ -832,44 +1373,66 @@ app.post("/public/order", async (c) => {
             foodCost
 
           )
+
         );
 
-        // =====================
+
+        // -------------------------------------------------
         // COMBO CHILDREN
-        // =====================
-        for (const sub of item.items) {
+        // -------------------------------------------------
+
+        for (
+          const sub of item.items
+        ) {
 
           const subName =
-            sub.name ||
-            sub.item_name ||
-            "Item";
+            String(
+              sub?.name ||
+              sub?.item_name ||
+              "Item"
+            ).trim();
+
 
           const subQty =
             Number(
-              sub.quantity || qty || 1
+              sub?.quantity ||
+              qty ||
+              1
             );
 
-          // =====================
-          // CHILD FOOD COST
-          // =====================
+
+          // -----------------------------------------------
+          // CHILD RECIPE
+          // -----------------------------------------------
+
           const subRecipe =
             await c.env.DB.prepare(`
               SELECT
+                pr.id AS recipe_id,
                 pr.calculated_cost_per_unit
               FROM menu_items mi
+
               JOIN production_recipes pr
-              ON pr.id = mi.recipe_id
+                ON pr.id = mi.recipe_id
+
               WHERE mi.item_name = ?
               AND mi.location_id = ?
+
               LIMIT 1
             `)
-            .bind(subName, locationId)
+            .bind(
+              subName,
+              locationId
+            )
             .first();
+
 
           const subFoodCost =
             Number(
-              subRecipe?.calculated_cost_per_unit || 0
+              subRecipe?.calculated_cost_per_unit ||
+              0
             );
+
 
           queries.push(
 
@@ -889,10 +1452,20 @@ app.post("/public/order", async (c) => {
                 food_cost
 
               )
+
               VALUES (
-                ?, ?, 0, ?, ?,
+
+                ?, ?,
+
+                0,
+                ?,
+
+                ?,
                 'pending',
-                ?, ?
+
+                ?,
+                ?
+
               )
             `)
             .bind(
@@ -910,14 +1483,19 @@ app.post("/public/order", async (c) => {
               subFoodCost
 
             )
+
           );
+
         }
 
-      } else {
+      }
 
-        // =====================
-        // NORMAL ITEMS
-        // =====================
+      // ===================================================
+      // NORMAL ITEM
+      // ===================================================
+
+      else {
+
         queries.push(
 
           c.env.DB.prepare(`
@@ -935,10 +1513,16 @@ app.post("/public/order", async (c) => {
               food_cost
 
             )
+
             VALUES (
-              ?, ?, ?, ?, ?,
+
+              ?, ?, ?, ?,
+
+              ?,
               'pending',
+
               ?
+
             )
           `)
           .bind(
@@ -956,50 +1540,246 @@ app.post("/public/order", async (c) => {
             foodCost
 
           )
+
         );
+
       }
+
+
+      // ===================================================
+      // 🔥 ADD-ONS
+      // ===================================================
+
+      const addons =
+        Array.isArray(
+          item?.addons
+        )
+          ? item.addons
+          : [];
+
+
+      if (
+        addons.length > 0
+      ) {
+
+        const addonGroupId =
+          `add_${Date.now()}_${Math.random()
+            .toString(36)
+            .slice(2, 8)}`;
+
+
+        for (
+          const addon of addons
+        ) {
+
+          const addonName =
+            String(
+              addon?.item_name ||
+              addon?.name ||
+              ""
+            ).trim();
+
+
+          if (!addonName) {
+            continue;
+          }
+
+
+          const addonPrice =
+            Number(
+              addon?.price || 0
+            );
+
+
+          const addonQty =
+            Number(
+              addon?.quantity || 1
+            );
+
+
+          // ---------------------------------------------
+          // ADD-ON RECIPE
+          // ---------------------------------------------
+
+          const addonRecipe =
+            await c.env.DB.prepare(`
+              SELECT
+                pr.id AS recipe_id,
+                pr.calculated_cost_per_unit
+              FROM menu_items mi
+
+              JOIN production_recipes pr
+                ON pr.id = mi.recipe_id
+
+              WHERE mi.item_name = ?
+              AND mi.location_id = ?
+
+              LIMIT 1
+            `)
+            .bind(
+              addonName,
+              locationId
+            )
+            .first();
+
+
+          const addonFoodCost =
+            Number(
+              addonRecipe?.calculated_cost_per_unit ||
+              0
+            );
+
+
+          console.log(
+            "➕ PUBLIC ADD-ON:",
+            {
+              orderId,
+              addonName,
+              addonPrice,
+              addonQty,
+              addonFoodCost
+            }
+          );
+
+
+          // ---------------------------------------------
+          // INSERT ADD-ON
+          // ---------------------------------------------
+
+          queries.push(
+
+            c.env.DB.prepare(`
+              INSERT INTO order_items (
+
+                order_id,
+                item_name,
+
+                price,
+                quantity,
+
+                kot_number,
+                status,
+
+                combo_group_id,
+
+                food_cost,
+
+                addon_group_id
+
+              )
+
+              VALUES (
+
+                ?, ?,
+
+                ?, ?,
+
+                ?,
+                'pending',
+
+                NULL,
+
+                ?,
+
+                ?
+
+              )
+            `)
+            .bind(
+
+              orderId,
+
+              "↳ " + addonName,
+
+              addonPrice,
+
+              addonQty,
+
+              kotNumber,
+
+              addonFoodCost,
+
+              addonGroupId
+
+            )
+
+          );
+
+        }
+
+      }
+
     }
 
-    // =====================
+
+    // =====================================================
     // EXECUTE BATCH
-    // =====================
-    if (queries.length > 0) {
+    // =====================================================
 
-      await c.env.DB.batch(queries);
+    if (
+      queries.length > 0
+    ) {
+
+      await c.env.DB.batch(
+        queries
+      );
+
     }
+
+
+    // =====================================================
+    // RESPONSE
+    // =====================================================
 
     return c.json({
 
       success: true,
 
-      order_id: orderId,
+      order_id:
+        orderId,
 
-      kot: kotNumber,
+      kot:
+        kotNumber,
 
-      total: subtotal,
+      shift_id:
+        shift.id,
 
-      final_total: finalTotal,
+      total:
+        subtotal,
 
-      gst: gstAmount
+      final_total:
+        finalTotal,
+
+      gst:
+        gstAmount
 
     });
+
 
   } catch (err) {
 
     console.error(
       "PUBLIC ORDER ERROR:",
-      err.message
+      err
     );
 
     return c.json({
+
       success: false,
-      error: err.message
+
+      error:
+        err.message ||
+        "Internal Server Error"
+
     }, 500);
+
   }
+
 });
 
 // =====================
-// PUBLIC ADD ITEMS (WITH COMBO SUPPORT - FINAL)
+// PUBLIC ADD ITEMS
+// COMBO + ADD-ON + FOOD COST
 // =====================
 
 app.post("/public/add-items", async (c) => {
@@ -1016,7 +1796,13 @@ app.post("/public/add-items", async (c) => {
       success: false,
       error: "Invalid JSON"
     }, 400);
+
   }
+
+
+  // =====================================================
+  // REQUEST
+  // =====================================================
 
   const order_id =
     Number(body?.order_id || 0);
@@ -1026,29 +1812,40 @@ app.post("/public/add-items", async (c) => {
       ? body.items
       : [];
 
-  if (!order_id || !items.length) {
+
+  if (
+    !order_id ||
+    items.length === 0
+  ) {
 
     return c.json({
       success: false,
       error: "Invalid request"
     }, 400);
+
   }
+
 
   try {
 
-    // =====================
-    // ORDER
-    // =====================
+    // =====================================================
+    // GET ORDER
+    // =====================================================
+
     const order =
       await c.env.DB.prepare(`
         SELECT
+          id,
           location_id,
-          shift_id
+          shift_id,
+          status
         FROM orders
         WHERE id = ?
+        LIMIT 1
       `)
       .bind(order_id)
       .first();
+
 
     if (!order) {
 
@@ -1056,14 +1853,78 @@ app.post("/public/add-items", async (c) => {
         success: false,
         error: "Order not found"
       }, 404);
+
     }
 
-    const locationId =
-      order.location_id;
 
-    // =====================
+    const locationId =
+      Number(order.location_id);
+
+
+    // =====================================================
+    // DON'T ALLOW ADDING TO CANCELLED / PAID ORDER
+    // =====================================================
+
+    if (
+      order.status === "cancelled"
+    ) {
+
+      return c.json({
+        success: false,
+        error: "Order is cancelled"
+      }, 400);
+
+    }
+
+
+    if (
+      order.status === "paid"
+    ) {
+
+      return c.json({
+        success: false,
+        error: "Order is already paid"
+      }, 400);
+
+    }
+
+
+    // =====================================================
+    // VERIFY SHIFT
+    // =====================================================
+
+    const shift =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          kot_counter
+        FROM shifts
+        WHERE id = ?
+        AND location_id = ?
+        AND is_open = 1
+        LIMIT 1
+      `)
+      .bind(
+        order.shift_id,
+        locationId
+      )
+      .first();
+
+
+    if (!shift) {
+
+      return c.json({
+        success: false,
+        error: "NO_ACTIVE_SHIFT"
+      }, 400);
+
+    }
+
+
+    // =====================================================
     // GST CONFIG
-    // =====================
+    // =====================================================
+
     const tax =
       await c.env.DB.prepare(`
         SELECT
@@ -1074,82 +1935,158 @@ app.post("/public/add-items", async (c) => {
         WHERE location_id = ?
         LIMIT 1
       `)
-      .bind(locationId)
+      .bind(
+        locationId
+      )
       .first();
 
-    // =====================
+
+    const gstEnabled =
+      Number(
+        tax?.gst_enabled || 0
+      ) === 1;
+
+    const gstRate =
+      Number(
+        tax?.gst_rate || 0
+      );
+
+
+    // =====================================================
     // NEXT KOT
-    // =====================
+    // =====================================================
+
     const kotUpdate =
       await c.env.DB.prepare(`
         UPDATE shifts
-        SET kot_counter = kot_counter + 1
+
+        SET
+          kot_counter =
+            COALESCE(
+              kot_counter,
+              0
+            ) + 1
+
         WHERE id = ?
-        RETURNING kot_counter
+        AND location_id = ?
+        AND is_open = 1
+
+        RETURNING
+          kot_counter
       `)
-      .bind(order.shift_id)
+      .bind(
+        order.shift_id,
+        locationId
+      )
       .first();
 
+
+    if (!kotUpdate) {
+
+      return c.json({
+        success: false,
+        error: "Unable to generate KOT"
+      }, 400);
+
+    }
+
+
     const kotNumber =
-      Number(kotUpdate.kot_counter);
+      Number(
+        kotUpdate.kot_counter
+      );
+
 
     const queries = [];
 
-    // =====================
+
+    // =====================================================
     // INSERT ITEMS
-    // =====================
-    for (const item of items) {
+    // =====================================================
+
+    for (
+      const item of items
+    ) {
 
       const name =
-        item.item_name || item.name;
+        String(
+          item?.item_name ||
+          item?.name ||
+          ""
+        ).trim();
+
+
+      if (!name) {
+        continue;
+      }
+
 
       const price =
-        Number(item.price || 0);
+        Number(
+          item?.price || 0
+        );
 
       const qty =
-        Number(item.quantity || 1);
+        Number(
+          item?.quantity || 1
+        );
 
-      // =====================
+
+      // ===================================================
       // MAIN ITEM FOOD COST
-      // =====================
+      // ===================================================
+
       const recipe =
         await c.env.DB.prepare(`
           SELECT
+            pr.id AS recipe_id,
             pr.calculated_cost_per_unit
+
           FROM menu_items mi
+
           JOIN production_recipes pr
-          ON pr.id = mi.recipe_id
+            ON pr.id = mi.recipe_id
+
           WHERE mi.item_name = ?
           AND mi.location_id = ?
+
           LIMIT 1
         `)
-        .bind(name, locationId)
+        .bind(
+          name,
+          locationId
+        )
         .first();
+
 
       const foodCost =
         Number(
-          recipe?.calculated_cost_per_unit || 0
+          recipe?.calculated_cost_per_unit ||
+          0
         );
 
-      // =====================
-      // COMBO ITEMS
-      // =====================
+
+      // ===================================================
+      // COMBO
+      // ===================================================
+
       if (
-
         item?.isCombo &&
-
-        Array.isArray(item?.items)
-
+        Array.isArray(
+          item?.items
+        )
       ) {
 
         const comboId =
           `cmb_${Date.now()}_${Math.random()
             .toString(36)
-            .slice(2,6)}`;
+            .slice(2, 8)}`;
 
-        // =====================
+
+        // -------------------------------------------------
         // COMBO PARENT
-        // =====================
+        // -------------------------------------------------
+
         queries.push(
 
           c.env.DB.prepare(`
@@ -1168,10 +2105,16 @@ app.post("/public/add-items", async (c) => {
               food_cost
 
             )
+
             VALUES (
-              ?, ?, ?, ?, ?,
+
+              ?, ?, ?, ?,
+
+              ?,
               'pending',
+
               ?, ?
+
             )
           `)
           .bind(
@@ -1191,44 +2134,67 @@ app.post("/public/add-items", async (c) => {
             foodCost
 
           )
+
         );
 
-        // =====================
+
+        // -------------------------------------------------
         // COMBO CHILDREN
-        // =====================
-        for (const sub of item.items) {
+        // -------------------------------------------------
+
+        for (
+          const sub of item.items
+        ) {
 
           const subName =
-            sub.name ||
-            sub.item_name ||
-            "Item";
+            String(
+              sub?.name ||
+              sub?.item_name ||
+              "Item"
+            ).trim();
+
 
           const subQty =
             Number(
-              sub.quantity || qty || 1
+              sub?.quantity ||
+              qty ||
+              1
             );
 
-          // =====================
+
+          // -----------------------------------------------
           // CHILD FOOD COST
-          // =====================
+          // -----------------------------------------------
+
           const subRecipe =
             await c.env.DB.prepare(`
               SELECT
+                pr.id AS recipe_id,
                 pr.calculated_cost_per_unit
+
               FROM menu_items mi
+
               JOIN production_recipes pr
-              ON pr.id = mi.recipe_id
+                ON pr.id = mi.recipe_id
+
               WHERE mi.item_name = ?
               AND mi.location_id = ?
+
               LIMIT 1
             `)
-            .bind(subName, locationId)
+            .bind(
+              subName,
+              locationId
+            )
             .first();
+
 
           const subFoodCost =
             Number(
-              subRecipe?.calculated_cost_per_unit || 0
+              subRecipe?.calculated_cost_per_unit ||
+              0
             );
+
 
           queries.push(
 
@@ -1248,10 +2214,20 @@ app.post("/public/add-items", async (c) => {
                 food_cost
 
               )
+
               VALUES (
-                ?, ?, 0, ?, ?,
+
+                ?, ?,
+
+                0,
+                ?,
+
+                ?,
                 'pending',
-                ?, ?
+
+                ?,
+                ?
+
               )
             `)
             .bind(
@@ -1269,14 +2245,19 @@ app.post("/public/add-items", async (c) => {
               subFoodCost
 
             )
+
           );
+
         }
 
-      } else {
+      }
 
-        // =====================
-        // NORMAL ITEMS
-        // =====================
+      // ===================================================
+      // NORMAL ITEM
+      // ===================================================
+
+      else {
+
         queries.push(
 
           c.env.DB.prepare(`
@@ -1294,10 +2275,16 @@ app.post("/public/add-items", async (c) => {
               food_cost
 
             )
+
             VALUES (
-              ?, ?, ?, ?, ?,
+
+              ?, ?, ?, ?,
+
+              ?,
               'pending',
+
               ?
+
             )
           `)
           .bind(
@@ -1315,68 +2302,330 @@ app.post("/public/add-items", async (c) => {
             foodCost
 
           )
+
         );
+
       }
+
+
+      // ===================================================
+      // 🔥 ADD-ONS
+      // ===================================================
+
+      const addons =
+        Array.isArray(
+          item?.addons
+        )
+          ? item.addons
+          : [];
+
+
+      if (
+        addons.length > 0
+      ) {
+
+        const addonGroupId =
+          `add_${Date.now()}_${Math.random()
+            .toString(36)
+            .slice(2, 8)}`;
+
+
+        for (
+          const addon of addons
+        ) {
+
+          const addonName =
+            String(
+              addon?.item_name ||
+              addon?.name ||
+              ""
+            ).trim();
+
+
+          if (!addonName) {
+            continue;
+          }
+
+
+          const addonPrice =
+            Number(
+              addon?.price || 0
+            );
+
+
+          const addonQty =
+            Number(
+              addon?.quantity || 1
+            );
+
+
+          // ---------------------------------------------
+          // ADD-ON FOOD COST
+          // ---------------------------------------------
+
+          const addonRecipe =
+            await c.env.DB.prepare(`
+              SELECT
+                pr.id AS recipe_id,
+                pr.calculated_cost_per_unit
+
+              FROM menu_items mi
+
+              JOIN production_recipes pr
+                ON pr.id = mi.recipe_id
+
+              WHERE mi.item_name = ?
+              AND mi.location_id = ?
+
+              LIMIT 1
+            `)
+            .bind(
+              addonName,
+              locationId
+            )
+            .first();
+
+
+          const addonFoodCost =
+            Number(
+              addonRecipe?.calculated_cost_per_unit ||
+              0
+            );
+
+
+          console.log(
+            "➕ PUBLIC ADD-ON:",
+            {
+              order_id,
+              addonName,
+              addonPrice,
+              addonQty,
+              addonFoodCost,
+              kotNumber
+            }
+          );
+
+
+          // ---------------------------------------------
+          // INSERT ADD-ON
+          // ---------------------------------------------
+
+          queries.push(
+
+            c.env.DB.prepare(`
+              INSERT INTO order_items (
+
+                order_id,
+                item_name,
+
+                price,
+                quantity,
+
+                kot_number,
+                status,
+
+                combo_group_id,
+                food_cost,
+
+                addon_group_id
+
+              )
+
+              VALUES (
+
+                ?, ?,
+
+                ?, ?,
+
+                ?,
+                'pending',
+
+                NULL,
+
+                ?,
+
+                ?
+
+              )
+            `)
+            .bind(
+
+              order_id,
+
+              "↳ " + addonName,
+
+              addonPrice,
+
+              addonQty,
+
+              kotNumber,
+
+              addonFoodCost,
+
+              addonGroupId
+
+            )
+
+          );
+
+        }
+
+      }
+
     }
 
-    // =====================
-    // EXECUTE BATCH
-    // =====================
-    if (queries.length > 0) {
 
-      await c.env.DB.batch(queries);
+    // =====================================================
+    // EXECUTE ALL INSERTS
+    // =====================================================
+
+    if (
+      queries.length > 0
+    ) {
+
+      await c.env.DB.batch(
+        queries
+      );
+
     }
 
-    // =====================
-    // RECALCULATE TOTALS
-    // =====================
+
+    // =====================================================
+    // RECALCULATE ORDER TOTAL
+    // =====================================================
+
     const totalResult =
       await c.env.DB.prepare(`
         SELECT
-          SUM(price * quantity) as total
+          COALESCE(
+            SUM(
+              price * quantity
+            ),
+            0
+          ) AS total
+
         FROM order_items
+
         WHERE order_id = ?
+
         AND status NOT IN (
           'cancelled',
           'wasted'
         )
+
+        AND combo_group_id IS NULL
       `)
-      .bind(order_id)
+      .bind(
+        order_id
+      )
       .first();
 
+
+    /*
+      IMPORTANT:
+
+      combo_group_id IS NULL means:
+
+      - combo parent = included
+      - combo child = excluded
+      - normal item = included
+      - add-on = included
+
+      So combo children do not double-count
+      while add-ons DO count.
+    */
+
+
     let subtotal =
-      Number(totalResult?.total || 0);
+      Number(
+        totalResult?.total || 0
+      );
+
+
+    subtotal =
+      Number(
+        subtotal.toFixed(2)
+      );
+
+
+    // =====================================================
+    // GST
+    // =====================================================
 
     let gstAmount = 0;
 
-    let finalTotal = subtotal;
+    let finalTotal =
+      subtotal;
 
-    if (tax?.gst_enabled) {
 
-      if (tax.gst_type === "inclusive") {
+    if (
+      gstEnabled &&
+      gstRate > 0
+    ) {
+
+      // ---------------------------------------------------
+      // INCLUSIVE
+      // ---------------------------------------------------
+
+      if (
+        tax.gst_type ===
+        "inclusive"
+      ) {
 
         gstAmount =
           subtotal -
           (
             subtotal /
-            (1 + tax.gst_rate / 100)
+            (
+              1 +
+              gstRate / 100
+            )
           );
 
-      } else {
+        finalTotal =
+          subtotal;
+
+      }
+
+      // ---------------------------------------------------
+      // EXCLUSIVE
+      // ---------------------------------------------------
+
+      else {
 
         gstAmount =
-          (subtotal * tax.gst_rate) / 100;
+          (
+            subtotal *
+            gstRate
+          ) / 100;
 
         finalTotal =
-          subtotal + gstAmount;
+          subtotal +
+          gstAmount;
+
       }
+
     }
 
-    // =====================
+
+    gstAmount =
+      Number(
+        gstAmount.toFixed(2)
+      );
+
+    finalTotal =
+      Number(
+        finalTotal.toFixed(2)
+      );
+
+
+    // =====================================================
     // UPDATE ORDER TOTALS
-    // =====================
+    // =====================================================
+
     await c.env.DB.prepare(`
       UPDATE orders
+
       SET
 
         total_amount = ?,
@@ -1398,32 +2647,52 @@ app.post("/public/add-items", async (c) => {
     )
     .run();
 
+
+    // =====================================================
+    // RESPONSE
+    // =====================================================
+
     return c.json({
 
       success: true,
 
-      kot: kotNumber,
+      order_id:
+        order_id,
 
-      total_amount: subtotal,
+      kot:
+        kotNumber,
 
-      final_amount: finalTotal,
+      total_amount:
+        subtotal,
 
-      gst_amount: gstAmount
+      final_amount:
+        finalTotal,
+
+      gst_amount:
+        gstAmount
 
     });
+
 
   } catch (err) {
 
     console.error(
       "PUBLIC ADD ITEMS ERROR:",
-      err.message
+      err
     );
 
     return c.json({
+
       success: false,
-      error: err.message
+
+      error:
+        err.message ||
+        "Internal Server Error"
+
     }, 500);
+
   }
+
 });
 
 // =====================
