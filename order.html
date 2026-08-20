@@ -2737,7 +2737,6 @@ function renderCart(){
     window.loyaltyConfig?.trigger_mode === "visit"
   ){
 
-    // 🔥 HIDE STICKY BUTTON
     const stickyWrap =
       document.querySelector(".sticky-order");
 
@@ -2754,9 +2753,6 @@ function renderCart(){
   const totalEl =
     document.getElementById("cartTotal");
 
-  // =====================
-  // 🔥 SAFETY FIX
-  // =====================
   if(!list || !totalEl){
     return;
   }
@@ -2768,9 +2764,11 @@ function renderCart(){
   const discount =
     appliedPointsDiscount || 0;
 
-  // =====================
+
+  // =====================================================
   // 🔥 EMPTY CART
-  // =====================
+  // =====================================================
+
   if(cart.length === 0){
 
     list.innerHTML = `
@@ -2807,6 +2805,7 @@ function renderCart(){
           );
 
           openModal();
+
         };
 
       }else{
@@ -2831,19 +2830,66 @@ function renderCart(){
     return;
   }
 
-  // =====================
+
+  // =====================================================
   // 🔥 CART ITEMS
-  // =====================
+  // =====================================================
+
   cart.forEach(item => {
 
+    // ===================================================
+    // MAIN ITEM TOTAL
+    // ===================================================
+
+    const mainTotal =
+      Number(item.price || 0) *
+      Number(item.quantity || 1);
+
+
+    // ===================================================
+    // ADD-ON TOTAL
+    // ===================================================
+
+    let addonTotalPerItem = 0;
+
+    if(
+      Array.isArray(item.addons)
+    ){
+
+      item.addons.forEach(addon => {
+
+        const addonPrice =
+          Number(addon.price || 0);
+
+        const addonQty =
+          Number(addon.quantity || 1);
+
+        addonTotalPerItem +=
+          addonPrice * addonQty;
+
+      });
+    }
+
+
+    const addonTotal =
+      addonTotalPerItem *
+      Number(item.quantity || 1);
+
+
+    // ===================================================
+    // COMPLETE ITEM TOTAL
+    // ===================================================
+
     const itemTotal =
-      item.price * item.quantity;
+      mainTotal + addonTotal;
 
     total += itemTotal;
 
-    // =====================
+
+    // ===================================================
     // 🔥 COMBO ITEM
-    // =====================
+    // ===================================================
+
     if(item.isCombo){
 
       list.innerHTML += `
@@ -2863,77 +2909,7 @@ function renderCart(){
             color:#00ffaa;
           ">
 
-            <span>${item.name}</span>
-
-            <div style="
-              display:flex;
-              align-items:center;
-              gap:8px
-            ">
-
-              <button
-                class="small-btn"
-                onclick="decreaseQty(${item.id})">
-                −
-              </button>
-
-              <span>${item.quantity}</span>
-
-              <button
-                class="small-btn"
-                onclick="
-                  increaseQty(
-                    ${item.id},
-                    decodeURIComponent('${encodeURIComponent(item.name)}'),
-                    ${item.price}
-                  )
-                ">
-                +
-              </button>
-
-            </div>
-
-          </div>
-
-          <div style="
-            margin-top:6px;
-            font-size:14px;
-            font-weight:bold
-          ">
-            ₹${itemTotal}
-          </div>
-
-          <div style="
-            margin-top:6px;
-            font-size:13px;
-            color:#aaa
-          ">
-            ${item.items.map(i => `• ${i.name}`).join("<br>")}
-          </div>
-
-        </div>
-      `;
-    }
-
-    // =====================
-    // 🔥 NORMAL ITEM
-    // =====================
-    else{
-
-      list.innerHTML += `
-        <div style="
-          margin-bottom:14px;
-          padding-bottom:10px;
-          border-bottom:1px solid #2c2c2c;
-        ">
-
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-          ">
-
-            <span style="font-weight:bold">
+            <span>
               ${item.name}
             </span>
 
@@ -2949,14 +2925,18 @@ function renderCart(){
                 −
               </button>
 
-              <span>${item.quantity}</span>
+              <span>
+                ${item.quantity}
+              </span>
 
               <button
                 class="small-btn"
                 onclick="
                   increaseQty(
                     ${item.id},
-                    decodeURIComponent('${encodeURIComponent(item.name)}'),
+                    decodeURIComponent(
+                      '${encodeURIComponent(item.name)}'
+                    ),
                     ${item.price}
                   )
                 ">
@@ -2967,13 +2947,259 @@ function renderCart(){
 
           </div>
 
+
           <div style="
             margin-top:6px;
             font-size:14px;
-            color:#ccc
+            font-weight:bold;
           ">
             ₹${itemTotal}
           </div>
+
+
+          <!-- COMBO CONTENT -->
+
+          <div style="
+            margin-top:6px;
+            font-size:13px;
+            color:#aaa;
+          ">
+            ${item.items
+              .map(i => `• ${i.name}`)
+              .join("<br>")}
+          </div>
+
+
+          <!-- ADDONS -->
+
+          ${
+            Array.isArray(item.addons) &&
+            item.addons.length > 0
+
+              ? `
+
+                <div style="
+                  margin-top:10px;
+                  padding-top:8px;
+                  border-top:1px dashed #333;
+                  font-size:13px;
+                  color:#ccc;
+                ">
+
+                  <div style="
+                    color:#00ffaa;
+                    font-weight:bold;
+                    margin-bottom:5px;
+                  ">
+                    Add-ons
+                  </div>
+
+                  ${item.addons
+                    .map(addon => `
+                      <div style="
+                        display:flex;
+                        justify-content:space-between;
+                        margin-top:3px;
+                      ">
+                        <span>
+                          + ${addon.name}
+                          ${
+                            Number(addon.quantity || 1) > 1
+                              ? ` × ${addon.quantity}`
+                              : ""
+                          }
+                        </span>
+
+                        <span>
+                          ₹${
+                            (
+                              Number(addon.price || 0) *
+                              Number(addon.quantity || 1)
+                            )
+                          }
+                        </span>
+                      </div>
+                    `)
+                    .join("")}
+
+                </div>
+
+              `
+
+              : ""
+          }
+
+        </div>
+      `;
+    }
+
+
+    // ===================================================
+    // 🔥 NORMAL ITEM
+    // ===================================================
+
+    else{
+
+      list.innerHTML += `
+        <div style="
+          margin-bottom:14px;
+          padding-bottom:10px;
+          border-bottom:1px solid #2c2c2c;
+        ">
+
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+          ">
+
+            <span style="
+              font-weight:bold
+            ">
+              ${item.name}
+            </span>
+
+            <div style="
+              display:flex;
+              align-items:center;
+              gap:8px
+            ">
+
+              <button
+                class="small-btn"
+                onclick="
+                  decreaseQty(${item.id})
+                ">
+                −
+              </button>
+
+              <span>
+                ${item.quantity}
+              </span>
+
+              <button
+                class="small-btn"
+                onclick="
+                  increaseQty(
+                    ${item.id},
+                    decodeURIComponent(
+                      '${encodeURIComponent(item.name)}'
+                    ),
+                    ${item.price}
+                  )
+                ">
+                +
+              </button>
+
+            </div>
+
+          </div>
+
+
+          <!-- MAIN PRICE -->
+
+          <div style="
+            margin-top:6px;
+            font-size:14px;
+            color:#ccc;
+          ">
+            ₹${mainTotal}
+          </div>
+
+
+          <!-- ADDONS -->
+
+          ${
+            Array.isArray(item.addons) &&
+            item.addons.length > 0
+
+              ? `
+
+                <div style="
+                  margin-top:9px;
+                  padding:8px 10px;
+                  background:#141414;
+                  border:1px dashed #333;
+                  border-radius:8px;
+                  font-size:13px;
+                  color:#bbb;
+                ">
+
+                  <div style="
+                    color:#00ffaa;
+                    font-weight:bold;
+                    margin-bottom:5px;
+                  ">
+                    Add-ons
+                  </div>
+
+                  ${item.addons
+                    .map(addon => `
+
+                      <div style="
+                        display:flex;
+                        justify-content:space-between;
+                        align-items:center;
+                        margin-top:3px;
+                      ">
+
+                        <span>
+                          + ${addon.name}
+
+                          ${
+                            Number(
+                              addon.quantity || 1
+                            ) > 1
+
+                              ? ` × ${addon.quantity}`
+
+                              : ""
+                          }
+                        </span>
+
+                        <span>
+                          ₹${
+                            (
+                              Number(
+                                addon.price || 0
+                              ) *
+                              Number(
+                                addon.quantity || 1
+                              )
+                            )
+                          }
+                        </span>
+
+                      </div>
+
+                    `)
+                    .join("")}
+
+                </div>
+
+              `
+
+              : ""
+          }
+
+
+          <!-- COMPLETE TOTAL -->
+
+          ${
+            item.addons?.length
+
+              ? `
+                <div style="
+                  margin-top:7px;
+                  font-size:14px;
+                  font-weight:bold;
+                ">
+                  Total: ₹${itemTotal}
+                </div>
+              `
+
+              : ""
+          }
 
         </div>
       `;
@@ -2981,11 +3207,17 @@ function renderCart(){
 
   });
 
-  // =====================
+
+  // =====================================================
   // 🔥 APPLY DISCOUNT
-  // =====================
+  // =====================================================
+
   const finalTotal =
-    Math.max(total - discount, 0);
+    Math.max(
+      total - discount,
+      0
+    );
+
 
   if(discount > 0){
 
@@ -3000,20 +3232,25 @@ function renderCart(){
         font-weight:bold;
         text-align:center;
       ">
-        💰 ${t("discountApplied")}: -₹${discount}
+        💰 ${t("discountApplied")}:
+        -₹${discount}
       </div>
     `;
   }
 
-  // =====================
+
+  // =====================================================
   // 🔥 TOTAL
-  // =====================
+  // =====================================================
+
   totalEl.innerText =
     "₹" + finalTotal;
 
-  // =====================
+
+  // =====================================================
   // 🔥 STICKY BUTTON
-  // =====================
+  // =====================================================
+
   const sticky =
     document.getElementById(
       "stickyOrderBtn"
@@ -3036,6 +3273,7 @@ function renderCart(){
         );
 
         openModal();
+
       };
 
     }else{
@@ -3047,13 +3285,16 @@ function renderCart(){
 
       sticky.onclick =
         placeOrder;
+
     }
 
   }
 
-  // =====================
+
+  // =====================================================
   // 🔥 SAVE CART
-  // =====================
+  // =====================================================
+
   localStorage.setItem(
     "foodstop_cart",
     JSON.stringify(cart)
