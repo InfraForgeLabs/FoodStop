@@ -305,68 +305,131 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  // ✅ HEADER
+  // =====================================================
+  // HEADER
+  // =====================================================
+
   await renderHeader("Settings");
 
-  // =====================
+
+  // =====================================================
   // EVENTS
-  // =====================
+  // =====================================================
+
   document.getElementById("btnSaveLocation")
-    ?.addEventListener("click", updateLocation);
+    ?.addEventListener(
+      "click",
+      updateLocation
+    );
 
   document.getElementById("btnUpdateAccount")
-    ?.addEventListener("click", updateAccount);
+    ?.addEventListener(
+      "click",
+      updateAccount
+    );
 
   document.getElementById("btnDeleteAccount")
-    ?.addEventListener("click", deleteAccount);
+    ?.addEventListener(
+      "click",
+      deleteAccount
+    );
 
   document.getElementById("btnUpdateLogo")
-    ?.addEventListener("click", updateLogo);
+    ?.addEventListener(
+      "click",
+      updateLogo
+    );
 
   document.getElementById("btnUpdateLicense")
-    ?.addEventListener("click", updateLicense);
+    ?.addEventListener(
+      "click",
+      updateLicense
+    );
+
+
+  // =====================================================
+  // 💰 BUY LICENSE
+  // =====================================================
 
   document.getElementById("btnBuyLicense")
-    ?.addEventListener("click", openBuyPricing);
+    ?.addEventListener(
+      "click",
+      openBuyPricing
+    );
+
+
+  // =====================================================
+  // 🔄 RENEW LICENSE
+  // =====================================================
 
   document.getElementById("btnRenewLicense")
-    ?.addEventListener("click", openRenewPricing);
+    ?.addEventListener(
+      "click",
+      openRenewPricing
+    );
+
+
+  // =====================================================
+  // GST
+  // =====================================================
 
   document.getElementById("btnSaveGST")
-    ?.addEventListener("click", saveGST);
+    ?.addEventListener(
+      "click",
+      saveGST
+    );
 
-  // =====================
+
+  // =====================================================
   // 🚚 DELIVERY PARTNERS
-  // =====================
+  // =====================================================
+
   document.getElementById("btnAddDeliveryPartner")
     ?.addEventListener(
       "click",
       addDeliveryPartner
     );
 
-  // =====================
+
+  // =====================================================
   // 🌐 LANGUAGE EVENTS
-  // =====================
+  // =====================================================
+
   document.getElementById("btnAddLang")
-    ?.addEventListener("click", () => {
+    ?.addEventListener(
+      "click",
+      () => {
 
-      const select =
-        document.getElementById("langSelect");
+        const select =
+          document.getElementById("langSelect");
 
-      const val = select.value;
+        const val =
+          select.value;
 
-      if (!val) return;
+        if (!val) {
+          return;
+        }
 
-      if (selectedLangs.includes(val)) {
-        alert("Already added");
-        return;
+        if (
+          selectedLangs.includes(val)
+        ) {
+
+          alert(
+            "Already added"
+          );
+
+          return;
+        }
+
+        selectedLangs.push(val);
+
+        renderSelectedLangs();
+
+        select.value = "";
+
       }
+    );
 
-      selectedLangs.push(val);
-      renderSelectedLangs();
-
-      select.value = "";
-    });
 
   document.getElementById("btnSaveLanguages")
     ?.addEventListener(
@@ -374,398 +437,643 @@ document.addEventListener("DOMContentLoaded", async () => {
       saveLanguages
     );
 
-  // =====================
-  // MAP PREVIEW
-  // =====================
+
+  // =====================================================
+  // 🗺️ MAP PREVIEW
+  // =====================================================
+
   document.getElementById("mapURL")
-    ?.addEventListener("input", function () {
+    ?.addEventListener(
+      "input",
+      function () {
 
-      const coords =
-        parseGoogleMapsURL(this.value);
+        const coords =
+          parseGoogleMapsURL(
+            this.value
+          );
 
-      const preview =
-        document.getElementById(
-          "coordsPreview"
-        );
+        const preview =
+          document.getElementById(
+            "coordsPreview"
+          );
 
-      preview.innerText = coords
-        ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
-        : "";
-    });
+        if (preview) {
 
-  // =====================
+          preview.innerText =
+            coords
+              ? `Detected coordinates: ${coords.lat}, ${coords.lng}`
+              : "";
+
+        }
+
+      }
+    );
+
+
+  // =====================================================
   // LOAD SETTINGS
-  // =====================
+  // =====================================================
+
   await loadLocation();
 
+
+  // =====================================================
   // 🚚 LOAD DELIVERY PARTNERS
+  // =====================================================
+
   await loadDeliveryPartners();
 
-// =====================
-// 🔥 DEMO / LICENSE UI
-// =====================
 
-const isDemo =
-  localStorage.getItem("is_demo") === "1";
+  // =====================================================
+  // 🔥 DEMO / LICENSE UI
+  // =====================================================
 
-const demoSetupNotice =
-  document.getElementById("demoSetupNotice");
-
-const title =
-  document.getElementById("licenseTitle");
-
-const input =
-  document.getElementById("newLicenseKey");
-
-const btn =
-  document.getElementById("btnUpdateLicense");
-
-const el =
-  document.getElementById("licenseInfo");
-
-const buyBtn =
-  document.getElementById("btnBuyLicense");
-
-const renewBtn =
-  document.getElementById("btnRenewLicense");
+  const isDemo =
+    localStorage.getItem(
+      "is_demo"
+    ) === "1";
 
 
-// =====================
-// DEMO NOTICE
-// =====================
-
-if (demoSetupNotice) {
-  demoSetupNotice.style.display =
-    isDemo ? "block" : "none";
-}
-
-
-// =====================
-// HIDE BUTTONS
-// =====================
-
-if (buyBtn) {
-  buyBtn.style.display = "none";
-}
-
-if (renewBtn) {
-  renewBtn.style.display = "none";
-}
-
-
-// =====================
-// DATE HELPERS
-// =====================
-
-function formatLicenseDate(value) {
-
-  if (!value) {
-    return "Unknown";
-  }
-
-  const date = new Date(value);
-
-  if (isNaN(date.getTime())) {
-    return "Unknown";
-  }
-
-  return date.toLocaleDateString(
-    "en-IN",
-    {
-      day: "numeric",
-      month: "short",
-      year: "numeric"
-    }
-  );
-}
-
-
-function getDaysRemaining(value) {
-
-  if (!value) {
-    return null;
-  }
-
-  const expiry = new Date(value);
-
-  if (isNaN(expiry.getTime())) {
-    return null;
-  }
-
-  const now = new Date();
-
-  return Math.ceil(
-    (
-      expiry.getTime() -
-      now.getTime()
-    ) /
-    (1000 * 60 * 60 * 24)
-  );
-}
-
-
-// =====================
-// 🚀 DEMO
-// =====================
-
-if (isDemo) {
-
-  if (title) {
-    title.innerText = "License";
-  }
-
-  if (input) {
-    input.placeholder =
-      "Enter license key to activate";
-  }
-
-  if (btn) {
-    btn.innerText =
-      "Activate License";
-  }
-
-
-  const daysLeft = parseInt(
-    localStorage.getItem("demo_days_left") || "7",
-    10
-  );
-
-
-  let demoExpiry =
-    localStorage.getItem("demo_expiry");
-
-
-  /*
-   * Only create expiry if it
-   * does not already exist.
-   */
-
-  if (!demoExpiry) {
-
-    const expiry = new Date();
-
-    expiry.setDate(
-      expiry.getDate() + daysLeft
+  const demoSetupNotice =
+    document.getElementById(
+      "demoSetupNotice"
     );
 
-    demoExpiry =
-      expiry.toISOString();
 
-    localStorage.setItem(
-      "demo_expiry",
-      demoExpiry
+  const title =
+    document.getElementById(
+      "licenseTitle"
     );
+
+
+  const input =
+    document.getElementById(
+      "newLicenseKey"
+    );
+
+
+  const btn =
+    document.getElementById(
+      "btnUpdateLicense"
+    );
+
+
+  const el =
+    document.getElementById(
+      "licenseInfo"
+    );
+
+
+  const buyBtn =
+    document.getElementById(
+      "btnBuyLicense"
+    );
+
+
+  const renewBtn =
+    document.getElementById(
+      "btnRenewLicense"
+    );
+
+
+  // =====================================================
+  // DEMO NOTICE
+  // =====================================================
+
+  if (demoSetupNotice) {
+
+    demoSetupNotice.style.display =
+      isDemo
+        ? "block"
+        : "none";
+
   }
 
 
-  const remaining =
-    getDaysRemaining(demoExpiry);
-
-
-  // =====================
-  // SHOW DEMO INFO
-  // =====================
-
-  if (el) {
-
-    if (
-      remaining !== null &&
-      remaining >= 0
-    ) {
-
-      el.innerHTML =
-        `
-        <strong>Plan: Demo</strong><br>
-        Expires: ${formatLicenseDate(demoExpiry)}<br>
-        ⏳ ${remaining} day${remaining === 1 ? "" : "s"} remaining
-        `;
-
-      el.style.color =
-        remaining <= 2
-          ? "#ff4444"
-          : "#ffaa00";
-
-    } else {
-
-      el.innerHTML =
-        `
-        <strong>Plan: Demo</strong><br>
-        ⚠ Demo expired
-        `;
-
-      el.style.color =
-        "#ff4444";
-    }
-  }
-
-
-  // =====================
-  // BUY LICENSE
-  // =====================
+  // =====================================================
+  // HIDE BUY / RENEW FIRST
+  // =====================================================
 
   if (buyBtn) {
 
     buyBtn.style.display =
-      "block";
+      "none";
 
-    buyBtn.innerText =
-      "🛒 Buy License";
-  }
-
-}
-
-
-// =====================
-// 💳 PAID LICENSE
-// =====================
-
-else {
-
-  if (title) {
-    title.innerText =
-      "License";
-  }
-
-  if (input) {
-    input.placeholder =
-      "Enter license key";
-  }
-
-  if (btn) {
-    btn.innerText =
-      "Update License";
   }
 
 
-  try {
+  if (renewBtn) {
 
-    const license =
-      await api(
-        "/api/license/validate"
+    renewBtn.style.display =
+      "none";
+
+  }
+
+
+  // =====================================================
+  // DATE HELPERS
+  // =====================================================
+
+  function formatLicenseDate(value) {
+
+    if (!value) {
+
+      return "Unknown";
+
+    }
+
+
+    const date =
+      new Date(value);
+
+
+    if (
+      isNaN(
+        date.getTime()
+      )
+    ) {
+
+      return "Unknown";
+
+    }
+
+
+    return date.toLocaleDateString(
+      "en-IN",
+      {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      }
+    );
+
+  }
+
+
+  function getDaysRemaining(value) {
+
+    if (!value) {
+
+      return null;
+
+    }
+
+
+    const expiry =
+      new Date(value);
+
+
+    if (
+      isNaN(
+        expiry.getTime()
+      )
+    ) {
+
+      return null;
+
+    }
+
+
+    const now =
+      new Date();
+
+
+    return Math.ceil(
+      (
+        expiry.getTime() -
+        now.getTime()
+      ) /
+      (
+        1000 *
+        60 *
+        60 *
+        24
+      )
+    );
+
+  }
+
+
+  // =====================================================
+  // 🚀 DEMO
+  // =====================================================
+
+  if (isDemo) {
+
+    // ---------------------------------------------------
+    // TITLE
+    // ---------------------------------------------------
+
+    if (title) {
+
+      title.innerText =
+        "License";
+
+    }
+
+
+    // ---------------------------------------------------
+    // LICENSE INPUT
+    // ---------------------------------------------------
+
+    if (input) {
+
+      input.placeholder =
+        "Enter license key to activate";
+
+    }
+
+
+    // ---------------------------------------------------
+    // LICENSE BUTTON
+    // ---------------------------------------------------
+
+    if (btn) {
+
+      btn.innerText =
+        "Activate License";
+
+    }
+
+
+    // ---------------------------------------------------
+    // DEMO DAYS
+    // ---------------------------------------------------
+
+    const daysLeft =
+      parseInt(
+        localStorage.getItem(
+          "demo_days_left"
+        ) || "7",
+        10
       );
 
 
-    // =====================
-    // VALID LICENSE
-    // =====================
+    // ---------------------------------------------------
+    // DEMO EXPIRY
+    // ---------------------------------------------------
 
-    if (
-      license &&
-      license.valid
-    ) {
+    let demoExpiry =
+      localStorage.getItem(
+        "demo_expiry"
+      );
 
-      const daysLeft =
-        getDaysRemaining(
-          license.expiry
-        );
 
-      const plan =
-        license.plan ||
-        "Active";
+    /*
+     * Create demo expiry only once.
+     */
+
+    if (!demoExpiry) {
 
       const expiry =
-        formatLicenseDate(
-          license.expiry
-        );
+        new Date();
 
 
-      // =====================
-      // LICENSE INFO
-      // =====================
+      expiry.setDate(
+        expiry.getDate() +
+        daysLeft
+      );
 
-      if (el) {
+
+      demoExpiry =
+        expiry.toISOString();
+
+
+      localStorage.setItem(
+        "demo_expiry",
+        demoExpiry
+      );
+
+    }
+
+
+    // ---------------------------------------------------
+    // REMAINING DAYS
+    // ---------------------------------------------------
+
+    const remaining =
+      getDaysRemaining(
+        demoExpiry
+      );
+
+
+    // ===================================================
+    // SHOW DEMO INFO
+    // ===================================================
+
+    if (el) {
+
+      if (
+        remaining !== null &&
+        remaining >= 0
+      ) {
 
         el.innerHTML =
           `
-          <strong>Plan: ${plan}</strong><br>
-          Expires: ${expiry}<br>
-          ${
-            daysLeft !== null
-              ? `✓ ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining`
-              : ""
-          }
+          <strong>Plan: Demo</strong><br>
+          Expires: ${formatLicenseDate(demoExpiry)}<br>
+          ⏳ ${remaining}
+          day${remaining === 1 ? "" : "s"}
+          remaining
           `;
 
+
         el.style.color =
+          remaining <= 2
+            ? "#ff4444"
+            : "#ffaa00";
+
+      }
+
+      else {
+
+        el.innerHTML =
+          `
+          <strong>Plan: Demo</strong><br>
+          ⚠ Demo expired
+          `;
+
+
+        el.style.color =
+          "#ff4444";
+
+      }
+
+    }
+
+
+    // ===================================================
+    // 💰 BUY LICENSE
+    // ===================================================
+
+    if (buyBtn) {
+
+      buyBtn.style.display =
+        "block";
+
+
+      buyBtn.innerText =
+        "🛒 Buy License";
+
+    }
+
+  }
+
+
+  // =====================================================
+  // 💳 PAID LICENSE
+  // =====================================================
+
+  else {
+
+    // ---------------------------------------------------
+    // TITLE
+    // ---------------------------------------------------
+
+    if (title) {
+
+      title.innerText =
+        "License";
+
+    }
+
+
+    // ---------------------------------------------------
+    // INPUT
+    // ---------------------------------------------------
+
+    if (input) {
+
+      input.placeholder =
+        "Enter license key";
+
+    }
+
+
+    // ---------------------------------------------------
+    // BUTTON
+    // ---------------------------------------------------
+
+    if (btn) {
+
+      btn.innerText =
+        "Update License";
+
+    }
+
+
+    try {
+
+      // =================================================
+      // VALIDATE LICENSE
+      // =================================================
+
+      const license =
+        await api(
+          "/api/license/validate"
+        );
+
+
+      // =================================================
+      // VALID LICENSE
+      // =================================================
+
+      if (
+        license &&
+        license.valid
+      ) {
+
+        const daysLeft =
+          getDaysRemaining(
+            license.expiry
+          );
+
+
+        const plan =
+          license.plan ||
+          "Active";
+
+
+        const expiry =
+          formatLicenseDate(
+            license.expiry
+          );
+
+
+        // ===============================================
+        // LICENSE INFO
+        // ===============================================
+
+        if (el) {
+
+          el.innerHTML =
+            `
+            <strong>Plan: ${plan}</strong><br>
+            Expires: ${expiry}<br>
+            ${
+              daysLeft !== null
+                ? `✓ ${daysLeft}
+                   day${daysLeft === 1 ? "" : "s"}
+                   remaining`
+                : ""
+            }
+            `;
+
+
+          el.style.color =
+            daysLeft !== null &&
+            daysLeft <= 7
+              ? "#ff8800"
+              : "#00ff88";
+
+        }
+
+
+        // ===============================================
+        // 🔄 RENEW WITHIN 7 DAYS
+        // ===============================================
+
+        if (
           daysLeft !== null &&
           daysLeft <= 7
-            ? "#ff8800"
-            : "#00ff88";
+        ) {
+
+          if (renewBtn) {
+
+            renewBtn.style.display =
+              "block";
+
+
+            renewBtn.innerText =
+              "🔄 Renew License";
+
+          }
+
+        }
+
       }
 
 
-      // =====================
-      // RENEW WITHIN 7 DAYS
-      // =====================
+      // =================================================
+      // LICENSE INVALID / EXPIRED
+      // =================================================
 
-      if (
-        daysLeft !== null &&
-        daysLeft <= 7
-      ) {
+      else {
+
+        if (el) {
+
+          el.innerHTML =
+            `
+            <strong>Plan: ${
+              license?.plan ||
+              "Unknown"
+            }</strong><br>
+            ⚠ License expired
+            `;
+
+
+          el.style.color =
+            "#ff4444";
+
+        }
+
+
+        // -----------------------------------------------
+        // SHOW RENEW
+        // -----------------------------------------------
 
         if (renewBtn) {
 
           renewBtn.style.display =
             "block";
 
+
           renewBtn.innerText =
             "🔄 Renew License";
+
         }
+
       }
 
     }
 
 
-    // =====================
-    // EXPIRED
-    // =====================
+    // =================================================
+    // ERROR
+    // =================================================
 
-    else {
+    catch (e) {
+
+      console.error(
+        "License check failed:",
+        e
+      );
+
 
       if (el) {
 
-        el.innerHTML =
-          `
-          <strong>Plan: ${
-            license?.plan || "Unknown"
-          }</strong><br>
-          ⚠ License expired
-          `;
+        el.innerText =
+          "Unable to load license information.";
+
 
         el.style.color =
           "#ff4444";
+
       }
 
-
-      if (renewBtn) {
-
-        renewBtn.style.display =
-          "block";
-
-        renewBtn.innerText =
-          "🔄 Renew License";
-      }
     }
 
   }
 
-  catch (e) {
 
-    console.error(
-      "License check failed:",
-      e
+  // =====================================================
+  // 💰 OPEN BUY PRICING
+  // =====================================================
+
+  function openBuyPricing() {
+
+    /*
+     * Do NOT try to read brand_name,
+     * location_name, branchName, URL etc.
+     *
+     * The pricing page will ask the customer
+     * for both:
+     *
+     * 1. Brand / Business Name
+     * 2. Outlet / Location Name
+     */
+
+    window.open(
+      "/pricing.html?action=buy",
+      "_blank"
     );
 
-    if (el) {
-
-      el.innerText =
-        "Unable to load license information.";
-
-      el.style.color =
-        "#ff4444";
-    }
   }
-}
+
+
+  // =====================================================
+  // 🔄 OPEN RENEW PRICING
+  // =====================================================
+
+  function openRenewPricing() {
+
+    /*
+     * Same flow for renewal.
+     *
+     * Pricing page asks:
+     *
+     * 1. Brand / Business Name
+     * 2. Outlet / Location Name
+     */
+
+    window.open(
+      "/pricing.html?action=renew",
+      "_blank"
+    );
+
+  }
+
+});
   
 // =====================
 // LOAD CURRENT LOCATION
