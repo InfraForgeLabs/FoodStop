@@ -5172,234 +5172,616 @@ initLoyalty()
 async function placeOrder(){
 
   if(!customer){
-    showMessage(getBrandTitle(), t("startOrderingExplain"))
+    showMessage(
+      getBrandTitle(),
+      t("startOrderingExplain")
+    )
     openModal()
     return
   }
 
   if(!isSessionValid()){
-    showMessage(getBrandTitle(), t("sessionExpired"))
+    showMessage(
+      getBrandTitle(),
+      t("sessionExpired")
+    )
     return
   }
 
   if(placingOrder){
-    showMessage(getBrandTitle(), t("orderProcessing"))
+    showMessage(
+      getBrandTitle(),
+      t("orderProcessing")
+    )
     return
   }
 
   if(!shiftOpen){
-    showMessage(getBrandTitle(), t("ordersClosed"))
+    showMessage(
+      getBrandTitle(),
+      t("ordersClosed")
+    )
     return
   }
 
-  if(cart.length === 0) return
+  if(cart.length === 0){
+    return
+  }
 
   placingOrder = true
 
-  const stickyBtn = document.getElementById("stickyOrderBtn")
+  const stickyBtn =
+    document.getElementById("stickyOrderBtn")
 
   if(stickyBtn){
     stickyBtn.disabled = true
-    stickyBtn.innerText = t("sendingOrder")
+    stickyBtn.innerText =
+      t("sendingOrder")
   }
 
-  const discount = appliedPointsDiscount || 0;
+  const discount =
+    appliedPointsDiscount || 0
 
-  // =====================
+
+  // =====================================================
   // 🔥 FIND ACTIVE ORDER
-  // =====================
-  const activeOrder = activeOrders.find(o =>
-    ["pending","confirmed","ready"].includes(o.status)
-  )
+  // =====================================================
 
-  // =====================
-  // 🔥 BUILD PAYLOAD (FIXED)
-  // =====================
+  const activeOrder =
+    activeOrders.find(o =>
+      ["pending","confirmed","ready"]
+        .includes(o.status)
+    )
+
+
+  // =====================================================
+  // 🔥 BUILD PAYLOAD
+  // =====================================================
+
   const payload = {
-    location_code: locationCode,
-    mobile: customer?.mobile || null,
-    session_token: sessionToken,
-    lang: lang,
-    discount: discount,
 
-    order_mode: orderMode,
-    table_no: orderMode === "TABLE" ? selectedTable : null,
+    location_code:
+      locationCode,
 
-    // ✅ FINAL FIX HERE
-    items: cart.map(i => {
+    mobile:
+      customer?.mobile || null,
 
-      // =====================
-      // 🔥 COMBO FIX (CRITICAL)
-      // =====================
-      if(i.isCombo){
-        return {
-          isCombo: true,                      // ✅ REQUIRED FOR BACKEND
-          item_name: i.name,
-          price: i.price,
-          quantity: i.quantity,
-          items: (i.items || []).map(sub => ({
-            name: sub.name                   // ✅ CLEAN CHILD STRUCTURE
-          }))
+    session_token:
+      sessionToken,
+
+    lang:
+      lang,
+
+    discount:
+      discount,
+
+    order_mode:
+      orderMode,
+
+    table_no:
+      orderMode === "TABLE"
+        ? selectedTable
+        : null,
+
+
+    // ===================================================
+    // ITEMS
+    // ===================================================
+
+    items:
+
+      cart.map(i => {
+
+
+        // =================================================
+        // 🔥 NORMALIZE ADDONS
+        // =================================================
+
+        const addons =
+          Array.isArray(i.addons)
+            ? i.addons
+                .filter(addon =>
+                  addon &&
+                  Number(addon.quantity || 0) > 0
+                )
+                .map(addon => ({
+
+                  id:
+                    Number(addon.id),
+
+                  name:
+                    addon.name ||
+                    addon.item_name,
+
+                  item_name:
+                    addon.name ||
+                    addon.item_name,
+
+                  price:
+                    Number(addon.price || 0),
+
+                  quantity:
+                    Number(addon.quantity || 1)
+
+                }))
+            : []
+
+
+        // =================================================
+        // 🔥 COMBO
+        // =================================================
+
+        if(i.isCombo){
+
+          return {
+
+            isCombo:
+              true,
+
+            item_name:
+              i.name,
+
+            price:
+              Number(i.price || 0),
+
+            quantity:
+              Number(i.quantity || 1),
+
+
+            // ---------------------------------------------
+            // COMBO CHILDREN
+            // ---------------------------------------------
+
+            items:
+              (i.items || []).map(sub => ({
+
+                name:
+                  sub.name ||
+                  sub.item_name,
+
+                item_name:
+                  sub.name ||
+                  sub.item_name
+
+              })),
+
+
+            // ---------------------------------------------
+            // 🔥 ADDONS
+            // ---------------------------------------------
+
+            addons:
+              addons
+
+          }
+
         }
-      }
 
-      // =====================
-      // 🔹 NORMAL ITEM
-      // =====================
-      return {
-        item_name: i.name,
-        price: i.price,
-        quantity: i.quantity
-      }
 
-    })
+        // =================================================
+        // 🔹 NORMAL ITEM
+        // =================================================
+
+        return {
+
+          item_name:
+            i.name,
+
+          price:
+            Number(i.price || 0),
+
+          quantity:
+            Number(i.quantity || 1),
+
+
+          // =================================================
+          // 🔥 THIS WAS MISSING
+          // =================================================
+
+          addons:
+            addons
+
+        }
+
+      })
+
   }
+
 
   try{
 
-    let url = API_BASE + "/public/order"
-    let body = payload
 
-    let isAddon = false
+    // =====================================================
+    // 🔥 DEFAULT = NEW ORDER
+    // =====================================================
 
-    // =====================
-    // ➕ ADD-ON FLOW
-    // =====================
-    if(activeOrder && activeOrder.order_id){
+    let url =
+      API_BASE +
+      "/public/order"
 
-      url = API_BASE + "/public/add-items"
+    let body =
+      payload
+
+    let isAddon =
+      false
+
+
+    // =====================================================
+    // ➕ EXISTING ACTIVE ORDER
+    // =====================================================
+
+    if(
+      activeOrder &&
+      activeOrder.order_id
+    ){
+
+      url =
+        API_BASE +
+        "/public/add-items"
+
 
       body = {
+
         ...payload,
-        order_id: activeOrder.order_id
+
+        order_id:
+          activeOrder.order_id
+
       }
 
-      isAddon = true
 
-      console.log("➕ ADD-ON ORDER", body)
+      isAddon =
+        true
 
-    } else {
 
-      console.log("🆕 NEW ORDER", payload)
+      console.log(
+        "➕ ADD-ON ORDER",
+        body
+      )
 
     }
 
-    // 🔥 DEBUG (IMPORTANT)
-    console.log("🚀 FINAL PAYLOAD:", JSON.stringify(body, null, 2));
 
-    const res = await fetch(url,{
-      method:"POST",
-      headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify(body)
-    })
+    // =====================================================
+    // 🆕 NEW ORDER
+    // =====================================================
 
-    const data = await res.json()
+    else{
 
-    console.log("🧾 ORDER RESPONSE:", data)
+      console.log(
+        "🆕 NEW ORDER",
+        payload
+      )
+
+    }
+
+
+    // =====================================================
+    // 🔥 FINAL PAYLOAD DEBUG
+    // =====================================================
+
+    console.log(
+      "🚀 FINAL PAYLOAD:",
+      JSON.stringify(
+        body,
+        null,
+        2
+      )
+    )
+
+
+    // =====================================================
+    // 🔥 SEND REQUEST
+    // =====================================================
+
+    const res =
+      await fetch(
+        url,
+        {
+          method:
+            "POST",
+
+          headers:
+            {
+              "Content-Type":
+                "application/json"
+            },
+
+          body:
+            JSON.stringify(body)
+        }
+      )
+
+
+    const data =
+      await res.json()
+
+
+    // =====================================================
+    // 🔥 RESPONSE DEBUG
+    // =====================================================
+
+    console.log(
+      "🧾 ORDER RESPONSE:",
+      data
+    )
+
+
+    // =====================================================
+    // ❌ SERVER ERROR
+    // =====================================================
 
     if(!data.success){
 
-      placingOrder = false
+      placingOrder =
+        false
 
-      let msg = t("ordersClosed")
 
-      if(data.error_code === "INVALID_SESSION"){  
-        localStorage.removeItem("foodstop_session")
-        localStorage.removeItem("visitSession")  
-        sessionToken = null
-        msg = t("sessionExpired")
-      }
-      else if(data.error_code === "CART_CLOSED"){
-        msg = t("cartClosedNow")
-      }
-      else if(data.error_code === "INVALID_ITEMS"){
-        msg = "Invalid items in cart"
-      }
-      else if(data.error_code === "SERVER_ERROR"){
-        msg = "Server error. Please try again."
+      let msg =
+        t("ordersClosed")
+
+
+      if(
+        data.error_code ===
+        "INVALID_SESSION"
+      ){
+
+        localStorage.removeItem(
+          "foodstop_session"
+        )
+
+        localStorage.removeItem(
+          "visitSession"
+        )
+
+        sessionToken =
+          null
+
+        msg =
+          t("sessionExpired")
+
       }
 
-      showMessage(getBrandTitle(), msg)
+
+      else if(
+        data.error_code ===
+        "CART_CLOSED"
+      ){
+
+        msg =
+          t("cartClosedNow")
+
+      }
+
+
+      else if(
+        data.error_code ===
+        "INVALID_ITEMS"
+      ){
+
+        msg =
+          "Invalid items in cart"
+
+      }
+
+
+      else if(
+        data.error_code ===
+        "SERVER_ERROR"
+      ){
+
+        msg =
+          "Server error. Please try again."
+
+      }
+
+
+      else if(data.error){
+
+        msg =
+          data.error
+
+      }
+
+
+      showMessage(
+        getBrandTitle(),
+        msg
+      )
+
+
       resetOrderButton()
+
       return
+
     }
 
-    // =====================
+
+    // =====================================================
     // ✅ KOT VALIDATION
-    // =====================
-    const kot = Number(data.kot ?? data.kot_number)
+    // =====================================================
 
-    if(isNaN(kot) || kot <= 0){
-      console.error("❌ INVALID KOT:", data)
+    const kot =
+      Number(
+        data.kot ??
+        data.kot_number
+      )
+
+
+    if(
+      isNaN(kot) ||
+      kot <= 0
+    ){
+
+      console.error(
+        "❌ INVALID KOT:",
+        data
+      )
+
       resetOrderButton()
+
       return
+
     }
 
-    console.log("🆕 CREATE KOT CARD:", kot)
 
-    // =====================
+    console.log(
+      "🆕 CREATE KOT CARD:",
+      kot
+    )
+
+
+    // =====================================================
     // 🔥 UPDATE STATE
-    // =====================
+    // =====================================================
+
     const newOrderObj = {
-      kot: kot,
-      status: "pending",
-      order_id: data.order_id || activeOrder?.order_id || null,
-      order_mode: payload.order_mode,
-      table_no: payload.table_no
+
+      kot:
+        kot,
+
+      status:
+        "pending",
+
+      order_id:
+        data.order_id ||
+        activeOrder?.order_id ||
+        null,
+
+      order_mode:
+        payload.order_mode,
+
+      table_no:
+        payload.table_no
+
     }
 
-    activeOrders.push(newOrderObj)
-    orderState.set(kot, "pending")
 
-    // =====================
+    activeOrders.push(
+      newOrderObj
+    )
+
+
+    orderState.set(
+      kot,
+      "pending"
+    )
+
+
+    // =====================================================
     // 🔥 CREATE UI
-    // =====================
-    await createOrderCard(kot, "pending")
+    // =====================================================
 
-    // =====================
+    await createOrderCard(
+      kot,
+      "pending"
+    )
+
+
+    // =====================================================
     // 🧹 CLEAR CART
-    // =====================
-    cart = []
-    appliedPointsDiscount = 0
-    localStorage.removeItem("foodstop_cart")
+    // =====================================================
+
+    cart =
+      []
+
+    appliedPointsDiscount =
+      0
+
+    localStorage.removeItem(
+      "foodstop_cart"
+    )
+
 
     renderCart()
+
     initLoyalty()
+
+
+    // =====================================================
+    // ✅ SUCCESS MESSAGE
+    // =====================================================
 
     showMessage(
       getBrandTitle(),
+
       isAddon
         ? t("addonAdded")
         : t("orderReceived")
     )
 
-    // =====================
-    // 🔄 SYNC
-    // =====================
-    setTimeout(()=>{
+
+    // =====================================================
+    // 🔄 SYNC ORDERS
+    // =====================================================
+
+    setTimeout(() => {
+
       loadCustomerOrders()
+
     }, 500)
 
-    if(!polling) startPolling()
 
-    setTimeout(()=>{
+    // =====================================================
+    // 🔄 START POLLING
+    // =====================================================
+
+    if(!polling){
+
+      startPolling()
+
+    }
+
+
+    // =====================================================
+    // 🔓 RESET BUTTON
+    // =====================================================
+
+    setTimeout(() => {
+
       resetOrderButton()
+
     }, 200)
 
-  } catch(err){
 
-    console.error("💥 ORDER ERROR:", err)
+  }
+
+
+  // =====================================================
+  // 💥 NETWORK / UNKNOWN ERROR
+  // =====================================================
+
+  catch(err){
+
+    console.error(
+      "💥 ORDER ERROR:",
+      err
+    )
+
 
     resetOrderButton()
 
+
+    // Save the COMPLETE payload,
+    // including addons, for debugging/offline recovery.
+
     localStorage.setItem(
+
       "foodstop_pending_order",
-      JSON.stringify(payload)
+
+      JSON.stringify(
+        body || payload
+      )
+
     )
 
+
     showMessage(
+
       getBrandTitle(),
+
       t("orderSavedOffline")
+
     )
 
   }
