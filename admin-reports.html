@@ -178,6 +178,7 @@ function renderReports(data, from, to) {
   const totalSales = Number(summary.total_sales || 0);
   const cashTotal = Number(summary.cash_total || 0);
   const upiTotal = Number(summary.upi_total || 0);
+  const onlineTotal = Number(summary.online_total || 0);
   const totalFoodCost = Number(summary.total_food_cost || 0);
   const grossProfit = Number(summary.gross_profit || 0);
   const foodCostPercent = Number(summary.food_cost_percent || 0);
@@ -210,6 +211,8 @@ function renderReports(data, from, to) {
       <p>Cash: Rs.${cashTotal.toFixed(2)}</p>
 
       <p>UPI: Rs.${upiTotal.toFixed(2)}</p>
+
+      <p>Online Delivery: Rs.${onlineTotal.toFixed(2)}</p>
 
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
@@ -580,6 +583,11 @@ async function downloadPDF() {
     [
       "UPI",
       "Rs." + Number(summary.upi_total || 0).toFixed(2)
+    ],
+
+    [
+      "Online Delivery",
+      "Rs." + Number(summary.online_total || 0).toFixed(2)
     ],
 
     [
