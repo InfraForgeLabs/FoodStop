@@ -833,16 +833,101 @@ function selectPlan(
 ){
 
   /* =========================
-     LOCATION
+     BRAND NAME
+  ========================= */
+
+  let brandText =
+    brandFromURL
+      ? brandFromURL.trim()
+      : "";
+
+
+  /* =========================
+     LOCATION NAME
   ========================= */
 
   let locationText =
-    locationFromURL;
+    locationFromURL
+      ? locationFromURL.trim()
+      : "";
+
+
+  /* =========================
+     ASK BRAND IF MISSING
+  ========================= */
+
+  if(!brandText){
+
+    brandText =
+      prompt(
+        "Please enter your brand / business name:"
+      );
+
+
+    if(!brandText){
+
+      alert(
+        "Brand / business name is required."
+      );
+
+      return;
+
+    }
+
+
+    brandText =
+      brandText.trim();
+
+
+    if(!brandText){
+
+      alert(
+        "Brand / business name is required."
+      );
+
+      return;
+
+    }
+
+  }
+
+
+  /* =========================
+     ASK LOCATION IF MISSING
+  ========================= */
 
   if(!locationText){
 
     locationText =
-      "Not provided";
+      prompt(
+        "Please enter your outlet / location name:"
+      );
+
+
+    if(!locationText){
+
+      alert(
+        "Outlet / location name is required."
+      );
+
+      return;
+
+    }
+
+
+    locationText =
+      locationText.trim();
+
+
+    if(!locationText){
+
+      alert(
+        "Outlet / location name is required."
+      );
+
+      return;
+
+    }
 
   }
 
@@ -860,14 +945,14 @@ function selectPlan(
   ){
 
     messageText =
-      `Hi, I want to renew my FoodStop ${plan} license for ${price}. My outlet is ${locationText}.`;
+      `Hi, I want to renew my FoodStop ${plan} license for ${price}. My brand is ${brandText}. My outlet is ${locationText}.`;
 
   }
 
   else{
 
     messageText =
-      `Hi, I want to purchase FoodStop ${plan} for ${price}. My outlet is ${locationText}.`;
+      `Hi, I want to purchase FoodStop ${plan} for ${price}. My brand is ${brandText}. My outlet is ${locationText}.`;
 
   }
 
