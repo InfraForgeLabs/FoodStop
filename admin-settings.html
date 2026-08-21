@@ -589,12 +589,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       "is_demo"
     ) === "1";
 
-  // =====================================================
-  // 🏪 LOAD OUTLET ACCESS
-  // =====================================================
-
-  await loadOutletAccess();
-
 
   const demoSetupNotice =
     document.getElementById(
@@ -1331,9 +1325,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
   }
-    // =====================================================
-  // 🏪 LOAD OUTLETS
-  // =====================================================
+  
+  await loadOutletAccess();
 
   async function loadOutlets() {
 
