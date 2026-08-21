@@ -435,22 +435,22 @@ const renewBtn =
 // =====================
 
 if (demoSetupNotice) {
-
   demoSetupNotice.style.display =
     isDemo ? "block" : "none";
-
 }
 
 
 // =====================
-// HIDE BUTTONS FIRST
+// HIDE BUTTONS
 // =====================
 
-if (buyBtn)
+if (buyBtn) {
   buyBtn.style.display = "none";
+}
 
-if (renewBtn)
+if (renewBtn) {
   renewBtn.style.display = "none";
+}
 
 
 // =====================
@@ -459,14 +459,15 @@ if (renewBtn)
 
 function formatLicenseDate(value) {
 
-  if (!value)
+  if (!value) {
     return "Unknown";
+  }
 
-  const date =
-    new Date(value);
+  const date = new Date(value);
 
-  if (isNaN(date.getTime()))
+  if (isNaN(date.getTime())) {
     return "Unknown";
+  }
 
   return date.toLocaleDateString(
     "en-IN",
@@ -481,17 +482,17 @@ function formatLicenseDate(value) {
 
 function getDaysRemaining(value) {
 
-  if (!value)
+  if (!value) {
     return null;
+  }
 
-  const expiry =
-    new Date(value);
+  const expiry = new Date(value);
 
-  if (isNaN(expiry.getTime()))
+  if (isNaN(expiry.getTime())) {
     return null;
+  }
 
-  const now =
-    new Date();
+  const now = new Date();
 
   return Math.ceil(
     (
@@ -504,51 +505,44 @@ function getDaysRemaining(value) {
 
 
 // =====================
-// 🚀 DEMO ACCOUNT
+// 🚀 DEMO
 // =====================
 
 if (isDemo) {
 
-  if (title)
-    title.innerText =
-      "License";
+  if (title) {
+    title.innerText = "License";
+  }
 
-  if (input)
+  if (input) {
     input.placeholder =
       "Enter license key to activate";
+  }
 
-  if (btn)
+  if (btn) {
     btn.innerText =
       "Activate License";
+  }
 
 
-  // ---------------------------------
-  // DEMO EXPIRY
-  // ---------------------------------
+  const daysLeft = parseInt(
+    localStorage.getItem("demo_days_left") || "7",
+    10
+  );
+
 
   let demoExpiry =
     localStorage.getItem("demo_expiry");
 
 
   /*
-   * Existing demo accounts may only
-   * have demo_days_left.
-   *
-   * Create demo_expiry once.
+   * Only create expiry if it
+   * does not already exist.
    */
 
   if (!demoExpiry) {
 
-    const daysLeft =
-      parseInt(
-        localStorage.getItem(
-          "demo_days_left"
-        ) || "7",
-        10
-      );
-
-    const expiry =
-      new Date();
+    const expiry = new Date();
 
     expiry.setDate(
       expiry.getDate() + daysLeft
@@ -564,38 +558,34 @@ if (isDemo) {
   }
 
 
-  const daysLeft =
-    getDaysRemaining(
-      demoExpiry
-    );
+  const remaining =
+    getDaysRemaining(demoExpiry);
 
 
-  // ---------------------------------
-  // SHOW DEMO STATUS
-  // ---------------------------------
+  // =====================
+  // SHOW DEMO INFO
+  // =====================
 
   if (el) {
 
     if (
-      daysLeft !== null &&
-      daysLeft >= 0
+      remaining !== null &&
+      remaining >= 0
     ) {
 
       el.innerHTML =
         `
         <strong>Plan: Demo</strong><br>
         Expires: ${formatLicenseDate(demoExpiry)}<br>
-        ⏳ ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining
+        ⏳ ${remaining} day${remaining === 1 ? "" : "s"} remaining
         `;
 
       el.style.color =
-        daysLeft <= 2
+        remaining <= 2
           ? "#ff4444"
           : "#ffaa00";
 
-    }
-
-    else {
+    } else {
 
       el.innerHTML =
         `
@@ -609,9 +599,9 @@ if (isDemo) {
   }
 
 
-  // ---------------------------------
-  // SHOW BUY LICENSE
-  // ---------------------------------
+  // =====================
+  // BUY LICENSE
+  // =====================
 
   if (buyBtn) {
 
@@ -631,17 +621,20 @@ if (isDemo) {
 
 else {
 
-  if (title)
+  if (title) {
     title.innerText =
       "License";
+  }
 
-  if (input)
+  if (input) {
     input.placeholder =
-      "Enter license key to renew";
+      "Enter license key";
+  }
 
-  if (btn)
+  if (btn) {
     btn.innerText =
-      "Renew License";
+      "Update License";
+  }
 
 
   try {
@@ -652,9 +645,9 @@ else {
       );
 
 
-    // =============================
+    // =====================
     // VALID LICENSE
-    // =============================
+    // =====================
 
     if (
       license &&
@@ -666,26 +659,26 @@ else {
           license.expiry
         );
 
-      const expiryText =
-        formatLicenseDate(
-          license.expiry
-        );
-
       const plan =
         license.plan ||
         "Active";
 
+      const expiry =
+        formatLicenseDate(
+          license.expiry
+        );
 
-      // =============================
-      // SHOW PLAN + EXPIRY
-      // =============================
+
+      // =====================
+      // LICENSE INFO
+      // =====================
 
       if (el) {
 
         el.innerHTML =
           `
           <strong>Plan: ${plan}</strong><br>
-          Expires: ${expiryText}<br>
+          Expires: ${expiry}<br>
           ${
             daysLeft !== null
               ? `✓ ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining`
@@ -701,9 +694,9 @@ else {
       }
 
 
-      // =============================
-      // RENEW WHEN 7 DAYS OR LESS
-      // =============================
+      // =====================
+      // RENEW WITHIN 7 DAYS
+      // =====================
 
       if (
         daysLeft !== null &&
@@ -716,19 +709,16 @@ else {
             "block";
 
           renewBtn.innerText =
-            daysLeft > 0
-              ? `🔄 Renew License (${daysLeft} day${daysLeft === 1 ? "" : "s"} left)`
-              : "🔄 Renew License";
+            "🔄 Renew License";
         }
-
       }
 
     }
 
 
-    // =============================
+    // =====================
     // EXPIRED
-    // =============================
+    // =====================
 
     else {
 
@@ -736,7 +726,9 @@ else {
 
         el.innerHTML =
           `
-          <strong>Plan: ${license?.plan || "Unknown"}</strong><br>
+          <strong>Plan: ${
+            license?.plan || "Unknown"
+          }</strong><br>
           ⚠ License expired
           `;
 
@@ -753,7 +745,6 @@ else {
         renewBtn.innerText =
           "🔄 Renew License";
       }
-
     }
 
   }
@@ -773,9 +764,7 @@ else {
       el.style.color =
         "#ff4444";
     }
-
   }
-
 }
   
 // =====================
