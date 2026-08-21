@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
 
   <title>FoodStop POS</title>
@@ -125,9 +126,10 @@
       color:#00ffcc;
     }
 
-    /* =========================
+
+    /* =====================================================
        PRICING MODAL
-    ========================= */
+    ===================================================== */
 
     .modal-overlay{
       position:fixed;
@@ -180,23 +182,24 @@
       line-height:35px;
     }
 
-    /* =========================
-       BRAND INPUT
-    ========================= */
 
-    .brand-section{
+    /* =====================================================
+       CUSTOMER DETAILS
+    ===================================================== */
+
+    .details-section{
       text-align:left;
-      margin-bottom:18px;
+      margin-bottom:20px;
     }
 
-    .brand-label{
+    .details-label{
       display:block;
       font-size:13px;
       color:#ddd;
       margin-bottom:7px;
     }
 
-    .brand-input{
+    .details-input{
       width:100%;
       padding:12px;
       border-radius:9px;
@@ -205,15 +208,17 @@
       color:white;
       font-size:14px;
       outline:none;
+      margin-bottom:14px;
     }
 
-    .brand-input:focus{
+    .details-input:focus{
       border-color:#e50914;
     }
 
-    /* =========================
+
+    /* =====================================================
        PLANS
-    ========================= */
+    ===================================================== */
 
     .plans{
       display:flex;
@@ -293,6 +298,7 @@
       line-height:1.5;
     }
 
+
     @media(max-width:500px){
 
       body{
@@ -313,7 +319,13 @@
 
 </head>
 
+
 <body>
+
+
+<!-- =====================================================
+     MAIN CARD
+===================================================== -->
 
 <div class="card">
 
@@ -336,11 +348,13 @@
     class="badge"
   ></div>
 
+
   <!-- CORE USP -->
 
   <div class="highlight-box">
     ⚡ No printer required • No complex setup • Start in minutes
   </div>
+
 
   <!-- DESCRIPTION -->
 
@@ -352,6 +366,7 @@
     without printers or complicated setup.
 
   </div>
+
 
   <!-- FEATURES -->
 
@@ -371,6 +386,7 @@
 
   </div>
 
+
   <!-- ACTION BUTTONS -->
 
   <button
@@ -380,6 +396,7 @@
     💬 Get Pricing
   </button>
 
+
   <button
     id="btnRenew"
     class="highlight"
@@ -388,6 +405,7 @@
     🔄 Renew License
   </button>
 
+
   <button
     id="btnDemo"
     class="secondary"
@@ -395,6 +413,7 @@
   >
     🚀 Try Live Demo
   </button>
+
 
   <!-- TRUST -->
 
@@ -405,6 +424,7 @@
   </div>
 
 </div>
+
 
 
 <!-- =====================================================
@@ -419,6 +439,9 @@
 
   <div class="modal">
 
+
+    <!-- CLOSE -->
+
     <button
       class="close-btn"
       onclick="closePricing()"
@@ -426,23 +449,32 @@
       ×
     </button>
 
+
+    <!-- TITLE -->
+
     <h3 id="pricingTitle">
       Choose Your FoodStop Plan
     </h3>
 
+
     <div class="modal-subtitle">
 
-      Simple pricing. No complicated setup.
+      Enter your business details and choose a plan.
 
     </div>
 
 
-    <!-- BRAND -->
+    <!-- =================================================
+         BRAND + OUTLET
+    ================================================= -->
 
-    <div class="brand-section">
+    <div class="details-section">
+
+
+      <!-- BRAND -->
 
       <label
-        class="brand-label"
+        class="details-label"
         for="brandInput"
       >
         Brand / Business Name
@@ -450,16 +482,37 @@
 
       <input
         id="brandInput"
-        class="brand-input"
+        class="details-input"
         type="text"
         placeholder="Enter your brand / business name"
+        autocomplete="organization"
+      >
+
+
+      <!-- OUTLET -->
+
+      <label
+        class="details-label"
+        for="locationInput"
+      >
+        Outlet / Location Name
+      </label>
+
+      <input
+        id="locationInput"
+        class="details-input"
+        type="text"
+        placeholder="Enter your outlet / location name"
         autocomplete="organization"
       >
 
     </div>
 
 
-    <!-- PLANS -->
+
+    <!-- =================================================
+         PLANS
+    ================================================= -->
 
     <div class="plans">
 
@@ -489,6 +542,7 @@
         </button>
 
       </div>
+
 
 
       <!-- BUSINESS -->
@@ -522,6 +576,7 @@
       </div>
 
 
+
       <!-- LIFETIME -->
 
       <div class="plan">
@@ -548,6 +603,7 @@
 
       </div>
 
+
     </div>
 
 
@@ -558,9 +614,11 @@
 
     </div>
 
+
   </div>
 
 </div>
+
 
 
 <script>
@@ -576,34 +634,11 @@ const params =
   );
 
 
-const brand =
-  params.get("brand");
-
-
-const loc =
-  params.get("loc");
-
-
 const action =
   (
     params.get("action") || ""
   ).toLowerCase();
 
-
-/* =====================================================
-   SAFE VALUES
-===================================================== */
-
-const brandFromURL =
-  brand
-    ? decodeURIComponent(brand)
-    : "";
-
-
-const locationFromURL =
-  loc
-    ? decodeURIComponent(loc)
-    : "";
 
 
 /* =====================================================
@@ -658,6 +693,13 @@ const brandInput =
   );
 
 
+const locationInput =
+  document.getElementById(
+    "locationInput"
+  );
+
+
+
 /* =====================================================
    HIDE BUTTONS FIRST
 ===================================================== */
@@ -672,6 +714,7 @@ btnDemo.style.display =
   "none";
 
 
+
 /* =====================================================
    ACTION LOGIC
 ===================================================== */
@@ -682,9 +725,7 @@ if(action === "buy"){
     "block";
 
   message.innerText =
-    brandFromURL
-      ? `💰 Get pricing for ${brandFromURL}`
-      : "💰 Get pricing for your business";
+    "💰 Get pricing for your business";
 
   heading.innerText =
     "Start FoodStop for Your Business";
@@ -701,9 +742,7 @@ else if(action === "contact"){
     "block";
 
   message.innerText =
-    brandFromURL
-      ? `📞 Manage FoodStop for ${brandFromURL}`
-      : "📞 Manage your FoodStop account";
+    "📞 Manage your FoodStop account";
 
   heading.innerText =
     "Manage Your FoodStop Account";
@@ -722,23 +761,22 @@ else{
   btnDemo.style.display =
     "block";
 
-  if(brandFromURL){
-
-    message.innerText =
-      `🏪 ${brandFromURL}`;
-
-  }
-
 }
 
 
+
 /* =====================================================
-   OPEN PRICING
+   CURRENT ACTION
 ===================================================== */
 
 let currentAction =
   "buy";
 
+
+
+/* =====================================================
+   OPEN PRICING
+===================================================== */
 
 function openPricing(type){
 
@@ -749,9 +787,10 @@ function openPricing(type){
   if(type === "renew"){
 
     pricingTitle.innerText =
-      "Choose Your Renewal Plan";
+      "Renew Your FoodStop License";
 
   }
+
   else{
 
     pricingTitle.innerText =
@@ -761,29 +800,26 @@ function openPricing(type){
 
 
   /*
-   * Prefill BRAND
+   * ALWAYS CLEAR BOTH FIELDS.
    *
-   * IMPORTANT:
-   * We use brand, NOT location.
+   * We do NOT read brand or location
+   * from URL or database.
    */
 
-  if(brandFromURL){
+  brandInput.value =
+    "";
 
-    brandInput.value =
-      brandFromURL;
-
-  }
-  else{
-
-    brandInput.value =
-      "";
-
-  }
+  locationInput.value =
+    "";
 
 
   pricingModal.style.display =
     "flex";
 
+
+  /*
+   * Ask for brand first.
+   */
 
   setTimeout(
     () => {
@@ -797,6 +833,7 @@ function openPricing(type){
 }
 
 
+
 /* =====================================================
    CLOSE PRICING
 ===================================================== */
@@ -807,6 +844,7 @@ function closePricing(){
     "none";
 
 }
+
 
 
 function closePricingOutside(event){
@@ -823,6 +861,7 @@ function closePricingOutside(event){
 }
 
 
+
 /* =====================================================
    SELECT PLAN
 ===================================================== */
@@ -832,63 +871,50 @@ function selectPlan(
   price
 ){
 
-  /* =========================
-     ASK BRAND
-  ========================= */
-
-  const brandText =
-    prompt(
-      "Enter your brand / business name:"
-    );
-
-
-  if(
-    !brandText ||
-    !brandText.trim()
-  ){
-
-    alert(
-      "Brand / business name is required."
-    );
-
-    return;
-
-  }
-
-
-  /* =========================
-     ASK OUTLET
-  ========================= */
-
-  const locationText =
-    prompt(
-      "Enter your outlet / location name:"
-    );
-
-
-  if(
-    !locationText ||
-    !locationText.trim()
-  ){
-
-    alert(
-      "Outlet / location name is required."
-    );
-
-    return;
-
-  }
-
-
-  /* =========================
-     CLEAN VALUES
-  ========================= */
+  /*
+   * READ BRAND
+   */
 
   const brand =
-    brandText.trim();
+    brandInput.value.trim();
+
+
+  /*
+   * READ OUTLET
+   */
 
   const location =
-    locationText.trim();
+    locationInput.value.trim();
+
+
+  /* =========================
+     VALIDATION
+  ========================= */
+
+  if(!brand){
+
+    alert(
+      "Please enter your brand / business name."
+    );
+
+    brandInput.focus();
+
+    return;
+
+  }
+
+
+  if(!location){
+
+    alert(
+      "Please enter your outlet / location name."
+    );
+
+    locationInput.focus();
+
+    return;
+
+  }
 
 
   /* =========================
@@ -940,7 +966,9 @@ function selectPlan(
   closePricing();
 
 }
-  
+
+
+
 /* =====================================================
    DEMO
 ===================================================== */
@@ -953,6 +981,7 @@ function openDemo(){
   );
 
 }
+
 
 
 /* =====================================================
@@ -978,5 +1007,7 @@ document.addEventListener(
 
 </script>
 
+
 </body>
+
 </html>
