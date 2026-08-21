@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <style>
+
     body{
       margin:0;
       background:#0f0f0f;
@@ -79,11 +80,12 @@
       margin-top:12px;
       width:100%;
       transition:0.2s;
-      font-weight:500;
+      font-weight:600;
     }
 
     button:hover{
       opacity:0.9;
+      transform:translateY(-1px);
     }
 
     .secondary{
@@ -108,6 +110,156 @@
       color:#00ffcc;
     }
 
+    /* =========================
+       PRICING MODAL
+    ========================= */
+
+    .modal-overlay{
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,0.82);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+      z-index:9999;
+      overflow-y:auto;
+    }
+
+    .pricing-modal{
+      width:100%;
+      max-width:460px;
+      background:#141414;
+      border:1px solid #333;
+      border-radius:16px;
+      padding:22px;
+      box-shadow:0 0 30px rgba(0,0,0,0.7);
+      position:relative;
+      text-align:left;
+    }
+
+    .pricing-modal h3{
+      text-align:center;
+      margin:5px 0 6px;
+      font-size:22px;
+    }
+
+    .pricing-subtitle{
+      text-align:center;
+      color:#aaa;
+      font-size:13px;
+      margin-bottom:18px;
+    }
+
+    .close-btn{
+      position:absolute;
+      top:10px;
+      right:10px;
+      width:36px;
+      height:36px;
+      padding:0;
+      margin:0;
+      border-radius:50%;
+      background:#222;
+      color:#fff;
+      font-size:20px;
+      line-height:36px;
+    }
+
+    .close-btn:hover{
+      background:#333;
+      transform:none;
+    }
+
+    /* =========================
+       PLAN CARD
+    ========================= */
+
+    .plan-card{
+      position:relative;
+      background:#1a1a1a;
+      border:1px solid #333;
+      border-radius:12px;
+      padding:16px;
+      margin-top:12px;
+    }
+
+    .plan-card.featured{
+      border:1px solid #ff8800;
+      background:#211b14;
+      box-shadow:0 0 12px rgba(255,136,0,0.15);
+    }
+
+    .popular-badge{
+      position:absolute;
+      top:-9px;
+      right:12px;
+      background:#ff8800;
+      color:#000;
+      font-size:10px;
+      font-weight:800;
+      padding:4px 8px;
+      border-radius:5px;
+    }
+
+    .plan-name{
+      font-size:17px;
+      font-weight:700;
+      margin-bottom:4px;
+    }
+
+    .plan-price{
+      font-size:28px;
+      font-weight:800;
+      margin-top:4px;
+    }
+
+    .plan-price span{
+      font-size:13px;
+      color:#aaa;
+      font-weight:400;
+    }
+
+    .plan-target{
+      color:#aaa;
+      font-size:13px;
+      margin-top:5px;
+    }
+
+    .whatsapp-btn{
+      background:#25D366;
+      color:#000;
+      font-weight:800;
+    }
+
+    .whatsapp-btn:hover{
+      opacity:0.92;
+    }
+
+    .modal-note{
+      text-align:center;
+      color:#777;
+      font-size:11px;
+      margin-top:15px;
+      line-height:1.5;
+    }
+
+    @media(max-width:500px){
+
+      .card{
+        padding:24px 20px;
+      }
+
+      .pricing-modal{
+        padding:18px;
+      }
+
+      .plan-price{
+        font-size:25px;
+      }
+
+    }
+
   </style>
 
 </head>
@@ -121,135 +273,449 @@
   <h2>FoodStop POS</h2>
 
   <div class="subtitle">
-    Fast Billing Software for Street Food, Cafes & Restaurants
+    Simple POS for Street Food, Cafés & Restaurants
   </div>
 
   <div id="dynamicMessage" class="badge"></div>
 
-  <!-- 🔥 CORE USP -->
+  <!-- =========================
+       CORE USP
+  ========================= -->
+
   <div class="highlight-box">
     ⚡ No printer required • No complex setup • Start in minutes
   </div>
 
-  <!-- 💡 DESCRIPTION -->
+  <!-- =========================
+       DESCRIPTION
+  ========================= -->
+
   <div class="desc">
-    Run your entire food business from one screen.  
+    Run your entire food business from one screen.
     Take orders, manage kitchen, track stock, and serve customers faster —
     without printers or complicated setup.
   </div>
 
-  <!-- 🚀 FEATURES -->
+  <!-- =========================
+       FEATURES
+  ========================= -->
+
   <div class="features">
-    ✔ ⚡ Ultra-fast billing (under 2 seconds)<br>
+
+    ✔ ⚡ Ultra-fast billing<br>
+
     ✔ 📱 QR code ordering (no waiter needed)<br>
+
     ✔ 🔔 Live kitchen screen (no KOT print required)<br>
+
     ✔ 📦 Auto inventory tracking (recipe-based)<br>
+
     ✔ 🎯 Loyalty & offers built-in<br>
+
     ✔ 💻 Works on any laptop or tablet
+
   </div>
 
-  <!-- 🔥 ACTION BUTTONS -->
+  <!-- =========================
+       ACTION BUTTONS
+  ========================= -->
 
-  <button id="btnPricing" onclick="contactSales()">💬 Get Pricing</button>
-
-  <button id="btnRenew" class="highlight" onclick="renewLicense()">🔄 Renew License</button>
-
-  <button id="btnDemo" class="secondary" onclick="openDemo()">
-    Try Live Demo
+  <button id="btnPricing" onclick="openPricing('buy')">
+    💬 Get Pricing
   </button>
 
-  
-  <!-- 💡 TRUST / URGENCY -->
+  <button id="btnRenew" class="highlight" onclick="openPricing('renew')">
+    🔄 Renew License
+  </button>
+
+  <button id="btnDemo" class="secondary" onclick="openDemo()">
+    🚀 Try Free 7-Day Demo
+  </button>
+
+  <!-- =========================
+       TRUST
+  ========================= -->
+
   <div class="small">
-    ⚡ Setup in under 10 minutes • No hardware required
+    ⚡ Setup in under 10 minutes • No hardware required • No monthly fees
   </div>
 
 </div>
 
+
+<!-- =========================================================
+     PRICING MODAL
+========================================================= -->
+
+<div id="pricingModal" class="modal-overlay">
+
+  <div class="pricing-modal">
+
+    <button
+      class="close-btn"
+      onclick="closePricing()"
+      aria-label="Close"
+    >
+      ×
+    </button>
+
+    <h3 id="pricingTitle">
+      Choose Your FoodStop Plan
+    </h3>
+
+    <div id="pricingSubtitle" class="pricing-subtitle">
+      Select a plan and contact us on WhatsApp.
+    </div>
+
+
+    <!-- =========================
+         STARTER
+    ========================= -->
+
+    <div class="plan-card">
+
+      <div class="plan-name">
+        FoodStop Starter
+      </div>
+
+      <div class="plan-price">
+        ₹1,999
+        <span>/ year</span>
+      </div>
+
+      <div class="plan-target">
+        Small stalls / cafés
+      </div>
+
+      <button
+        class="whatsapp-btn"
+        onclick="choosePlan('Starter', '₹1,999/year')"
+      >
+        💬 Choose Starter
+      </button>
+
+    </div>
+
+
+    <!-- =========================
+         BUSINESS
+    ========================= -->
+
+    <div class="plan-card featured">
+
+      <div class="popular-badge">
+        MOST POPULAR
+      </div>
+
+      <div class="plan-name">
+        FoodStop Business ⭐
+      </div>
+
+      <div class="plan-price">
+        ₹2,999
+        <span>/ year</span>
+      </div>
+
+      <div class="plan-target">
+        Restaurants / QSRs
+      </div>
+
+      <button
+        class="whatsapp-btn"
+        onclick="choosePlan('Business', '₹2,999/year')"
+      >
+        💬 Choose Business
+      </button>
+
+    </div>
+
+
+    <!-- =========================
+         LIFETIME
+    ========================= -->
+
+    <div class="plan-card">
+
+      <div class="plan-name">
+        FoodStop Lifetime
+      </div>
+
+      <div class="plan-price">
+        ₹5,999
+        <span>one-time</span>
+      </div>
+
+      <div class="plan-target">
+        One-time buyers
+      </div>
+
+      <button
+        class="whatsapp-btn"
+        onclick="choosePlan('Lifetime', '₹5,999 one-time')"
+      >
+        💬 Choose Lifetime
+      </button>
+
+    </div>
+
+
+    <div class="modal-note">
+      Payment and license activation are handled directly through WhatsApp.
+    </div>
+
+  </div>
+
+</div>
+
+
 <script>
 
-const params = new URLSearchParams(window.location.search);
+const params =
+  new URLSearchParams(window.location.search);
 
-// Get params safely
-const loc = params.get("loc");
-const action = (params.get("action") || "").toLowerCase();
 
-// Encode location for URL safety
-const encodedLoc = encodeURIComponent(loc || "my outlet");
+// =========================================================
+// URL PARAMETERS
+// =========================================================
 
-// Elements
-const message = document.getElementById("dynamicMessage");
-const btnPricing = document.getElementById("btnPricing");
-const btnRenew = document.getElementById("btnRenew");
-const btnDemo = document.getElementById("btnDemo");
-const heading = document.querySelector("h2");
+const loc =
+  params.get("loc");
 
-// =====================
-// Hide all buttons first
+const action =
+  (params.get("action") || "").toLowerCase();
+
+
+// =========================================================
+// SAFE LOCATION TEXT
+// =========================================================
+
+const outletName =
+  loc || "your outlet";
+
+const encodedLoc =
+  encodeURIComponent(outletName);
+
+
+// =========================================================
+// ELEMENTS
+// =========================================================
+
+const message =
+  document.getElementById("dynamicMessage");
+
+const btnPricing =
+  document.getElementById("btnPricing");
+
+const btnRenew =
+  document.getElementById("btnRenew");
+
+const btnDemo =
+  document.getElementById("btnDemo");
+
+const heading =
+  document.querySelector("h2");
+
+const pricingModal =
+  document.getElementById("pricingModal");
+
+const pricingTitle =
+  document.getElementById("pricingTitle");
+
+const pricingSubtitle =
+  document.getElementById("pricingSubtitle");
+
+
+// =========================================================
+// HIDE ALL BUTTONS FIRST
+// =========================================================
+
 btnPricing.style.display = "none";
 btnRenew.style.display = "none";
 btnDemo.style.display = "none";
 
-// =====================
+
+// =========================================================
 // ACTION LOGIC
+// =========================================================
 
-if (action === "buy") {
+if(action === "buy"){
 
-  // Show only pricing
   btnPricing.style.display = "block";
 
-  message.innerText = `💰 Get pricing for ${loc || "your outlet"}`;
-  heading.innerText = "Start FoodStop for Your Outlet";
+  message.innerText =
+    `💰 Choose a FoodStop plan for ${outletName}`;
+
+  heading.innerText =
+    "Start FoodStop for Your Outlet";
 
 }
 
-else if (action === "contact") {
 
-  // Show pricing + renew
+else if(action === "contact"){
+
   btnPricing.style.display = "block";
   btnRenew.style.display = "block";
 
-  message.innerText = `📞 Manage your FoodStop for ${loc || "your outlet"}`;
-  heading.innerText = "Manage Your FoodStop Account";
+  message.innerText =
+    `📞 Manage FoodStop for ${outletName}`;
+
+  heading.innerText =
+    "Manage Your FoodStop Account";
 
 }
 
-else {
 
-  // Default page
+else{
+
   btnPricing.style.display = "block";
   btnRenew.style.display = "block";
   btnDemo.style.display = "block";
 
-  if (loc) {
-    message.innerText = `Outlet: ${loc}`;
+  if(loc){
+
+    message.innerText =
+      `Outlet: ${outletName}`;
+
   }
+
 }
 
-// =====================
-// BUTTON ACTIONS
 
-function contactSales(){
+// =========================================================
+// OPEN PRICING
+// =========================================================
+
+function openPricing(mode){
+
+  pricingModal.style.display = "flex";
+
+  if(mode === "renew"){
+
+    pricingTitle.innerText =
+      "Choose Your Renewal Plan";
+
+    pricingSubtitle.innerText =
+      "Renew your FoodStop license or upgrade to Lifetime.";
+
+  }
+
+  else{
+
+    pricingTitle.innerText =
+      "Choose Your FoodStop Plan";
+
+    pricingSubtitle.innerText =
+      "Select a plan and contact us on WhatsApp.";
+
+  }
+
+}
+
+
+// =========================================================
+// CLOSE PRICING
+// =========================================================
+
+function closePricing(){
+
+  pricingModal.style.display =
+    "none";
+
+}
+
+
+// =========================================================
+// CLOSE WHEN CLICKING OUTSIDE
+// =========================================================
+
+pricingModal.addEventListener(
+  "click",
+  function(event){
+
+    if(event.target === pricingModal){
+
+      closePricing();
+
+    }
+
+  }
+);
+
+
+// =========================================================
+// CHOOSE PLAN
+// =========================================================
+
+function choosePlan(plan, price){
+
+  let messageText;
+
+
+  // =======================================================
+  // RENEWAL
+  // =======================================================
+
+  if(action === "contact"){
+
+    if(plan === "Lifetime"){
+
+      messageText =
+        `Hi, I want to upgrade my FoodStop license to ` +
+        `FoodStop Lifetime for ${price}. ` +
+        `My outlet is ${outletName}.`;
+
+    }
+
+    else{
+
+      messageText =
+        `Hi, I want to renew my FoodStop ${plan} license ` +
+        `for ${price}. My outlet is ${outletName}.`;
+
+    }
+
+  }
+
+
+  // =======================================================
+  // NEW PURCHASE
+  // =======================================================
+
+  else{
+
+    messageText =
+      `Hi, I want to purchase FoodStop ${plan} ` +
+      `for ${price}. My outlet is ${outletName}.`;
+
+  }
+
+
+  const whatsappURL =
+    `https://wa.me/919082705835?text=` +
+    encodeURIComponent(messageText);
+
+
   window.open(
-    `https://wa.me/919082705835?text=Hi%20I%20want%20FoodStop%20billing%20system%20for%20${encodedLoc}.%20Please%20share%20pricing.`,
+    whatsappURL,
     "_blank"
   );
+
 }
 
-function renewLicense(){
-  window.open(
-    `https://wa.me/919082705835?text=Hi%20I%20want%20to%20renew%20FoodStop%20license%20for%20${encodedLoc}.`,
-    "_blank"
-  );
-}
+
+// =========================================================
+// OPEN DEMO
+// =========================================================
 
 function openDemo(){
+
   window.open(
     "https://foodstop.infraforgelabs.in/admin-login.html?demo=1",
     "_blank"
   );
+
 }
-  
+
 </script>
 
 </body>
