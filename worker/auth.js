@@ -33,6 +33,501 @@ app.get("/api/logo/:file", async (c) => {
   });
 });
 
+// ============================================================
+// DEMO DATA CLONER
+// Copies Location 12 template into a new demo location.
+// Remaps inventory, recipes, recipe ingredients, menu,
+// combo_items and addon_items.
+// ============================================================
+
+async function cloneDemoData(db, sourceLocationId, targetLocationId) {
+
+  console.log(
+    `🚀 Cloning demo data ${sourceLocationId} → ${targetLocationId}`
+  );
+
+  // ==========================================================
+  // 1. LOAD SOURCE INVENTORY
+  // ==========================================================
+
+  const inventoryResult = await db.prepare(`
+    SELECT
+      id,
+      name,
+      unit,
+      avg_cost_per_unit,
+      is_deleted
+    FROM inventory_items
+    WHERE location_id = ?
+      AND is_deleted = 0
+    ORDER BY id
+  `)
+    .bind(sourceLocationId)
+    .all();
+
+  const sourceInventory = inventoryResult.results || [];
+
+  const inventoryMap = new Map();
+
+  // ==========================================================
+  // 2. CLONE INVENTORY
+  // ==========================================================
+
+  for (const item of sourceInventory) {
+
+    // Give demo inventory fresh starting stock.
+    let demoStock = 1000;
+
+    const unit = String(item.unit || "").toLowerCase();
+
+    if (
+      unit === "g" ||
+      unit === "gm" ||
+      unit === "ml"
+    ) {
+      demoStock = 10000;
+    }
+
+    if (
+      unit === "kg" ||
+      unit === "l" ||
+      unit === "ltr"
+    ) {
+      demoStock = 10;
+    }
+
+    if (
+      unit === "pcs" ||
+      unit === "piece" ||
+      unit === "pieces"
+    ) {
+      demoStock = 100;
+    }
+
+    const result = await db.prepare(`
+      INSERT INTO inventory_items (
+        location_id,
+        name,
+        unit,
+        stock_quantity,
+        avg_cost_per_unit,
+        created_at,
+        is_deleted,
+        recipe_id
+      )
+      VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 0, NULL)
+    `)
+      .bind(
+        targetLocationId,
+        item.name,
+        item.unit,
+        demoStock,
+        item.avg_cost_per_unit ?? 0
+      )
+      .run();
+
+    const newInventoryId = result.meta.last_row_id;
+
+    inventoryMap.set(
+      Number(item.id),
+      Number(newInventoryId)
+    );
+  }
+
+  console.log(
+    `✅ Inventory cloned: ${inventoryMap.size}`
+  );
+
+  // ==========================================================
+  // 3. LOAD SOURCE RECIPES
+  // ==========================================================
+
+  const recipeResult = await db.prepare(`
+    SELECT
+      id,
+      name,
+      output_quantity,
+      output_unit,
+      calculated_cost_per_unit,
+      created_at,
+      recipe_type,
+      inventory_item_id
+    FROM production_recipes
+    WHERE location_id = ?
+    ORDER BY id
+  `)
+    .bind(sourceLocationId)
+    .all();
+
+  const sourceRecipes = recipeResult.results || [];
+
+  const recipeMap = new Map();
+
+  // ==========================================================
+  // 4. CLONE RECIPES
+  // ==========================================================
+
+  for (const recipe of sourceRecipes) {
+
+    let newInventoryItemId = null;
+
+    if (recipe.inventory_item_id != null) {
+
+      newInventoryItemId =
+        inventoryMap.get(
+          Number(recipe.inventory_item_id)
+        ) || null;
+    }
+
+    const result = await db.prepare(`
+      INSERT INTO production_recipes (
+        location_id,
+        name,
+        output_quantity,
+        output_unit,
+        calculated_cost_per_unit,
+        created_at,
+        recipe_type,
+        inventory_item_id
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+      .bind(
+        targetLocationId,
+        recipe.name,
+        recipe.output_quantity,
+        recipe.output_unit,
+        recipe.calculated_cost_per_unit ?? 0,
+        recipe.created_at || null,
+        recipe.recipe_type || "sub",
+        newInventoryItemId
+      )
+      .run();
+
+    const newRecipeId = result.meta.last_row_id;
+
+    recipeMap.set(
+      Number(recipe.id),
+      Number(newRecipeId)
+    );
+  }
+
+  console.log(
+    `✅ Recipes cloned: ${recipeMap.size}`
+  );
+
+  // ==========================================================
+  // 5. UPDATE INVENTORY recipe_id
+  //
+  // Some inventory items may point back to their recipe.
+  // ==========================================================
+
+  for (const recipe of sourceRecipes) {
+
+    if (recipe.inventory_item_id == null) {
+      continue;
+    }
+
+    const newInventoryId =
+      inventoryMap.get(
+        Number(recipe.inventory_item_id)
+      );
+
+    const newRecipeId =
+      recipeMap.get(
+        Number(recipe.id)
+      );
+
+    if (!newInventoryId || !newRecipeId) {
+      continue;
+    }
+
+    await db.prepare(`
+      UPDATE inventory_items
+      SET recipe_id = ?
+      WHERE id = ?
+        AND location_id = ?
+    `)
+      .bind(
+        newRecipeId,
+        newInventoryId,
+        targetLocationId
+      )
+      .run();
+  }
+
+  // ==========================================================
+  // 6. LOAD SOURCE RECIPE INGREDIENTS
+  // ==========================================================
+
+  const ingredientResult = await db.prepare(`
+    SELECT
+      recipe_id,
+      ingredient_type,
+      ingredient_id,
+      quantity_required
+    FROM production_ingredients
+    WHERE location_id = ?
+    ORDER BY id
+  `)
+    .bind(sourceLocationId)
+    .all();
+
+  const sourceIngredients =
+    ingredientResult.results || [];
+
+  // ==========================================================
+  // 7. CLONE RECIPE INGREDIENTS
+  // ==========================================================
+
+  for (const ingredient of sourceIngredients) {
+
+    const newRecipeId =
+      recipeMap.get(
+        Number(ingredient.recipe_id)
+      );
+
+    const newIngredientId =
+      inventoryMap.get(
+        Number(ingredient.ingredient_id)
+      );
+
+    if (!newRecipeId || !newIngredientId) {
+
+      console.warn(
+        "⚠️ Could not map recipe ingredient:",
+        ingredient
+      );
+
+      continue;
+    }
+
+    await db.prepare(`
+      INSERT INTO production_ingredients (
+        location_id,
+        recipe_id,
+        ingredient_type,
+        ingredient_id,
+        quantity_required
+      )
+      VALUES (?, ?, ?, ?, ?)
+    `)
+      .bind(
+        targetLocationId,
+        newRecipeId,
+        ingredient.ingredient_type,
+        newIngredientId,
+        ingredient.quantity_required
+      )
+      .run();
+  }
+
+  console.log(
+    `✅ Recipe ingredients cloned: ${sourceIngredients.length}`
+  );
+
+  // ==========================================================
+  // 8. LOAD SOURCE MENU
+  // ==========================================================
+
+  const menuResult = await db.prepare(`
+    SELECT
+      id,
+      item_name,
+      price,
+      is_active,
+      created_at,
+      recipe_id,
+      section,
+      combo_items,
+      addon_items,
+      group_name,
+      online_price
+    FROM menu_items
+    WHERE location_id = ?
+    ORDER BY id
+  `)
+    .bind(sourceLocationId)
+    .all();
+
+  const sourceMenu =
+    menuResult.results || [];
+
+  const menuMap = new Map();
+
+  // ==========================================================
+  // 9. CLONE MENU
+  //
+  // combo_items/addon_items are temporarily NULL.
+  // We remap them after ALL menu IDs exist.
+  // ==========================================================
+
+  for (const item of sourceMenu) {
+
+    const newRecipeId =
+      item.recipe_id == null
+        ? null
+        : (
+            recipeMap.get(
+              Number(item.recipe_id)
+            ) || null
+          );
+
+    const result = await db.prepare(`
+      INSERT INTO menu_items (
+        location_id,
+        item_name,
+        price,
+        is_active,
+        created_at,
+        recipe_id,
+        section,
+        combo_items,
+        addon_items,
+        group_name,
+        online_price
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+    `)
+      .bind(
+        targetLocationId,
+        item.item_name,
+        item.price,
+        item.is_active ?? 1,
+        item.created_at || null,
+        newRecipeId,
+        item.section || null,
+        item.group_name || null,
+        item.online_price ?? null
+      )
+      .run();
+
+    const newMenuId = result.meta.last_row_id;
+
+    menuMap.set(
+      Number(item.id),
+      Number(newMenuId)
+    );
+  }
+
+  console.log(
+    `✅ Menu cloned: ${menuMap.size}`
+  );
+
+  // ==========================================================
+  // 10. REMAP COMBO + ADDON ITEMS
+  // ==========================================================
+
+  for (const item of sourceMenu) {
+
+    const newMenuId =
+      menuMap.get(
+        Number(item.id)
+      );
+
+    if (!newMenuId) {
+      continue;
+    }
+
+    // --------------------------
+    // COMBO ITEMS
+    // --------------------------
+
+    let newComboItems = null;
+
+    if (item.combo_items) {
+
+      try {
+
+        const oldCombo =
+          JSON.parse(item.combo_items);
+
+        if (Array.isArray(oldCombo)) {
+
+          newComboItems =
+            JSON.stringify(
+              oldCombo
+                .map(id =>
+                  menuMap.get(Number(id))
+                )
+                .filter(Boolean)
+            );
+        }
+
+      } catch (e) {
+
+        console.warn(
+          "⚠️ Invalid combo_items:",
+          item.id,
+          item.combo_items
+        );
+      }
+    }
+
+    // --------------------------
+    // ADDON ITEMS
+    // --------------------------
+
+    let newAddonItems = null;
+
+    if (item.addon_items) {
+
+      try {
+
+        const oldAddons =
+          JSON.parse(item.addon_items);
+
+        if (Array.isArray(oldAddons)) {
+
+          newAddonItems =
+            JSON.stringify(
+              oldAddons
+                .map(id =>
+                  menuMap.get(Number(id))
+                )
+                .filter(Boolean)
+            );
+        }
+
+      } catch (e) {
+
+        console.warn(
+          "⚠️ Invalid addon_items:",
+          item.id,
+          item.addon_items
+        );
+      }
+    }
+
+    await db.prepare(`
+      UPDATE menu_items
+      SET
+        combo_items = ?,
+        addon_items = ?
+      WHERE id = ?
+        AND location_id = ?
+    `)
+      .bind(
+        newComboItems,
+        newAddonItems,
+        newMenuId,
+        targetLocationId
+      )
+      .run();
+  }
+
+  console.log(
+    `🎉 Demo data cloned successfully for location ${targetLocationId}`
+  );
+
+  return {
+    inventory: inventoryMap.size,
+    recipes: recipeMap.size,
+    ingredients: sourceIngredients.length,
+    menu: menuMap.size
+  };
+}
+
 // =====================
 // SIGNUP (FINAL - WITH PLAN EXPIRY)
 // =====================
@@ -209,6 +704,22 @@ app.post("/signup", async (c) => {
 
   const adminUserId = userRes.meta.last_row_id;
 
+  // =========================================================
+  // 🚀 DEMO DATA
+  // =========================================================
+
+  let demoData = null;
+
+  if (isDemo) {
+
+    demoData = await cloneDemoData(
+      c.env.DB,
+      12,          // Street Feast template location
+      locationId   // newly created demo location
+    );
+
+  }
+
   // =========================
   // 🔥 MARK LICENSE USED
   // =========================
@@ -247,7 +758,7 @@ app.post("/signup", async (c) => {
       longitude: parseFloat(longitude),
 
       is_demo: isDemo,
-      plan_expiry: planExpiryISO, // 🔥 useful in frontend
+      plan_expiry: planExpiryISO,
 
       exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60)
     },
@@ -267,7 +778,9 @@ app.post("/signup", async (c) => {
       permissions
     },
     is_demo: isDemo,
-    plan_expiry: planExpiryISO
+    plan_expiry: planExpiryISO,
+
+    demo_data: demoData
   });
 
 });
