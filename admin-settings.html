@@ -296,7 +296,8 @@
 
 import { renderHeader } from "/js/header.js";
 
-let selectedLangs = ["en"]; // default  
+let selectedLangs = ["en"];
+let deliveryPartners = [];  
 
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -1527,8 +1528,7 @@ async function saveGST() {
   
 // =====================
 // DELIVERY PARTNERS
-// =====================
-let deliveryPartners = [];
+// ====================
 
 async function loadDeliveryPartners() {
 
