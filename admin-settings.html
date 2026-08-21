@@ -1516,15 +1516,24 @@ window.removeLang = function(lang){
   // =====================
   // 🧹 REMOVE LANGUAGE
   // =====================
-  selectedLangs = selectedLangs.filter(l => l !== lang);
+  selectedLangs = selectedLangs.filter(
+    l => l !== lang
+  );
 
   // =====================
   // 🔄 UPDATE UI
   // =====================
   renderSelectedLangs();
 };
+
+
+// =====================
+// 🔚 CLOSE DOMContentLoaded
+// =====================
+});
   
 </script>
+  
 <script type="module" src="/js/navigation.js"></script>
   
 </body>
