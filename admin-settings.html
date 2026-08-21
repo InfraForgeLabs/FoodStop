@@ -113,6 +113,83 @@
 
   <button id="btnSaveLanguages">Save Languages</button>
 </div>
+
+
+  <!-- ========================= -->
+  <!-- 🏪 MULTIPLE OUTLETS -->
+  <!-- ========================= -->
+  <div class="card" id="outletsCard">
+
+    <h3>🏪 Multiple Outlets</h3>
+
+    <p style="font-size:14px;opacity:0.85;line-height:1.6;">
+      Run multiple stalls or outlets from one central kitchen
+      while keeping inventory, purchases and food cost connected.
+    </p>
+
+    <!-- LOCKED / UPGRADE MESSAGE -->
+    <div
+      id="outletUpgradeNotice"
+      style="
+        display:none;
+        margin:15px 0;
+        padding:14px;
+        border-radius:8px;
+        background:rgba(255,170,0,0.10);
+        border:1px solid rgba(255,170,0,0.35);
+      "
+    >
+
+      <strong id="outletUpgradeTitle">
+        🔒 Available with Business & Lifetime
+      </strong>
+
+      <p
+        id="outletUpgradeText"
+        style="
+          font-size:13px;
+          opacity:0.85;
+          line-height:1.6;
+          margin:8px 0 12px;
+        "
+      >
+        Manage multiple stalls from one central kitchen
+        with shared inventory, purchases and food cost.
+      </p>
+
+      <button
+        id="btnOutletUpgrade"
+        style="
+          background:#00d95f;
+          color:#000;
+          font-weight:bold;
+        "
+      >
+        🚀 Upgrade to Business / Lifetime
+      </button>
+
+    </div>
+
+    <!-- OUTLET LIST -->
+    <div
+      id="outletsList"
+      style="margin-top:15px;"
+    ></div>
+
+    <!-- ADD OUTLET -->
+    <button
+      id="btnAddOutlet"
+      style="
+        margin-top:15px;
+        background:#00d95f;
+        color:#000;
+        font-weight:bold;
+      "
+    >
+      + Add Outlet
+    </button>
+
+  </div>
   
   <!-- ========================= -->
   <!-- ACCOUNT -->
@@ -371,6 +448,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       openRenewPricing
     );
 
+  // =====================================================
+  // 🏪 OUTLETS
+  // =====================================================
+
+  document.getElementById("btnAddOutlet")
+    ?.addEventListener(
+      "click",
+      handleAddOutlet
+    );
+
+  document.getElementById("btnOutletUpgrade")
+    ?.addEventListener(
+      "click",
+      openBuyPricing
+    );
+  
 
   // =====================================================
   // GST
@@ -495,6 +588,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     localStorage.getItem(
       "is_demo"
     ) === "1";
+
+  // =====================================================
+  // 🏪 LOAD OUTLET ACCESS
+  // =====================================================
+
+  await loadOutletAccess();
 
 
   const demoSetupNotice =
@@ -1029,6 +1128,530 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
 
+    // =====================================================
+  // 🏪 OUTLET ACCESS
+  // =====================================================
+
+  let currentLicensePlan = "";
+  let currentIsDemo = false;
+
+
+  async function loadOutletAccess() {
+
+    currentIsDemo =
+      localStorage.getItem("is_demo") === "1";
+
+    const upgradeNotice =
+      document.getElementById(
+        "outletUpgradeNotice"
+      );
+
+    const addBtn =
+      document.getElementById(
+        "btnAddOutlet"
+      );
+
+    const title =
+      document.getElementById(
+        "outletUpgradeTitle"
+      );
+
+    const upgradeText =
+      document.getElementById(
+        "outletUpgradeText"
+      );
+
+    if (!upgradeNotice || !addBtn) {
+      return;
+    }
+
+
+    // ===================================================
+    // DEMO
+    // ===================================================
+
+    if (currentIsDemo) {
+
+      currentLicensePlan = "";
+
+      upgradeNotice.style.display =
+        "block";
+
+      addBtn.style.display =
+        "block";
+
+      addBtn.innerText =
+        "🔒 Add Outlet";
+
+      if (title) {
+        title.innerText =
+          "🚀 Try Multiple Outlets";
+      }
+
+      if (upgradeText) {
+        upgradeText.innerText =
+          "Running more than one stall from the same kitchen? " +
+          "Business and Lifetime let you create multiple outlets " +
+          "while keeping inventory, purchases and food cost connected.";
+      }
+
+      return;
+    }
+
+
+    // ===================================================
+    // PAID LICENSE
+    // ===================================================
+
+    try {
+
+      const license =
+        await api(
+          "/api/license/validate"
+        );
+
+      if (
+        license &&
+        license.valid
+      ) {
+
+        currentLicensePlan =
+          String(
+            license.plan || ""
+          ).trim();
+
+      }
+
+    } catch (e) {
+
+      console.error(
+        "Outlet license check failed:",
+        e
+      );
+
+      currentLicensePlan = "";
+
+    }
+
+
+    const plan =
+      currentLicensePlan.toLowerCase();
+
+
+    const canManageOutlets =
+      plan === "business" ||
+      plan === "lifetime";
+
+
+    // ===================================================
+    // BUSINESS / LIFETIME
+    // ===================================================
+
+    if (canManageOutlets) {
+
+      upgradeNotice.style.display =
+        "none";
+
+      addBtn.style.display =
+        "block";
+
+      addBtn.disabled =
+        false;
+
+      addBtn.innerText =
+        "+ Add Outlet";
+
+      await loadOutlets();
+
+      return;
+    }
+
+
+    // ===================================================
+    // STARTER / OTHER
+    // ===================================================
+
+    upgradeNotice.style.display =
+      "block";
+
+    addBtn.style.display =
+      "block";
+
+    addBtn.disabled =
+      false;
+
+    addBtn.innerText =
+      "🔒 Add Outlet";
+
+
+    if (title) {
+
+      title.innerText =
+        "🔒 Available with Business & Lifetime";
+
+    }
+
+
+    if (upgradeText) {
+
+      upgradeText.innerText =
+        "Upgrade to Business or Lifetime to manage " +
+        "multiple stalls from one central kitchen " +
+        "with shared inventory, purchases and food cost.";
+
+    }
+
+
+    const list =
+      document.getElementById(
+        "outletsList"
+      );
+
+    if (list) {
+
+      list.innerHTML = `
+        <div
+          style="
+            padding:12px;
+            border-radius:8px;
+            background:#181818;
+            border:1px solid #333;
+            font-size:13px;
+            line-height:1.7;
+          "
+        >
+          <strong>With Multiple Outlets:</strong><br>
+          • Separate billing for each outlet<br>
+          • Shared inventory & purchases<br>
+          • Central food-cost tracking<br>
+          • Each outlet gets its own location ID
+        </div>
+      `;
+
+    }
+
+  }
+    // =====================================================
+  // 🏪 LOAD OUTLETS
+  // =====================================================
+
+  async function loadOutlets() {
+
+    const list =
+      document.getElementById(
+        "outletsList"
+      );
+
+    if (!list) {
+      return;
+    }
+
+
+    list.innerHTML =
+      `
+        <div
+          style="
+            opacity:0.65;
+            font-size:13px;
+          "
+        >
+          Loading outlets...
+        </div>
+      `;
+
+
+    try {
+
+      const res =
+        await api(
+          "/api/outlets"
+        );
+
+
+      if (!res?.success) {
+
+        list.innerHTML =
+          `
+            <div
+              style="
+                padding:12px;
+                border-radius:8px;
+                background:#181818;
+                border:1px solid #333;
+                font-size:13px;
+              "
+            >
+              No outlets added yet.
+            </div>
+          `;
+
+        return;
+      }
+
+
+      const outlets =
+        Array.isArray(res.outlets)
+          ? res.outlets
+          : [];
+
+
+      if (!outlets.length) {
+
+        list.innerHTML =
+          `
+            <div
+              style="
+                padding:12px;
+                border-radius:8px;
+                background:#181818;
+                border:1px solid #333;
+                font-size:13px;
+              "
+            >
+              No outlets added yet.
+              Click <strong>+ Add Outlet</strong>
+              to create your first outlet.
+            </div>
+          `;
+
+        return;
+      }
+
+
+      list.innerHTML =
+        outlets.map(outlet => `
+
+          <div
+            style="
+              display:flex;
+              justify-content:space-between;
+              align-items:center;
+              gap:12px;
+              padding:12px;
+              margin-bottom:8px;
+              border:1px solid #333;
+              border-radius:8px;
+              background:#181818;
+            "
+          >
+
+            <div>
+
+              <strong>
+                ${escapeOutletHTML(
+                  outlet.location_name ||
+                  "Outlet"
+                )}
+              </strong>
+
+              <div
+                style="
+                  font-size:12px;
+                  opacity:0.65;
+                  margin-top:3px;
+                "
+              >
+                ${escapeOutletHTML(
+                  outlet.location_code || ""
+                )}
+              </div>
+
+            </div>
+
+            <span
+              style="
+                font-size:11px;
+                padding:4px 7px;
+                border-radius:5px;
+                background:#222;
+                opacity:0.8;
+              "
+            >
+              OUTLET
+            </span>
+
+          </div>
+
+        `).join("");
+
+
+    } catch (e) {
+
+      console.error(
+        "Failed to load outlets:",
+        e
+      );
+
+      list.innerHTML =
+        `
+          <div
+            style="
+              font-size:13px;
+              color:#ff8800;
+            "
+          >
+            Unable to load outlets.
+          </div>
+        `;
+
+    }
+
+  }
+    // =====================================================
+  // ➕ ADD OUTLET
+  // =====================================================
+
+  async function handleAddOutlet() {
+
+    const plan =
+      currentLicensePlan.toLowerCase();
+
+
+    const canManageOutlets =
+      !currentIsDemo &&
+      (
+        plan === "business" ||
+        plan === "lifetime"
+      );
+
+
+    // ===================================================
+    // DEMO / STARTER
+    // ===================================================
+
+    if (!canManageOutlets) {
+
+      const message =
+        currentIsDemo
+
+          ? "🚀 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade now to run multiple stalls from one kitchen."
+
+          : "🔒 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade your plan to unlock this feature.";
+
+
+      const go =
+        confirm(
+          message +
+          "\n\nWould you like to view the plans?"
+        );
+
+
+      if (go) {
+
+        openBuyPricing();
+
+      }
+
+      return;
+    }
+
+
+    // ===================================================
+    // BUSINESS / LIFETIME
+    // ===================================================
+
+    const outletName =
+      prompt(
+        "Enter outlet name:"
+      );
+
+
+    if (
+      !outletName ||
+      !outletName.trim()
+    ) {
+
+      return;
+
+    }
+
+
+    const outletCode =
+      prompt(
+        "Enter outlet code\nExample: STR-CHI-RN"
+      );
+
+
+    if (
+      !outletCode ||
+      !outletCode.trim()
+    ) {
+
+      return;
+
+    }
+
+
+    try {
+
+      const res =
+        await api(
+          "/api/outlets/add",
+          "POST",
+          {
+            location_name:
+              outletName.trim(),
+
+            location_code:
+              outletCode
+                .trim()
+                .toUpperCase()
+          }
+        );
+
+
+      if (!res?.success) {
+
+        alert(
+          res?.error ||
+          "Failed to add outlet."
+        );
+
+        return;
+
+      }
+
+
+      alert(
+        "✅ Outlet added successfully."
+      );
+
+
+      await loadOutlets();
+
+
+    } catch (e) {
+
+      console.error(
+        "Add outlet failed:",
+        e
+      );
+
+      alert(
+        "Unable to add outlet right now."
+      );
+
+    }
+
+  }
+
+    // =====================================================
+  // 🔐 SAFE OUTLET HTML
+  // =====================================================
+
+  function escapeOutletHTML(value) {
+
+    return String(
+      value ?? ""
+    )
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+
+  }
+  
   // =====================================================
   // 💰 OPEN BUY PRICING
   // =====================================================
