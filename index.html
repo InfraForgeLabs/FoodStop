@@ -832,34 +832,12 @@ function selectPlan(
   price
 ){
 
-  const enteredBrand =
-    brandInput.value.trim();
-
-
-  /* =========================
-     VALIDATION
-  ========================= */
-
-  if(!enteredBrand){
-
-    alert(
-      "Please enter your brand / business name."
-    );
-
-    brandInput.focus();
-
-    return;
-
-  }
-
-
   /* =========================
      LOCATION
   ========================= */
 
   let locationText =
     locationFromURL;
-
 
   if(!locationText){
 
@@ -882,31 +860,14 @@ function selectPlan(
   ){
 
     messageText =
-      `Hi, I want to renew my FoodStop ${plan} license for ${price}. My brand is ${enteredBrand}.`;
+      `Hi, I want to renew my FoodStop ${plan} license for ${price}. My outlet is ${locationText}.`;
 
   }
 
   else{
 
     messageText =
-      `Hi, I want to purchase FoodStop ${plan} for ${price}. My brand is ${enteredBrand}.`;
-
-  }
-
-
-  /*
-   * Add location only if
-   * it was provided in URL.
-   */
-
-  if(
-    locationText &&
-    locationText !==
-    "Not provided"
-  ){
-
-    messageText +=
-      ` My outlet is ${locationText}.`;
+      `Hi, I want to purchase FoodStop ${plan} for ${price}. My outlet is ${locationText}.`;
 
   }
 
@@ -935,7 +896,6 @@ function selectPlan(
   closePricing();
 
 }
-
 
 /* =====================================================
    DEMO
