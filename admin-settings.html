@@ -130,20 +130,63 @@
     </button>
   </div>
 
-  <div class="card">
-    <h3 id="licenseTitle">License</h3>
+<div class="card">
 
-    <input 
-      id="newLicenseKey" 
-      placeholder="Enter License Key"
-    >
+  <h3 id="licenseTitle">License</h3>
 
-    <button id="btnUpdateLicense">
-      Update License
-    </button>
+  <input
+    id="newLicenseKey"
+    placeholder="Enter License Key"
+  >
 
-    <p id="licenseInfo" style="margin-top:10px;color:#888;"></p>
-  </div>
+  <button id="btnUpdateLicense">
+    Update License
+  </button>
+
+  <p
+    id="licenseInfo"
+    style="margin-top:10px;color:#888;"
+  ></p>
+
+
+  <!-- ========================= -->
+  <!-- BUY LICENSE -->
+  <!-- DEMO ONLY -->
+  <!-- ========================= -->
+
+  <button
+    id="btnBuyLicense"
+    style="
+      display:none;
+      background:#00d95f;
+      color:#000;
+      font-weight:bold;
+      margin-top:15px;
+    "
+  >
+    🛒 Buy License
+  </button>
+
+
+  <!-- ========================= -->
+  <!-- RENEW LICENSE -->
+  <!-- 7 DAYS OR LESS -->
+  <!-- ========================= -->
+
+  <button
+    id="btnRenewLicense"
+    style="
+      display:none;
+      background:#ff8800;
+      color:#000;
+      font-weight:bold;
+      margin-top:15px;
+    "
+  >
+    🔄 Renew License
+  </button>
+
+</div>
 
 
 <div class="card gst-card">
@@ -282,6 +325,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("btnUpdateLicense")
     ?.addEventListener("click", updateLicense);
+
+  document.getElementById("btnBuyLicense")
+    ?.addEventListener("click", openBuyPricing);
+
+  document.getElementById("btnRenewLicense")
+    ?.addEventListener("click", openRenewPricing);
 
   document.getElementById("btnSaveGST")
     ?.addEventListener("click", saveGST);
