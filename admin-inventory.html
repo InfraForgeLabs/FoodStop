@@ -301,7 +301,7 @@
 </div>
 
 <div class="card">
-  <h3>Current Inventory</h3>
+  <h3 id="inventoryTitle">Current Inventory</h3>
 
   <!-- 🔹 RAW ITEMS -->
   <h4 style="cursor:pointer;" onclick="toggleSection('rawSection', this)">
@@ -739,6 +739,52 @@ async function deleteItem(id, name) {
   loadInventory();
 }  
 
+function updateInventoryTitle() {
+
+  const title =
+    document.getElementById("inventoryTitle");
+
+  if (!title) return;
+
+  const user =
+    JSON.parse(
+      localStorage.getItem("currentUser") || "{}"
+    );
+
+  const locationType =
+    String(
+      user.location_type || "MAIN"
+    ).toUpperCase();
+
+  const inventoryMode =
+    String(
+      user.inventory_mode || "SEPARATE"
+    ).toUpperCase();
+
+  // MAIN LOCATION
+  if (locationType !== "OUTLET") {
+
+    title.innerText =
+      "Current Inventory";
+
+    return;
+  }
+
+  // OUTLET + SHARED
+  if (inventoryMode === "SHARED") {
+
+    title.innerText =
+      "Shared Kitchen Inventory";
+
+    return;
+  }
+
+  // OUTLET + SEPARATE
+  title.innerText =
+    "Outlet Inventory";
+}
+
+  
 function showReplaceDropdown(oldItemId) {
 
   const select = document.getElementById("purchaseItem");
@@ -2324,6 +2370,8 @@ function toggleSection(id, header) {
 }
   
 // INIT
+updateInventoryTitle();
+  
 loadInventory();
 loadMovements();
 
