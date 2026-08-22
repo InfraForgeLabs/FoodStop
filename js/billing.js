@@ -1213,13 +1213,19 @@ function openCart() {
 }
 
 function closeCart() {
+
   cart = [];
+  customerMobile = "";
+
   renderCart();
 
-  const modal = document.getElementById("cartModal");
-  if (modal) modal.style.display = "none";
-}
+  const modal =
+    document.getElementById("cartModal");
 
+  if (modal) {
+    modal.style.display = "none";
+  }
+}
 // =====================
 // LOAD PROMOS
 // =====================
@@ -3092,29 +3098,28 @@ async function generateKOT() {
         }
       }
 
-      
-// =====================================================
+// =================================================
 // 📱 OPTIONAL CUSTOMER MOBILE
-// =====================================================
-let customerMobile = "";
+// =================================================
 
-const mobileInput = prompt(
-  "Customer mobile number (optional):"
-);
-
-if (mobileInput !== null) {
-  customerMobile = mobileInput
+customerMobile =
+  String(customerMobile || "")
     .replace(/\D/g, "")
     .trim();
 
-  // If entered, validate 10 digits
-  if (customerMobile && customerMobile.length !== 10) {
-    alert("Please enter a valid 10-digit mobile number.");
-    creatingOrder = false;
-    return;
-  }
+if (
+  customerMobile &&
+  customerMobile.length !== 10
+) {
+
+  alert(
+    "Please enter a valid 10-digit mobile number."
+  );
+
+  creatingOrder = false;
+
+  return;
 }
-      
       
       // =================================================
       // 🚀 CREATE NEW ORDER
