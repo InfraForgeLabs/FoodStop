@@ -2962,7 +2962,30 @@ async function generateKOT() {
         }
       }
 
+      
+// =====================================================
+// 📱 OPTIONAL CUSTOMER MOBILE
+// =====================================================
+let customerMobile = "";
 
+const mobileInput = prompt(
+  "Customer mobile number (optional):"
+);
+
+if (mobileInput !== null) {
+  customerMobile = mobileInput
+    .replace(/\D/g, "")
+    .trim();
+
+  // If entered, validate 10 digits
+  if (customerMobile && customerMobile.length !== 10) {
+    alert("Please enter a valid 10-digit mobile number.");
+    creatingOrder = false;
+    return;
+  }
+}
+      
+      
       // =================================================
       // 🚀 CREATE NEW ORDER
       // =================================================
@@ -2982,6 +3005,8 @@ async function generateKOT() {
 
           table_no:
             tableValue,
+
+          customer_mobile: customerMobile || null,
 
           delivery_partner_id:
             deliveryPartnerId,
