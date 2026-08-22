@@ -17,7 +17,9 @@ if (storedUser) {
 
 
 let cart = [];
+let customerMobile = "";
 let lastSalesValue = 0;
+
 let seenPaymentOrders = new Set();
 let recentBillsVisible = false;
 let shiftOpen = false;
@@ -628,6 +630,7 @@ function setOrderMode(mode){
 function startOrder(){
 
   cart = [];
+  customerMobile = "";
   renderCart();
 
   // reset state
@@ -1880,14 +1883,18 @@ function removeItem(index) {
 
 function renderCart() {
 
-  const cartList = document.getElementById("cartList");
-  const totalBox = document.getElementById("modalTotal");
+  const cartList =
+    document.getElementById("cartList");
+
+  const totalBox =
+    document.getElementById("modalTotal");
 
   if (!cartList) return;
 
   cartList.innerHTML = "";
 
   let subtotal = 0;
+
 
   // =====================
   // 🔥 GST CONFIG
@@ -1896,10 +1903,13 @@ function renderCart() {
     localStorage.getItem("gst_enabled") === "1";
 
   const gstRate =
-    Number(localStorage.getItem("gst_rate") || 5);
+    Number(
+      localStorage.getItem("gst_rate") || 5
+    );
 
   const gstType =
-    localStorage.getItem("gst_type") || "exclusive";
+    localStorage.getItem("gst_type") ||
+    "exclusive";
 
 
   // =====================
@@ -1913,13 +1923,15 @@ function renderCart() {
         color:#777;
         padding:20px;
         border:1px dashed #333;
-        border-radius:10px;">
+        border-radius:10px;
+      ">
         Cart is empty
       </div>
     `;
 
     if (totalBox) {
-      totalBox.innerText = "Total: ₹0";
+      totalBox.innerText =
+        "Total: ₹0";
     }
 
     return;
@@ -1950,6 +1962,7 @@ function renderCart() {
     const comboHTML =
       item.combo_id &&
       Array.isArray(item.items)
+
         ? `
           <div style="
             font-size:12px;
@@ -1964,6 +1977,7 @@ function renderCart() {
               .join("<br>")}
           </div>
         `
+
         : "";
 
 
@@ -1973,6 +1987,7 @@ function renderCart() {
     const addonHTML =
       Array.isArray(item.addons) &&
       item.addons.length > 0
+
         ? `
           <div style="
             font-size:12px;
@@ -1980,10 +1995,13 @@ function renderCart() {
             margin-top:5px;
             line-height:1.5;
           ">
+
             ${item.addons
               .map(addon => `
                 <div>
+
                   ↳ + ${addon.item_name}
+
                   <span style="
                     color:#888;
                     margin-left:4px;
@@ -1992,11 +2010,14 @@ function renderCart() {
                       addon.price || 0
                     ).toFixed(0)}
                   </span>
+
                 </div>
               `)
               .join("")}
+
           </div>
         `
+
         : "";
 
 
@@ -2004,6 +2025,7 @@ function renderCart() {
     // 🔥 CART HTML
     // =====================
     div.innerHTML = `
+
       <div>
 
         <div>
@@ -2014,7 +2036,9 @@ function renderCart() {
 
         ${addonHTML}
 
-        <div style="margin-top:4px;">
+        <div style="
+          margin-top:4px;
+        ">
           ₹${itemTotal}
         </div>
 
@@ -2055,6 +2079,7 @@ function renderCart() {
         }
 
       </div>
+
     `;
 
 
@@ -2067,7 +2092,10 @@ function renderCart() {
   // 🔥 GST CALCULATION
   // =====================
   let gstAmount = 0;
-  let finalTotal = subtotal;
+
+  let finalTotal =
+    subtotal;
+
 
   if (gstEnabled) {
 
@@ -2081,16 +2109,19 @@ function renderCart() {
           (1 + gstRate / 100)
         );
 
-      finalTotal = subtotal;
+      finalTotal =
+        subtotal;
 
     } else {
 
       // GST added on top
       gstAmount =
-        (subtotal * gstRate) / 100;
+        (subtotal * gstRate) /
+        100;
 
       finalTotal =
-        subtotal + gstAmount;
+        subtotal +
+        gstAmount;
 
     }
 
@@ -2104,10 +2135,68 @@ function renderCart() {
 
     totalBox.innerHTML = `
 
+      <!-- ===================== -->
+      <!-- 📱 CUSTOMER MOBILE -->
+      <!-- ===================== -->
+
+      <div style="
+        margin-bottom:14px;
+        padding-bottom:12px;
+        border-bottom:1px solid #333;
+        text-align:left;
+      ">
+
+        <div style="
+          font-size:13px;
+          color:#aaa;
+          margin-bottom:6px;
+        ">
+          Customer Mobile
+          <span style="
+            color:#666;
+          ">
+            (Optional)
+          </span>
+        </div>
+
+
+        <input
+          id="customerMobileInput"
+          type="tel"
+          inputmode="numeric"
+          maxlength="10"
+          placeholder="Enter 10-digit mobile number"
+          value="${escapeHtml(
+            customerMobile || ""
+          )}"
+          style="
+            width:100%;
+            box-sizing:border-box;
+            padding:10px;
+            border:1px solid #444;
+            border-radius:8px;
+            background:#1a1a1a;
+            color:#fff;
+            font-size:15px;
+          "
+        >
+
+      </div>
+
+
+      <!-- ===================== -->
+      <!-- 💰 SUBTOTAL -->
+      <!-- ===================== -->
+
       <div>
         Subtotal:
         ₹${subtotal.toFixed(2)}
       </div>
+
+
+      <!-- ===================== -->
+      <!-- 🧾 GST -->
+      <!-- ===================== -->
 
       ${
         gstEnabled
@@ -2123,9 +2212,15 @@ function renderCart() {
           : ""
       }
 
+
+      <!-- ===================== -->
+      <!-- 🧾 INCLUSIVE GST -->
+      <!-- ===================== -->
+
       ${
         gstEnabled &&
         gstType === "inclusive"
+
           ? `
             <div style="
               font-size:11px;
@@ -2134,8 +2229,14 @@ function renderCart() {
               (Inclusive GST)
             </div>
           `
+
           : ""
       }
+
+
+      <!-- ===================== -->
+      <!-- 💰 FINAL TOTAL -->
+      <!-- ===================== -->
 
       <div style="
         font-size:18px;
@@ -2147,6 +2248,35 @@ function renderCart() {
       </div>
 
     `;
+
+
+    // =====================
+    // 📱 MOBILE INPUT
+    // =====================
+    const mobileInput =
+      document.getElementById(
+        "customerMobileInput"
+      );
+
+
+    if (mobileInput) {
+
+      mobileInput.addEventListener(
+        "input",
+        () => {
+
+          customerMobile =
+            mobileInput.value
+              .replace(/\D/g, "")
+              .slice(0, 10);
+
+          mobileInput.value =
+            customerMobile;
+
+        }
+      );
+
+    }
 
   }
 
