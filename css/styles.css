@@ -482,193 +482,551 @@ input:checked + .slider:before {
   transform: translateX(24px);
 }
 
-/* =====================================================
-   ADD OUTLET MODAL
-   ===================================================== */
+/* =========================================================
+   FOODSTOP ADD OUTLET MODAL
+   DEVOPSMIND-STYLE CENTERED MODAL
+   ========================================================= */
 
-.outlet-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.78);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 999999;
-  padding: 20px;
+#addOutletModal {
+    position: fixed !important;
+    inset: 0 !important;
+
+    width: 100vw !important;
+    height: 100vh !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    z-index: 999999999 !important;
+
+    pointer-events: auto !important;
 }
 
-.outlet-modal {
-  width: 100%;
-  max-width: 560px;
-  background: #191919;
-  border: 1px solid rgba(255, 0, 40, 0.35);
-  border-radius: 16px;
-  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.65);
-  overflow: hidden;
-  color: #fff;
+
+/* =========================================================
+   DARK BACKDROP
+   ========================================================= */
+
+#addOutletModal .outlet-modal-overlay {
+    position: fixed !important;
+
+    inset: 0 !important;
+
+    width: 100vw !important;
+    height: 100vh !important;
+
+    display: flex !important;
+
+    align-items: center !important;
+    justify-content: center !important;
+
+    padding: 20px !important;
+
+    box-sizing: border-box !important;
+
+    background:
+        rgba(0, 0, 0, 0.72) !important;
+
+    backdrop-filter:
+        blur(3px) !important;
+
+    -webkit-backdrop-filter:
+        blur(3px) !important;
 }
 
-.outlet-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 22px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+/* =========================================================
+   MODAL
+   ========================================================= */
+
+#addOutletModal .outlet-modal {
+    position: relative !important;
+
+    width: 100% !important;
+
+    max-width: 520px !important;
+
+    max-height:
+        calc(100vh - 60px) !important;
+
+    overflow-y: auto !important;
+
+    box-sizing: border-box !important;
+
+    margin: auto !important;
+
+    padding: 0 !important;
+
+    background:
+        rgba(20, 20, 24, 0.96) !important;
+
+    color: #ffffff !important;
+
+    border:
+        1px solid rgba(255, 255, 255, 0.12) !important;
+
+    border-radius:
+        15px !important;
+
+    box-shadow:
+        0 25px 70px rgba(0, 0, 0, 0.65) !important;
 }
 
-.outlet-modal-header h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+#addOutletModal .outlet-modal-header {
+    display: flex !important;
+
+    align-items: flex-start !important;
+
+    justify-content: space-between !important;
+
+    padding:
+        25px 24px 18px !important;
+
+    border-bottom:
+        1px solid rgba(255,255,255,0.06) !important;
 }
 
-.outlet-modal-header p {
-  margin: 0;
-  color: #aaa;
-  font-size: 14px;
+
+#addOutletModal .outlet-modal-header h2 {
+    margin:
+        0 0 7px !important;
+
+    color:
+        #ffffff !important;
+
+    font-size:
+        22px !important;
+
+    font-weight:
+        700 !important;
 }
 
-.outlet-modal-close {
-  border: 0;
-  background: transparent;
-  color: #aaa;
-  font-size: 30px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 4px;
+
+#addOutletModal .outlet-modal-header p {
+    margin:
+        0 !important;
+
+    color:
+        #9da0a8 !important;
+
+    font-size:
+        13px !important;
+
+    line-height:
+        1.5 !important;
 }
 
-.outlet-modal-close:hover {
-  color: #fff;
+
+/* =========================================================
+   CLOSE BUTTON
+   ========================================================= */
+
+#addOutletModal .outlet-modal-close {
+    display: flex !important;
+
+    align-items: center !important;
+    justify-content: center !important;
+
+    width: 34px !important;
+    height: 34px !important;
+
+    padding: 0 !important;
+
+    margin: 0 !important;
+
+    border: none !important;
+
+    border-radius:
+        8px !important;
+
+    background:
+        rgba(255,255,255,0.04) !important;
+
+    color:
+        #aaaaaa !important;
+
+    font-size:
+        25px !important;
+
+    line-height:
+        1 !important;
+
+    cursor:
+        pointer !important;
 }
 
-.outlet-modal-body {
-  padding: 24px;
+
+#addOutletModal .outlet-modal-close:hover {
+    background:
+        rgba(255,255,255,0.09) !important;
+
+    color:
+        #ffffff !important;
 }
 
-.outlet-form-group {
-  margin-bottom: 18px;
+
+/* =========================================================
+   BODY
+   ========================================================= */
+
+#addOutletModal .outlet-modal-body {
+    padding:
+        22px 24px !important;
 }
 
-.outlet-form-group:last-child {
-  margin-bottom: 0;
+
+/* =========================================================
+   FORM GROUP
+   ========================================================= */
+
+#addOutletModal .outlet-form-group {
+    width: 100% !important;
+
+    margin:
+        0 0 17px !important;
 }
 
-.outlet-form-group label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 600;
-  font-size: 14px;
+
+#addOutletModal .outlet-form-group:last-child {
+    margin-bottom:
+        0 !important;
 }
 
-.outlet-form-group input {
-  width: 100%;
-  box-sizing: border-box;
-  background: #101010;
-  color: #fff;
-  border: 1px solid #3a3a3a;
-  border-radius: 8px;
-  padding: 12px 13px;
-  font-size: 15px;
-  outline: none;
+
+#addOutletModal .outlet-form-group label {
+    display: block !important;
+
+    margin:
+        0 0 7px !important;
+
+    color:
+        #eeeeee !important;
+
+    font-size:
+        14px !important;
+
+    font-weight:
+        500 !important;
 }
 
-.outlet-form-group input:focus {
-  border-color: #ff0033;
-  box-shadow: 0 0 0 2px rgba(255, 0, 51, 0.12);
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+
+#addOutletModal .outlet-form-group input {
+    display: block !important;
+
+    width: 100% !important;
+
+    height: 44px !important;
+
+    box-sizing: border-box !important;
+
+    padding:
+        0 13px !important;
+
+    margin: 0 !important;
+
+    background:
+        rgba(4, 7, 14, 0.85) !important;
+
+    color:
+        #ffffff !important;
+
+    border:
+        1px solid #263344 !important;
+
+    border-radius:
+        7px !important;
+
+    outline:
+        none !important;
+
+    font-size:
+        14px !important;
+
+    transition:
+        border-color .15s ease,
+        box-shadow .15s ease !important;
 }
 
-.outlet-form-group small {
-  display: block;
-  margin-top: 6px;
-  color: #888;
-  font-size: 12px;
+
+#addOutletModal .outlet-form-group input:focus {
+    border-color:
+        #00aeea !important;
+
+    box-shadow:
+        0 0 0 2px rgba(0,174,234,0.12) !important;
 }
 
-.outlet-password-wrapper {
-  position: relative;
+
+#addOutletModal .outlet-form-group input::placeholder {
+    color:
+        #68717d !important;
 }
 
-.outlet-password-wrapper input {
-  padding-right: 70px;
+
+/* =========================================================
+   HELP TEXT
+   ========================================================= */
+
+#addOutletModal .outlet-form-group small {
+    display: block !important;
+
+    margin:
+        6px 0 0 !important;
+
+    color:
+        #7f8791 !important;
+
+    font-size:
+        11px !important;
+
+    line-height:
+        1.4 !important;
 }
 
-.outlet-password-toggle {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  border: 0;
-  background: transparent;
-  color: #ff1744;
-  cursor: pointer;
-  font-weight: 600;
+
+/* =========================================================
+   PASSWORD
+   ========================================================= */
+
+#addOutletModal .outlet-password-wrapper {
+    position: relative !important;
+
+    width: 100% !important;
 }
 
-.outlet-modal-error {
-  margin-top: 18px;
-  padding: 11px 13px;
-  background: rgba(255, 0, 51, 0.10);
-  border: 1px solid rgba(255, 0, 51, 0.35);
-  color: #ff6b81;
-  border-radius: 8px;
-  font-size: 13px;
+
+#addOutletModal .outlet-password-wrapper input {
+    padding-right:
+        65px !important;
 }
 
-.outlet-modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 18px 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+
+#addOutletModal .outlet-password-toggle {
+    position: absolute !important;
+
+    right: 8px !important;
+
+    top: 50% !important;
+
+    transform:
+        translateY(-50%) !important;
+
+    width: auto !important;
+
+    height: auto !important;
+
+    padding:
+        5px 7px !important;
+
+    margin: 0 !important;
+
+    border: none !important;
+
+    background:
+        transparent !important;
+
+    color:
+        #00aeef !important;
+
+    font-size:
+        12px !important;
+
+    font-weight:
+        600 !important;
+
+    cursor:
+        pointer !important;
 }
 
-.outlet-modal-cancel,
-.outlet-modal-create {
-  border: 0;
-  border-radius: 8px;
-  padding: 11px 18px;
-  font-weight: 600;
-  cursor: pointer;
+
+/* =========================================================
+   ERROR
+   ========================================================= */
+
+#addOutletModal .outlet-modal-error {
+    box-sizing: border-box !important;
+
+    width: 100% !important;
+
+    margin:
+        15px 0 0 !important;
+
+    padding:
+        10px 12px !important;
+
+    border:
+        1px solid rgba(255,60,80,0.35) !important;
+
+    border-radius:
+        7px !important;
+
+    background:
+        rgba(255,0,40,0.08) !important;
+
+    color:
+        #ff7180 !important;
+
+    font-size:
+        12px !important;
 }
 
-.outlet-modal-cancel {
-  background: #303030;
-  color: #fff;
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+
+#addOutletModal .outlet-modal-footer {
+    display: flex !important;
+
+    align-items: center !important;
+
+    justify-content: flex-end !important;
+
+    gap:
+        9px !important;
+
+    padding:
+        18px 24px 22px !important;
+
+    border-top:
+        1px solid rgba(255,255,255,0.06) !important;
 }
 
-.outlet-modal-create {
-  background: #ff0033;
-  color: #fff;
+
+/* =========================================================
+   CANCEL
+   ========================================================= */
+
+#addOutletModal .outlet-modal-cancel {
+    height:
+        42px !important;
+
+    min-width:
+        90px !important;
+
+    padding:
+        0 18px !important;
+
+    border:
+        1px solid #303840 !important;
+
+    border-radius:
+        7px !important;
+
+    background:
+        #252a30 !important;
+
+    color:
+        #ffffff !important;
+
+    font-size:
+        13px !important;
+
+    font-weight:
+        600 !important;
+
+    cursor:
+        pointer !important;
 }
 
-.outlet-modal-create:hover {
-  background: #e6002e;
+
+/* =========================================================
+   CREATE
+   ========================================================= */
+
+#addOutletModal .outlet-modal-create {
+    height:
+        42px !important;
+
+    min-width:
+        130px !important;
+
+    padding:
+        0 18px !important;
+
+    border:
+        none !important;
+
+    border-radius:
+        7px !important;
+
+    background:
+        #ff0033 !important;
+
+    color:
+        #ffffff !important;
+
+    font-size:
+        13px !important;
+
+    font-weight:
+        600 !important;
+
+    cursor:
+        pointer !important;
 }
 
-.outlet-modal-create:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+
+#addOutletModal .outlet-modal-create:hover {
+    background:
+        #e90030 !important;
 }
+
+
+#addOutletModal .outlet-modal-create:disabled {
+    opacity:
+        0.6 !important;
+
+    cursor:
+        not-allowed !important;
+}
+
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
 
 @media (max-width: 600px) {
 
-  .outlet-modal-overlay {
-    padding: 12px;
-  }
+    #addOutletModal .outlet-modal-overlay {
+        padding:
+            12px !important;
+    }
 
-  .outlet-modal-header,
-  .outlet-modal-body,
-  .outlet-modal-footer {
-    padding-left: 18px;
-    padding-right: 18px;
-  }
+    #addOutletModal .outlet-modal {
+        max-height:
+            calc(100vh - 24px) !important;
+    }
 
-  .outlet-modal-footer {
-    flex-direction: column-reverse;
-  }
+    #addOutletModal .outlet-modal-header,
+    #addOutletModal .outlet-modal-body {
+        padding-left:
+            18px !important;
 
-  .outlet-modal-footer button {
-    width: 100%;
-  }
+        padding-right:
+            18px !important;
+    }
+
+    #addOutletModal .outlet-modal-footer {
+        padding-left:
+            18px !important;
+
+        padding-right:
+            18px !important;
+    }
+
+    #addOutletModal .outlet-modal-footer {
+        flex-direction:
+            row !important;
+    }
 
 }
