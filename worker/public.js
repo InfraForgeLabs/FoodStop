@@ -715,96 +715,8 @@ app.get("/public/menu/:code", async (c) => {
 });
 
 // =====================
-// PUBLIC SHIFT STATUS
-// =====================
-app.get("/public/shift-status/:code", async (c) => {
-
-  const code = c.req.param("code");
-
-  try {
-
-    const location = await c.env.DB.prepare(`
-      SELECT id
-      FROM locations
-      WHERE code = ?
-    `)
-    .bind(code)
-    .first();
-
-    if (!location) {
-      return c.json({ is_open: false });
-    }
-
-    const shift = await c.env.DB.prepare(`
-      SELECT id
-      FROM shifts
-      WHERE location_id = ?
-      AND is_open = 1
-      LIMIT 1
-    `)
-    .bind(location.id)
-    .first();
-
-    return c.json({
-      is_open: shift ? true : false
-    });
-
-  } catch (err) {
-    return c.json({ is_open: false });
-  }
-});
-
-// =====================
-// PUBLIC QR SESSION
-// =====================
-
-app.post("/public/start-session/:code", async (c) => {
-
-  const code = c.req.param("code");
-
-  const location = await c.env.DB.prepare(`
-    SELECT id
-    FROM locations
-    WHERE code = ?
-  `).bind(code).first();
-
-  if (!location) {
-    return c.json({ error: "Invalid location" }, 404);
-  }
-
-  const token = crypto.randomUUID();
-
-  /* cleanup sessions older than 10 days */
-  await c.env.DB.prepare(`
-    DELETE FROM public_sessions
-    WHERE expires_at < datetime('now','+5 hours','+30 minutes')
-  `).run();
-
-  await c.env.DB.prepare(`
-    INSERT INTO public_sessions (
-      location_id,
-      session_token,
-      created_at,
-      expires_at
-    )
-    VALUES (
-      ?, ?, 
-      datetime('now','+5 hours','+30 minutes'),
-      datetime('now','+5 hours','+30 minutes','+2 hours')
-    )
-  `)
-  .bind(location.id, token)
-  .run();
-
-  return c.json({
-    session_token: token
-  });
-
-});
-
-// =====================
 // PUBLIC ORDER
-// COMBO + ADD-ON + FOOD COST READY
+// DB PRICE + COMBO + ADD-ON + FOOD COST
 // SHIFT / KOT SAFE
 // =====================
 
@@ -936,18 +848,15 @@ app.post("/public/order", async (c) => {
     const kotUpdate =
       await c.env.DB.prepare(`
         UPDATE shifts
-
         SET
           kot_counter =
             COALESCE(
               kot_counter,
               0
             ) + 1
-
         WHERE id = ?
         AND location_id = ?
         AND is_open = 1
-
         RETURNING
           kot_counter
       `)
@@ -962,8 +871,7 @@ app.post("/public/order", async (c) => {
 
       return c.json({
         success: false,
-        error:
-          "Unable to generate KOT"
+        error: "Unable to generate KOT"
       }, 400);
 
     }
@@ -1000,167 +908,31 @@ app.post("/public/order", async (c) => {
         tax?.gst_enabled || 0
       ) === 1;
 
+
     const gstRate =
       Number(
         tax?.gst_rate || 0
       );
 
 
-    // =====================================================
-    // TOTALS
-    // =====================================================
-
-    let subtotal = 0;
+    const gstType =
+      tax?.gst_type ||
+      "exclusive";
 
 
     // =====================================================
-    // CALCULATE MAIN ITEMS + ADD-ONS
-    // =====================================================
-
-    for (
-      const item of items
-    ) {
-
-      const itemPrice =
-        Number(
-          item?.price || 0
-        );
-
-      const itemQty =
-        Number(
-          item?.quantity || 1
-        );
-
-
-      // ---------------------------------------------------
-      // MAIN ITEM
-      // ---------------------------------------------------
-
-      subtotal +=
-        itemPrice *
-        itemQty;
-
-
-      // ---------------------------------------------------
-      // ADD-ONS
-      // ---------------------------------------------------
-
-      const addons =
-        Array.isArray(
-          item?.addons
-        )
-          ? item.addons
-          : [];
-
-
-      for (
-        const addon of addons
-      ) {
-
-        const addonPrice =
-          Number(
-            addon?.price || 0
-          );
-
-        const addonQty =
-          Number(
-            addon?.quantity || 1
-          );
-
-
-        subtotal +=
-          addonPrice *
-          addonQty;
-
-      }
-
-    }
-
-
-    // =====================================================
-    // GST
-    // =====================================================
-
-    let gstAmount = 0;
-
-    let finalTotal =
-      subtotal;
-
-
-    if (
-      gstEnabled &&
-      gstRate > 0
-    ) {
-
-      // ---------------------------------------------------
-      // GST INCLUSIVE
-      // ---------------------------------------------------
-
-      if (
-        tax.gst_type ===
-        "inclusive"
-      ) {
-
-        gstAmount =
-          subtotal -
-          (
-            subtotal /
-            (
-              1 +
-              gstRate / 100
-            )
-          );
-
-        finalTotal =
-          subtotal;
-
-      }
-
-      // ---------------------------------------------------
-      // GST EXCLUSIVE
-      // ---------------------------------------------------
-
-      else {
-
-        gstAmount =
-          (
-            subtotal *
-            gstRate
-          ) / 100;
-
-        finalTotal =
-          subtotal +
-          gstAmount;
-
-      }
-
-    }
-
-
-    subtotal =
-      Number(
-        subtotal.toFixed(2)
-      );
-
-    gstAmount =
-      Number(
-        gstAmount.toFixed(2)
-      );
-
-    finalTotal =
-      Number(
-        finalTotal.toFixed(2)
-      );
-
-
-    // =====================================================
-    // CREATE ORDER
+    // CREATE EMPTY ORDER
+    //
+    // IMPORTANT:
+    // We create the order first with 0 totals.
+    //
+    // Final totals are calculated from the actual
+    // order_items inserted below.
     // =====================================================
 
     const result =
       await c.env.DB.prepare(`
         INSERT INTO orders (
-
           location_id,
           shift_id,
           kot_number,
@@ -1178,16 +950,14 @@ app.post("/public/order", async (c) => {
           created_at,
 
           table_no
-
         )
 
         VALUES (
-
           ?, ?, ?,
 
-          ?, ?,
+          0, 0,
 
-          ?, ?, ?,
+          ?, ?, 0,
 
           ?,
 
@@ -1200,7 +970,6 @@ app.post("/public/order", async (c) => {
           ),
 
           ?
-
         )
       `)
       .bind(
@@ -1211,15 +980,9 @@ app.post("/public/order", async (c) => {
 
         kotNumber,
 
-        subtotal,
-
-        finalTotal,
-
         gstEnabled ? 1 : 0,
 
         gstRate,
-
-        gstAmount,
 
         mobile || null,
 
@@ -1230,7 +993,19 @@ app.post("/public/order", async (c) => {
 
 
     const orderId =
-      result.meta.last_row_id;
+      Number(
+        result.meta.last_row_id
+      );
+
+
+    if (!orderId) {
+
+      return c.json({
+        success: false,
+        error: "Failed to create order"
+      }, 500);
+
+    }
 
 
     // =====================================================
@@ -1256,65 +1031,197 @@ app.post("/public/order", async (c) => {
         ).trim();
 
 
-      if (!name) {
-        continue;
-      }
-
-
-      const price =
-        Number(
-          item?.price || 0
-        );
-
       const qty =
         Number(
           item?.quantity || 1
         );
 
 
+      if (
+        !name ||
+        qty <= 0
+      ) {
+        continue;
+      }
+
+
       // ===================================================
-      // MAIN ITEM RECIPE / FOOD COST
+      // NORMALIZE ADD-ONS
       // ===================================================
 
-      const recipe =
-        await c.env.DB.prepare(`
-          SELECT
-            pr.id AS recipe_id,
-            pr.calculated_cost_per_unit
-          FROM menu_items mi
-
-          JOIN production_recipes pr
-            ON pr.id = mi.recipe_id
-
-          WHERE mi.item_name = ?
-          AND mi.location_id = ?
-
-          LIMIT 1
-        `)
-        .bind(
-          name,
-          locationId
+      const addons =
+        Array.isArray(
+          item?.addons
         )
-        .first();
+          ? item.addons
+          : [];
 
 
-      const foodCost =
+      // ===================================================
+      // FIND REAL MAIN MENU ITEM
+      //
+      // NEVER TRUST FRONTEND PRICE
+      // ===================================================
+
+      let menuItem = null;
+
+
+      const itemId =
         Number(
-          recipe?.calculated_cost_per_unit ||
+          item?.id || 0
+        );
+
+
+      // ---------------------------------------------------
+      // FIRST: FIND BY ID
+      // ---------------------------------------------------
+
+      if (itemId) {
+
+        menuItem =
+          await c.env.DB.prepare(`
+            SELECT
+              id,
+              item_name,
+              price,
+              online_price,
+              recipe_id,
+              combo_items,
+              section,
+              is_active
+            FROM menu_items
+            WHERE id = ?
+            AND location_id = ?
+            AND is_active = 1
+            LIMIT 1
+          `)
+          .bind(
+            itemId,
+            locationId
+          )
+          .first();
+
+      }
+
+
+      // ---------------------------------------------------
+      // FALLBACK: FIND BY NAME
+      // ---------------------------------------------------
+
+      if (!menuItem) {
+
+        menuItem =
+          await c.env.DB.prepare(`
+            SELECT
+              id,
+              item_name,
+              price,
+              online_price,
+              recipe_id,
+              combo_items,
+              section,
+              is_active
+            FROM menu_items
+            WHERE item_name = ?
+            AND location_id = ?
+            AND is_active = 1
+            LIMIT 1
+          `)
+          .bind(
+            name,
+            locationId
+          )
+          .first();
+
+      }
+
+
+      if (!menuItem) {
+
+        console.warn(
+          "⚠️ MENU ITEM NOT FOUND:",
+          name,
+          itemId
+        );
+
+        continue;
+
+      }
+
+
+      // ===================================================
+      // REAL SELLING PRICE
+      //
+      // PUBLIC ORDER = ONLINE PRICE
+      //
+      // Fallback to normal price if online_price
+      // is NULL / unavailable.
+      // ===================================================
+
+      const price =
+        Number(
+          menuItem.online_price ??
+          menuItem.price ??
           0
         );
 
 
       // ===================================================
-      // COMBO
+      // IS COMBO
       // ===================================================
 
-      if (
-        item?.isCombo &&
+      const isCombo =
+        Boolean(
+          item?.isCombo
+        ) &&
         Array.isArray(
           item?.items
-        )
+        ) &&
+        item.items.length > 0;
+
+
+      // ===================================================
+      // MAIN ITEM FOOD COST
+      // ===================================================
+
+      let mainFoodCost = 0;
+
+
+      if (
+        !isCombo &&
+        menuItem.recipe_id
       ) {
+
+        const recipe =
+          await c.env.DB.prepare(`
+            SELECT
+              calculated_cost_per_unit
+            FROM production_recipes
+            WHERE id = ?
+            AND location_id = ?
+            LIMIT 1
+          `)
+          .bind(
+            menuItem.recipe_id,
+            locationId
+          )
+          .first();
+
+
+        mainFoodCost =
+          Number(
+            recipe?.calculated_cost_per_unit ||
+            0
+          );
+
+      }
+
+
+      // =====================================================
+      // COMBO
+      // =====================================================
+
+      if (isCombo) {
 
         const comboId =
           `cmb_${Date.now()}_${Math.random()
@@ -1322,9 +1229,13 @@ app.post("/public/order", async (c) => {
             .slice(2, 8)}`;
 
 
-        // -------------------------------------------------
+        // =================================================
         // COMBO PARENT
-        // -------------------------------------------------
+        // =================================================
+
+        let comboFoodCost =
+          0;
+
 
         queries.push(
 
@@ -1341,6 +1252,8 @@ app.post("/public/order", async (c) => {
               status,
 
               combo_group_id,
+              addon_group_id,
+
               food_cost
 
             )
@@ -1352,7 +1265,9 @@ app.post("/public/order", async (c) => {
               ?,
               'pending',
 
-              ?, ?
+              ?, ?,
+
+              ?
 
             )
           `)
@@ -1360,7 +1275,7 @@ app.post("/public/order", async (c) => {
 
             orderId,
 
-            name,
+            menuItem.item_name,
 
             price,
 
@@ -1370,16 +1285,18 @@ app.post("/public/order", async (c) => {
 
             comboId,
 
-            foodCost
+            null,
+
+            0
 
           )
 
         );
 
 
-        // -------------------------------------------------
+        // =================================================
         // COMBO CHILDREN
-        // -------------------------------------------------
+        // =================================================
 
         for (
           const sub of item.items
@@ -1389,7 +1306,7 @@ app.post("/public/order", async (c) => {
             String(
               sub?.name ||
               sub?.item_name ||
-              "Item"
+              ""
             ).trim();
 
 
@@ -1401,38 +1318,116 @@ app.post("/public/order", async (c) => {
             );
 
 
-          // -----------------------------------------------
-          // CHILD RECIPE
-          // -----------------------------------------------
-
-          const subRecipe =
-            await c.env.DB.prepare(`
-              SELECT
-                pr.id AS recipe_id,
-                pr.calculated_cost_per_unit
-              FROM menu_items mi
-
-              JOIN production_recipes pr
-                ON pr.id = mi.recipe_id
-
-              WHERE mi.item_name = ?
-              AND mi.location_id = ?
-
-              LIMIT 1
-            `)
-            .bind(
-              subName,
-              locationId
-            )
-            .first();
+          if (!subName) {
+            continue;
+          }
 
 
-          const subFoodCost =
+          // ===============================================
+          // FIND CHILD MENU ITEM
+          // ===============================================
+
+          let subMenuItem =
+            null;
+
+
+          const subId =
             Number(
-              subRecipe?.calculated_cost_per_unit ||
-              0
+              sub?.id || 0
             );
 
+
+          if (subId) {
+
+            subMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  recipe_id
+                FROM menu_items
+                WHERE id = ?
+                AND location_id = ?
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                subId,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          if (!subMenuItem) {
+
+            subMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  recipe_id
+                FROM menu_items
+                WHERE item_name = ?
+                AND location_id = ?
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                subName,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          // ===============================================
+          // CHILD FOOD COST
+          // ===============================================
+
+          let childFoodCost =
+            0;
+
+
+          if (
+            subMenuItem?.recipe_id
+          ) {
+
+            const subRecipe =
+              await c.env.DB.prepare(`
+                SELECT
+                  calculated_cost_per_unit
+                FROM production_recipes
+                WHERE id = ?
+                AND location_id = ?
+                LIMIT 1
+              `)
+              .bind(
+                subMenuItem.recipe_id,
+                locationId
+              )
+              .first();
+
+
+            childFoodCost =
+              Number(
+                subRecipe?.calculated_cost_per_unit ||
+                0
+              );
+
+          }
+
+
+          comboFoodCost +=
+            childFoodCost *
+            subQty;
+
+
+          // ===============================================
+          // COMBO CHILD LINE
+          // ===============================================
 
           queries.push(
 
@@ -1449,6 +1444,8 @@ app.post("/public/order", async (c) => {
                 status,
 
                 combo_group_id,
+                addon_group_id,
+
                 food_cost
 
               )
@@ -1464,6 +1461,8 @@ app.post("/public/order", async (c) => {
                 'pending',
 
                 ?,
+                ?,
+
                 ?
 
               )
@@ -1480,7 +1479,9 @@ app.post("/public/order", async (c) => {
 
               comboId,
 
-              subFoodCost
+              null,
+
+              childFoodCost * subQty
 
             )
 
@@ -1488,13 +1489,352 @@ app.post("/public/order", async (c) => {
 
         }
 
+
+        // =================================================
+        // SAVE COMBO PARENT FOOD COST
+        // =================================================
+
+        queries.push(
+
+          c.env.DB.prepare(`
+            UPDATE order_items
+            SET
+              food_cost = ?
+            WHERE order_id = ?
+            AND combo_group_id = ?
+            AND item_name = ?
+            AND price > 0
+          `)
+          .bind(
+
+            comboFoodCost,
+
+            orderId,
+
+            comboId,
+
+            menuItem.item_name
+
+          )
+
+        );
+
+
+        // =================================================
+        // COMBO ADD-ONS
+        // =================================================
+
+        if (
+          addons.length > 0
+        ) {
+
+          const addonGroupId =
+            `add_${Date.now()}_${Math.random()
+              .toString(36)
+              .slice(2, 8)}`;
+
+
+          // -------------------------------------------------
+          // LINK ADD-ON GROUP TO COMBO PARENT
+          // -------------------------------------------------
+
+          queries.push(
+
+            c.env.DB.prepare(`
+              UPDATE order_items
+              SET addon_group_id = ?
+              WHERE order_id = ?
+              AND combo_group_id = ?
+              AND item_name = ?
+              AND price > 0
+            `)
+            .bind(
+
+              addonGroupId,
+
+              orderId,
+
+              comboId,
+
+              menuItem.item_name
+
+            )
+
+          );
+
+
+          for (
+            const addon of addons
+          ) {
+
+            const addonName =
+              String(
+                addon?.item_name ||
+                addon?.name ||
+                ""
+              ).trim();
+
+
+            const addonId =
+              Number(
+                addon?.id || 0
+              );
+
+
+            if (!addonName) {
+              continue;
+            }
+
+
+            // =============================================
+            // FIND ADD-ON
+            // =============================================
+
+            let addonMenuItem =
+              null;
+
+
+            // ---------------------------------------------
+            // FIRST: FIND BY ID
+            // ---------------------------------------------
+
+            if (addonId) {
+
+              addonMenuItem =
+                await c.env.DB.prepare(`
+                  SELECT
+                    id,
+                    item_name,
+                    price,
+                    online_price,
+                    recipe_id
+                  FROM menu_items
+                  WHERE id = ?
+                  AND location_id = ?
+                  AND section = 'Add-ons'
+                  AND is_active = 1
+                  LIMIT 1
+                `)
+                .bind(
+                  addonId,
+                  locationId
+                )
+                .first();
+
+            }
+
+
+            // ---------------------------------------------
+            // FALLBACK: FIND BY NAME
+            // ---------------------------------------------
+
+            if (!addonMenuItem) {
+
+              addonMenuItem =
+                await c.env.DB.prepare(`
+                  SELECT
+                    id,
+                    item_name,
+                    price,
+                    online_price,
+                    recipe_id
+                  FROM menu_items
+                  WHERE item_name = ?
+                  AND location_id = ?
+                  AND section = 'Add-ons'
+                  AND is_active = 1
+                  LIMIT 1
+                `)
+                .bind(
+                  addonName,
+                  locationId
+                )
+                .first();
+
+            }
+
+
+            if (!addonMenuItem) {
+
+              console.warn(
+                "⚠️ ADD-ON MENU ITEM NOT FOUND:",
+                addonName,
+                addonId
+              );
+
+              continue;
+
+            }
+
+
+            // =============================================
+            // REAL ADD-ON PRICE
+            // =============================================
+
+            const addonPrice =
+              Number(
+                addonMenuItem.online_price ??
+                addonMenuItem.price ??
+                0
+              );
+
+
+            const addonQty =
+              Number(
+                addon?.quantity || 1
+              );
+
+
+            // =============================================
+            // ADD-ON FOOD COST
+            // =============================================
+
+            let addonUnitCost =
+              0;
+
+
+            if (
+              addonMenuItem.recipe_id
+            ) {
+
+              const addonRecipe =
+                await c.env.DB.prepare(`
+                  SELECT
+                    calculated_cost_per_unit
+                  FROM production_recipes
+                  WHERE id = ?
+                  AND location_id = ?
+                  LIMIT 1
+                `)
+                .bind(
+                  addonMenuItem.recipe_id,
+                  locationId
+                )
+                .first();
+
+
+              addonUnitCost =
+                Number(
+                  addonRecipe?.calculated_cost_per_unit ||
+                  0
+                );
+
+            }
+
+
+            const addonFoodCost =
+              addonUnitCost *
+              addonQty *
+              qty;
+
+
+            console.log(
+              "➕ PUBLIC COMBO ADD-ON:",
+              {
+                orderId,
+                addonName,
+                addonPrice,
+                addonQty,
+                addonFoodCost,
+                kotNumber
+              }
+            );
+
+
+            // =============================================
+            // INSERT COMBO ADD-ON
+            // =============================================
+
+            queries.push(
+
+              c.env.DB.prepare(`
+                INSERT INTO order_items (
+
+                  order_id,
+                  item_name,
+
+                  price,
+                  quantity,
+
+                  kot_number,
+                  status,
+
+                  combo_group_id,
+                  addon_group_id,
+
+                  food_cost
+
+                )
+
+                VALUES (
+
+                  ?, ?, ?, ?,
+
+                  ?,
+                  'pending',
+
+                  ?,
+                  ?,
+
+                  ?
+
+                )
+              `)
+              .bind(
+
+                orderId,
+
+                "↳ + " +
+                addonMenuItem.item_name,
+
+                addonPrice,
+
+                addonQty * qty,
+
+                kotNumber,
+
+                comboId,
+
+                addonGroupId,
+
+                addonFoodCost
+
+              )
+
+            );
+
+          }
+
+        }
+
       }
 
-      // ===================================================
+
+      // =====================================================
       // NORMAL ITEM
-      // ===================================================
+      // =====================================================
 
       else {
+
+        let addonGroupId =
+          null;
+
+
+        if (
+          addons.length > 0
+        ) {
+
+          addonGroupId =
+            `add_${Date.now()}_${Math.random()
+              .toString(36)
+              .slice(2, 8)}`;
+
+        }
+
+
+        // =================================================
+        // MAIN ITEM
+        // =================================================
 
         queries.push(
 
@@ -1510,6 +1850,9 @@ app.post("/public/order", async (c) => {
               kot_number,
               status,
 
+              combo_group_id,
+              addon_group_id,
+
               food_cost
 
             )
@@ -1521,6 +1864,9 @@ app.post("/public/order", async (c) => {
               ?,
               'pending',
 
+              NULL,
+              ?,
+
               ?
 
             )
@@ -1529,7 +1875,7 @@ app.post("/public/order", async (c) => {
 
             orderId,
 
-            name,
+            menuItem.item_name,
 
             price,
 
@@ -1537,36 +1883,18 @@ app.post("/public/order", async (c) => {
 
             kotNumber,
 
-            foodCost
+            addonGroupId,
+
+            mainFoodCost
 
           )
 
         );
 
-      }
 
-
-      // ===================================================
-      // 🔥 ADD-ONS
-      // ===================================================
-
-      const addons =
-        Array.isArray(
-          item?.addons
-        )
-          ? item.addons
-          : [];
-
-
-      if (
-        addons.length > 0
-      ) {
-
-        const addonGroupId =
-          `add_${Date.now()}_${Math.random()
-            .toString(36)
-            .slice(2, 8)}`;
-
+        // =================================================
+        // NORMAL ITEM ADD-ONS
+        // =================================================
 
         for (
           const addon of addons
@@ -1580,14 +1908,107 @@ app.post("/public/order", async (c) => {
             ).trim();
 
 
+          const addonId =
+            Number(
+              addon?.id || 0
+            );
+
+
           if (!addonName) {
             continue;
           }
 
 
+          // ===============================================
+          // FIND ADD-ON
+          // ===============================================
+
+          let addonMenuItem =
+            null;
+
+
+          // -----------------------------------------------
+          // FIRST: FIND BY ID
+          // -----------------------------------------------
+
+          if (addonId) {
+
+            addonMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  price,
+                  online_price,
+                  recipe_id
+                FROM menu_items
+                WHERE id = ?
+                AND location_id = ?
+                AND section = 'Add-ons'
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                addonId,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          // -----------------------------------------------
+          // FALLBACK: FIND BY NAME
+          // -----------------------------------------------
+
+          if (!addonMenuItem) {
+
+            addonMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  price,
+                  online_price,
+                  recipe_id
+                FROM menu_items
+                WHERE item_name = ?
+                AND location_id = ?
+                AND section = 'Add-ons'
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                addonName,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          if (!addonMenuItem) {
+
+            console.warn(
+              "⚠️ ADD-ON MENU ITEM NOT FOUND:",
+              addonName,
+              addonId
+            );
+
+            continue;
+
+          }
+
+
+          // ===============================================
+          // REAL ADD-ON PRICE
+          // ===============================================
+
           const addonPrice =
             Number(
-              addon?.price || 0
+              addonMenuItem.online_price ??
+              addonMenuItem.price ??
+              0
             );
 
 
@@ -1597,37 +2018,47 @@ app.post("/public/order", async (c) => {
             );
 
 
-          // ---------------------------------------------
-          // ADD-ON RECIPE
-          // ---------------------------------------------
+          // ===============================================
+          // ADD-ON FOOD COST
+          // ===============================================
 
-          const addonRecipe =
-            await c.env.DB.prepare(`
-              SELECT
-                pr.id AS recipe_id,
-                pr.calculated_cost_per_unit
-              FROM menu_items mi
+          let addonUnitCost =
+            0;
 
-              JOIN production_recipes pr
-                ON pr.id = mi.recipe_id
 
-              WHERE mi.item_name = ?
-              AND mi.location_id = ?
+          if (
+            addonMenuItem.recipe_id
+          ) {
 
-              LIMIT 1
-            `)
-            .bind(
-              addonName,
-              locationId
-            )
-            .first();
+            const addonRecipe =
+              await c.env.DB.prepare(`
+                SELECT
+                  calculated_cost_per_unit
+                FROM production_recipes
+                WHERE id = ?
+                AND location_id = ?
+                LIMIT 1
+              `)
+              .bind(
+                addonMenuItem.recipe_id,
+                locationId
+              )
+              .first();
+
+
+            addonUnitCost =
+              Number(
+                addonRecipe?.calculated_cost_per_unit ||
+                0
+              );
+
+          }
 
 
           const addonFoodCost =
-            Number(
-              addonRecipe?.calculated_cost_per_unit ||
-              0
-            );
+            addonUnitCost *
+            addonQty *
+            qty;
 
 
           console.log(
@@ -1637,14 +2068,15 @@ app.post("/public/order", async (c) => {
               addonName,
               addonPrice,
               addonQty,
-              addonFoodCost
+              addonFoodCost,
+              kotNumber
             }
           );
 
 
-          // ---------------------------------------------
+          // ===============================================
           // INSERT ADD-ON
-          // ---------------------------------------------
+          // ===============================================
 
           queries.push(
 
@@ -1661,24 +2093,20 @@ app.post("/public/order", async (c) => {
                 status,
 
                 combo_group_id,
+                addon_group_id,
 
-                food_cost,
-
-                addon_group_id
+                food_cost
 
               )
 
               VALUES (
 
-                ?, ?,
-
-                ?, ?,
+                ?, ?, ?, ?,
 
                 ?,
                 'pending',
 
                 NULL,
-
                 ?,
 
                 ?
@@ -1689,17 +2117,18 @@ app.post("/public/order", async (c) => {
 
               orderId,
 
-              "↳ " + addonName,
+              "↳ + " +
+              addonMenuItem.item_name,
 
               addonPrice,
 
-              addonQty,
+              addonQty * qty,
 
               kotNumber,
 
-              addonFoodCost,
+              addonGroupId,
 
-              addonGroupId
+              addonFoodCost
 
             )
 
@@ -1725,6 +2154,201 @@ app.post("/public/order", async (c) => {
       );
 
     }
+
+
+    // =====================================================
+    // VERIFY ITEMS
+    // =====================================================
+
+    const itemCount =
+      await c.env.DB.prepare(`
+        SELECT
+          COUNT(*) AS count
+        FROM order_items
+        WHERE order_id = ?
+      `)
+      .bind(
+        orderId
+      )
+      .first();
+
+
+    if (
+      Number(
+        itemCount?.count || 0
+      ) === 0
+    ) {
+
+      await c.env.DB.prepare(`
+        DELETE FROM orders
+        WHERE id = ?
+        AND location_id = ?
+      `)
+      .bind(
+        orderId,
+        locationId
+      )
+      .run();
+
+
+      return c.json({
+        success: false,
+        error: "No valid menu items were added"
+      }, 400);
+
+    }
+
+
+    // =====================================================
+    // RECALCULATE SUBTOTAL FROM DATABASE
+    //
+    // combo children have price = 0
+    // main items count
+    // normal items count
+    // add-ons count
+    // =====================================================
+
+    const totalResult =
+      await c.env.DB.prepare(`
+        SELECT
+          COALESCE(
+            SUM(
+              price * quantity
+            ),
+            0
+         ) AS total
+        FROM order_items
+        WHERE order_id = ?
+        AND status NOT IN (
+          'cancelled',
+          'wasted'
+        )
+        AND combo_group_id IS NULL
+      `)
+      .bind(
+        orderId
+      )
+      .first();
+
+
+    let subtotal =
+      Number(
+        totalResult?.total || 0
+      );
+
+    // =====================================================
+    // GST
+    // =====================================================
+
+    let gstAmount = 0;
+
+    let finalTotal =
+      subtotal;
+
+
+    if (
+      gstEnabled &&
+      gstRate > 0
+    ) {
+
+      // ---------------------------------------------------
+      // GST INCLUSIVE
+      // ---------------------------------------------------
+
+      if (
+        gstType === "inclusive"
+      ) {
+
+        gstAmount =
+          subtotal -
+          (
+            subtotal /
+            (
+              1 +
+              gstRate / 100
+            )
+          );
+
+
+        finalTotal =
+          subtotal;
+
+      }
+
+
+      // ---------------------------------------------------
+      // GST EXCLUSIVE
+      // ---------------------------------------------------
+
+      else {
+
+        gstAmount =
+          (
+            subtotal *
+            gstRate
+          ) / 100;
+
+
+        finalTotal =
+          subtotal +
+          gstAmount;
+
+      }
+
+    }
+
+
+    subtotal =
+      Number(
+        subtotal.toFixed(2)
+      );
+
+
+    gstAmount =
+      Number(
+        gstAmount.toFixed(2)
+      );
+
+
+    finalTotal =
+      Number(
+        finalTotal.toFixed(2)
+      );
+
+
+    // =====================================================
+    // UPDATE ORDER TOTALS
+    // =====================================================
+
+    await c.env.DB.prepare(`
+      UPDATE orders
+      SET
+        total_amount = ?,
+        final_amount = ?,
+        gst_amount = ?,
+        gst_enabled = ?,
+        gst_rate = ?
+      WHERE id = ?
+      AND location_id = ?
+    `)
+    .bind(
+
+      subtotal,
+
+      finalTotal,
+
+      gstAmount,
+
+      gstEnabled ? 1 : 0,
+
+      gstRate,
+
+      orderId,
+
+      locationId
+
+    )
+    .run();
 
 
     // =====================================================
@@ -1763,6 +2387,7 @@ app.post("/public/order", async (c) => {
       err
     );
 
+
     return c.json({
 
       success: false,
@@ -1779,10 +2404,13 @@ app.post("/public/order", async (c) => {
 
 // =====================
 // PUBLIC ADD ITEMS
-// COMBO + ADD-ON + FOOD COST
+// DB PRICE + COMBO + ADD-ON + FOOD COST
+// SAME ORDER / NEW KOT
 // =====================
 
 app.post("/public/add-items", async (c) => {
+
+  console.log("🔥 [ADD ITEMS API] HIT");
 
   let body = {};
 
@@ -1805,12 +2433,19 @@ app.post("/public/add-items", async (c) => {
   // =====================================================
 
   const order_id =
-    Number(body?.order_id || 0);
+    Number(
+      body?.order_id || 0
+    );
 
   const items =
     Array.isArray(body?.items)
       ? body.items
       : [];
+
+  const mobile =
+    String(
+      body?.mobile || ""
+    ).replace(/\D/g, "");
 
 
   if (
@@ -1829,7 +2464,7 @@ app.post("/public/add-items", async (c) => {
   try {
 
     // =====================================================
-    // GET ORDER
+    // GET EXISTING ORDER
     // =====================================================
 
     const order =
@@ -1838,12 +2473,15 @@ app.post("/public/add-items", async (c) => {
           id,
           location_id,
           shift_id,
-          status
+          status,
+          customer_mobile
         FROM orders
         WHERE id = ?
         LIMIT 1
       `)
-      .bind(order_id)
+      .bind(
+        order_id
+      )
       .first();
 
 
@@ -1858,7 +2496,51 @@ app.post("/public/add-items", async (c) => {
 
 
     const locationId =
-      Number(order.location_id);
+      Number(
+        order.location_id
+      );
+
+
+    // =====================================================
+    // CUSTOMER OWNERSHIP
+    //
+    // If mobile is supplied, verify it belongs to order.
+    // This keeps compatibility with existing frontend
+    // while preventing another customer from modifying
+    // a known order_id.
+    // =====================================================
+
+    if (mobile) {
+
+      const orderMobile =
+        String(
+          order.customer_mobile || ""
+        ).replace(/\D/g, "");
+
+
+      if (
+        orderMobile &&
+        orderMobile !== mobile
+      ) {
+
+        console.warn(
+          "⚠️ ADD ITEMS MOBILE MISMATCH:",
+          {
+            order_id,
+            requestMobile: mobile,
+            orderMobile
+          }
+        );
+
+
+        return c.json({
+          success: false,
+          error: "ORDER_ACCESS_DENIED"
+        }, 403);
+
+      }
+
+    }
 
 
     // =====================================================
@@ -1946,14 +2628,23 @@ app.post("/public/add-items", async (c) => {
         tax?.gst_enabled || 0
       ) === 1;
 
+
     const gstRate =
       Number(
         tax?.gst_rate || 0
       );
 
 
+    const gstType =
+      tax?.gst_type ||
+      "exclusive";
+
+
     // =====================================================
     // NEXT KOT
+    //
+    // IMPORTANT:
+    // ADD-ITEMS = SAME ORDER + NEW KOT
     // =====================================================
 
     const kotUpdate =
@@ -1997,6 +2688,10 @@ app.post("/public/add-items", async (c) => {
       );
 
 
+    // =====================================================
+    // BATCH QUERIES
+    // =====================================================
+
     const queries = [];
 
 
@@ -2016,66 +2711,204 @@ app.post("/public/add-items", async (c) => {
         ).trim();
 
 
-      if (!name) {
-        continue;
-      }
-
-
-      const price =
-        Number(
-          item?.price || 0
-        );
-
       const qty =
         Number(
           item?.quantity || 1
         );
 
 
+      if (
+        !name ||
+        qty <= 0
+      ) {
+        continue;
+      }
+
+
       // ===================================================
-      // MAIN ITEM FOOD COST
+      // ADD-ONS
       // ===================================================
 
-      const recipe =
-        await c.env.DB.prepare(`
-          SELECT
-            pr.id AS recipe_id,
-            pr.calculated_cost_per_unit
-
-          FROM menu_items mi
-
-          JOIN production_recipes pr
-            ON pr.id = mi.recipe_id
-
-          WHERE mi.item_name = ?
-          AND mi.location_id = ?
-
-          LIMIT 1
-        `)
-        .bind(
-          name,
-          locationId
+      const addons =
+        Array.isArray(
+          item?.addons
         )
-        .first();
+          ? item.addons
+          : [];
 
 
-      const foodCost =
+      // ===================================================
+      // FIND REAL MAIN MENU ITEM
+      //
+      // 1. ID
+      // 2. NAME FALLBACK
+      // ===================================================
+
+      let menuItem =
+        null;
+
+
+      const itemId =
         Number(
-          recipe?.calculated_cost_per_unit ||
+          item?.id || 0
+        );
+
+
+      // ---------------------------------------------------
+      // FIND BY ID
+      // ---------------------------------------------------
+
+      if (itemId) {
+
+        menuItem =
+          await c.env.DB.prepare(`
+            SELECT
+              id,
+              item_name,
+              price,
+              online_price,
+              recipe_id,
+              combo_items,
+              section,
+              is_active
+            FROM menu_items
+            WHERE id = ?
+            AND location_id = ?
+            AND is_active = 1
+            LIMIT 1
+          `)
+          .bind(
+            itemId,
+            locationId
+          )
+          .first();
+
+      }
+
+
+      // ---------------------------------------------------
+      // FALLBACK BY NAME
+      // ---------------------------------------------------
+
+      if (!menuItem) {
+
+        menuItem =
+          await c.env.DB.prepare(`
+            SELECT
+              id,
+              item_name,
+              price,
+              online_price,
+              recipe_id,
+              combo_items,
+              section,
+              is_active
+            FROM menu_items
+            WHERE item_name = ?
+            AND location_id = ?
+            AND is_active = 1
+            LIMIT 1
+          `)
+          .bind(
+            name,
+            locationId
+          )
+          .first();
+
+      }
+
+
+      if (!menuItem) {
+
+        console.warn(
+          "⚠️ ADD ITEMS MENU ITEM NOT FOUND:",
+          {
+            name,
+            itemId,
+            order_id,
+            kotNumber
+          }
+        );
+
+        continue;
+
+      }
+
+
+      // ===================================================
+      // REAL ONLINE PRICE
+      // ===================================================
+
+      const price =
+        Number(
+          menuItem.online_price ??
+          menuItem.price ??
           0
         );
 
 
       // ===================================================
-      // COMBO
+      // IS COMBO
       // ===================================================
 
-      if (
-        item?.isCombo &&
+      const isCombo =
+        Boolean(
+          item?.isCombo
+        ) &&
         Array.isArray(
           item?.items
-        )
+        ) &&
+        item.items.length > 0;
+
+
+      // ===================================================
+      // MAIN FOOD COST
+      // ===================================================
+
+      let mainUnitFoodCost =
+        0;
+
+
+      if (
+        !isCombo &&
+        menuItem.recipe_id
       ) {
+
+        const recipe =
+          await c.env.DB.prepare(`
+            SELECT
+              calculated_cost_per_unit
+            FROM production_recipes
+            WHERE id = ?
+            AND location_id = ?
+            LIMIT 1
+          `)
+          .bind(
+            menuItem.recipe_id,
+            locationId
+          )
+          .first();
+
+
+        mainUnitFoodCost =
+          Number(
+            recipe?.calculated_cost_per_unit ||
+            0
+          );
+
+      }
+
+
+      const mainFoodCost =
+        mainUnitFoodCost *
+        qty;
+
+
+      // =====================================================
+      // COMBO
+      // =====================================================
+
+      if (isCombo) {
 
         const comboId =
           `cmb_${Date.now()}_${Math.random()
@@ -2083,9 +2916,33 @@ app.post("/public/add-items", async (c) => {
             .slice(2, 8)}`;
 
 
-        // -------------------------------------------------
+        let comboFoodCost =
+          0;
+
+
+        // =================================================
+        // COMBO ADDON GROUP
+        // =================================================
+
+        let addonGroupId =
+          null;
+
+
+        if (
+          addons.length > 0
+        ) {
+
+          addonGroupId =
+            `add_${Date.now()}_${Math.random()
+              .toString(36)
+              .slice(2, 8)}`;
+
+        }
+
+
+        // =================================================
         // COMBO PARENT
-        // -------------------------------------------------
+        // =================================================
 
         queries.push(
 
@@ -2102,6 +2959,8 @@ app.post("/public/add-items", async (c) => {
               status,
 
               combo_group_id,
+              addon_group_id,
+
               food_cost
 
             )
@@ -2113,7 +2972,9 @@ app.post("/public/add-items", async (c) => {
               ?,
               'pending',
 
-              ?, ?
+              ?, ?,
+
+              ?
 
             )
           `)
@@ -2121,7 +2982,7 @@ app.post("/public/add-items", async (c) => {
 
             order_id,
 
-            name,
+            menuItem.item_name,
 
             price,
 
@@ -2131,16 +2992,18 @@ app.post("/public/add-items", async (c) => {
 
             comboId,
 
-            foodCost
+            addonGroupId,
+
+            0
 
           )
 
         );
 
 
-        // -------------------------------------------------
+        // =================================================
         // COMBO CHILDREN
-        // -------------------------------------------------
+        // =================================================
 
         for (
           const sub of item.items
@@ -2150,51 +3013,135 @@ app.post("/public/add-items", async (c) => {
             String(
               sub?.name ||
               sub?.item_name ||
-              "Item"
+              ""
             ).trim();
 
 
           const subQty =
             Number(
               sub?.quantity ||
-              qty ||
               1
             );
 
 
-          // -----------------------------------------------
-          // CHILD FOOD COST
-          // -----------------------------------------------
-
-          const subRecipe =
-            await c.env.DB.prepare(`
-              SELECT
-                pr.id AS recipe_id,
-                pr.calculated_cost_per_unit
-
-              FROM menu_items mi
-
-              JOIN production_recipes pr
-                ON pr.id = mi.recipe_id
-
-              WHERE mi.item_name = ?
-              AND mi.location_id = ?
-
-              LIMIT 1
-            `)
-            .bind(
-              subName,
-              locationId
-            )
-            .first();
+          if (
+            !subName ||
+            subQty <= 0
+          ) {
+            continue;
+          }
 
 
-          const subFoodCost =
+          // ===============================================
+          // FIND CHILD MENU ITEM
+          // ===============================================
+
+          let subMenuItem =
+            null;
+
+
+          const subId =
             Number(
-              subRecipe?.calculated_cost_per_unit ||
-              0
+              sub?.id || 0
             );
 
+
+          if (subId) {
+
+            subMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  recipe_id
+                FROM menu_items
+                WHERE id = ?
+                AND location_id = ?
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                subId,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          if (!subMenuItem) {
+
+            subMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  recipe_id
+                FROM menu_items
+                WHERE item_name = ?
+                AND location_id = ?
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                subName,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          // ===============================================
+          // CHILD FOOD COST
+          // ===============================================
+
+          let childUnitCost =
+            0;
+
+
+          if (
+            subMenuItem?.recipe_id
+          ) {
+
+            const subRecipe =
+              await c.env.DB.prepare(`
+                SELECT
+                  calculated_cost_per_unit
+                FROM production_recipes
+                WHERE id = ?
+                AND location_id = ?
+                LIMIT 1
+              `)
+              .bind(
+                subMenuItem.recipe_id,
+                locationId
+              )
+              .first();
+
+
+            childUnitCost =
+              Number(
+                subRecipe?.calculated_cost_per_unit ||
+                0
+              );
+
+          }
+
+
+          const childFoodCost =
+            childUnitCost *
+            subQty *
+            qty;
+
+
+          comboFoodCost +=
+            childFoodCost;
+
+
+          // ===============================================
+          // COMBO CHILD
+          // ===============================================
 
           queries.push(
 
@@ -2211,6 +3158,8 @@ app.post("/public/add-items", async (c) => {
                 status,
 
                 combo_group_id,
+                addon_group_id,
+
                 food_cost
 
               )
@@ -2226,6 +3175,8 @@ app.post("/public/add-items", async (c) => {
                 'pending',
 
                 ?,
+                NULL,
+
                 ?
 
               )
@@ -2234,15 +3185,16 @@ app.post("/public/add-items", async (c) => {
 
               order_id,
 
-              "↳ " + subName,
+              "↳ " + subMenuItem?.item_name ||
+              ("↳ " + subName),
 
-              subQty,
+              subQty * qty,
 
               kotNumber,
 
               comboId,
 
-              subFoodCost
+              childFoodCost
 
             )
 
@@ -2250,13 +3202,309 @@ app.post("/public/add-items", async (c) => {
 
         }
 
+
+        // =================================================
+        // UPDATE COMBO PARENT FOOD COST
+        // =================================================
+
+        queries.push(
+
+          c.env.DB.prepare(`
+            UPDATE order_items
+            SET
+              food_cost = ?
+            WHERE order_id = ?
+            AND kot_number = ?
+            AND combo_group_id = ?
+            AND price > 0
+          `)
+          .bind(
+
+            comboFoodCost,
+
+            order_id,
+
+            kotNumber,
+
+            comboId
+
+          )
+
+        );
+
+
+        // =================================================
+        // COMBO ADD-ONS
+        // =================================================
+
+        if (
+          addons.length > 0
+        ) {
+
+          for (
+            const addon of addons
+          ) {
+
+            const addonName =
+              String(
+                addon?.item_name ||
+                addon?.name ||
+                ""
+              ).trim();
+
+
+            const addonId =
+              Number(
+                addon?.id || 0
+              );
+
+
+            if (!addonName) {
+              continue;
+            }
+
+
+            // =============================================
+            // FIND ADD-ON
+            // =============================================
+
+            let addonMenuItem =
+              null;
+
+
+            if (addonId) {
+
+              addonMenuItem =
+                await c.env.DB.prepare(`
+                  SELECT
+                    id,
+                    item_name,
+                    price,
+                    online_price,
+                    recipe_id
+                  FROM menu_items
+                  WHERE id = ?
+                  AND location_id = ?
+                  AND section = 'Add-ons'
+                  AND is_active = 1
+                  LIMIT 1
+                `)
+                .bind(
+                  addonId,
+                  locationId
+                )
+                .first();
+
+            }
+
+
+            if (!addonMenuItem) {
+
+              addonMenuItem =
+                await c.env.DB.prepare(`
+                  SELECT
+                    id,
+                    item_name,
+                    price,
+                    online_price,
+                    recipe_id
+                  FROM menu_items
+                  WHERE item_name = ?
+                  AND location_id = ?
+                  AND section = 'Add-ons'
+                  AND is_active = 1
+                  LIMIT 1
+                `)
+                .bind(
+                  addonName,
+                  locationId
+                )
+                .first();
+
+            }
+
+
+            if (!addonMenuItem) {
+
+              console.warn(
+                "⚠️ COMBO ADD-ON NOT FOUND:",
+                addonName
+              );
+
+              continue;
+
+            }
+
+
+            const addonPrice =
+              Number(
+                addonMenuItem.online_price ??
+                addonMenuItem.price ??
+                0
+              );
+
+
+            const addonQty =
+              Number(
+                addon?.quantity || 1
+              );
+
+
+            // =============================================
+            // ADD-ON FOOD COST
+            // =============================================
+
+            let addonUnitCost =
+              0;
+
+
+            if (
+              addonMenuItem.recipe_id
+            ) {
+
+              const addonRecipe =
+                await c.env.DB.prepare(`
+                  SELECT
+                    calculated_cost_per_unit
+                  FROM production_recipes
+                  WHERE id = ?
+                  AND location_id = ?
+                  LIMIT 1
+                `)
+                .bind(
+                  addonMenuItem.recipe_id,
+                  locationId
+                )
+                .first();
+
+
+              addonUnitCost =
+                Number(
+                  addonRecipe?.calculated_cost_per_unit ||
+                  0
+                );
+
+            }
+
+
+            const addonFoodCost =
+              addonUnitCost *
+              addonQty *
+              qty;
+
+
+            console.log(
+              "➕ PUBLIC COMBO ADD-ON:",
+              {
+                order_id,
+                kotNumber,
+                addonName:
+                  addonMenuItem.item_name,
+                addonPrice,
+                addonQty,
+                addonFoodCost
+              }
+            );
+
+
+            // =============================================
+            // INSERT COMBO ADD-ON
+            // =============================================
+
+            queries.push(
+
+              c.env.DB.prepare(`
+                INSERT INTO order_items (
+
+                  order_id,
+                  item_name,
+
+                  price,
+                  quantity,
+
+                  kot_number,
+                  status,
+
+                  combo_group_id,
+                  addon_group_id,
+
+                  food_cost
+
+                )
+
+                VALUES (
+
+                  ?, ?, ?, ?,
+
+                  ?,
+                  'pending',
+
+                  ?,
+                  ?,
+
+                  ?
+
+                )
+              `)
+              .bind(
+
+                order_id,
+
+                "↳ + " +
+                addonMenuItem.item_name,
+
+                addonPrice,
+
+                addonQty * qty,
+
+                kotNumber,
+
+                comboId,
+
+                addonGroupId,
+
+                addonFoodCost
+
+              )
+
+            );
+
+          }
+
+        }
+
       }
 
-      // ===================================================
+
+      // =====================================================
       // NORMAL ITEM
-      // ===================================================
+      // =====================================================
 
       else {
+
+        // ---------------------------------------------------
+        // CREATE ADDON GROUP
+        // ---------------------------------------------------
+
+        let addonGroupId =
+          null;
+
+
+        if (
+          addons.length > 0
+        ) {
+
+          addonGroupId =
+            `add_${Date.now()}_${Math.random()
+              .toString(36)
+              .slice(2, 8)}`;
+
+        }
+
+
+        // =================================================
+        // MAIN ITEM
+        // =================================================
 
         queries.push(
 
@@ -2272,6 +3520,9 @@ app.post("/public/add-items", async (c) => {
               kot_number,
               status,
 
+              combo_group_id,
+              addon_group_id,
+
               food_cost
 
             )
@@ -2283,6 +3534,9 @@ app.post("/public/add-items", async (c) => {
               ?,
               'pending',
 
+              NULL,
+              ?,
+
               ?
 
             )
@@ -2291,7 +3545,7 @@ app.post("/public/add-items", async (c) => {
 
             order_id,
 
-            name,
+            menuItem.item_name,
 
             price,
 
@@ -2299,36 +3553,18 @@ app.post("/public/add-items", async (c) => {
 
             kotNumber,
 
-            foodCost
+            addonGroupId,
+
+            mainFoodCost
 
           )
 
         );
 
-      }
 
-
-      // ===================================================
-      // 🔥 ADD-ONS
-      // ===================================================
-
-      const addons =
-        Array.isArray(
-          item?.addons
-        )
-          ? item.addons
-          : [];
-
-
-      if (
-        addons.length > 0
-      ) {
-
-        const addonGroupId =
-          `add_${Date.now()}_${Math.random()
-            .toString(36)
-            .slice(2, 8)}`;
-
+        // =================================================
+        // NORMAL ITEM ADD-ONS
+        // =================================================
 
         for (
           const addon of addons
@@ -2342,14 +3578,103 @@ app.post("/public/add-items", async (c) => {
             ).trim();
 
 
+          const addonId =
+            Number(
+              addon?.id || 0
+            );
+
+
           if (!addonName) {
             continue;
           }
 
 
+          // ===============================================
+          // FIND ADD-ON
+          // ===============================================
+
+          let addonMenuItem =
+            null;
+
+
+          if (addonId) {
+
+            addonMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  price,
+                  online_price,
+                  recipe_id
+                FROM menu_items
+                WHERE id = ?
+                AND location_id = ?
+                AND section = 'Add-ons'
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                addonId,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          if (!addonMenuItem) {
+
+            addonMenuItem =
+              await c.env.DB.prepare(`
+                SELECT
+                  id,
+                  item_name,
+                  price,
+                  online_price,
+                  recipe_id
+                FROM menu_items
+                WHERE item_name = ?
+                AND location_id = ?
+                AND section = 'Add-ons'
+                AND is_active = 1
+                LIMIT 1
+              `)
+              .bind(
+                addonName,
+                locationId
+              )
+              .first();
+
+          }
+
+
+          if (!addonMenuItem) {
+
+            console.warn(
+              "⚠️ ADD-ON MENU ITEM NOT FOUND:",
+              {
+                addonName,
+                addonId,
+                order_id,
+                kotNumber
+              }
+            );
+
+            continue;
+
+          }
+
+
+          // ===============================================
+          // REAL ADD-ON PRICE
+          // ===============================================
+
           const addonPrice =
             Number(
-              addon?.price || 0
+              addonMenuItem.online_price ??
+              addonMenuItem.price ??
+              0
             );
 
 
@@ -2359,56 +3684,80 @@ app.post("/public/add-items", async (c) => {
             );
 
 
-          // ---------------------------------------------
+          if (
+            addonQty <= 0
+          ) {
+            continue;
+          }
+
+
+          // ===============================================
           // ADD-ON FOOD COST
-          // ---------------------------------------------
+          // ===============================================
 
-          const addonRecipe =
-            await c.env.DB.prepare(`
-              SELECT
-                pr.id AS recipe_id,
-                pr.calculated_cost_per_unit
+          let addonUnitCost =
+            0;
 
-              FROM menu_items mi
 
-              JOIN production_recipes pr
-                ON pr.id = mi.recipe_id
+          if (
+            addonMenuItem.recipe_id
+          ) {
 
-              WHERE mi.item_name = ?
-              AND mi.location_id = ?
+            const addonRecipe =
+              await c.env.DB.prepare(`
+                SELECT
+                  calculated_cost_per_unit
+                FROM production_recipes
+                WHERE id = ?
+                AND location_id = ?
+                LIMIT 1
+              `)
+              .bind(
+                addonMenuItem.recipe_id,
+                locationId
+              )
+              .first();
 
-              LIMIT 1
-            `)
-            .bind(
-              addonName,
-              locationId
-            )
-            .first();
+
+            addonUnitCost =
+              Number(
+                addonRecipe?.calculated_cost_per_unit ||
+                0
+              );
+
+          }
 
 
           const addonFoodCost =
-            Number(
-              addonRecipe?.calculated_cost_per_unit ||
-              0
-            );
+            addonUnitCost *
+            addonQty *
+            qty;
 
 
           console.log(
             "➕ PUBLIC ADD-ON:",
             {
               order_id,
-              addonName,
+              kotNumber,
+              addonName:
+                addonMenuItem.item_name,
               addonPrice,
               addonQty,
-              addonFoodCost,
-              kotNumber
+              mainQty: qty,
+              addonFoodCost
             }
           );
 
 
-          // ---------------------------------------------
+          // ===============================================
           // INSERT ADD-ON
-          // ---------------------------------------------
+          //
+          // DB FORMAT:
+          //
+          // ↳ + Cheese Sauce
+          //
+          // Same addon_group_id as parent.
+          // ===============================================
 
           queries.push(
 
@@ -2425,23 +3774,20 @@ app.post("/public/add-items", async (c) => {
                 status,
 
                 combo_group_id,
-                food_cost,
+                addon_group_id,
 
-                addon_group_id
+                food_cost
 
               )
 
               VALUES (
 
-                ?, ?,
-
-                ?, ?,
+                ?, ?, ?, ?,
 
                 ?,
                 'pending',
 
                 NULL,
-
                 ?,
 
                 ?
@@ -2452,17 +3798,18 @@ app.post("/public/add-items", async (c) => {
 
               order_id,
 
-              "↳ " + addonName,
+              "↳ + " +
+              addonMenuItem.item_name,
 
               addonPrice,
 
-              addonQty,
+              addonQty * qty,
 
               kotNumber,
 
-              addonFoodCost,
+              addonGroupId,
 
-              addonGroupId
+              addonFoodCost
 
             )
 
@@ -2491,7 +3838,47 @@ app.post("/public/add-items", async (c) => {
 
 
     // =====================================================
-    // RECALCULATE ORDER TOTAL
+    // VERIFY ITEMS
+    // =====================================================
+
+    const itemCount =
+      await c.env.DB.prepare(`
+        SELECT
+          COUNT(*) AS count
+        FROM order_items
+        WHERE order_id = ?
+        AND kot_number = ?
+      `)
+      .bind(
+        order_id,
+        kotNumber
+      )
+      .first();
+
+
+    if (
+      Number(
+        itemCount?.count || 0
+      ) === 0
+    ) {
+
+      return c.json({
+        success: false,
+        error: "No valid items were added"
+      }, 400);
+
+    }
+
+
+    // =====================================================
+    // RECALCULATE ENTIRE ORDER TOTAL
+    //
+    // combo_group_id IS NULL:
+    //
+    // main item     = included
+    // normal item   = included
+    // addon         = included
+    // combo child   = excluded
     // =====================================================
 
     const totalResult =
@@ -2503,37 +3890,18 @@ app.post("/public/add-items", async (c) => {
             ),
             0
           ) AS total
-
         FROM order_items
-
         WHERE order_id = ?
-
         AND status NOT IN (
           'cancelled',
           'wasted'
         )
-
         AND combo_group_id IS NULL
       `)
       .bind(
         order_id
       )
       .first();
-
-
-    /*
-      IMPORTANT:
-
-      combo_group_id IS NULL means:
-
-      - combo parent = included
-      - combo child = excluded
-      - normal item = included
-      - add-on = included
-
-      So combo children do not double-count
-      while add-ons DO count.
-    */
 
 
     let subtotal =
@@ -2552,7 +3920,9 @@ app.post("/public/add-items", async (c) => {
     // GST
     // =====================================================
 
-    let gstAmount = 0;
+    let gstAmount =
+      0;
+
 
     let finalTotal =
       subtotal;
@@ -2564,12 +3934,11 @@ app.post("/public/add-items", async (c) => {
     ) {
 
       // ---------------------------------------------------
-      // INCLUSIVE
+      // GST INCLUSIVE
       // ---------------------------------------------------
 
       if (
-        tax.gst_type ===
-        "inclusive"
+        gstType === "inclusive"
       ) {
 
         gstAmount =
@@ -2582,13 +3951,15 @@ app.post("/public/add-items", async (c) => {
             )
           );
 
+
         finalTotal =
           subtotal;
 
       }
 
+
       // ---------------------------------------------------
-      // EXCLUSIVE
+      // GST EXCLUSIVE
       // ---------------------------------------------------
 
       else {
@@ -2598,6 +3969,7 @@ app.post("/public/add-items", async (c) => {
             subtotal *
             gstRate
           ) / 100;
+
 
         finalTotal =
           subtotal +
@@ -2613,6 +3985,7 @@ app.post("/public/add-items", async (c) => {
         gstAmount.toFixed(2)
       );
 
+
     finalTotal =
       Number(
         finalTotal.toFixed(2)
@@ -2627,12 +4000,12 @@ app.post("/public/add-items", async (c) => {
       UPDATE orders
 
       SET
-
         total_amount = ?,
         final_amount = ?,
         gst_amount = ?
 
       WHERE id = ?
+      AND location_id = ?
     `)
     .bind(
 
@@ -2642,7 +4015,9 @@ app.post("/public/add-items", async (c) => {
 
       gstAmount,
 
-      order_id
+      order_id,
+
+      locationId
 
     )
     .run();
@@ -2651,6 +4026,18 @@ app.post("/public/add-items", async (c) => {
     // =====================================================
     // RESPONSE
     // =====================================================
+
+    console.log(
+      "✅ PUBLIC ADD ITEMS SUCCESS:",
+      {
+        order_id,
+        kotNumber,
+        subtotal,
+        gstAmount,
+        finalTotal
+      }
+    );
+
 
     return c.json({
 
@@ -2681,6 +4068,7 @@ app.post("/public/add-items", async (c) => {
       err
     );
 
+
     return c.json({
 
       success: false,
@@ -2694,6 +4082,96 @@ app.post("/public/add-items", async (c) => {
   }
 
 });
+
+// =====================
+// PUBLIC SHIFT STATUS
+// =====================
+app.get("/public/shift-status/:code", async (c) => {
+
+  const code = c.req.param("code");
+
+  try {
+
+    const location = await c.env.DB.prepare(`
+      SELECT id
+      FROM locations
+      WHERE code = ?
+    `)
+    .bind(code)
+    .first();
+
+    if (!location) {
+      return c.json({ is_open: false });
+    }
+
+    const shift = await c.env.DB.prepare(`
+      SELECT id
+      FROM shifts
+      WHERE location_id = ?
+      AND is_open = 1
+      LIMIT 1
+    `)
+    .bind(location.id)
+    .first();
+
+    return c.json({
+      is_open: shift ? true : false
+    });
+
+  } catch (err) {
+    return c.json({ is_open: false });
+  }
+});
+
+// =====================
+// PUBLIC QR SESSION
+// =====================
+
+app.post("/public/start-session/:code", async (c) => {
+
+  const code = c.req.param("code");
+
+  const location = await c.env.DB.prepare(`
+    SELECT id
+    FROM locations
+    WHERE code = ?
+  `).bind(code).first();
+
+  if (!location) {
+    return c.json({ error: "Invalid location" }, 404);
+  }
+
+  const token = crypto.randomUUID();
+
+  /* cleanup sessions older than 10 days */
+  await c.env.DB.prepare(`
+    DELETE FROM public_sessions
+    WHERE expires_at < datetime('now','+5 hours','+30 minutes')
+  `).run();
+
+  await c.env.DB.prepare(`
+    INSERT INTO public_sessions (
+      location_id,
+      session_token,
+      created_at,
+      expires_at
+    )
+    VALUES (
+      ?, ?, 
+      datetime('now','+5 hours','+30 minutes'),
+      datetime('now','+5 hours','+30 minutes','+2 hours')
+    )
+  `)
+  .bind(location.id, token)
+  .run();
+
+  return c.json({
+    session_token: token
+  });
+
+});
+
+
 
 // =====================
 // GET ITEMS BY ORDER + KOT (FIXED)

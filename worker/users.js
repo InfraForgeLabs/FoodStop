@@ -164,65 +164,325 @@ app.post("/admin/users/delete", async (c) => {
 
 
 // =====================
-// PIN LOGIN (FINAL 🔥)
+// PIN LOGIN
+// FINAL - OUTLET AWARE
+// MAIN ACCOUNT OWNS PLAN
+// SHARED / SEPARATE INVENTORY
 // =====================
 app.post("/pin-login", async (c) => {
 
   const body = await c.req.json();
 
-  const username = (body.username || "").trim();
-  const pin = (body.pin || "").trim();
-  const location_code = body.location_code;
+  const username =
+    (body.username || "").trim();
 
-  if (!username || !pin || !location_code) {
-    return c.json({ error: "Missing fields" }, 400);
+  const pin =
+    (body.pin || "").trim();
+
+  const location_code =
+    (body.location_code || "").trim();
+
+
+  // =====================
+  // VALIDATION
+  // =====================
+
+  if (
+    !username ||
+    !pin ||
+    !location_code
+  ) {
+
+    return c.json({
+      error: "Missing fields"
+    }, 400);
+
   }
 
+
   // =====================
-  // GET LOCATION
+  // GET CURRENT LOCATION
   // =====================
-  const location = await c.env.DB.prepare(`
-    SELECT id, location_name
-    FROM locations
-    WHERE code = ?
-    LIMIT 1
-  `)
-  .bind(location_code)
-  .first();
+
+  const location =
+    await c.env.DB.prepare(`
+      SELECT
+        id,
+        location_name,
+        code,
+        parent_location_id,
+        location_type,
+        inventory_mode,
+        brand_name,
+        logo_url,
+        latitude,
+        longitude
+      FROM locations
+      WHERE code = ?
+      LIMIT 1
+    `)
+    .bind(location_code)
+    .first();
+
 
   if (!location) {
-    return c.json({ error: "Invalid location" }, 400);
+
+    return c.json({
+      error: "Invalid location"
+    }, 400);
+
   }
 
+
   // =====================
-  // GET USER (❌ REMOVED is_active CHECK)
+  // NORMALIZE LOCATION TYPE
   // =====================
-  const user = await c.env.DB.prepare(`
-    SELECT id, name, role, pin
-    FROM users
-    WHERE location_id = ?
-    AND name = ?
-    LIMIT 1
-  `)
-  .bind(location.id, username)
-  .first();
+
+  const locationType =
+    String(
+      location.location_type || "MAIN"
+    )
+    .trim()
+    .toUpperCase();
+
+
+  const parentLocationId =
+    location.parent_location_id || null;
+
+
+  // =====================================================
+  // 🍳 INVENTORY MODE
+  //
+  // MAIN
+  //   Always uses its own inventory.
+  //
+  // OUTLET + SHARED
+  //   Uses MAIN inventory.
+  //
+  // OUTLET + SEPARATE
+  //   Uses its own inventory.
+  // =====================================================
+
+  const inventoryMode =
+    locationType === "OUTLET"
+      ? String(
+          location.inventory_mode || "SHARED"
+        )
+        .trim()
+        .toUpperCase()
+      : "SHARED";
+
+
+  const inventoryLocationId =
+    locationType === "OUTLET" &&
+    inventoryMode === "SHARED" &&
+    parentLocationId
+      ? parentLocationId
+      : location.id;
+
+
+  // =====================================================
+  // 🔥 RESOLVE MAIN ACCOUNT
+  // =====================================================
+  //
+  // MAIN:
+  //   accountLocation = current location
+  //
+  // OUTLET:
+  //   accountLocation = parent MAIN
+  //
+  // License / plan always belongs to MAIN.
+  // =====================================================
+
+  let accountLocation =
+    location;
+
+
+  if (
+    locationType === "OUTLET" &&
+    parentLocationId
+  ) {
+
+    accountLocation =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          location_name,
+          location_type,
+          license_key,
+          plan_expiry
+        FROM locations
+        WHERE id = ?
+        LIMIT 1
+      `)
+      .bind(parentLocationId)
+      .first();
+
+
+    if (!accountLocation) {
+
+      return c.json({
+
+        error:
+          "Main account not found"
+
+      }, 500);
+
+    }
+
+  }
+  else {
+
+    // MAIN location needs its
+    // subscription fields too.
+
+    accountLocation =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          location_name,
+          location_type,
+          license_key,
+          plan_expiry
+        FROM locations
+        WHERE id = ?
+        LIMIT 1
+      `)
+      .bind(location.id)
+      .first();
+
+
+    if (!accountLocation) {
+
+      return c.json({
+
+        error:
+          "Account location not found"
+
+      }, 500);
+
+    }
+
+  }
+
+
+  // =====================
+  // 🔒 PLAN EXPIRY CHECK
+  // =====================
+  //
+  // IMPORTANT:
+  // Check MAIN account expiry.
+  // =====================
+
+  const now =
+    new Date();
+
+
+  if (
+    accountLocation.plan_expiry &&
+    new Date(
+      accountLocation.plan_expiry
+    ) < now
+  ) {
+
+    return c.json({
+
+      expired: true,
+
+      error:
+        "Plan expired",
+
+      message:
+        "Please renew your license",
+
+      location_id:
+        location.id,
+
+      location_name:
+        location.location_name,
+
+      current_license:
+        accountLocation.license_key || null,
+
+      expired_at:
+        accountLocation.plan_expiry,
+
+      location_type:
+        locationType,
+
+      parent_location_id:
+        parentLocationId,
+
+      inventory_mode:
+        inventoryMode,
+
+      inventory_location_id:
+        inventoryLocationId,
+
+      account_location_id:
+        accountLocation.id
+
+    }, 403);
+
+  }
+
+
+  // =====================
+  // 🔥 GET USER
+  // =====================
+
+  const user =
+    await c.env.DB.prepare(`
+      SELECT
+        id,
+        name,
+        role,
+        pin
+      FROM users
+      WHERE location_id = ?
+        AND name = ?
+      LIMIT 1
+    `)
+    .bind(
+      location.id,
+      username
+    )
+    .first();
+
 
   if (!user) {
-    return c.json({ error: "User not found" }, 404);
+
+    return c.json({
+      error: "User not found"
+    }, 404);
+
   }
 
+
   // =====================
-  // VERIFY PIN
+  // 🔐 VERIFY PIN
   // =====================
-  const isValid = await verifyPassword(pin, user.pin);
+
+  const isValid =
+    await verifyPassword(
+      pin,
+      user.pin
+    );
+
 
   if (!isValid) {
-    return c.json({ error: "Invalid PIN" }, 401);
+
+    return c.json({
+      error: "Invalid PIN"
+    }, 401);
+
   }
+
 
   // =====================
   // 🔥 MARK USER ACTIVE
   // =====================
+
   await c.env.DB.prepare(`
     UPDATE users
     SET is_active = 1
@@ -231,45 +491,267 @@ app.post("/pin-login", async (c) => {
   .bind(user.id)
   .run();
 
-  // =====================
-  // 🔥 GET PERMISSIONS
-  // =====================
-  const permissions = rolePermissions[user.role] || [];
 
   // =====================
-  // CREATE JWT (WITH EXPIRY)
+  // 🔥 PERMISSIONS
   // =====================
-  const payload = {
-    user_id: user.id,
-    user_name: user.name,
-    role: user.role,
+
+  const permissions =
+    rolePermissions[user.role] || [];
+
+
+  // =====================================================
+  // 🔥 DEMO FLAG
+  // =====================================================
+  //
+  // NEVER check outlet.license_key.
+  //
+  // Subscription belongs to MAIN.
+  // =====================================================
+
+  const isDemo =
+    !accountLocation.license_key;
+
+
+  // =====================================================
+  // 🔥 GET PLAN
+  // =====================================================
+
+  let plan =
+    "demo";
+
+
+  if (
+    accountLocation.license_key
+  ) {
+
+    const license =
+      await c.env.DB.prepare(`
+        SELECT
+          plan_type,
+          status
+        FROM licenses
+        WHERE license_key = ?
+        LIMIT 1
+      `)
+      .bind(
+        accountLocation.license_key
+      )
+      .first();
+
+
+    plan =
+      String(
+        license?.plan_type || "paid"
+      )
+      .trim()
+      .toLowerCase();
+
+  }
+
+
+  // =====================================================
+  // 🔐 JWT
+  // =====================================================
+
+  const tokenPayload = {
+
+    user_id:
+      user.id,
+
+    user_name:
+      user.name,
+
+    role:
+      user.role,
+
     permissions,
-    location_id: location.id,
-    location_name: location.location_name,
-    location_code,
 
-    exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60) // ✅ added
+
+    // ==========================================
+    // CURRENT LOCATION
+    // ==========================================
+
+    location_id:
+      location.id,
+
+    location_name:
+      location.location_name,
+
+    location_code:
+      location.code,
+
+    location_type:
+      locationType,
+
+
+    // ==========================================
+    // PARENT LOCATION
+    // ==========================================
+
+    parent_location_id:
+      parentLocationId,
+
+
+    // ==========================================
+    // 🍳 INVENTORY
+    // ==========================================
+
+    inventory_mode:
+      inventoryMode,
+
+    inventory_location_id:
+      inventoryLocationId,
+
+
+    // ==========================================
+    // SUBSCRIPTION OWNER
+    // ==========================================
+
+    account_location_id:
+      accountLocation.id,
+
+    account_location_name:
+      accountLocation.location_name,
+
+
+    // ==========================================
+    // BRAND
+    // ==========================================
+
+    brand_name:
+      location.brand_name,
+
+    logo_url:
+      location.logo_url,
+
+
+    // ==========================================
+    // LOCATION
+    // ==========================================
+
+    latitude:
+      location.latitude,
+
+    longitude:
+      location.longitude,
+
+
+    // ==========================================
+    // PLAN
+    // ==========================================
+
+    is_demo:
+      isDemo,
+
+    plan:
+      plan,
+
+    plan_expiry:
+      accountLocation.plan_expiry || null,
+
+
+    // ==========================================
+    // JWT EXPIRY
+    // ==========================================
+
+    exp:
+      Math.floor(
+        Date.now() / 1000
+      ) + (8 * 60 * 60)
+
   };
 
-  const token = await sign(payload, c.env.JWT_SECRET);
+
+  const token =
+    await sign(
+      tokenPayload,
+      c.env.JWT_SECRET
+    );
+
 
   // =====================
   // RESPONSE
   // =====================
+
   return c.json({
+
     success: true,
+
     token,
+
+
     user: {
-      id: user.id,
-      name: user.name,
-      role: user.role,
+
+      id:
+        user.id,
+
+      name:
+        user.name,
+
+      role:
+        user.role,
+
       permissions
-    }
+
+    },
+
+
+    // ======================================
+    // LOCATION CONTEXT
+    // ======================================
+
+    location: {
+
+      id:
+        location.id,
+
+      name:
+        location.location_name,
+
+      code:
+        location.code,
+
+      location_type:
+        locationType,
+
+      parent_location_id:
+        parentLocationId,
+
+      inventory_mode:
+        inventoryMode,
+
+      inventory_location_id:
+        inventoryLocationId,
+
+      account_location_id:
+        accountLocation.id,
+
+      account_location_name:
+        accountLocation.location_name
+
+    },
+
+
+    // ======================================
+    // PLAN
+    // ======================================
+
+    is_demo:
+      isDemo,
+
+    plan:
+      plan,
+
+    plan_expiry:
+      accountLocation.plan_expiry || null
+
   });
+
 });
 
 // =====================
-// UPDATE USER PIN
+// UPDATE PIN
 // =====================
 app.post("/admin/users/update-pin", async (c) => {
 

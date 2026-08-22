@@ -528,8 +528,129 @@ async function cloneDemoData(db, sourceLocationId, targetLocationId) {
   };
 }
 
+// ============================================================
+// 🧹 DELETE DEMO DATA
+// Removes only data created by cloneDemoData()
+// Used when a DEMO account activates its first license.
+// ============================================================
+
+async function deleteDemoData(db, locationId) {
+
+  console.log(
+    `🧹 Removing demo data for location ${locationId}`
+  );
+
+
+  // ==========================================================
+  // 1. DELETE RECIPE INGREDIENTS
+  // ==========================================================
+  // Must happen before recipes are deleted.
+
+  const ingredients =
+    await db.prepare(`
+      DELETE FROM production_ingredients
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+  console.log(
+    `🧹 Demo recipe ingredients deleted: ${
+      ingredients.meta?.changes || 0
+    }`
+  );
+
+
+  // ==========================================================
+  // 2. DELETE MENU ITEMS
+  // ==========================================================
+
+  const menu =
+    await db.prepare(`
+      DELETE FROM menu_items
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+  console.log(
+    `🧹 Demo menu items deleted: ${
+      menu.meta?.changes || 0
+    }`
+  );
+
+
+  // ==========================================================
+  // 3. DELETE RECIPES
+  // ==========================================================
+  // Recipes reference inventory items,
+  // so delete recipes before inventory.
+
+  const recipes =
+    await db.prepare(`
+      DELETE FROM production_recipes
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+  console.log(
+    `🧹 Demo recipes deleted: ${
+      recipes.meta?.changes || 0
+    }`
+  );
+
+
+  // ==========================================================
+  // 4. DELETE INVENTORY
+  // ==========================================================
+
+  const inventory =
+    await db.prepare(`
+      DELETE FROM inventory_items
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+  console.log(
+    `🧹 Demo inventory deleted: ${
+      inventory.meta?.changes || 0
+    }`
+  );
+
+
+  console.log(
+    `✅ Demo data completely removed for location ${locationId}`
+  );
+
+
+  return {
+
+    ingredients:
+      ingredients.meta?.changes || 0,
+
+    menu:
+      menu.meta?.changes || 0,
+
+    recipes:
+      recipes.meta?.changes || 0,
+
+    inventory:
+      inventory.meta?.changes || 0
+
+  };
+
+}
+
 // =====================
-// SIGNUP (FINAL - WITH PLAN EXPIRY)
+// SIGNUP
+// FINAL - MAIN LOCATION
+// DEMO + PAID + LIFETIME
 // =====================
 app.post("/signup", async (c) => {
 
@@ -548,9 +669,11 @@ app.post("/signup", async (c) => {
     license_key
   } = await c.req.json();
 
+
   // =====================
   // VALIDATION
   // =====================
+
   if (
     !username ||
     !password ||
@@ -560,316 +683,325 @@ app.post("/signup", async (c) => {
     !latitude ||
     !longitude
   ) {
-    return c.json({ error: "All required fields missing" }, 400);
+    return c.json({
+      error: "All required fields missing"
+    }, 400);
   }
 
+
+  // =====================
+  // 🔥 DEMO CHECK
+  // =====================
+
   const isDemo = !license_key;
-  const hashed = await hashPassword(password);
+
+  const hashed =
+    await hashPassword(password);
+
 
   // =========================
   // 🔥 LICENSE VALIDATION
   // =========================
+
   let license = null;
 
   if (!isDemo) {
 
     license = await c.env.DB.prepare(`
-      SELECT * FROM licenses WHERE license_key = ? LIMIT 1
+      SELECT *
+      FROM licenses
+      WHERE license_key = ?
+      LIMIT 1
     `)
     .bind(license_key)
     .first();
 
-    if (!license) return c.json({ error: "Invalid license key" }, 400);
-    if (license.is_used) return c.json({ error: "License already used" }, 400);
-    if (license.status !== "active") return c.json({ error: "License inactive" }, 400);
 
-    if (new Date(license.expiry_date) < new Date()) {
-      return c.json({ error: "License expired" }, 400);
+    if (!license) {
+
+      return c.json({
+        error: "Invalid license key"
+      }, 400);
+
     }
+
+
+    if (license.is_used) {
+
+      return c.json({
+        error: "License already used"
+      }, 400);
+
+    }
+
+
+    if (license.status !== "active") {
+
+      return c.json({
+        error: "License inactive"
+      }, 400);
+
+    }
+
+
+    // =====================================================
+    // 🔥 LIFETIME LICENSES DO NOT EXPIRE
+    // =====================================================
+
+    const isLifetime =
+      String(license.plan_type || "")
+        .toLowerCase() === "lifetime";
+
+
+    if (
+      !isLifetime &&
+      license.expiry_date &&
+      new Date(license.expiry_date) < new Date()
+    ) {
+
+      return c.json({
+        error: "License expired"
+      }, 400);
+
+    }
+
   }
 
+
   // =========================
-  // 🔥 PLAN EXPIRY LOGIC
+  // 🔥 PLAN EXPIRY
   // =========================
+
   let planExpiry;
 
+
   if (isDemo) {
-    // Demo → 7 days
-    planExpiry = new Date(Date.now() + (7 * 24 * 60 * 60 * 1000));
+
+    // ---------------------------------
+    // DEMO → 7 DAYS
+    // ---------------------------------
+
+    planExpiry =
+      new Date(
+        Date.now() +
+        (7 * 24 * 60 * 60 * 1000)
+      );
+
   } else {
-    // Paid → use license expiry
-    planExpiry = new Date(license.expiry_date);
+
+    // ---------------------------------
+    // PAID
+    // ---------------------------------
+
+    const isLifetime =
+      String(license?.plan_type || "")
+        .toLowerCase() === "lifetime";
+
+
+    if (isLifetime) {
+
+      planExpiry =
+        new Date(
+          "9999-12-31T23:59:59Z"
+        );
+
+    } else {
+
+      planExpiry =
+        new Date(
+          license.expiry_date
+        );
+
+    }
+
   }
 
-  const planExpiryISO = planExpiry.toISOString(); // store in DB
+
+  const planExpiryISO =
+    planExpiry.toISOString();
+
 
   // =========================
   // 🔥 GENERATE LOCATION CODE
   // =========================
-  let brandCode = brand_name.replace(/[^a-zA-Z]/g, "").substring(0, 3).toUpperCase();
-  let locationCode = location_name.replace(/[^a-zA-Z]/g, "").substring(0, 3).toUpperCase();
 
-  if (brandCode.length < 3) brandCode = (brandCode + "XXX").substring(0, 3);
-  if (locationCode.length < 3) locationCode = (locationCode + "XXX").substring(0, 3);
+  let brandCode =
+    brand_name
+      .replace(/[^a-zA-Z]/g, "")
+      .substring(0, 3)
+      .toUpperCase();
 
-  let baseCode = `${brandCode}-${locationCode}`;
-  let finalCode = baseCode;
+
+  let locationCode =
+    location_name
+      .replace(/[^a-zA-Z]/g, "")
+      .substring(0, 3)
+      .toUpperCase();
+
+
+  if (brandCode.length < 3) {
+
+    brandCode =
+      (brandCode + "XXX")
+        .substring(0, 3);
+
+  }
+
+
+  if (locationCode.length < 3) {
+
+    locationCode =
+      (locationCode + "XXX")
+        .substring(0, 3);
+
+  }
+
+
+  let baseCode =
+    `${brandCode}-${locationCode}`;
+
+
+  let finalCode =
+    baseCode;
+
+
   let counter = 1;
 
+
+  // =========================
+  // 🔥 ENSURE UNIQUE CODE
+  // =========================
+
   while (true) {
-    const existing = await c.env.DB.prepare(`
-      SELECT id FROM locations WHERE code = ?
-    `)
-    .bind(finalCode)
-    .first();
 
-    if (!existing) break;
+    const existing =
+      await c.env.DB.prepare(`
+        SELECT id
+        FROM locations
+        WHERE code = ?
+        LIMIT 1
+      `)
+      .bind(finalCode)
+      .first();
 
-    finalCode = `${baseCode}${counter++}`;
+
+    if (!existing) {
+      break;
+    }
+
+
+    finalCode =
+      `${baseCode}${counter++}`;
+
   }
+
 
   // =========================
   // FORMAT INSTAGRAM
   // =========================
-  let formattedInstagram = null;
+
+  let formattedInstagram =
+    null;
+
 
   if (instagram_handle) {
-    formattedInstagram = instagram_handle.trim();
-    if (!formattedInstagram.startsWith("@")) {
-      formattedInstagram = "@" + formattedInstagram;
+
+    formattedInstagram =
+      instagram_handle.trim();
+
+
+    if (
+      !formattedInstagram
+        .startsWith("@")
+    ) {
+
+      formattedInstagram =
+        "@" + formattedInstagram;
+
     }
+
   }
 
-  // =========================
-  // 🏢 INSERT LOCATION
-  // =========================
-  const locationRes = await c.env.DB.prepare(`
-    INSERT INTO locations (
+
+  // =========================================================
+  // 🏢 INSERT MAIN LOCATION
+  // =========================================================
+  //
+  // EVERY NEW REGISTRATION IS A MAIN LOCATION.
+  //
+  // DEMO:
+  //   parent_location_id = NULL
+  //   location_type      = MAIN
+  //
+  // BUSINESS:
+  //   parent_location_id = NULL
+  //   location_type      = MAIN
+  //
+  // LIFETIME:
+  //   parent_location_id = NULL
+  //   location_type      = MAIN
+  //
+  // OUTLETS WILL LATER BE CREATED WITH:
+  //
+  //   parent_location_id = MAIN LOCATION ID
+  //   location_type      = OUTLET
+  //
+  // =========================================================
+
+  const locationRes =
+    await c.env.DB.prepare(`
+      INSERT INTO locations (
+        brand_name,
+        location_name,
+        admin_username,
+        admin_email,
+        password_hash,
+        latitude,
+        longitude,
+        google_review_url,
+        google_map_url,
+        code,
+        logo_url,
+        instagram_handle,
+        license_key,
+        plan_expiry,
+        parent_location_id,
+        location_type
+      )
+      VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, NULL, 'MAIN'
+      )
+    `)
+    .bind(
       brand_name,
       location_name,
-      admin_username,
-      admin_email,
-      password_hash,
+      username,
+      email,
+      hashed,
       latitude,
       longitude,
-      google_review_url,
-      google_map_url,
-      code,
-      logo_url,
-      instagram_handle,
-      license_key,
-      plan_expiry
+      google_review_url || null,
+      google_map_url || null,
+      finalCode,
+      logo_url || null,
+      formattedInstagram || null,
+      license_key || null,
+      planExpiryISO
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `)
-  .bind(
-    brand_name,
-    location_name,
-    username,
-    email,
-    hashed,
-    latitude,
-    longitude,
-    google_review_url || null,
-    google_map_url || null,
-    finalCode,
-    logo_url || null,
-    formattedInstagram || null,
-    license_key || null,
-    planExpiryISO
-  )
-  .run();
-
-  const locationId = locationRes.meta.last_row_id;
-
-  // =========================
-  // 🔥 CREATE ADMIN USER
-  // =========================
-  const userRes = await c.env.DB.prepare(`
-    INSERT INTO users (
-      name,
-      role,
-      pin,
-      location_id,
-      is_active
-    )
-    VALUES (?, 'admin', ?, ?, 1)
-  `)
-  .bind(
-    username,
-    hashed,
-    locationId
-  )
-  .run();
-
-  const adminUserId = userRes.meta.last_row_id;
-
-  // =========================================================
-  // 🚀 DEMO DATA
-  // =========================================================
-
-  let demoData = null;
-
-  if (isDemo) {
-
-    demoData = await cloneDemoData(
-      c.env.DB,
-      12,          // Street Feast template location
-      locationId   // newly created demo location
-    );
-
-  }
-
-  // =========================
-  // 🔥 MARK LICENSE USED
-  // =========================
-  if (!isDemo && license) {
-    await c.env.DB.prepare(`
-      UPDATE licenses
-      SET is_used = 1,
-          location_id = ?
-      WHERE id = ?
-    `)
-    .bind(locationId, license.id)
     .run();
-  }
-
-  // =========================
-  // 🔥 PERMISSIONS
-  // =========================
-  const permissions = rolePermissions["admin"] || [];
-
-  // =========================
-  // 🔐 TOKEN
-  // =========================
-  const token = await sign(
-    {
-      role: "admin",
-      permissions,
-
-      user_id: adminUserId,
-      user_name: username,
-
-      location_id: locationId,
-      brand_name,
-      location_name,
-      location_code: finalCode,
-      latitude: parseFloat(latitude),
-      longitude: parseFloat(longitude),
-
-      is_demo: isDemo,
-      plan_expiry: planExpiryISO,
-
-      exp: Math.floor(Date.now() / 1000) + (8 * 60 * 60)
-    },
-    c.env.JWT_SECRET
-  );
-
-  // =========================
-  // ✅ RESPONSE
-  // =========================
-  return c.json({
-    success: true,
-    token,
-    user: {
-      id: adminUserId,
-      name: username,
-      role: "admin",
-      permissions
-    },
-    is_demo: isDemo,
-    plan_expiry: planExpiryISO,
-
-    demo_data: demoData
-  });
-
-});
 
 
-// =====================
-// LOGIN (FINAL - PLAN EXPIRY + RENEW MODAL SUPPORT)
-// =====================
-app.post("/login", async (c) => {
+  const locationId =
+    locationRes.meta.last_row_id;
 
-  const { username, password } = await c.req.json();
 
-  if (!username || !password) {
-    return c.json({
-      error: "Username and password required"
-    }, 400);
-  }
+  // =========================================================
+  // 🔥 CREATE ADMIN USER
+  // =========================================================
 
-  // =========================
-  // 🔥 FIND LOCATION
-  // =========================
-  const location = await c.env.DB.prepare(`
-    SELECT * FROM locations
-    WHERE admin_username = ?
-  `)
-  .bind(username)
-  .first();
-
-  if (!location) {
-    return c.json({
-      error: "Invalid credentials"
-    }, 401);
-  }
-
-  // =========================
-  // 🔐 VERIFY PASSWORD
-  // =========================
-  const valid = await verifyPassword(
-    password,
-    location.password_hash
-  );
-
-  if (!valid) {
-    return c.json({
-      error: "Invalid credentials"
-    }, 401);
-  }
-
-  // =========================
-  // 🔒 PLAN EXPIRY CHECK
-  // =========================
-  const now = new Date();
-
-  if (
-    location.plan_expiry &&
-    new Date(location.plan_expiry) < now
-  ) {
-
-    return c.json({
-      expired: true,
-      error: "Plan expired",
-      message: "Please renew your license",
-      location_id: location.id,
-      brand_name: location.brand_name,
-      location_name: location.location_name,
-      current_license: location.license_key || null,
-      expired_at: location.plan_expiry
-    }, 403);
-  }
-
-  // =========================
-  // 🔥 FIND ADMIN USER
-  // =========================
-  let adminUser = await c.env.DB.prepare(`
-    SELECT *
-    FROM users
-    WHERE location_id = ?
-      AND role = 'admin'
-    LIMIT 1
-  `)
-  .bind(location.id)
-  .first();
-
-  // =========================
-  // 🔥 AUTO CREATE ADMIN
-  // =========================
-  if (!adminUser) {
-
-    const insert = await c.env.DB.prepare(`
+  const userRes =
+    await c.env.DB.prepare(`
       INSERT INTO users (
         name,
         role,
@@ -877,25 +1009,500 @@ app.post("/login", async (c) => {
         location_id,
         is_active
       )
-      VALUES (?, 'admin', ?, ?, 1)
+      VALUES (
+        ?,
+        'admin',
+        ?,
+        ?,
+        1
+      )
     `)
     .bind(
-      location.admin_username,
-      location.password_hash,
-      location.id
+      username,
+      hashed,
+      locationId
     )
     .run();
 
-    adminUser = {
-      id: insert.meta.last_row_id,
-      name: location.admin_username,
-      role: "admin"
-    };
+
+  const adminUserId =
+    userRes.meta.last_row_id;
+
+
+  // =========================================================
+  // 🚀 DEMO DATA
+  // =========================================================
+  //
+  // Demo account is still a MAIN location.
+  //
+  // We clone the template data into THIS new MAIN location.
+  //
+  // =========================================================
+
+  let demoData = null;
+
+
+  if (isDemo) {
+
+    demoData =
+      await cloneDemoData(
+        c.env.DB,
+        12,          // Street Feast template
+        locationId   // newly created MAIN location
+      );
+
   }
 
-  // =========================
+
+  // =========================================================
+  // 🔥 MARK LICENSE USED
+  // =========================================================
+
+  if (!isDemo && license) {
+
+    await c.env.DB.prepare(`
+      UPDATE licenses
+      SET
+        is_used = 1,
+        location_id = ?
+      WHERE id = ?
+    `)
+    .bind(
+      locationId,
+      license.id
+    )
+    .run();
+
+  }
+
+
+  // =========================================================
+  // 🔥 PERMISSIONS
+  // =========================================================
+
+  const permissions =
+    rolePermissions["admin"] || [];
+
+
+  // =========================================================
+  // 🔐 TOKEN
+  // =========================================================
+
+  const token =
+    await sign(
+      {
+        role: "admin",
+        permissions,
+
+        user_id:
+          adminUserId,
+
+        user_name:
+          username,
+
+        location_id:
+          locationId,
+
+        brand_name:
+          brand_name,
+
+        location_name:
+          location_name,
+
+        location_code:
+          finalCode,
+
+        latitude:
+          parseFloat(latitude),
+
+        longitude:
+          parseFloat(longitude),
+
+        // ==========================================
+        // MAIN LOCATION
+        // ==========================================
+
+        parent_location_id:
+          null,
+
+        location_type:
+          "MAIN",
+
+        // ==========================================
+        // PLAN
+        // ==========================================
+
+        is_demo:
+          isDemo,
+
+        plan_expiry:
+          planExpiryISO,
+
+        exp:
+          Math.floor(
+            Date.now() / 1000
+          ) + (8 * 60 * 60)
+
+      },
+      c.env.JWT_SECRET
+    );
+
+
+  // =========================================================
+  // ✅ RESPONSE
+  // =========================================================
+
+  return c.json({
+
+    success: true,
+
+    token,
+
+    user: {
+
+      id:
+        adminUserId,
+
+      name:
+        username,
+
+      role:
+        "admin",
+
+      permissions
+
+    },
+
+    // ==========================================
+    // ACCOUNT
+    // ==========================================
+
+    is_demo:
+      isDemo,
+
+    plan_expiry:
+      planExpiryISO,
+
+    // ==========================================
+    // LOCATION
+    // ==========================================
+
+    location_id:
+      locationId,
+
+    location_code:
+      finalCode,
+
+    location_name:
+      location_name,
+
+    parent_location_id:
+      null,
+
+    location_type:
+      "MAIN",
+
+    // ==========================================
+    // DEMO DATA
+    // ==========================================
+
+    demo_data:
+      demoData
+
+  });
+
+});
+
+// =====================
+// LOGIN
+// FINAL - OUTLET AWARE
+// PLAN EXPIRY + RENEW MODAL
+// SHARED / SEPARATE INVENTORY
+// =====================
+
+app.post("/login", async (c) => {
+
+  const { username, password } =
+    await c.req.json();
+
+
+  if (!username || !password) {
+
+    return c.json({
+      error: "Username and password required"
+    }, 400);
+
+  }
+
+
+  // =========================================================
+  // 🔥 FIND LOCATION
+  // =========================================================
+
+  const location =
+    await c.env.DB.prepare(`
+      SELECT
+        *
+      FROM locations
+      WHERE admin_username = ?
+      LIMIT 1
+    `)
+    .bind(username)
+    .first();
+
+
+  if (!location) {
+
+    return c.json({
+      error: "Invalid credentials"
+    }, 401);
+
+  }
+
+
+  // =========================================================
+  // 🔐 VERIFY PASSWORD
+  // =========================================================
+
+  const valid =
+    await verifyPassword(
+      password,
+      location.password_hash
+    );
+
+
+  if (!valid) {
+
+    return c.json({
+      error: "Invalid credentials"
+    }, 401);
+
+  }
+
+
+  // =========================================================
+  // 🔥 LOCATION CONTEXT
+  // =========================================================
+
+  const locationType =
+    String(
+      location.location_type || "MAIN"
+    )
+    .trim()
+    .toUpperCase();
+
+
+  const parentLocationId =
+    location.parent_location_id || null;
+
+
+  // =========================================================
+  // 🍳 INVENTORY MODE
+  //
+  // MAIN
+  //   Always uses its own inventory.
+  //
+  // OUTLET + SHARED
+  //   Uses MAIN inventory.
+  //
+  // OUTLET + SEPARATE
+  //   Uses its own inventory.
+  // =========================================================
+
+  const inventoryMode =
+    locationType === "OUTLET"
+      ? String(
+          location.inventory_mode || "SHARED"
+        )
+        .trim()
+        .toUpperCase()
+      : "SHARED";
+
+
+  const inventoryLocationId =
+    locationType === "OUTLET" &&
+    inventoryMode === "SHARED" &&
+    parentLocationId
+      ? parentLocationId
+      : location.id;
+
+
+  // =========================================================
+  // 🔥 RESOLVE MAIN ACCOUNT / SUBSCRIPTION OWNER
+  //
+  // MAIN:
+  //   accountLocation = current location
+  //
+  // OUTLET:
+  //   accountLocation = parent MAIN location
+  //
+  // IMPORTANT:
+  // Outlet does NOT need its own license.
+  // MAIN owns the subscription.
+  // =========================================================
+
+  let accountLocation =
+    location;
+
+
+  if (
+    locationType === "OUTLET" &&
+    parentLocationId
+  ) {
+
+    accountLocation =
+      await c.env.DB.prepare(`
+        SELECT
+          *
+        FROM locations
+        WHERE id = ?
+        LIMIT 1
+      `)
+      .bind(parentLocationId)
+      .first();
+
+
+    if (!accountLocation) {
+
+      return c.json({
+
+        error:
+          "Main account not found"
+
+      }, 500);
+
+    }
+
+  }
+
+
+  // =========================================================
+  // 🔒 PLAN EXPIRY CHECK
+  //
+  // ALWAYS check MAIN subscription.
+  // =========================================================
+
+  const now =
+    new Date();
+
+
+  if (
+    accountLocation.plan_expiry &&
+    new Date(accountLocation.plan_expiry) < now
+  ) {
+
+    return c.json({
+
+      expired: true,
+
+      error:
+        "Plan expired",
+
+      message:
+        "Please renew your license",
+
+      location_id:
+        location.id,
+
+      brand_name:
+        location.brand_name,
+
+      location_name:
+        location.location_name,
+
+      current_license:
+        accountLocation.license_key || null,
+
+      expired_at:
+        accountLocation.plan_expiry,
+
+      location_type:
+        locationType,
+
+      parent_location_id:
+        parentLocationId,
+
+      inventory_mode:
+        inventoryMode,
+
+      inventory_location_id:
+        inventoryLocationId,
+
+      account_location_id:
+        accountLocation.id
+
+    }, 403);
+
+  }
+
+
+  // =========================================================
+  // 🔥 FIND ADMIN USER
+  // =========================================================
+
+  let adminUser =
+    await c.env.DB.prepare(`
+      SELECT *
+      FROM users
+      WHERE location_id = ?
+        AND role = 'admin'
+      LIMIT 1
+    `)
+    .bind(location.id)
+    .first();
+
+
+  // =========================================================
+  // 🔥 AUTO CREATE ADMIN
+  // =========================================================
+
+  if (!adminUser) {
+
+    const insert =
+      await c.env.DB.prepare(`
+        INSERT INTO users (
+          name,
+          role,
+          pin,
+          location_id,
+          is_active
+        )
+        VALUES (
+          ?,
+          'admin',
+          ?,
+          ?,
+          1
+        )
+      `)
+      .bind(
+        location.admin_username,
+        location.password_hash,
+        location.id
+      )
+      .run();
+
+
+    adminUser = {
+
+      id:
+        insert.meta.last_row_id,
+
+      name:
+        location.admin_username,
+
+      role:
+        "admin"
+
+    };
+
+  }
+
+
+  // =========================================================
   // 🔥 MARK ACTIVE
-  // =========================
+  // =========================================================
+
   await c.env.DB.prepare(`
     UPDATE users
     SET is_active = 1
@@ -904,67 +1511,286 @@ app.post("/login", async (c) => {
   .bind(adminUser.id)
   .run();
 
-  // =========================
+
+  // =========================================================
   // 🔥 PERMISSIONS
-  // =========================
+  // =========================================================
+
   const permissions =
     rolePermissions["admin"] || [];
 
-  // =========================
+
+  // =========================================================
   // 🔥 DEMO FLAG
-  // =========================
-  const isDemo = !location.license_key;
+  //
+  // IMPORTANT:
+  // NEVER check outlet license_key.
+  //
+  // MAIN owns the license.
+  //
+  // MAIN without license:
+  //   is_demo = true
+  //
+  // OUTLET under demo MAIN:
+  //   is_demo = true
+  //
+  // OUTLET under licensed MAIN:
+  //   is_demo = false
+  // =========================================================
 
-  // =========================
+  const isDemo =
+    !accountLocation.license_key;
+
+
+  // =========================================================
+  // 🔥 PLAN EXPIRY
+  // =========================================================
+
+  const accountPlanExpiry =
+    accountLocation.plan_expiry;
+
+
+  // =========================================================
+  // 🔥 PLAN TYPE
+  //
+  // Read from MAIN license.
+  // =========================================================
+
+  let plan =
+    "demo";
+
+
+  if (
+    accountLocation.license_key
+  ) {
+
+    const license =
+      await c.env.DB.prepare(`
+        SELECT
+          plan_type
+        FROM licenses
+        WHERE license_key = ?
+        LIMIT 1
+      `)
+      .bind(
+        accountLocation.license_key
+      )
+      .first();
+
+
+    plan =
+      String(
+        license?.plan_type || "paid"
+      )
+      .trim()
+      .toLowerCase();
+
+  }
+
+
+  // =========================================================
   // 🔐 JWT TOKEN
-  // =========================
-  const token = await sign(
-    {
-      role: "admin",
-      permissions,
+  // =========================================================
 
-      user_id: adminUser.id,
-      user_name: adminUser.name,
+  const token =
+    await sign(
+      {
 
-      location_id: location.id,
+        role:
+          "admin",
 
-      brand_name: location.brand_name,
-      location_name: location.location_name,
+        permissions,
 
-      logo_url: location.logo_url,
-      location_code: location.code,
 
-      latitude: location.latitude,
-      longitude: location.longitude,
+        // ======================================
+        // USER
+        // ======================================
 
-      is_demo: isDemo,
-      plan_expiry: location.plan_expiry,
+        user_id:
+          adminUser.id,
 
-      exp:
-        Math.floor(Date.now() / 1000) +
-        (8 * 60 * 60)
-    },
-    c.env.JWT_SECRET
-  );
+        user_name:
+          adminUser.name,
 
-  // =========================
+
+        // ======================================
+        // CURRENT LOCATION
+        // ======================================
+
+        location_id:
+          location.id,
+
+        location_name:
+          location.location_name,
+
+        location_code:
+          location.code,
+
+        location_type:
+          locationType,
+
+
+        // ======================================
+        // PARENT LOCATION
+        // ======================================
+
+        parent_location_id:
+          parentLocationId,
+
+
+        // ======================================
+        // 🍳 INVENTORY
+        // ======================================
+
+        inventory_mode:
+          inventoryMode,
+
+        inventory_location_id:
+          inventoryLocationId,
+
+
+        // ======================================
+        // SUBSCRIPTION OWNER
+        // ======================================
+
+        account_location_id:
+          accountLocation.id,
+
+        account_location_name:
+          accountLocation.location_name,
+
+
+        // ======================================
+        // BRAND
+        // ======================================
+
+        brand_name:
+          location.brand_name,
+
+        logo_url:
+          location.logo_url,
+
+
+        // ======================================
+        // LOCATION
+        // ======================================
+
+        latitude:
+          location.latitude,
+
+        longitude:
+          location.longitude,
+
+
+        // ======================================
+        // PLAN
+        // ======================================
+
+        is_demo:
+          isDemo,
+
+        plan:
+          plan,
+
+        plan_expiry:
+          accountPlanExpiry,
+
+
+        // ======================================
+        // JWT EXPIRY
+        // ======================================
+
+        exp:
+          Math.floor(
+            Date.now() / 1000
+          ) + (8 * 60 * 60)
+
+      },
+      c.env.JWT_SECRET
+    );
+
+
+  // =========================================================
   // ✅ SUCCESS RESPONSE
-  // =========================
+  // =========================================================
+
   return c.json({
+
     success: true,
 
     token,
 
+
     user: {
-      id: adminUser.id,
-      name: adminUser.name,
-      role: "admin",
+
+      id:
+        adminUser.id,
+
+      name:
+        adminUser.name,
+
+      role:
+        "admin",
+
       permissions
+
     },
 
-    is_demo: isDemo,
-    plan_expiry: location.plan_expiry
+
+    // ======================================================
+    // LOCATION CONTEXT
+    // ======================================================
+
+    location: {
+
+      id:
+        location.id,
+
+      name:
+        location.location_name,
+
+      code:
+        location.code,
+
+      location_type:
+        locationType,
+
+      parent_location_id:
+        parentLocationId,
+
+      inventory_mode:
+        inventoryMode,
+
+      inventory_location_id:
+        inventoryLocationId,
+
+
+      // MAIN account that owns subscription
+
+      account_location_id:
+        accountLocation.id,
+
+      account_location_name:
+        accountLocation.location_name
+
+    },
+
+
+    // ======================================================
+    // PLAN
+    // ======================================================
+
+    is_demo:
+      isDemo,
+
+    plan:
+      plan,
+
+    plan_expiry:
+      accountPlanExpiry
+
   });
+
 });
 
 // =====================
@@ -1063,7 +1889,9 @@ export async function authenticate(c) {
 }
 
 // =====================
-// GET LOCATION (WITH GST + LANGUAGES)
+// GET LOCATION
+// WITH GST + LANGUAGES
+// + OUTLET INVENTORY CONTEXT
 // =====================
 
 app.get("/location/get", async (c) => {
@@ -1071,15 +1899,21 @@ app.get("/location/get", async (c) => {
   const payload =
     await authenticate(c);
 
-  if(
+  if (
     !payload ||
     !payload.location_id
-  ){
+  ) {
 
     return c.json({
-      success:false
-    },401);
+      success: false
+    }, 401);
+
   }
+
+
+  // =====================================================
+  // GET LOCATION
+  // =====================================================
 
   const data =
     await c.env.DB.prepare(`
@@ -1095,6 +1929,15 @@ app.get("/location/get", async (c) => {
         l.google_review_url,
         l.google_map_url,
         l.languages,
+
+        -- 🔥 LOCATION TYPE
+        l.location_type,
+
+        -- 🔥 MAIN PARENT
+        l.parent_location_id,
+
+        -- 🍳 INVENTORY MODE
+        l.inventory_mode,
 
         -- 🔐 PIN SECRET
         l.location_secret,
@@ -1115,101 +1958,227 @@ app.get("/location/get", async (c) => {
         ON l.id = t.location_id
 
       WHERE l.id = ?
+
+      LIMIT 1
     `)
     .bind(payload.location_id)
     .first();
 
-  if(!data){
+
+  if (!data) {
 
     return c.json({
-      success:false
-    });
+      success: false
+    }, 404);
+
   }
 
-  // =====================
+
+  // =====================================================
+  // 🧠 LOCATION TYPE
+  // =====================================================
+
+  const locationType =
+    String(
+      data.location_type || "MAIN"
+    )
+    .trim()
+    .toUpperCase();
+
+
+  // =====================================================
+  // 🍳 INVENTORY MODE
+  //
+  // MAIN:
+  //   always uses itself
+  //
+  // OUTLET + SHARED:
+  //   uses MAIN location
+  //
+  // OUTLET + SEPARATE:
+  //   uses itself
+  // =====================================================
+
+  const inventoryMode =
+    locationType === "OUTLET"
+      ? String(
+          data.inventory_mode || "SHARED"
+        )
+        .trim()
+        .toUpperCase()
+      : "SHARED";
+
+
+  const inventoryLocationId =
+    locationType === "OUTLET" &&
+    inventoryMode === "SHARED" &&
+    data.parent_location_id
+      ? data.parent_location_id
+      : data.id;
+
+
+  // =====================================================
   // 🧠 GST SAFE DEFAULTS
-  // =====================
+  // =====================================================
+
   const gst_enabled =
     data.gst_enabled ? 1 : 0;
 
-  // =====================
+
+  // =====================================================
   // 🌐 SAFE LANGUAGES
-  // =====================
+  // =====================================================
+
   let languages = ["en"];
 
-  try{
 
-    if(data.languages){
+  try {
 
-      if(
+    if (data.languages) {
+
+      if (
         typeof data.languages === "string"
-      ){
+      ) {
 
         languages =
           JSON.parse(data.languages);
 
-      }else{
+      } else {
 
         languages =
           data.languages;
+
       }
+
     }
 
-  }catch(e){
+  } catch (e) {
 
     languages = ["en"];
+
   }
+
+
+  // =====================================================
+  // 🌐 LANGUAGE VALIDATION
+  // =====================================================
+
+  if (!Array.isArray(languages)) {
+
+    languages = ["en"];
+
+  }
+
 
   // Always keep English
-  if(
+
+  if (
     !languages.includes("en")
-  ){
+  ) {
+
     languages.unshift("en");
+
   }
 
-  // =====================
+
+  // =====================================================
   // ✅ RESPONSE
-  // =====================
+  // =====================================================
+
   return c.json({
 
-    success:true,
+    success: true,
 
+
+    // ===================================================
     // LOCATION
+    // ===================================================
+
     location_id:
       data.id,
 
     location_code:
       data.code,
 
+
+    // ===================================================
+    // 🔥 LOCATION TYPE
+    // ===================================================
+
+    location_type:
+      locationType,
+
+
+    // ===================================================
+    // 🔥 PARENT LOCATION
+    // ===================================================
+
+    parent_location_id:
+      data.parent_location_id || null,
+
+
+    // ===================================================
+    // 🍳 INVENTORY
+    // ===================================================
+
+    inventory_mode:
+      inventoryMode,
+
+    inventory_location_id:
+      inventoryLocationId,
+
+
+    // ===================================================
+    // BRAND
+    // ===================================================
+
     brand_name:
       data.brand_name,
+
 
     location_name:
       data.location_name,
 
+
     logo_url:
       data.logo_url,
+
 
     latitude:
       data.latitude,
 
+
     longitude:
       data.longitude,
+
 
     google_review_url:
       data.google_review_url,
 
+
     google_map_url:
       data.google_map_url,
 
+
+    // ===================================================
     // 🌐 LANGUAGES
+    // ===================================================
+
     languages,
 
+
+    // ===================================================
     // 🔐 SECRET
+    // ===================================================
+
     location_secret:
       data.location_secret || null,
 
-    // GST
+
+    // ===================================================
+    // 💰 GST
+    // ===================================================
+
     gst_enabled,
 
     gst_rate:
@@ -1441,49 +2410,252 @@ app.post("/upload-logo", async (c) => {
 });
 
 // =====================
-// LICENSE VALIDATE (FINAL - PLAN_EXPIRY + DEMO + PLAN TYPE)
+// LICENSE VALIDATE
+// FINAL - OUTLET AWARE
+// MAIN ACCOUNT OWNS LICENSE
 // =====================
 app.get("/license/validate", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ valid: false }, 401);
 
-  const location = await c.env.DB.prepare(`
-    SELECT plan_expiry, license_key, created_at
-    FROM locations
-    WHERE id = ?
-  `).bind(payload.location_id).first();
+  if (!payload) {
+    return c.json({
+      valid: false
+    }, 401);
+  }
+
+
+  // =====================
+  // GET CURRENT LOCATION
+  // =====================
+
+  const location =
+    await c.env.DB.prepare(`
+      SELECT
+        id,
+        location_name,
+        location_type,
+        parent_location_id,
+        license_key,
+        plan_expiry,
+        created_at
+      FROM locations
+      WHERE id = ?
+      LIMIT 1
+    `)
+    .bind(payload.location_id)
+    .first();
+
 
   if (!location) {
-    return c.json({ valid: false });
+
+    return c.json({
+      valid: false,
+      error: "Location not found"
+    }, 404);
+
   }
 
-  const now = new Date();
-  const expiry = new Date(location.plan_expiry);
-
-  const isValid = expiry > now;
-  const isDemo = !location.license_key;
-
-  let plan = "demo"; // default
 
   // =====================
-  // 🔥 FETCH PLAN TYPE (ONLY IF LICENSE EXISTS)
+  // LOCATION TYPE
   // =====================
-  if (!isDemo) {
-    const license = await c.env.DB.prepare(`
-      SELECT plan_type FROM licenses WHERE license_key = ?
-    `).bind(location.license_key).first();
 
-    plan = license?.plan_type || "paid";
+  const locationType =
+    String(
+      location.location_type || "MAIN"
+    ).toUpperCase();
+
+
+  const parentLocationId =
+    location.parent_location_id || null;
+
+
+  // =====================================================
+  // 🔥 RESOLVE SUBSCRIPTION OWNER
+  // =====================================================
+  //
+  // MAIN:
+  //   subscription = itself
+  //
+  // OUTLET:
+  //   subscription = parent MAIN
+  //
+  // =====================================================
+
+  let accountLocation =
+    location;
+
+
+  if (
+    locationType === "OUTLET" &&
+    parentLocationId
+  ) {
+
+    accountLocation =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          location_name,
+          location_type,
+          license_key,
+          plan_expiry,
+          created_at
+        FROM locations
+        WHERE id = ?
+        LIMIT 1
+      `)
+      .bind(parentLocationId)
+      .first();
+
+
+    if (!accountLocation) {
+
+      return c.json({
+
+        valid: false,
+
+        error:
+          "Main account not found"
+
+      }, 404);
+
+    }
+
   }
+
+
+  // =====================
+  // 🔒 PLAN EXPIRY
+  // =====================
+
+  const now =
+    new Date();
+
+
+  const expiry =
+    accountLocation.plan_expiry
+      ? new Date(
+          accountLocation.plan_expiry
+        )
+      : null;
+
+
+  const isValid =
+    expiry
+      ? expiry > now
+      : false;
+
+
+  // =====================================================
+  // 🔥 DEMO FLAG
+  // =====================================================
+  //
+  // IMPORTANT:
+  // Check MAIN account license.
+  //
+  // Never check outlet.license_key.
+  // =====================================================
+
+  const isDemo =
+    !accountLocation.license_key;
+
+
+  // =====================================================
+  // 🔥 PLAN TYPE
+  // =====================================================
+
+  let plan =
+    "demo";
+
+
+  if (
+    accountLocation.license_key
+  ) {
+
+    const license =
+      await c.env.DB.prepare(`
+        SELECT
+          plan_type,
+          status,
+          expiry_date
+        FROM licenses
+        WHERE license_key = ?
+        LIMIT 1
+      `)
+      .bind(
+        accountLocation.license_key
+      )
+      .first();
+
+
+    if (license) {
+
+      plan =
+        String(
+          license.plan_type || "paid"
+        )
+        .trim()
+        .toLowerCase();
+
+    }
+
+  }
+
+
+  // =====================
+  // RESPONSE
+  // =====================
 
   return c.json({
-    valid: isValid,
-    is_demo: isDemo,
-    expiry: location.plan_expiry,
-    demo_start: location.created_at,
-    plan   // ✅ FIXED
+
+    valid:
+      isValid,
+
+    is_demo:
+      isDemo,
+
+    expiry:
+      accountLocation.plan_expiry,
+
+    demo_start:
+      accountLocation.created_at,
+
+    plan:
+
+
+      plan,
+
+
+    // =========================
+    // CURRENT LOCATION
+    // =========================
+
+    location_id:
+      location.id,
+
+    location_type:
+      locationType,
+
+    parent_location_id:
+      parentLocationId,
+
+
+    // =========================
+    // SUBSCRIPTION OWNER
+    // =========================
+
+    account_location_id:
+      accountLocation.id,
+
+    account_location_name:
+      accountLocation.location_name,
+
+    has_license:
+      !!accountLocation.license_key
+
   });
+
 });
 
 // =====================
@@ -1676,11 +2848,40 @@ app.post("/license/update", async (c) => {
     .first();
 
   const oldLicenseKey =
-    location?.license_key;
+    location?.license_key || null;
 
-  // =========================
+
+  // =========================================================
+  // 🔥 DETECT DEMO ACCOUNT
+  // =========================================================
+  //
+  // Demo accounts have NO license_key.
+  //
+  // Therefore:
+  //
+  // oldLicenseKey === null
+  //        ↓
+  // this is DEMO → PAID activation
+  //
+  // Existing paid accounts have a license_key,
+  // so their data will NOT be deleted.
+  //
+  // =========================================================
+
+  const wasDemo =
+    !oldLicenseKey;
+
+
+  // =========================================================
   // 🔄 FREE OLD LICENSE
-  // =========================
+  // =========================================================
+  //
+  // Only applicable when replacing an existing license.
+  //
+  // Demo accounts have no old license, so nothing happens.
+  //
+  // =========================================================
+
   if (
     oldLicenseKey &&
     oldLicenseKey !== license_key
@@ -1697,9 +2898,11 @@ app.post("/license/update", async (c) => {
     .run();
   }
 
-  // =========================
+
+  // =========================================================
   // 🔥 UPDATE LOCATION
-  // =========================
+  // =========================================================
+
   await c.env.DB.prepare(`
     UPDATE locations
     SET
@@ -1714,9 +2917,11 @@ app.post("/license/update", async (c) => {
   )
   .run();
 
-  // =========================
-  // 🔥 MARK LICENSE USED
-  // =========================
+
+  // =========================================================
+  // 🔥 MARK NEW LICENSE USED
+  // =========================================================
+
   await c.env.DB.prepare(`
     UPDATE licenses
     SET
@@ -1729,6 +2934,97 @@ app.post("/license/update", async (c) => {
     license_key
   )
   .run();
+
+
+  // =========================================================
+  // 🧹 DELETE DEMO DATA
+  // =========================================================
+  //
+  // ONLY runs when:
+  //
+  //     DEMO → PAID
+  //
+  // It does NOT run for:
+  //
+  //     PAID → RENEWAL
+  //     PAID → NEW LICENSE
+  //     PAID → LIFETIME
+  //
+  // The demo signup cloned:
+  //
+  //     inventory_items
+  //     production_recipes
+  //     production_ingredients
+  //     menu_items
+  //
+  // So remove exactly those records for this location.
+  //
+  // =========================================================
+
+  if (wasDemo) {
+
+    console.log(
+      `🧹 DEMO → PAID: deleting demo data for location ${locationId}`
+    );
+
+
+    // =======================================================
+    // 1. DELETE RECIPE INGREDIENTS
+    // =======================================================
+    //
+    // Must happen before recipes/inventory.
+    //
+    await c.env.DB.prepare(`
+      DELETE FROM production_ingredients
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+    // =======================================================
+    // 2. DELETE MENU ITEMS
+    // =======================================================
+    //
+    // Menu references recipes.
+    //
+    await c.env.DB.prepare(`
+      DELETE FROM menu_items
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+    // =======================================================
+    // 3. DELETE PRODUCTION RECIPES
+    // =======================================================
+
+    await c.env.DB.prepare(`
+      DELETE FROM production_recipes
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+    // =======================================================
+    // 4. DELETE INVENTORY
+    // =======================================================
+
+    await c.env.DB.prepare(`
+      DELETE FROM inventory_items
+      WHERE location_id = ?
+    `)
+    .bind(locationId)
+    .run();
+
+
+    console.log(
+      `✅ Demo data deleted successfully for location ${locationId}`
+    );
+  }
+
 
   // =========================
   // ✅ RESPONSE

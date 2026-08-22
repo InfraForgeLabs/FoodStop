@@ -14,6 +14,7 @@ import usersRoutes from "./users.js";
 import gstRoutes from "./gst.js";
 import financeRoutes from "./finance.js";
 import deliveryPartners from "./delivery-partners.js";
+import outletRoutes from "./outlets.js";
 
 import { deleteLocationData } from "./cleanup.js";
 
@@ -107,6 +108,8 @@ app.route("/api", gstRoutes);
 app.route("/api", financeRoutes);
 
 app.route("/api", deliveryPartners);
+
+app.route("/api", outletRoutes);
 
 // =====================================
 // EXPORT WORKER

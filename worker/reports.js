@@ -162,7 +162,21 @@ app.get("/reports", async (c) => {
               END
             ),
             0
-          ) AS upi_total
+          ) AS upi_total,
+
+          COALESCE(
+            SUM(
+              CASE
+
+                WHEN payment_type = 'Online'
+                THEN final_amount
+
+                ELSE 0
+
+              END
+            ),
+            0
+          ) AS online_total
 
         FROM orders
 
@@ -449,6 +463,7 @@ app.get("/reports", async (c) => {
 
           AND DATE(created_at)
             BETWEEN ? AND ?
+
         )
 
         ORDER BY order_id DESC
@@ -836,6 +851,12 @@ app.get("/reports", async (c) => {
         upi_total:
           Number(
             paymentSplit?.upi_total || 0
+          ),
+
+        // 🔥 ONLINE DELIVERY PAYMENTS
+        online_total:
+          Number(
+            paymentSplit?.online_total || 0
           ),
 
         total_food_cost:
