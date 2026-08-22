@@ -1128,7 +1128,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let currentLicensePlan = "";
   let currentIsDemo = false;
-
+  
+  // Main location code used to generate outlet codes
+  let currentLocationCode =
+    localStorage.getItem("location_code") || "";
 
   async function loadOutletAccess() {
 
@@ -1579,43 +1582,50 @@ function handleAddOutlet() {
         <!-- BODY -->
         <div class="outlet-modal-body">
 
-          <!-- OUTLET NAME -->
-          <div class="outlet-form-group">
+          <!-- ========================= -->
+<!-- 📍 LOCATION / OUTLET NAME -->
+<!-- ========================= -->
 
-            <label for="newOutletName">
-              Outlet Name
-            </label>
+<div class="outlet-form-group">
 
-            <input
-              id="newOutletName"
-              type="text"
-              placeholder="e.g. Royal Nagar"
-              autocomplete="off"
-            />
+  <label for="newOutletName">
+    Location / Outlet Name
+  </label>
 
-          </div>
+  <input
+    id="newOutletName"
+    type="text"
+    placeholder="e.g. Royal Nagar"
+    autocomplete="off"
+    maxlength="100"
+  />
+
+</div>
 
 
-          <!-- OUTLET CODE -->
-          <div class="outlet-form-group">
+<!-- ========================= -->
+<!-- 🔐 AUTO GENERATED CODE -->
+<!-- ========================= -->
 
-            <label for="newOutletCode">
-              Outlet Code
-            </label>
+<div class="outlet-form-group">
 
-            <input
-              id="newOutletCode"
-              type="text"
-              placeholder="e.g. STR-CHI-RN"
-              autocomplete="off"
-              maxlength="30"
-            />
+  <label for="newOutletCode">
+    Outlet Code
+  </label>
 
-            <small>
-              This will be the location code used for login.
-            </small>
+  <input
+    id="newOutletCode"
+    type="text"
+    placeholder="Automatically generated"
+    autocomplete="off"
+    readonly
+  />
 
-          </div>
+  <small>
+    Automatically generated from your main location and outlet name.
+  </small>
+
+</div>
 
 
           <!-- USERNAME -->
