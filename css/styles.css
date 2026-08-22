@@ -482,3 +482,193 @@ input:checked + .slider:before {
   transform: translateX(24px);
 }
 
+/* =====================================================
+   ADD OUTLET MODAL
+   ===================================================== */
+
+.outlet-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+  padding: 20px;
+}
+
+.outlet-modal {
+  width: 100%;
+  max-width: 560px;
+  background: #191919;
+  border: 1px solid rgba(255, 0, 40, 0.35);
+  border-radius: 16px;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  color: #fff;
+}
+
+.outlet-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 22px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.outlet-modal-header h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.outlet-modal-header p {
+  margin: 0;
+  color: #aaa;
+  font-size: 14px;
+}
+
+.outlet-modal-close {
+  border: 0;
+  background: transparent;
+  color: #aaa;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.outlet-modal-close:hover {
+  color: #fff;
+}
+
+.outlet-modal-body {
+  padding: 24px;
+}
+
+.outlet-form-group {
+  margin-bottom: 18px;
+}
+
+.outlet-form-group:last-child {
+  margin-bottom: 0;
+}
+
+.outlet-form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.outlet-form-group input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #101010;
+  color: #fff;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  padding: 12px 13px;
+  font-size: 15px;
+  outline: none;
+}
+
+.outlet-form-group input:focus {
+  border-color: #ff0033;
+  box-shadow: 0 0 0 2px rgba(255, 0, 51, 0.12);
+}
+
+.outlet-form-group small {
+  display: block;
+  margin-top: 6px;
+  color: #888;
+  font-size: 12px;
+}
+
+.outlet-password-wrapper {
+  position: relative;
+}
+
+.outlet-password-wrapper input {
+  padding-right: 70px;
+}
+
+.outlet-password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #ff1744;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.outlet-modal-error {
+  margin-top: 18px;
+  padding: 11px 13px;
+  background: rgba(255, 0, 51, 0.10);
+  border: 1px solid rgba(255, 0, 51, 0.35);
+  color: #ff6b81;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.outlet-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 18px 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.outlet-modal-cancel,
+.outlet-modal-create {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.outlet-modal-cancel {
+  background: #303030;
+  color: #fff;
+}
+
+.outlet-modal-create {
+  background: #ff0033;
+  color: #fff;
+}
+
+.outlet-modal-create:hover {
+  background: #e6002e;
+}
+
+.outlet-modal-create:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+
+  .outlet-modal-overlay {
+    padding: 12px;
+  }
+
+  .outlet-modal-header,
+  .outlet-modal-body,
+  .outlet-modal-footer {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .outlet-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .outlet-modal-footer button {
+    width: 100%;
+  }
+
+}
