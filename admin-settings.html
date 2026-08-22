@@ -122,10 +122,11 @@
 
     <h3>🏪 Multiple Outlets</h3>
 
-    <p style="font-size:14px;opacity:0.85;line-height:1.6;">
-      Run multiple stalls or outlets from one central kitchen
-      while keeping inventory, purchases and food cost connected.
-    </p>
+   <p style="font-size:14px;opacity:0.85;line-height:1.6;">
+      Manage up to 3 outlets from your main account.
+      Each outlet can either share the main kitchen
+      or maintain its own separate inventory and purchases.
+   </p>
 
     <!-- LOCKED / UPGRADE MESSAGE -->
     <div
@@ -176,18 +177,30 @@
       style="margin-top:15px;"
     ></div>
 
-    <!-- ADD OUTLET -->
-    <button
-      id="btnAddOutlet"
-      style="
-        margin-top:15px;
-        background:#00d95f;
-        color:#000;
-        font-weight:bold;
-      "
-    >
-      + Add Outlet
-    </button>
+    <!-- OUTLET LIMIT -->
+<div
+  id="outletLimitInfo"
+  style="
+    margin-top:12px;
+    font-size:13px;
+    opacity:0.75;
+  "
+>
+  0 / 3 outlets
+</div>
+
+<!-- ADD OUTLET -->
+<button
+  id="btnAddOutlet"
+  style="
+    margin-top:15px;
+    background:#00d95f;
+    color:#000;
+    font-weight:bold;
+  "
+>
+  + Add Outlet
+</button>
 
   </div>
   
@@ -1383,91 +1396,213 @@ async function loadOutletAccess() {
 
 await loadOutletAccess();
 
-  async function loadOutlets() {
+// =====================================================
+// 🏪 LOAD OUTLETS
+// MAX 3 OUTLETS
+// =====================================================
 
-    const list =
-      document.getElementById(
-        "outletsList"
+async function loadOutlets() {
+
+  const list =
+    document.getElementById(
+      "outletsList"
+    );
+
+  const addBtn =
+    document.getElementById(
+      "btnAddOutlet"
+    );
+
+  const limitInfo =
+    document.getElementById(
+      "outletLimitInfo"
+    );
+
+  if (!list) {
+    return;
+  }
+
+
+  // ===================================================
+  // LOADING
+  // ===================================================
+
+  list.innerHTML = `
+    <div
+      style="
+        opacity:0.65;
+        font-size:13px;
+      "
+    >
+      Loading outlets...
+    </div>
+  `;
+
+
+  try {
+
+    const res =
+      await api(
+        "/api/outlets"
       );
 
-    if (!list) {
+
+    // =================================================
+    // INVALID RESPONSE
+    // =================================================
+
+    if (!res?.success) {
+
+      list.innerHTML = `
+        <div
+          style="
+            padding:12px;
+            border-radius:8px;
+            background:#181818;
+            border:1px solid #333;
+            font-size:13px;
+          "
+        >
+          No outlets added yet.
+        </div>
+      `;
+
+      if (limitInfo) {
+        limitInfo.innerText =
+          "0 / 3 outlets";
+      }
+
+      if (addBtn) {
+        addBtn.style.display =
+          "block";
+        addBtn.disabled =
+          false;
+      }
+
       return;
     }
 
 
-    list.innerHTML =
-      `
+    // =================================================
+    // GET OUTLETS
+    // =================================================
+
+    const outlets =
+      Array.isArray(res.outlets)
+        ? res.outlets
+        : [];
+
+
+    const outletCount =
+      outlets.length;
+
+
+    // =================================================
+    // UPDATE COUNTER
+    // =================================================
+
+    if (limitInfo) {
+
+      limitInfo.innerText =
+        `${outletCount} / 3 outlets`;
+
+    }
+
+
+    // =================================================
+    // MAXIMUM REACHED
+    // =================================================
+
+    if (outletCount >= 3) {
+
+      if (addBtn) {
+
+        addBtn.disabled =
+          true;
+
+        addBtn.innerText =
+          "✓ Maximum 3 Outlets";
+
+        addBtn.style.opacity =
+          "0.55";
+
+        addBtn.style.cursor =
+          "not-allowed";
+
+      }
+
+    }
+
+    else {
+
+      if (addBtn) {
+
+        addBtn.disabled =
+          false;
+
+        addBtn.innerText =
+          "+ Add Outlet";
+
+        addBtn.style.opacity =
+          "1";
+
+        addBtn.style.cursor =
+          "pointer";
+
+      }
+
+    }
+
+
+    // =================================================
+    // NO OUTLETS
+    // =================================================
+
+    if (!outlets.length) {
+
+      list.innerHTML = `
         <div
           style="
-            opacity:0.65;
+            padding:12px;
+            border-radius:8px;
+            background:#181818;
+            border:1px solid #333;
             font-size:13px;
           "
         >
-          Loading outlets...
+          No outlets added yet.<br><br>
+          Click <strong>+ Add Outlet</strong>
+          to create your first outlet.
         </div>
       `;
 
-
-    try {
-
-      const res =
-        await api(
-          "/api/outlets"
-        );
+      return;
+    }
 
 
-      if (!res?.success) {
+    // =================================================
+    // RENDER OUTLETS
+    // =================================================
 
-        list.innerHTML =
-          `
-            <div
-              style="
-                padding:12px;
-                border-radius:8px;
-                background:#181818;
-                border:1px solid #333;
-                font-size:13px;
-              "
-            >
-              No outlets added yet.
-            </div>
-          `;
+    list.innerHTML =
+      outlets.map(outlet => {
 
-        return;
-      }
+        const inventoryMode =
+          String(
+            outlet.inventory_mode ||
+            "SHARED"
+          )
+          .trim()
+          .toUpperCase();
 
 
-      const outlets =
-        Array.isArray(res.outlets)
-          ? res.outlets
-          : [];
+        const kitchenLabel =
+          inventoryMode === "SEPARATE"
+            ? "🏠 Separate Kitchen"
+            : "🍳 Shared Kitchen";
 
 
-      if (!outlets.length) {
-
-        list.innerHTML =
-          `
-            <div
-              style="
-                padding:12px;
-                border-radius:8px;
-                background:#181818;
-                border:1px solid #333;
-                font-size:13px;
-              "
-            >
-              No outlets added yet.
-              Click <strong>+ Add Outlet</strong>
-              to create your first outlet.
-            </div>
-          `;
-
-        return;
-      }
-
-
-      list.innerHTML =
-        outlets.map(outlet => `
+        return `
 
           <div
             style="
@@ -1492,6 +1627,7 @@ await loadOutletAccess();
                 )}
               </strong>
 
+
               <div
                 style="
                   font-size:12px;
@@ -1500,11 +1636,24 @@ await loadOutletAccess();
                 "
               >
                 ${escapeOutletHTML(
-                  outlet.location_code || ""
+                  outlet.location_code ||
+                  ""
                 )}
               </div>
 
+
+              <div
+                style="
+                  font-size:11px;
+                  margin-top:5px;
+                  opacity:0.8;
+                "
+              >
+                ${kitchenLabel}
+              </div>
+
             </div>
+
 
             <span
               style="
@@ -1520,31 +1669,33 @@ await loadOutletAccess();
 
           </div>
 
-        `).join("");
-
-
-    } catch (e) {
-
-      console.error(
-        "Failed to load outlets:",
-        e
-      );
-
-      list.innerHTML =
-        `
-          <div
-            style="
-              font-size:13px;
-              color:#ff8800;
-            "
-          >
-            Unable to load outlets.
-          </div>
         `;
 
-    }
+      }).join("");
+
+
+  } catch (e) {
+
+    console.error(
+      "Failed to load outlets:",
+      e
+    );
+
+
+    list.innerHTML = `
+      <div
+        style="
+          font-size:13px;
+          color:#ff8800;
+        "
+      >
+        Unable to load outlets.
+      </div>
+    `;
 
   }
+
+}
 
 
 // =====================================================
@@ -1599,12 +1750,18 @@ function generateOutletCodePreview(outletName) {
   
 // =====================================================
 // ➕ ADD OUTLET MODAL
+// MAX 3 OUTLETS
+// SHARED / SEPARATE KITCHEN
 // =====================================================
 
-function handleAddOutlet() {
+async function handleAddOutlet() {
 
   const plan =
-    String(currentLicensePlan || "").toLowerCase();
+    String(
+      currentLicensePlan || ""
+    )
+    .toLowerCase();
+
 
   const canManageOutlets =
     !currentIsDemo &&
@@ -1612,6 +1769,7 @@ function handleAddOutlet() {
       plan === "business" ||
       plan === "lifetime"
     );
+
 
   // ===================================================
   // DEMO / NON-ELIGIBLE PLAN
@@ -1621,8 +1779,9 @@ function handleAddOutlet() {
 
     const message =
       currentIsDemo
-        ? "🚀 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade now to run multiple stalls from one kitchen."
+        ? "🚀 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade now to run multiple outlets."
         : "🔒 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade your plan to unlock this feature.";
+
 
     const go =
       confirm(
@@ -1630,9 +1789,67 @@ function handleAddOutlet() {
         "\n\nWould you like to view the plans?"
       );
 
-    if (go && typeof openBuyPricing === "function") {
+
+    if (
+      go &&
+      typeof openBuyPricing === "function"
+    ) {
+
       openBuyPricing();
+
     }
+
+    return;
+  }
+
+
+  // ===================================================
+  // 🔥 CHECK CURRENT OUTLET COUNT
+  // ===================================================
+
+  let existingOutlets = [];
+
+
+  try {
+
+    const res =
+      await api(
+        "/api/outlets"
+      );
+
+
+    existingOutlets =
+      Array.isArray(res?.outlets)
+        ? res.outlets
+        : [];
+
+
+  } catch (e) {
+
+    console.error(
+      "Unable to check outlet count:",
+      e
+    );
+
+    alert(
+      "Unable to check outlet limit. Please try again."
+    );
+
+    return;
+  }
+
+
+  // ===================================================
+  // 🔒 MAX 3
+  // ===================================================
+
+  if (
+    existingOutlets.length >= 3
+  ) {
+
+    alert(
+      "You can create a maximum of 3 outlets."
+    );
 
     return;
   }
@@ -1643,7 +1860,10 @@ function handleAddOutlet() {
   // ===================================================
 
   const existing =
-    document.getElementById("addOutletModal");
+    document.getElementById(
+      "addOutletModal"
+    );
+
 
   if (existing) {
     existing.remove();
@@ -1653,23 +1873,33 @@ function handleAddOutlet() {
   const modal =
     document.createElement("div");
 
+
   modal.id =
     "addOutletModal";
 
+
   modal.innerHTML = `
+
     <div class="outlet-modal-overlay">
 
       <div class="outlet-modal">
 
         <!-- HEADER -->
+
         <div class="outlet-modal-header">
 
           <div>
-            <h2>🏪 Add Outlet</h2>
+
+            <h2>
+              🏪 Add Outlet
+            </h2>
+
             <p>
               Create a separate login for this outlet.
             </p>
+
           </div>
+
 
           <button
             type="button"
@@ -1683,55 +1913,182 @@ function handleAddOutlet() {
 
 
         <!-- BODY -->
+
         <div class="outlet-modal-body">
 
+
           <!-- ========================= -->
-<!-- 📍 LOCATION / OUTLET NAME -->
-<!-- ========================= -->
+          <!-- 📍 LOCATION / OUTLET NAME -->
+          <!-- ========================= -->
 
-<div class="outlet-form-group">
+          <div class="outlet-form-group">
 
-  <label for="newOutletName">
-    Location / Outlet Name
-  </label>
+            <label for="newOutletName">
+              Location / Outlet Name
+            </label>
 
-  <input
-    id="newOutletName"
-    type="text"
-    placeholder="e.g. Royal Nagar"
-    autocomplete="off"
-    maxlength="100"
-  />
+            <input
+              id="newOutletName"
+              type="text"
+              placeholder="e.g. Royal Nagar"
+              autocomplete="off"
+              maxlength="100"
+            />
 
-</div>
-
-
-<!-- ========================= -->
-<!-- 🔐 AUTO GENERATED CODE -->
-<!-- ========================= -->
-
-<div class="outlet-form-group">
-
-  <label for="newOutletCode">
-    Outlet Code
-  </label>
-
-  <input
-    id="newOutletCode"
-    type="text"
-    placeholder="Automatically generated"
-    autocomplete="off"
-    readonly
-  />
-
-  <small>
-    Automatically generated from your main location and outlet name.
-  </small>
-
-</div>
+          </div>
 
 
+          <!-- ========================= -->
+          <!-- 🔐 AUTO GENERATED CODE -->
+          <!-- ========================= -->
+
+          <div class="outlet-form-group">
+
+            <label for="newOutletCode">
+              Outlet Code
+            </label>
+
+            <input
+              id="newOutletCode"
+              type="text"
+              placeholder="Automatically generated"
+              autocomplete="off"
+              readonly
+            />
+
+            <small>
+              Automatically generated from your main location and outlet name.
+            </small>
+
+          </div>
+
+
+          <!-- ========================= -->
+          <!-- 🍳 KITCHEN / INVENTORY -->
+          <!-- ========================= -->
+
+          <div
+            class="outlet-form-group"
+            style="
+              margin-top:18px;
+            "
+          >
+
+            <label>
+              Does this outlet use the same kitchen?
+            </label>
+
+
+            <p
+              style="
+                font-size:12px;
+                opacity:0.7;
+                margin:5px 0 12px;
+                line-height:1.5;
+              "
+            >
+              Choose Shared if inventory and purchases
+              come from your main kitchen.
+            </p>
+
+
+            <div
+              style="
+                display:flex;
+                gap:10px;
+                flex-direction:column;
+              "
+            >
+
+              <label
+                style="
+                  display:flex;
+                  align-items:center;
+                  gap:10px;
+                  padding:12px;
+                  border:1px solid #444;
+                  border-radius:8px;
+                  cursor:pointer;
+                  background:#181818;
+                "
+              >
+
+                <input
+                  type="radio"
+                  name="outletInventoryMode"
+                  value="SHARED"
+                  checked
+                >
+
+                <span>
+
+                  <strong>
+                    Yes — Shared Kitchen
+                  </strong>
+
+                  <br>
+
+                  <small
+                    style="
+                      opacity:0.65;
+                    "
+                  >
+                    Uses main inventory & purchases
+                  </small>
+
+                </span>
+
+              </label>
+
+
+              <label
+                style="
+                  display:flex;
+                  align-items:center;
+                  gap:10px;
+                  padding:12px;
+                  border:1px solid #444;
+                  border-radius:8px;
+                  cursor:pointer;
+                  background:#181818;
+                "
+              >
+
+                <input
+                  type="radio"
+                  name="outletInventoryMode"
+                  value="SEPARATE"
+                >
+
+                <span>
+
+                  <strong>
+                    No — Separate Kitchen
+                  </strong>
+
+                  <br>
+
+                  <small
+                    style="
+                      opacity:0.65;
+                    "
+                  >
+                    Keeps separate inventory & purchases
+                  </small>
+
+                </span>
+
+              </label>
+
+            </div>
+
+          </div>
+
+
+          <!-- ========================= -->
           <!-- USERNAME -->
+          <!-- ========================= -->
+
           <div class="outlet-form-group">
 
             <label for="newOutletUsername">
@@ -1749,7 +2106,10 @@ function handleAddOutlet() {
           </div>
 
 
+          <!-- ========================= -->
           <!-- PASSWORD -->
+          <!-- ========================= -->
+
           <div class="outlet-form-group">
 
             <label for="newOutletPassword">
@@ -1784,16 +2144,19 @@ function handleAddOutlet() {
 
 
           <!-- ERROR -->
+
           <div
             id="addOutletModalError"
             class="outlet-modal-error"
             style="display:none;"
           ></div>
 
+
         </div>
 
 
         <!-- FOOTER -->
+
         <div class="outlet-modal-footer">
 
           <button
@@ -1803,6 +2166,7 @@ function handleAddOutlet() {
           >
             Cancel
           </button>
+
 
           <button
             type="button"
@@ -1814,14 +2178,19 @@ function handleAddOutlet() {
 
         </div>
 
+
       </div>
 
     </div>
+
   `;
 
 
   document.body.appendChild(modal);
-  document.body.style.overflow = "hidden";
+
+  document.body.style.overflow =
+    "hidden";
+
 
   // ===================================================
   // ELEMENTS
@@ -1832,47 +2201,65 @@ function handleAddOutlet() {
       ".outlet-modal-overlay"
     );
 
+
   const closeButton =
     document.getElementById(
       "closeAddOutletModal"
     );
+
 
   const cancelButton =
     document.getElementById(
       "cancelAddOutlet"
     );
 
+
   const createButton =
     document.getElementById(
       "createOutletButton"
     );
+
 
   const passwordInput =
     document.getElementById(
       "newOutletPassword"
     );
 
+
   const outletNameInput =
     document.getElementById(
       "newOutletName"
     );
+
 
   const outletCodeInput =
     document.getElementById(
       "newOutletCode"
     );
 
-  outletNameInput?.addEventListener("input", () => {
-    outletCodeInput.value =
-      generateOutletCodePreview(
-        outletNameInput.value
-     );
-  });
+
+  // ===================================================
+  // AUTO GENERATE CODE
+  // ===================================================
+
+  outletNameInput?.addEventListener(
+    "input",
+    () => {
+
+      outletCodeInput.value =
+        generateOutletCodePreview(
+          outletNameInput.value
+        );
+
+    }
+  );
+
 
   const togglePassword =
     document.getElementById(
       "toggleOutletPassword"
     );
+
 
   const errorBox =
     document.getElementById(
@@ -1881,13 +2268,15 @@ function handleAddOutlet() {
 
 
   // ===================================================
-  // CLOSE MODAL
+  // CLOSE
   // ===================================================
 
   function closeModal() {
 
     modal.remove();
-    document.body.style.overflow = "";
+
+    document.body.style.overflow =
+      "";
 
   }
 
@@ -1903,8 +2292,6 @@ function handleAddOutlet() {
     closeModal
   );
 
-
-  // Close when clicking dark overlay
 
   overlay.addEventListener(
     "click",
@@ -1923,12 +2310,14 @@ function handleAddOutlet() {
 
 
   // ===================================================
-  // ESC KEY
+  // ESC
   // ===================================================
 
   function escapeHandler(event) {
 
-    if (event.key === "Escape") {
+    if (
+      event.key === "Escape"
+    ) {
 
       closeModal();
 
@@ -1957,7 +2346,8 @@ function handleAddOutlet() {
     () => {
 
       if (
-        passwordInput.type === "password"
+        passwordInput.type ===
+        "password"
       ) {
 
         passwordInput.type =
@@ -1966,7 +2356,8 @@ function handleAddOutlet() {
         togglePassword.textContent =
           "Hide";
 
-      } else {
+      }
+      else {
 
         passwordInput.type =
           "password";
@@ -1995,9 +2386,15 @@ function handleAddOutlet() {
         "";
 
 
+      // ===============================================
+      // VALUES
+      // ===============================================
+
       const outletName =
         document
-          .getElementById("newOutletName")
+          .getElementById(
+            "newOutletName"
+          )
           .value
           .trim();
 
@@ -2007,26 +2404,42 @@ function handleAddOutlet() {
           outletName
         );
 
-     outletCodeInput.value =
-       outletCode;
+
+      outletCodeInput.value =
+        outletCode;
 
 
       const username =
         document
-          .getElementById("newOutletUsername")
+          .getElementById(
+            "newOutletUsername"
+          )
           .value
           .trim();
 
 
       const password =
         document
-          .getElementById("newOutletPassword")
+          .getElementById(
+            "newOutletPassword"
+          )
           .value;
 
 
-      // =================================================
+      // ===============================================
+      // 🔥 INVENTORY MODE
+      // ===============================================
+
+      const inventoryMode =
+        document.querySelector(
+          'input[name="outletInventoryMode"]:checked'
+        )?.value ||
+        "SHARED";
+
+
+      // ===============================================
       // VALIDATION
-      // =================================================
+      // ===============================================
 
       if (!outletName) {
 
@@ -2035,29 +2448,30 @@ function handleAddOutlet() {
         );
 
         return;
-
       }
 
 
       if (!outletCode) {
 
         showOutletError(
-          "Please enter the outlet code."
+          "Unable to generate outlet code."
         );
 
         return;
-
       }
 
 
-      if (!/^[A-Z0-9-]+$/.test(outletCode)) {
+      if (
+        !/^[A-Z0-9-]+$/.test(
+          outletCode
+        )
+      ) {
 
         showOutletError(
           "Outlet code can contain only letters, numbers and hyphens."
         );
 
         return;
-
       }
 
 
@@ -2068,18 +2482,20 @@ function handleAddOutlet() {
         );
 
         return;
-
       }
 
 
-      if (!/^[a-zA-Z0-9._-]+$/.test(username)) {
+      if (
+        !/^[a-zA-Z0-9._-]+$/.test(
+          username
+        )
+      ) {
 
         showOutletError(
           "Username can contain letters, numbers, dots, underscores and hyphens."
         );
 
         return;
-
       }
 
 
@@ -2090,24 +2506,24 @@ function handleAddOutlet() {
         );
 
         return;
-
       }
 
 
-      if (password.length < 6) {
+      if (
+        password.length < 6
+      ) {
 
         showOutletError(
           "Password must be at least 6 characters."
         );
 
         return;
-
       }
 
 
-      // =================================================
-      // CONFIRM
-      // =================================================
+      // ===============================================
+      // CREATE
+      // ===============================================
 
       createButton.disabled =
         true;
@@ -2134,15 +2550,19 @@ function handleAddOutlet() {
                 username,
 
               password:
-                password
+                password,
+
+              // 🔥 NEW
+              inventory_mode:
+                inventoryMode
 
             }
           );
 
 
-        // ===============================================
+        // =============================================
         // ERROR
-        // ===============================================
+        // =============================================
 
         if (!res?.success) {
 
@@ -2152,22 +2572,48 @@ function handleAddOutlet() {
 
             closeModal();
 
+
             const upgrade =
               confirm(
-                (res.error ||
-                  "Multiple outlets require Business or Lifetime.") +
+                (
+                  res.error ||
+                  "Multiple outlets require Business or Lifetime."
+                ) +
                 "\n\nWould you like to view the plans?"
               );
 
 
             if (
               upgrade &&
-              typeof openBuyPricing === "function"
+              typeof openBuyPricing ===
+                "function"
             ) {
 
               openBuyPricing();
 
             }
+
+            return;
+          }
+
+
+          // MAX OUTLET LIMIT
+
+          if (
+            res?.limit_reached ||
+            res?.error ===
+              "Maximum 3 outlets allowed"
+          ) {
+
+            showOutletError(
+              "You can create a maximum of 3 outlets."
+            );
+
+            createButton.disabled =
+              true;
+
+            createButton.textContent =
+              "Maximum 3 Outlets";
 
             return;
 
@@ -2191,9 +2637,9 @@ function handleAddOutlet() {
         }
 
 
-        // ===============================================
+        // =============================================
         // SUCCESS
-        // ===============================================
+        // =============================================
 
         closeModal();
 
@@ -2206,14 +2652,20 @@ function handleAddOutlet() {
             username
           ) +
           "\n\n" +
-          "The outlet can now log in with these credentials."
+          (
+            inventoryMode ===
+            "SHARED"
+              ? "Kitchen: Shared with main account"
+              : "Kitchen: Separate"
+          )
         );
 
 
         await loadOutlets();
 
 
-      } catch (error) {
+      }
+      catch (error) {
 
         console.error(
           "Add outlet failed:",
@@ -2242,7 +2694,9 @@ function handleAddOutlet() {
   // ERROR DISPLAY
   // ===================================================
 
-  function showOutletError(message) {
+  function showOutletError(
+    message
+  ) {
 
     errorBox.textContent =
       message;
@@ -2266,7 +2720,9 @@ function handleAddOutlet() {
         );
 
       if (nameInput) {
+
         nameInput.focus();
+
       }
 
     },
