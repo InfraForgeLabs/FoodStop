@@ -1490,143 +1490,237 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
   }
-    // =====================================================
-  // ➕ ADD OUTLET
-  // =====================================================
+ // =====================================================
+// ➕ ADD OUTLET
+// =====================================================
 
-  async function handleAddOutlet() {
+async function handleAddOutlet() {
 
-    const plan =
-      currentLicensePlan.toLowerCase();
+  const plan =
+    currentLicensePlan.toLowerCase();
 
 
-    const canManageOutlets =
-      !currentIsDemo &&
-      (
-        plan === "business" ||
-        plan === "lifetime"
+  const canManageOutlets =
+    !currentIsDemo &&
+    (
+      plan === "business" ||
+      plan === "lifetime"
+    );
+
+
+  // ===================================================
+  // DEMO / STARTER
+  // ===================================================
+
+  if (!canManageOutlets) {
+
+    const message =
+      currentIsDemo
+
+        ? "🚀 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade now to run multiple stalls from one kitchen."
+
+        : "🔒 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade your plan to unlock this feature.";
+
+
+    const go =
+      confirm(
+        message +
+        "\n\nWould you like to view the plans?"
       );
 
 
-    // ===================================================
-    // DEMO / STARTER
-    // ===================================================
-
-    if (!canManageOutlets) {
-
-      const message =
-        currentIsDemo
-
-          ? "🚀 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade now to run multiple stalls from one kitchen."
-
-          : "🔒 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade your plan to unlock this feature.";
-
-
-      const go =
-        confirm(
-          message +
-          "\n\nWould you like to view the plans?"
-        );
-
-
-      if (go) {
-
-        openBuyPricing();
-
-      }
-
-      return;
+    if (go) {
+      openBuyPricing();
     }
 
 
-    // ===================================================
-    // BUSINESS / LIFETIME
-    // ===================================================
+    return;
+  }
 
-    const outletName =
-      prompt(
-        "Enter outlet name:"
+
+  // ===================================================
+  // OUTLET NAME
+  // ===================================================
+
+  const outletName =
+    prompt(
+      "Enter outlet name:"
+    );
+
+
+  if (
+    !outletName ||
+    !outletName.trim()
+  ) {
+    return;
+  }
+
+
+  // ===================================================
+  // OUTLET CODE
+  // ===================================================
+
+  const outletCode =
+    prompt(
+      "Enter outlet code\n\nExample:\nSTR-CHI-RN"
+    );
+
+
+  if (
+    !outletCode ||
+    !outletCode.trim()
+  ) {
+    return;
+  }
+
+
+  // ===================================================
+  // OUTLET USERNAME
+  // ===================================================
+
+  const username =
+    prompt(
+      "Enter outlet username:"
+    );
+
+
+  if (
+    !username ||
+    !username.trim()
+  ) {
+    return;
+  }
+
+
+  // ===================================================
+  // OUTLET PASSWORD
+  // ===================================================
+
+  const password =
+    prompt(
+      "Enter outlet password\n\nMinimum 6 characters:"
+    );
+
+
+  if (
+    !password ||
+    !password.trim()
+  ) {
+    return;
+  }
+
+
+  if (password.trim().length < 6) {
+
+    alert(
+      "Outlet password must be at least 6 characters."
+    );
+
+    return;
+  }
+
+
+  // ===================================================
+  // CREATE OUTLET
+  // ===================================================
+
+  try {
+
+    const res =
+      await api(
+        "/api/outlets/add",
+        "POST",
+        {
+
+          location_name:
+            outletName.trim(),
+
+          location_code:
+            outletCode
+              .trim()
+              .toUpperCase(),
+
+          username:
+            username.trim(),
+
+          password:
+            password.trim()
+
+        }
       );
 
 
-    if (
-      !outletName ||
-      !outletName.trim()
-    ) {
+    // =================================================
+    // BACKEND ERROR
+    // =================================================
 
-      return;
+    if (!res?.success) {
 
-    }
+      if (
+        res?.upgrade_required
+      ) {
 
-
-    const outletCode =
-      prompt(
-        "Enter outlet code\nExample: STR-CHI-RN"
-      );
-
-
-    if (
-      !outletCode ||
-      !outletCode.trim()
-    ) {
-
-      return;
-
-    }
+        const upgrade =
+          confirm(
+            (res.error ||
+              "Multiple outlets require Business or Lifetime.") +
+            "\n\nWould you like to view the plans?"
+          );
 
 
-    try {
-
-      const res =
-        await api(
-          "/api/outlets/add",
-          "POST",
-          {
-            location_name:
-              outletName.trim(),
-
-            location_code:
-              outletCode
-                .trim()
-                .toUpperCase()
-          }
-        );
-
-
-      if (!res?.success) {
-
-        alert(
-          res?.error ||
-          "Failed to add outlet."
-        );
+        if (upgrade) {
+          openBuyPricing();
+        }
 
         return;
-
       }
 
 
       alert(
-        "✅ Outlet added successfully."
+        res?.error ||
+        "Failed to add outlet."
       );
 
 
-      await loadOutlets();
-
-
-    } catch (e) {
-
-      console.error(
-        "Add outlet failed:",
-        e
-      );
-
-      alert(
-        "Unable to add outlet right now."
-      );
-
+      return;
     }
 
+
+    // =================================================
+    // SUCCESS
+    // =================================================
+
+    alert(
+      "✅ Outlet created successfully.\n\n" +
+      "Username: " +
+      (
+        res.outlet?.username ||
+        username.trim()
+      ) +
+      "\n\n" +
+      "You can now log in using this outlet account."
+    );
+
+
+    // Reload outlet list
+    await loadOutlets();
+
+
+  } catch (e) {
+
+    console.error(
+      "Add outlet failed:",
+      e
+    );
+
+
+    alert(
+      "Unable to create outlet right now."
+    );
+
   }
+
+}
 
     // =====================================================
   // 🔐 SAFE OUTLET HTML
