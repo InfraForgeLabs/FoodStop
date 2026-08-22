@@ -1800,6 +1800,23 @@ function handleAddOutlet() {
       "newOutletPassword"
     );
 
+  const outletNameInput =
+    document.getElementById(
+      "newOutletName"
+    );
+
+  const outletCodeInput =
+    document.getElementById(
+      "newOutletCode"
+    );
+
+  outletNameInput?.addEventListener("input", () => {
+    outletCodeInput.value =
+      generateOutletCodePreview(
+        outletNameInput.value
+     );
+  });
+
   const togglePassword =
     document.getElementById(
       "toggleOutletPassword"
@@ -1934,11 +1951,12 @@ function handleAddOutlet() {
 
 
       const outletCode =
-        document
-          .getElementById("newOutletCode")
-          .value
-          .trim()
-          .toUpperCase();
+        generateOutletCodePreview(
+          outletName
+        );
+
+     outletCodeInput.value =
+       outletCode;
 
 
       const username =
