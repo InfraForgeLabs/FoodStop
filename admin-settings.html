@@ -2238,9 +2238,44 @@ async function loadLocation() {
   const mapURLEl = document.getElementById("mapURL");
   const instagramEl = document.getElementById("instagramHandle");
 
-  if (branchNameEl) branchNameEl.innerText = res.location_name || "";
-  if (savedLatEl) savedLatEl.innerText = res.latitude || "";
-  if (savedLngEl) savedLngEl.innerText = res.longitude || "";
+  if (branchNameEl) {
+  branchNameEl.innerText =
+    res.location_name || "";
+}
+
+if (savedLatEl) {
+  savedLatEl.innerText =
+    res.latitude || "";
+}
+
+if (savedLngEl) {
+  savedLngEl.innerText =
+    res.longitude || "";
+}
+
+
+// ===============================
+// 🔥 MAIN LOCATION CODE
+// ===============================
+
+currentLocationCode =
+  String(
+    res.location_code ||
+    res.code ||
+    localStorage.getItem("location_code") ||
+    ""
+  )
+  .trim()
+  .toUpperCase();
+
+
+// Keep it available for outlet creation
+if (currentLocationCode) {
+  localStorage.setItem(
+    "location_code",
+    currentLocationCode
+  );
+}
 
   if (reviewURLEl) reviewURLEl.value = res.google_review_url || "";
   if (mapURLEl) mapURLEl.value = res.google_map_url || "";
