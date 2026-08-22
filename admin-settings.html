@@ -1493,6 +1493,57 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
   }
+
+
+// =====================================================
+// 🔥 GENERATE OUTLET CODE PREVIEW
+// =====================================================
+
+function generateOutletCodePreview(outletName) {
+
+  const parentCode =
+    String(currentLocationCode || "")
+      .trim()
+      .toUpperCase();
+
+  if (!parentCode || !outletName) {
+    return "";
+  }
+
+  const cleanName =
+    String(outletName)
+      .replace(/[^a-zA-Z0-9\s]/g, "")
+      .trim();
+
+  if (!cleanName) {
+    return "";
+  }
+
+  // First letter of each word
+  let shortCode =
+    cleanName
+      .split(/\s+/)
+      .map(word => word.charAt(0))
+      .join("")
+      .substring(0, 3)
+      .toUpperCase();
+
+  // Fallback if something unusual happens
+  if (!shortCode) {
+
+    shortCode =
+      cleanName
+        .replace(/[^A-Z0-9]/gi, "")
+        .substring(0, 3)
+        .toUpperCase();
+  }
+
+  if (!shortCode) {
+    return "";
+  }
+
+  return `${parentCode}-${shortCode}`;
+}
   
 // =====================================================
 // ➕ ADD OUTLET MODAL
