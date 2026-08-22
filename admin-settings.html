@@ -1752,6 +1752,7 @@ function generateOutletCodePreview(outletName) {
 // ➕ ADD OUTLET MODAL
 // MAX 3 OUTLETS
 // SHARED / SEPARATE KITCHEN
+// COMPACT MODAL DESIGN
 // =====================================================
 
 async function handleAddOutlet() {
@@ -1782,21 +1783,17 @@ async function handleAddOutlet() {
         ? "🚀 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade now to run multiple outlets."
         : "🔒 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade your plan to unlock this feature.";
 
-
     const go =
       confirm(
         message +
         "\n\nWould you like to view the plans?"
       );
 
-
     if (
       go &&
       typeof openBuyPricing === "function"
     ) {
-
       openBuyPricing();
-
     }
 
     return;
@@ -1809,7 +1806,6 @@ async function handleAddOutlet() {
 
   let existingOutlets = [];
 
-
   try {
 
     const res =
@@ -1817,14 +1813,13 @@ async function handleAddOutlet() {
         "/api/outlets"
       );
 
-
     existingOutlets =
       Array.isArray(res?.outlets)
         ? res.outlets
         : [];
 
-
-  } catch (e) {
+  }
+  catch (e) {
 
     console.error(
       "Unable to check outlet count:",
@@ -1840,7 +1835,7 @@ async function handleAddOutlet() {
 
 
   // ===================================================
-  // 🔒 MAX 3
+  // 🔒 MAX 3 OUTLETS
   // ===================================================
 
   if (
@@ -1864,7 +1859,6 @@ async function handleAddOutlet() {
       "addOutletModal"
     );
 
-
   if (existing) {
     existing.remove();
   }
@@ -1873,10 +1867,13 @@ async function handleAddOutlet() {
   const modal =
     document.createElement("div");
 
-
   modal.id =
     "addOutletModal";
 
+
+  // ===================================================
+  // MODAL HTML
+  // ===================================================
 
   modal.innerHTML = `
 
@@ -1884,7 +1881,9 @@ async function handleAddOutlet() {
 
       <div class="outlet-modal">
 
-        <!-- HEADER -->
+        <!-- =========================================
+             HEADER
+             ========================================= -->
 
         <div class="outlet-modal-header">
 
@@ -1912,14 +1911,16 @@ async function handleAddOutlet() {
         </div>
 
 
-        <!-- BODY -->
+        <!-- =========================================
+             BODY
+             ========================================= -->
 
         <div class="outlet-modal-body">
 
 
-          <!-- ========================= -->
-          <!-- 📍 LOCATION / OUTLET NAME -->
-          <!-- ========================= -->
+          <!-- =======================================
+               LOCATION / OUTLET NAME
+               ======================================= -->
 
           <div class="outlet-form-group">
 
@@ -1938,9 +1939,9 @@ async function handleAddOutlet() {
           </div>
 
 
-          <!-- ========================= -->
-          <!-- 🔐 AUTO GENERATED CODE -->
-          <!-- ========================= -->
+          <!-- =======================================
+               AUTO GENERATED CODE
+               ======================================= -->
 
           <div class="outlet-form-group">
 
@@ -1963,15 +1964,13 @@ async function handleAddOutlet() {
           </div>
 
 
-          <!-- ========================= -->
-          <!-- 🍳 KITCHEN / INVENTORY -->
-          <!-- ========================= -->
+          <!-- =======================================
+               KITCHEN / INVENTORY
+               ======================================= -->
 
           <div
             class="outlet-form-group"
-            style="
-              margin-top:18px;
-            "
+            style="margin-top:18px;"
           >
 
             <label>
@@ -1979,38 +1978,21 @@ async function handleAddOutlet() {
             </label>
 
 
-            <p
-              style="
-                font-size:12px;
-                opacity:0.7;
-                margin:5px 0 12px;
-                line-height:1.5;
-              "
-            >
+            <p class="outlet-kitchen-description">
               Choose Shared if inventory and purchases
               come from your main kitchen.
             </p>
 
 
-            <div
-              style="
-                display:flex;
-                gap:10px;
-                flex-direction:column;
-              "
-            >
+            <div class="outlet-kitchen-options">
+
+
+              <!-- =================================
+                   SHARED
+                   ================================= -->
 
               <label
-                style="
-                  display:flex;
-                  align-items:center;
-                  gap:10px;
-                  padding:12px;
-                  border:1px solid #444;
-                  border-radius:8px;
-                  cursor:pointer;
-                  background:#181818;
-                "
+                class="outlet-kitchen-option"
               >
 
                 <input
@@ -2026,13 +2008,7 @@ async function handleAddOutlet() {
                     Yes — Shared Kitchen
                   </strong>
 
-                  <br>
-
-                  <small
-                    style="
-                      opacity:0.65;
-                    "
-                  >
+                  <small>
                     Uses main inventory & purchases
                   </small>
 
@@ -2041,17 +2017,12 @@ async function handleAddOutlet() {
               </label>
 
 
+              <!-- =================================
+                   SEPARATE
+                   ================================= -->
+
               <label
-                style="
-                  display:flex;
-                  align-items:center;
-                  gap:10px;
-                  padding:12px;
-                  border:1px solid #444;
-                  border-radius:8px;
-                  cursor:pointer;
-                  background:#181818;
-                "
+                class="outlet-kitchen-option"
               >
 
                 <input
@@ -2066,13 +2037,7 @@ async function handleAddOutlet() {
                     No — Separate Kitchen
                   </strong>
 
-                  <br>
-
-                  <small
-                    style="
-                      opacity:0.65;
-                    "
-                  >
+                  <small>
                     Keeps separate inventory & purchases
                   </small>
 
@@ -2080,14 +2045,15 @@ async function handleAddOutlet() {
 
               </label>
 
+
             </div>
 
           </div>
 
 
-          <!-- ========================= -->
-          <!-- USERNAME -->
-          <!-- ========================= -->
+          <!-- =======================================
+               USERNAME
+               ======================================= -->
 
           <div class="outlet-form-group">
 
@@ -2106,15 +2072,16 @@ async function handleAddOutlet() {
           </div>
 
 
-          <!-- ========================= -->
-          <!-- PASSWORD -->
-          <!-- ========================= -->
+          <!-- =======================================
+               PASSWORD
+               ======================================= -->
 
           <div class="outlet-form-group">
 
             <label for="newOutletPassword">
               Password
             </label>
+
 
             <div class="outlet-password-wrapper">
 
@@ -2126,6 +2093,7 @@ async function handleAddOutlet() {
                 minlength="6"
               />
 
+
               <button
                 type="button"
                 id="toggleOutletPassword"
@@ -2136,6 +2104,7 @@ async function handleAddOutlet() {
 
             </div>
 
+
             <small>
               This password will be used by the outlet to log in.
             </small>
@@ -2143,7 +2112,9 @@ async function handleAddOutlet() {
           </div>
 
 
-          <!-- ERROR -->
+          <!-- =======================================
+               ERROR
+               ======================================= -->
 
           <div
             id="addOutletModalError"
@@ -2155,7 +2126,9 @@ async function handleAddOutlet() {
         </div>
 
 
-        <!-- FOOTER -->
+        <!-- =========================================
+             FOOTER
+             ========================================= -->
 
         <div class="outlet-modal-footer">
 
@@ -2186,7 +2159,793 @@ async function handleAddOutlet() {
   `;
 
 
-  document.body.appendChild(modal);
+  // ===================================================
+  // COMPACT MODAL CSS
+  // ===================================================
+
+  const oldStyle =
+    document.getElementById(
+      "outlet-modal-compact-styles"
+    );
+
+  if (oldStyle) {
+    oldStyle.remove();
+  }
+
+
+  const outletModalStyle =
+    document.createElement("style");
+
+  outletModalStyle.id =
+    "outlet-modal-compact-styles";
+
+
+  outletModalStyle.textContent = `
+
+    /* ==========================================
+       OVERLAY
+       ========================================== */
+
+    .outlet-modal-overlay {
+
+      position: fixed;
+
+      inset: 0;
+
+      z-index: 99999;
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+      padding: 20px;
+
+      background:
+        rgba(0, 0, 0, 0.72);
+
+      backdrop-filter:
+        blur(5px);
+
+    }
+
+
+    /* ==========================================
+       MODAL
+       ========================================== */
+
+    .outlet-modal {
+
+      width:
+        min(
+          620px,
+          calc(100vw - 40px)
+        );
+
+      max-height:
+        calc(100vh - 40px);
+
+      display:
+        flex;
+
+      flex-direction:
+        column;
+
+      overflow:
+        hidden;
+
+      background:
+        #171717;
+
+      border:
+        1px solid #333;
+
+      border-radius:
+        16px;
+
+      box-shadow:
+        0 25px 70px
+        rgba(0,0,0,0.65);
+
+      color:
+        #fff;
+
+    }
+
+
+    /* ==========================================
+       HEADER
+       ========================================== */
+
+    .outlet-modal-header {
+
+      display:
+        flex;
+
+      align-items:
+        flex-start;
+
+      justify-content:
+        space-between;
+
+      padding:
+        20px 22px 16px;
+
+      border-bottom:
+        1px solid #2d2d2d;
+
+    }
+
+
+    .outlet-modal-header h2 {
+
+      margin:
+        0 0 5px;
+
+      font-size:
+        22px;
+
+      font-weight:
+        700;
+
+    }
+
+
+    .outlet-modal-header p {
+
+      margin:
+        0;
+
+      font-size:
+        13px;
+
+      color:
+        #999;
+
+    }
+
+
+    /* ==========================================
+       CLOSE
+       ========================================== */
+
+    .outlet-modal-close {
+
+      width:
+        34px;
+
+      height:
+        34px;
+
+      padding:
+        0;
+
+      border:
+        0;
+
+      border-radius:
+        8px;
+
+      background:
+        transparent;
+
+      color:
+        #aaa;
+
+      font-size:
+        25px;
+
+      line-height:
+        1;
+
+      cursor:
+        pointer;
+
+    }
+
+
+    .outlet-modal-close:hover {
+
+      background:
+        #252525;
+
+      color:
+        #fff;
+
+    }
+
+
+    /* ==========================================
+       BODY
+       ========================================== */
+
+    .outlet-modal-body {
+
+      padding:
+        18px 22px;
+
+      overflow-y:
+        auto;
+
+      scrollbar-width:
+        thin;
+
+    }
+
+
+    /* ==========================================
+       FORM GROUP
+       ========================================== */
+
+    .outlet-form-group {
+
+      margin-bottom:
+        15px;
+
+    }
+
+
+    .outlet-form-group > label {
+
+      display:
+        block;
+
+      margin-bottom:
+        6px;
+
+      font-size:
+        14px;
+
+      font-weight:
+        500;
+
+      color:
+        #eee;
+
+    }
+
+
+    .outlet-form-group input {
+
+      width:
+        100%;
+
+      box-sizing:
+        border-box;
+
+      height:
+        44px;
+
+      padding:
+        0 13px;
+
+      border:
+        1px solid #3a3a3a;
+
+      border-radius:
+        8px;
+
+      background:
+        #101010;
+
+      color:
+        #fff;
+
+      font-size:
+        14px;
+
+      outline:
+        none;
+
+    }
+
+
+    .outlet-form-group input:focus {
+
+      border-color:
+        #555;
+
+      box-shadow:
+        0 0 0 2px
+        rgba(255,255,255,0.05);
+
+    }
+
+
+    .outlet-form-group input[readonly] {
+
+      color:
+        #888;
+
+      background:
+        #121212;
+
+    }
+
+
+    .outlet-form-group small {
+
+      display:
+        block;
+
+      margin-top:
+        5px;
+
+      font-size:
+        11px;
+
+      line-height:
+        1.4;
+
+      color:
+        #777;
+
+    }
+
+
+    /* ==========================================
+       KITCHEN DESCRIPTION
+       ========================================== */
+
+    .outlet-kitchen-description {
+
+      margin:
+        5px 0 12px;
+
+      font-size:
+        12px;
+
+      line-height:
+        1.5;
+
+      color:
+        #777;
+
+    }
+
+
+    /* ==========================================
+       KITCHEN OPTIONS
+       ========================================== */
+
+    .outlet-kitchen-options {
+
+      display:
+        flex;
+
+      flex-direction:
+        row;
+
+      gap:
+        10px;
+
+      width:
+        100%;
+
+    }
+
+
+    /* ==========================================
+       KITCHEN OPTION CARD
+       ========================================== */
+
+    .outlet-kitchen-option {
+
+      flex:
+        1 1 0;
+
+      min-width:
+        0;
+
+      min-height:
+        68px;
+
+      box-sizing:
+        border-box;
+
+      display:
+        flex;
+
+      align-items:
+        center;
+
+      gap:
+        10px;
+
+      padding:
+        11px 12px;
+
+      border:
+        1px solid #3b3b3b;
+
+      border-radius:
+        9px;
+
+      background:
+        #181818;
+
+      cursor:
+        pointer;
+
+      transition:
+        border-color .15s ease,
+        background .15s ease;
+
+    }
+
+
+    .outlet-kitchen-option:hover {
+
+      border-color:
+        #555;
+
+      background:
+        #1d1d1d;
+
+    }
+
+
+    .outlet-kitchen-option input {
+
+      width:
+        18px;
+
+      height:
+        18px;
+
+      min-width:
+        18px;
+
+      flex:
+        0 0 18px;
+
+      margin:
+        0;
+
+      padding:
+        0;
+
+      accent-color:
+        #315cff;
+
+      cursor:
+        pointer;
+
+    }
+
+
+    .outlet-kitchen-option span {
+
+      display:
+        block;
+
+      min-width:
+        0;
+
+    }
+
+
+    .outlet-kitchen-option strong {
+
+      display:
+        block;
+
+      font-size:
+        13px;
+
+      line-height:
+        1.3;
+
+      color:
+        #eee;
+
+    }
+
+
+    .outlet-kitchen-option small {
+
+      display:
+        block;
+
+      margin-top:
+        3px;
+
+      font-size:
+        11px;
+
+      line-height:
+        1.3;
+
+      color:
+        #777;
+
+    }
+
+
+    /* ==========================================
+       PASSWORD
+       ========================================== */
+
+    .outlet-password-wrapper {
+
+      position:
+        relative;
+
+    }
+
+
+    .outlet-password-wrapper input {
+
+      padding-right:
+        60px;
+
+    }
+
+
+    .outlet-password-toggle {
+
+      position:
+        absolute;
+
+      right:
+        10px;
+
+      top:
+        50%;
+
+      transform:
+        translateY(-50%);
+
+      padding:
+        4px 6px;
+
+      border:
+        0;
+
+      background:
+        transparent;
+
+      color:
+        #00bfff;
+
+      font-size:
+        12px;
+
+      cursor:
+        pointer;
+
+    }
+
+
+    /* ==========================================
+       ERROR
+       ========================================== */
+
+    .outlet-modal-error {
+
+      margin-top:
+        10px;
+
+      padding:
+        10px 12px;
+
+      border:
+        1px solid #7a2222;
+
+      border-radius:
+        7px;
+
+      background:
+        #241212;
+
+      color:
+        #ff8585;
+
+      font-size:
+        12px;
+
+      line-height:
+        1.4;
+
+    }
+
+
+    /* ==========================================
+       FOOTER
+       ========================================== */
+
+    .outlet-modal-footer {
+
+      display:
+        flex;
+
+      gap:
+        10px;
+
+      padding:
+        14px 22px 18px;
+
+      border-top:
+        1px solid #2d2d2d;
+
+      background:
+        #171717;
+
+    }
+
+
+    .outlet-modal-cancel,
+    .outlet-modal-create {
+
+      height:
+        44px;
+
+      border-radius:
+        8px;
+
+      font-size:
+        14px;
+
+      font-weight:
+        600;
+
+      cursor:
+        pointer;
+
+    }
+
+
+    .outlet-modal-cancel {
+
+      width:
+        120px;
+
+      border:
+        1px solid #3d3d3d;
+
+      background:
+        transparent;
+
+      color:
+        #eee;
+
+    }
+
+
+    .outlet-modal-cancel:hover {
+
+      background:
+        #222;
+
+    }
+
+
+    .outlet-modal-create {
+
+      flex:
+        1;
+
+      border:
+        0;
+
+      background:
+        #00d95f;
+
+      color:
+        #07120b;
+
+    }
+
+
+    .outlet-modal-create:hover {
+
+      background:
+        #00c956;
+
+    }
+
+
+    .outlet-modal-create:disabled {
+
+      opacity:
+        0.55;
+
+      cursor:
+        not-allowed;
+
+    }
+
+
+    /* ==========================================
+       MOBILE
+       ========================================== */
+
+    @media (max-width: 600px) {
+
+      .outlet-modal-overlay {
+
+        padding:
+          10px;
+
+      }
+
+
+      .outlet-modal {
+
+        width:
+          100%;
+
+        max-height:
+          calc(100vh - 20px);
+
+        border-radius:
+          13px;
+
+      }
+
+
+      .outlet-modal-header {
+
+        padding:
+          16px;
+
+      }
+
+
+      .outlet-modal-body {
+
+        padding:
+          16px;
+
+      }
+
+
+      .outlet-kitchen-options {
+
+        flex-direction:
+          column;
+
+      }
+
+
+      .outlet-kitchen-option {
+
+        width:
+          100%;
+
+      }
+
+
+      .outlet-modal-footer {
+
+        padding:
+          12px 16px 16px;
+
+      }
+
+
+      .outlet-modal-cancel {
+
+        width:
+          105px;
+
+      }
+
+    }
+
+  `;
+
+
+  document.head.appendChild(
+    outletModalStyle
+  );
+
+
+  document.body.appendChild(
+    modal
+  );
+
 
   document.body.style.overflow =
     "hidden";
@@ -2238,8 +2997,20 @@ async function handleAddOutlet() {
     );
 
 
+  const togglePassword =
+    document.getElementById(
+      "toggleOutletPassword"
+    );
+
+
+  const errorBox =
+    document.getElementById(
+      "addOutletModalError"
+    );
+
+
   // ===================================================
-  // AUTO GENERATE CODE
+  // AUTO GENERATE OUTLET CODE
   // ===================================================
 
   outletNameInput?.addEventListener(
@@ -2255,20 +3026,8 @@ async function handleAddOutlet() {
   );
 
 
-  const togglePassword =
-    document.getElementById(
-      "toggleOutletPassword"
-    );
-
-
-  const errorBox =
-    document.getElementById(
-      "addOutletModalError"
-    );
-
-
   // ===================================================
-  // CLOSE
+  // CLOSE MODAL
   // ===================================================
 
   function closeModal() {
@@ -2277,6 +3036,11 @@ async function handleAddOutlet() {
 
     document.body.style.overflow =
       "";
+
+    document.removeEventListener(
+      "keydown",
+      escapeHandler
+    );
 
   }
 
@@ -2292,6 +3056,10 @@ async function handleAddOutlet() {
     closeModal
   );
 
+
+  // ===================================================
+  // CLICK OUTSIDE MODAL
+  // ===================================================
 
   overlay.addEventListener(
     "click",
@@ -2310,21 +3078,18 @@ async function handleAddOutlet() {
 
 
   // ===================================================
-  // ESC
+  // ESCAPE KEY
   // ===================================================
 
-  function escapeHandler(event) {
+  function escapeHandler(
+    event
+  ) {
 
     if (
       event.key === "Escape"
     ) {
 
       closeModal();
-
-      document.removeEventListener(
-        "keydown",
-        escapeHandler
-      );
 
     }
 
@@ -2552,7 +3317,6 @@ async function handleAddOutlet() {
               password:
                 password,
 
-              // 🔥 NEW
               inventory_mode:
                 inventoryMode
 
@@ -2565,6 +3329,11 @@ async function handleAddOutlet() {
         // =============================================
 
         if (!res?.success) {
+
+
+          // ===========================================
+          // UPGRADE REQUIRED
+          // ===========================================
 
           if (
             res?.upgrade_required
@@ -2593,11 +3362,14 @@ async function handleAddOutlet() {
 
             }
 
+
             return;
           }
 
 
+          // ===========================================
           // MAX OUTLET LIMIT
+          // ===========================================
 
           if (
             res?.limit_reached ||
@@ -2609,16 +3381,22 @@ async function handleAddOutlet() {
               "You can create a maximum of 3 outlets."
             );
 
+
             createButton.disabled =
               true;
+
 
             createButton.textContent =
               "Maximum 3 Outlets";
 
-            return;
 
+            return;
           }
 
+
+          // ===========================================
+          // NORMAL ERROR
+          // ===========================================
 
           showOutletError(
             res?.error ||
@@ -2629,8 +3407,10 @@ async function handleAddOutlet() {
           createButton.disabled =
             false;
 
+
           createButton.textContent =
             "+ Create Outlet";
+
 
           return;
 
@@ -2681,6 +3461,7 @@ async function handleAddOutlet() {
         createButton.disabled =
           false;
 
+
         createButton.textContent =
           "+ Create Outlet";
 
@@ -2718,6 +3499,7 @@ async function handleAddOutlet() {
         document.getElementById(
           "newOutletName"
         );
+
 
       if (nameInput) {
 
