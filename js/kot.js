@@ -270,8 +270,8 @@ async function loadKOT() {
       if (!kotNumbers.length) return;
 
       const baseKot = Math.min(...kotNumbers);
-      const isPublic = !!order.customer_mobile;
-
+      const isPublic =
+        order.order_source === "ONLINE";
       const orderLabel = isPublic
         ? `<span style="background:#00bcd4;color:#000;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">Online</span>`
         : `<span style="background:#ff5252;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin-right:6px;">POS</span>`;
@@ -283,9 +283,7 @@ async function loadKOT() {
             : order.table_no === "DELIVERY"
               ? "🚚 Delivery"
               : `🪑 Table: ${order.table_no}`
-           : (!order.customer_mobile
-               ? ""
-               : "");
+           : "";
       
       kotNumbers.sort((a, b) => a - b).forEach(kotNum => {
 
