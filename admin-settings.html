@@ -376,6 +376,16 @@ import { renderHeader } from "/js/header.js";
 let selectedLangs = ["en"];
 let deliveryPartners = [];  
 
+// =====================================================
+// 🔥 OUTLET / LICENSE STATE
+// =====================================================
+
+let currentLicensePlan = "";
+let currentIsDemo = false;
+
+let currentLocationCode =
+  localStorage.getItem("location_code") || "";  
+
 document.addEventListener("DOMContentLoaded", async () => {
 
   const token = localStorage.getItem("token");
@@ -1120,18 +1130,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
   }
-
-
-    // =====================================================
-  // 🏪 OUTLET ACCESS
-  // =====================================================
-
-  let currentLicensePlan = "";
-  let currentIsDemo = false;
-  
-  // Main location code used to generate outlet codes
-  let currentLocationCode =
-    localStorage.getItem("location_code") || "";
 
   async function loadOutletAccess() {
 
