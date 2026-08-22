@@ -1708,7 +1708,7 @@ function handleAddOutlet() {
 
 
   document.body.appendChild(modal);
-
+  document.body.style.overflow = "hidden";
 
   // ===================================================
   // ELEMENTS
@@ -1757,6 +1757,7 @@ function handleAddOutlet() {
   function closeModal() {
 
     modal.remove();
+    document.body.style.overflow = "";
 
   }
 
