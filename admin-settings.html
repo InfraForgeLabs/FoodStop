@@ -1131,143 +1131,175 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   }
 
-  async function loadOutletAccess() {
+async function loadOutletAccess() {
 
-    currentIsDemo =
-      localStorage.getItem("is_demo") === "1";
+  // ===================================================
+  // 🚫 OUTLET ACCOUNTS CANNOT SEE MULTIPLE OUTLETS
+  // ===================================================
 
-    const upgradeNotice =
-      document.getElementById(
-        "outletUpgradeNotice"
-      );
+  const outletsCard =
+    document.getElementById(
+      "outletsCard"
+    );
 
-    const addBtn =
-      document.getElementById(
-        "btnAddOutlet"
-      );
-
-    const title =
-      document.getElementById(
-        "outletUpgradeTitle"
-      );
-
-    const upgradeText =
-      document.getElementById(
-        "outletUpgradeText"
-      );
-
-    if (!upgradeNotice || !addBtn) {
-      return;
-    }
+  const locationType =
+    String(
+      localStorage.getItem(
+        "location_type"
+      ) || ""
+    )
+      .trim()
+      .toUpperCase();
 
 
-    // ===================================================
-    // DEMO
-    // ===================================================
+  // ===================================================
+  // OUTLET
+  // ===================================================
 
-    if (currentIsDemo) {
+  if (
+    locationType === "OUTLET"
+  ) {
 
-      currentLicensePlan = "";
+    if (outletsCard) {
 
-      upgradeNotice.style.display =
-        "block";
-
-      addBtn.style.display =
-        "block";
-
-      addBtn.innerText =
-        "🔒 Add Outlet";
-
-      if (title) {
-        title.innerText =
-          "🚀 Try Multiple Outlets";
-      }
-
-      if (upgradeText) {
-        upgradeText.innerText =
-          "Running more than one stall from the same kitchen? " +
-          "Business and Lifetime let you create multiple outlets " +
-          "while keeping inventory, purchases and food cost connected.";
-      }
-
-      return;
-    }
-
-
-    // ===================================================
-    // PAID LICENSE
-    // ===================================================
-
-    try {
-
-      const license =
-        await api(
-          "/api/license/validate"
-        );
-
-      if (
-        license &&
-        license.valid
-      ) {
-
-        currentLicensePlan =
-          String(
-            license.plan || ""
-          ).trim();
-
-      }
-
-    } catch (e) {
-
-      console.error(
-        "Outlet license check failed:",
-        e
-      );
-
-      currentLicensePlan = "";
-
-    }
-
-
-    const plan =
-      currentLicensePlan.toLowerCase();
-
-
-    const canManageOutlets =
-      plan === "business" ||
-      plan === "lifetime";
-
-
-    // ===================================================
-    // BUSINESS / LIFETIME
-    // ===================================================
-
-    if (canManageOutlets) {
-
-      upgradeNotice.style.display =
+      outletsCard.style.display =
         "none";
 
-      addBtn.style.display =
-        "block";
-
-      addBtn.disabled =
-        false;
-
-      addBtn.innerText =
-        "+ Add Outlet";
-
-      await loadOutlets();
-
-      return;
     }
 
+    return;
+  }
 
-    // ===================================================
-    // STARTER / OTHER
-    // ===================================================
+
+  // ===================================================
+  // MAIN ACCOUNT
+  // ===================================================
+
+  if (outletsCard) {
+
+    outletsCard.style.display =
+      "";
+
+  }
+
+
+  currentIsDemo =
+    localStorage.getItem("is_demo") === "1";
+
+  const upgradeNotice =
+    document.getElementById(
+      "outletUpgradeNotice"
+    );
+
+  const addBtn =
+    document.getElementById(
+      "btnAddOutlet"
+    );
+
+  const title =
+    document.getElementById(
+      "outletUpgradeTitle"
+    );
+
+  const upgradeText =
+    document.getElementById(
+      "outletUpgradeText"
+    );
+
+  if (!upgradeNotice || !addBtn) {
+    return;
+  }
+
+
+  // ===================================================
+  // DEMO
+  // ===================================================
+
+  if (currentIsDemo) {
+
+    currentLicensePlan = "";
 
     upgradeNotice.style.display =
       "block";
+
+    addBtn.style.display =
+      "block";
+
+    addBtn.innerText =
+      "🔒 Add Outlet";
+
+    if (title) {
+
+      title.innerText =
+        "🚀 Try Multiple Outlets";
+
+    }
+
+    if (upgradeText) {
+
+      upgradeText.innerText =
+        "Running more than one stall from the same kitchen? " +
+        "Business and Lifetime let you create multiple outlets " +
+        "while keeping inventory, purchases and food cost connected.";
+
+    }
+
+    return;
+  }
+
+
+  // ===================================================
+  // PAID LICENSE
+  // ===================================================
+
+  try {
+
+    const license =
+      await api(
+        "/api/license/validate"
+      );
+
+    if (
+      license &&
+      license.valid
+    ) {
+
+      currentLicensePlan =
+        String(
+          license.plan || ""
+        ).trim();
+
+    }
+
+  } catch (e) {
+
+    console.error(
+      "Outlet license check failed:",
+      e
+    );
+
+    currentLicensePlan = "";
+
+  }
+
+
+  const plan =
+    currentLicensePlan.toLowerCase();
+
+
+  const canManageOutlets =
+    plan === "business" ||
+    plan === "lifetime";
+
+
+  // ===================================================
+  // BUSINESS / LIFETIME
+  // ===================================================
+
+  if (canManageOutlets) {
+
+    upgradeNotice.style.display =
+      "none";
 
     addBtn.style.display =
       "block";
@@ -1276,58 +1308,80 @@ document.addEventListener("DOMContentLoaded", async () => {
       false;
 
     addBtn.innerText =
-      "🔒 Add Outlet";
+      "+ Add Outlet";
+
+    await loadOutlets();
+
+    return;
+  }
 
 
-    if (title) {
+  // ===================================================
+  // STARTER / OTHER
+  // ===================================================
 
-      title.innerText =
-        "🔒 Available with Business & Lifetime";
+  upgradeNotice.style.display =
+    "block";
 
-    }
+  addBtn.style.display =
+    "block";
 
+  addBtn.disabled =
+    false;
 
-    if (upgradeText) {
-
-      upgradeText.innerText =
-        "Upgrade to Business or Lifetime to manage " +
-        "multiple stalls from one central kitchen " +
-        "with shared inventory, purchases and food cost.";
-
-    }
+  addBtn.innerText =
+    "🔒 Add Outlet";
 
 
-    const list =
-      document.getElementById(
-        "outletsList"
-      );
+  if (title) {
 
-    if (list) {
-
-      list.innerHTML = `
-        <div
-          style="
-            padding:12px;
-            border-radius:8px;
-            background:#181818;
-            border:1px solid #333;
-            font-size:13px;
-            line-height:1.7;
-          "
-        >
-          <strong>With Multiple Outlets:</strong><br>
-          • Separate billing for each outlet<br>
-          • Shared inventory & purchases<br>
-          • Central food-cost tracking<br>
-          • Each outlet gets its own location ID
-        </div>
-      `;
-
-    }
+    title.innerText =
+      "🔒 Available with Business & Lifetime";
 
   }
-  
-  await loadOutletAccess();
+
+
+  if (upgradeText) {
+
+    upgradeText.innerText =
+      "Upgrade to Business or Lifetime to manage " +
+      "multiple stalls from one central kitchen " +
+      "with shared inventory, purchases and food cost.";
+
+  }
+
+
+  const list =
+    document.getElementById(
+      "outletsList"
+    );
+
+  if (list) {
+
+    list.innerHTML = `
+      <div
+        style="
+          padding:12px;
+          border-radius:8px;
+          background:#181818;
+          border:1px solid #333;
+          font-size:13px;
+          line-height:1.7;
+        "
+      >
+        <strong>With Multiple Outlets:</strong><br>
+        • Separate billing for each outlet<br>
+        • Shared inventory & purchases<br>
+        • Central food-cost tracking<br>
+        • Each outlet gets its own location ID
+      </div>
+    `;
+
+  }
+
+}
+
+await loadOutletAccess();
 
   async function loadOutlets() {
 
