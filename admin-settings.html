@@ -1490,15 +1490,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
   }
- // =====================================================
-// ➕ ADD OUTLET
+  
+// =====================================================
+// ➕ ADD OUTLET MODAL
 // =====================================================
 
-async function handleAddOutlet() {
+function handleAddOutlet() {
 
   const plan =
-    currentLicensePlan.toLowerCase();
-
+    String(currentLicensePlan || "").toLowerCase();
 
   const canManageOutlets =
     !currentIsDemo &&
@@ -1507,20 +1507,16 @@ async function handleAddOutlet() {
       plan === "lifetime"
     );
 
-
   // ===================================================
-  // DEMO / STARTER
+  // DEMO / NON-ELIGIBLE PLAN
   // ===================================================
 
   if (!canManageOutlets) {
 
     const message =
       currentIsDemo
-
         ? "🚀 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade now to run multiple stalls from one kitchen."
-
         : "🔒 Multiple outlets are available with Business and Lifetime plans.\n\nUpgrade your plan to unlock this feature.";
-
 
     const go =
       confirm(
@@ -1528,197 +1524,622 @@ async function handleAddOutlet() {
         "\n\nWould you like to view the plans?"
       );
 
-
-    if (go) {
+    if (go && typeof openBuyPricing === "function") {
       openBuyPricing();
     }
 
-
     return;
   }
 
 
   // ===================================================
-  // OUTLET NAME
+  // OPEN MODAL
   // ===================================================
 
-  const outletName =
-    prompt(
-      "Enter outlet name:"
+  const existing =
+    document.getElementById("addOutletModal");
+
+  if (existing) {
+    existing.remove();
+  }
+
+
+  const modal =
+    document.createElement("div");
+
+  modal.id =
+    "addOutletModal";
+
+  modal.innerHTML = `
+    <div class="outlet-modal-overlay">
+
+      <div class="outlet-modal">
+
+        <!-- HEADER -->
+        <div class="outlet-modal-header">
+
+          <div>
+            <h2>🏪 Add Outlet</h2>
+            <p>
+              Create a separate login for this outlet.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="outlet-modal-close"
+            id="closeAddOutletModal"
+          >
+            ×
+          </button>
+
+        </div>
+
+
+        <!-- BODY -->
+        <div class="outlet-modal-body">
+
+          <!-- OUTLET NAME -->
+          <div class="outlet-form-group">
+
+            <label for="newOutletName">
+              Outlet Name
+            </label>
+
+            <input
+              id="newOutletName"
+              type="text"
+              placeholder="e.g. Royal Nagar"
+              autocomplete="off"
+            />
+
+          </div>
+
+
+          <!-- OUTLET CODE -->
+          <div class="outlet-form-group">
+
+            <label for="newOutletCode">
+              Outlet Code
+            </label>
+
+            <input
+              id="newOutletCode"
+              type="text"
+              placeholder="e.g. STR-CHI-RN"
+              autocomplete="off"
+              maxlength="30"
+            />
+
+            <small>
+              This will be the location code used for login.
+            </small>
+
+          </div>
+
+
+          <!-- USERNAME -->
+          <div class="outlet-form-group">
+
+            <label for="newOutletUsername">
+              Username
+            </label>
+
+            <input
+              id="newOutletUsername"
+              type="text"
+              placeholder="e.g. royalnagar"
+              autocomplete="username"
+              maxlength="50"
+            />
+
+          </div>
+
+
+          <!-- PASSWORD -->
+          <div class="outlet-form-group">
+
+            <label for="newOutletPassword">
+              Password
+            </label>
+
+            <div class="outlet-password-wrapper">
+
+              <input
+                id="newOutletPassword"
+                type="password"
+                placeholder="Minimum 6 characters"
+                autocomplete="new-password"
+                minlength="6"
+              />
+
+              <button
+                type="button"
+                id="toggleOutletPassword"
+                class="outlet-password-toggle"
+              >
+                Show
+              </button>
+
+            </div>
+
+            <small>
+              This password will be used by the outlet to log in.
+            </small>
+
+          </div>
+
+
+          <!-- ERROR -->
+          <div
+            id="addOutletModalError"
+            class="outlet-modal-error"
+            style="display:none;"
+          ></div>
+
+        </div>
+
+
+        <!-- FOOTER -->
+        <div class="outlet-modal-footer">
+
+          <button
+            type="button"
+            id="cancelAddOutlet"
+            class="outlet-modal-cancel"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            id="createOutletButton"
+            class="outlet-modal-create"
+          >
+            + Create Outlet
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+  `;
+
+
+  document.body.appendChild(modal);
+
+
+  // ===================================================
+  // ELEMENTS
+  // ===================================================
+
+  const overlay =
+    modal.querySelector(
+      ".outlet-modal-overlay"
+    );
+
+  const closeButton =
+    document.getElementById(
+      "closeAddOutletModal"
+    );
+
+  const cancelButton =
+    document.getElementById(
+      "cancelAddOutlet"
+    );
+
+  const createButton =
+    document.getElementById(
+      "createOutletButton"
+    );
+
+  const passwordInput =
+    document.getElementById(
+      "newOutletPassword"
+    );
+
+  const togglePassword =
+    document.getElementById(
+      "toggleOutletPassword"
+    );
+
+  const errorBox =
+    document.getElementById(
+      "addOutletModalError"
     );
 
 
-  if (
-    !outletName ||
-    !outletName.trim()
-  ) {
-    return;
+  // ===================================================
+  // CLOSE MODAL
+  // ===================================================
+
+  function closeModal() {
+
+    modal.remove();
+
   }
 
 
+  closeButton.addEventListener(
+    "click",
+    closeModal
+  );
+
+
+  cancelButton.addEventListener(
+    "click",
+    closeModal
+  );
+
+
+  // Close when clicking dark overlay
+
+  overlay.addEventListener(
+    "click",
+    (event) => {
+
+      if (
+        event.target === overlay
+      ) {
+
+        closeModal();
+
+      }
+
+    }
+  );
+
+
   // ===================================================
-  // OUTLET CODE
+  // ESC KEY
   // ===================================================
 
-  const outletCode =
-    prompt(
-      "Enter outlet code\n\nExample:\nSTR-CHI-RN"
-    );
+  function escapeHandler(event) {
 
+    if (event.key === "Escape") {
 
-  if (
-    !outletCode ||
-    !outletCode.trim()
-  ) {
-    return;
+      closeModal();
+
+      document.removeEventListener(
+        "keydown",
+        escapeHandler
+      );
+
+    }
+
   }
 
 
-  // ===================================================
-  // OUTLET USERNAME
-  // ===================================================
-
-  const username =
-    prompt(
-      "Enter outlet username:"
-    );
-
-
-  if (
-    !username ||
-    !username.trim()
-  ) {
-    return;
-  }
+  document.addEventListener(
+    "keydown",
+    escapeHandler
+  );
 
 
   // ===================================================
-  // OUTLET PASSWORD
+  // SHOW / HIDE PASSWORD
   // ===================================================
 
-  const password =
-    prompt(
-      "Enter outlet password\n\nMinimum 6 characters:"
-    );
+  togglePassword.addEventListener(
+    "click",
+    () => {
 
+      if (
+        passwordInput.type === "password"
+      ) {
 
-  if (
-    !password ||
-    !password.trim()
-  ) {
-    return;
-  }
+        passwordInput.type =
+          "text";
 
+        togglePassword.textContent =
+          "Hide";
 
-  if (password.trim().length < 6) {
+      } else {
 
-    alert(
-      "Outlet password must be at least 6 characters."
-    );
+        passwordInput.type =
+          "password";
 
-    return;
-  }
+        togglePassword.textContent =
+          "Show";
+
+      }
+
+    }
+  );
 
 
   // ===================================================
   // CREATE OUTLET
   // ===================================================
 
-  try {
+  createButton.addEventListener(
+    "click",
+    async () => {
 
-    const res =
-      await api(
-        "/api/outlets/add",
-        "POST",
-        {
+      errorBox.style.display =
+        "none";
 
-          location_name:
-            outletName.trim(),
-
-          location_code:
-            outletCode
-              .trim()
-              .toUpperCase(),
-
-          username:
-            username.trim(),
-
-          password:
-            password.trim()
-
-        }
-      );
+      errorBox.textContent =
+        "";
 
 
-    // =================================================
-    // BACKEND ERROR
-    // =================================================
-
-    if (!res?.success) {
-
-      if (
-        res?.upgrade_required
-      ) {
-
-        const upgrade =
-          confirm(
-            (res.error ||
-              "Multiple outlets require Business or Lifetime.") +
-            "\n\nWould you like to view the plans?"
-          );
+      const outletName =
+        document
+          .getElementById("newOutletName")
+          .value
+          .trim();
 
 
-        if (upgrade) {
-          openBuyPricing();
-        }
+      const outletCode =
+        document
+          .getElementById("newOutletCode")
+          .value
+          .trim()
+          .toUpperCase();
+
+
+      const username =
+        document
+          .getElementById("newOutletUsername")
+          .value
+          .trim();
+
+
+      const password =
+        document
+          .getElementById("newOutletPassword")
+          .value;
+
+
+      // =================================================
+      // VALIDATION
+      // =================================================
+
+      if (!outletName) {
+
+        showOutletError(
+          "Please enter the outlet name."
+        );
 
         return;
+
       }
 
 
-      alert(
-        res?.error ||
-        "Failed to add outlet."
-      );
+      if (!outletCode) {
+
+        showOutletError(
+          "Please enter the outlet code."
+        );
+
+        return;
+
+      }
 
 
-      return;
+      if (!/^[A-Z0-9-]+$/.test(outletCode)) {
+
+        showOutletError(
+          "Outlet code can contain only letters, numbers and hyphens."
+        );
+
+        return;
+
+      }
+
+
+      if (!username) {
+
+        showOutletError(
+          "Please enter a username."
+        );
+
+        return;
+
+      }
+
+
+      if (!/^[a-zA-Z0-9._-]+$/.test(username)) {
+
+        showOutletError(
+          "Username can contain letters, numbers, dots, underscores and hyphens."
+        );
+
+        return;
+
+      }
+
+
+      if (!password) {
+
+        showOutletError(
+          "Please enter a password."
+        );
+
+        return;
+
+      }
+
+
+      if (password.length < 6) {
+
+        showOutletError(
+          "Password must be at least 6 characters."
+        );
+
+        return;
+
+      }
+
+
+      // =================================================
+      // CONFIRM
+      // =================================================
+
+      createButton.disabled =
+        true;
+
+      createButton.textContent =
+        "Creating...";
+
+
+      try {
+
+        const res =
+          await api(
+            "/api/outlets/add",
+            "POST",
+            {
+
+              location_name:
+                outletName,
+
+              location_code:
+                outletCode,
+
+              username:
+                username,
+
+              password:
+                password
+
+            }
+          );
+
+
+        // ===============================================
+        // ERROR
+        // ===============================================
+
+        if (!res?.success) {
+
+          if (
+            res?.upgrade_required
+          ) {
+
+            closeModal();
+
+            const upgrade =
+              confirm(
+                (res.error ||
+                  "Multiple outlets require Business or Lifetime.") +
+                "\n\nWould you like to view the plans?"
+              );
+
+
+            if (
+              upgrade &&
+              typeof openBuyPricing === "function"
+            ) {
+
+              openBuyPricing();
+
+            }
+
+            return;
+
+          }
+
+
+          showOutletError(
+            res?.error ||
+            "Failed to create outlet."
+          );
+
+
+          createButton.disabled =
+            false;
+
+          createButton.textContent =
+            "+ Create Outlet";
+
+          return;
+
+        }
+
+
+        // ===============================================
+        // SUCCESS
+        // ===============================================
+
+        closeModal();
+
+
+        alert(
+          "✅ Outlet created successfully!\n\n" +
+          "Username: " +
+          (
+            res.outlet?.username ||
+            username
+          ) +
+          "\n\n" +
+          "The outlet can now log in with these credentials."
+        );
+
+
+        await loadOutlets();
+
+
+      } catch (error) {
+
+        console.error(
+          "Add outlet failed:",
+          error
+        );
+
+
+        showOutletError(
+          "Unable to create outlet right now."
+        );
+
+
+        createButton.disabled =
+          false;
+
+        createButton.textContent =
+          "+ Create Outlet";
+
+      }
+
     }
+  );
 
 
-    // =================================================
-    // SUCCESS
-    // =================================================
+  // ===================================================
+  // ERROR DISPLAY
+  // ===================================================
 
-    alert(
-      "✅ Outlet created successfully.\n\n" +
-      "Username: " +
-      (
-        res.outlet?.username ||
-        username.trim()
-      ) +
-      "\n\n" +
-      "You can now log in using this outlet account."
-    );
+  function showOutletError(message) {
 
+    errorBox.textContent =
+      message;
 
-    // Reload outlet list
-    await loadOutlets();
-
-
-  } catch (e) {
-
-    console.error(
-      "Add outlet failed:",
-      e
-    );
-
-
-    alert(
-      "Unable to create outlet right now."
-    );
+    errorBox.style.display =
+      "block";
 
   }
+
+
+  // ===================================================
+  // FOCUS
+  // ===================================================
+
+  setTimeout(
+    () => {
+
+      const nameInput =
+        document.getElementById(
+          "newOutletName"
+        );
+
+      if (nameInput) {
+        nameInput.focus();
+      }
+
+    },
+    50
+  );
 
 }
 
