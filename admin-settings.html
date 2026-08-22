@@ -2376,7 +2376,26 @@ if (savedLngEl) {
 
 
 // ===============================
-// 🔥 MAIN LOCATION CODE
+// 🔥 LOCATION CONTEXT
+// ===============================
+
+// Save current location type
+const currentLocationType =
+  String(
+    res.location_type ||
+    "MAIN"
+  )
+  .trim()
+  .toUpperCase();
+
+localStorage.setItem(
+  "location_type",
+  currentLocationType
+);
+
+
+// ===============================
+// 🔥 LOCATION CODE
 // ===============================
 
 currentLocationCode =
@@ -2392,10 +2411,12 @@ currentLocationCode =
 
 // Keep it available for outlet creation
 if (currentLocationCode) {
+
   localStorage.setItem(
     "location_code",
     currentLocationCode
   );
+
 }
 
   if (reviewURLEl) reviewURLEl.value = res.google_review_url || "";
