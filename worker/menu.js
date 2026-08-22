@@ -6,24 +6,31 @@ const app = new Hono();
 
 // =====================
 // GET MENU ITEMS
-// SAFE + COMBO SUPPORT
+// SHARED / SEPARATE RECIPE AWARE
+// + COMBO SUPPORT
 // + ONLINE PRICE
 // + ADD-ON SUPPORT
 // + ADD-ON FOOD COST
 //
 // IMPORTANT:
-// Add-ons ARE returned as normal
-// menu items so they appear in
-// Admin → Menu.
 //
-// Their IDs are also resolved
-// inside each item's addon_items.
+// MENU belongs to CURRENT OUTLET.
+//
+// RECIPE / COST belongs to:
+//   SHARED   → MAIN inventory location
+//   SEPARATE → CURRENT outlet
+//
+// Add-ons and combos remain
+// OUTLET-SPECIFIC menu items.
 // =====================
+
 app.get("/menu", async (c) => {
 
-  const payload = await authenticate(c);
+  const payload =
+    await authenticate(c);
 
   if (!payload) {
+
     return c.json(
       { error: "Unauthorized" },
       401
@@ -32,12 +39,50 @@ app.get("/menu", async (c) => {
 
   try {
 
-    // =====================
+    // =====================================================
+    // LOCATION CONTEXT
+    // =====================================================
+
+    const menuLocationId =
+      payload.location_id;
+
+    const recipeLocationId =
+      payload.inventory_location_id ||
+      payload.location_id;
+
+
+    console.log(
+      "🍽️ GET MENU",
+      {
+        menu_location_id:
+          menuLocationId,
+
+        recipe_location_id:
+          recipeLocationId,
+
+        location_type:
+          payload.location_type,
+
+        inventory_mode:
+          payload.inventory_mode
+      }
+    );
+
+
+    // =====================================================
     // LOAD MENU ITEMS
-    // =====================
+    //
+    // MENU:
+    //   current outlet
+    //
+    // RECIPE:
+    //   inventory location
+    // =====================================================
+
     const result =
       await c.env.DB.prepare(`
         SELECT
+
           m.id,
           m.item_name,
           m.price,
@@ -65,7 +110,9 @@ app.get("/menu", async (c) => {
           ) AS margin,
 
           CASE
+
             WHEN m.price > 0 THEN
+
               ROUND(
                 (
                   (
@@ -74,23 +121,36 @@ app.get("/menu", async (c) => {
                       r.calculated_cost_per_unit,
                       0
                     )
-                  ) / m.price
+                  )
+                  / m.price
                 ) * 100
               )
+
             ELSE 0
+
           END AS margin_percent
+
 
         FROM menu_items m
 
+
         LEFT JOIN production_recipes r
+
           ON m.recipe_id = r.id
-          AND m.location_id = r.location_id
+
+          AND r.location_id = ?
+
 
         WHERE m.location_id = ?
 
+
         ORDER BY m.id DESC
+
       `)
-      .bind(payload.location_id)
+      .bind(
+        recipeLocationId,
+        menuLocationId
+      )
       .all();
 
 
@@ -101,17 +161,20 @@ app.get("/menu", async (c) => {
     // =====================================================
     // PROCESS COMBOS
     // =====================================================
+
     for (const item of items) {
 
       if (!item.combo_items) {
 
-        item.combo_items = null;
+        item.combo_items =
+          null;
 
         continue;
       }
 
 
       let comboIds = [];
+
 
       try {
 
@@ -122,7 +185,8 @@ app.get("/menu", async (c) => {
 
       } catch {
 
-        item.combo_items = [];
+        item.combo_items =
+          [];
 
         continue;
       }
@@ -133,7 +197,8 @@ app.get("/menu", async (c) => {
         comboIds.length === 0
       ) {
 
-        item.combo_items = [];
+        item.combo_items =
+          [];
 
         continue;
       }
@@ -145,9 +210,12 @@ app.get("/menu", async (c) => {
           .join(",");
 
 
-      // =====================
-      // FETCH COMBO ITEMS
-      // =====================
+      // =================================================
+      // FETCH COMBO MENU ITEMS
+      //
+      // Combos are OUTLET-specific.
+      // =================================================
+
       let comboRows = {
         results: []
       };
@@ -158,19 +226,24 @@ app.get("/menu", async (c) => {
         comboRows =
           await c.env.DB.prepare(`
             SELECT
+
               id,
               item_name,
               price,
               online_price,
               section,
               is_active
+
             FROM menu_items
+
             WHERE id IN (${placeholders})
+
             AND location_id = ?
+
           `)
           .bind(
             ...comboIds,
-            payload.location_id
+            menuLocationId
           )
           .all();
 
@@ -181,7 +254,8 @@ app.get("/menu", async (c) => {
           err
         );
 
-        item.combo_items = [];
+        item.combo_items =
+          [];
 
         continue;
       }
@@ -191,9 +265,16 @@ app.get("/menu", async (c) => {
         comboRows.results || [];
 
 
-      // =====================
+      // =================================================
       // CALCULATE COMBO COST
-      // =====================
+      //
+      // Menu items:
+      //   current outlet
+      //
+      // Recipes:
+      //   inventory location
+      // =================================================
+
       let comboCostRow = {
         cost: 0
       };
@@ -204,6 +285,7 @@ app.get("/menu", async (c) => {
         comboCostRow =
           await c.env.DB.prepare(`
             SELECT
+
               SUM(
                 IFNULL(
                   r.calculated_cost_per_unit,
@@ -211,18 +293,26 @@ app.get("/menu", async (c) => {
                 )
               ) AS cost
 
+
             FROM menu_items m
 
+
             LEFT JOIN production_recipes r
+
               ON m.recipe_id = r.id
-              AND m.location_id = r.location_id
+
+              AND r.location_id = ?
+
 
             WHERE m.id IN (${placeholders})
+
             AND m.location_id = ?
+
           `)
           .bind(
+            recipeLocationId,
             ...comboIds,
-            payload.location_id
+            menuLocationId
           )
           .first();
 
@@ -246,18 +336,24 @@ app.get("/menu", async (c) => {
 
 
       item.margin =
-        Number(item.price || 0) -
+        Number(
+          item.price || 0
+        ) -
         cost;
 
 
       item.margin_percent =
-        Number(item.price || 0) > 0
+        Number(
+          item.price || 0
+        ) > 0
+
           ? Math.round(
               (
                 item.margin /
                 Number(item.price)
               ) * 100
             )
+
           : 0;
 
     }
@@ -265,21 +361,19 @@ app.get("/menu", async (c) => {
 
     // =====================================================
     // PROCESS ADD-ONS
+    //
+    // Add-ons are OUTLET-SPECIFIC menu items.
+    //
+    // Their recipes/costs use the
+    // inventory/recipe location.
     // =====================================================
-    //
-    // Each normal menu item can have:
-    //
-    // addon_items = [136, 135]
-    //
-    // We resolve those IDs into the
-    // actual Add-on menu records.
-    //
-    // =====================================================
+
     for (const item of items) {
 
       if (!item.addon_items) {
 
-        item.addon_items = [];
+        item.addon_items =
+          [];
 
         continue;
       }
@@ -297,7 +391,8 @@ app.get("/menu", async (c) => {
 
       } catch {
 
-        item.addon_items = [];
+        item.addon_items =
+          [];
 
         continue;
       }
@@ -308,7 +403,8 @@ app.get("/menu", async (c) => {
         addonIds.length === 0
       ) {
 
-        item.addon_items = [];
+        item.addon_items =
+          [];
 
         continue;
       }
@@ -320,10 +416,16 @@ app.get("/menu", async (c) => {
           .join(",");
 
 
-      // =====================
+      // =================================================
       // FETCH ADD-ONS
-      // WITH RECIPE + COST
-      // =====================
+      //
+      // MENU:
+      //   current outlet
+      //
+      // RECIPE:
+      //   inventory location
+      // =================================================
+
       let addonRows = {
         results: []
       };
@@ -360,7 +462,9 @@ app.get("/menu", async (c) => {
               ) AS margin,
 
               CASE
+
                 WHEN m.price > 0 THEN
+
                   ROUND(
                     (
                       (
@@ -369,17 +473,25 @@ app.get("/menu", async (c) => {
                           r.calculated_cost_per_unit,
                           0
                         )
-                      ) / m.price
+                      )
+                      / m.price
                     ) * 100
                   )
+
                 ELSE 0
+
               END AS margin_percent
+
 
             FROM menu_items m
 
+
             LEFT JOIN production_recipes r
+
               ON m.recipe_id = r.id
-              AND m.location_id = r.location_id
+
+              AND r.location_id = ?
+
 
             WHERE m.id IN (${placeholders})
 
@@ -387,11 +499,14 @@ app.get("/menu", async (c) => {
 
             AND m.section = 'Add-ons'
 
+
             ORDER BY m.id DESC
+
           `)
           .bind(
+            recipeLocationId,
             ...addonIds,
-            payload.location_id
+            menuLocationId
           )
           .all();
 
@@ -402,7 +517,8 @@ app.get("/menu", async (c) => {
           err
         );
 
-        item.addon_items = [];
+        item.addon_items =
+          [];
 
         continue;
       }
@@ -415,15 +531,9 @@ app.get("/menu", async (c) => {
 
 
     // =====================================================
-    // RETURN EVERYTHING
+    // RETURN
     // =====================================================
-    //
-    // IMPORTANT:
-    // We DO NOT remove Add-ons here.
-    //
-    // Admin Menu needs them visible.
-    //
-    // =====================================================
+
     return c.json({
       items
     });
@@ -453,235 +563,25 @@ app.get("/menu", async (c) => {
 
 // =====================
 // ADD MENU ITEM
-// UPDATED WITH:
-// - ONLINE PRICE
-// - GROUP NAME
-// - COMBO ITEMS
-// - ADD-ON ITEMS
+// SHARED / SEPARATE RECIPE AWARE
+//
+// MENU ITEM:
+//   Always belongs to CURRENT OUTLET
+//
+// FINAL RECIPE:
+//   SHARED   → MAIN recipe
+//   SEPARATE → CURRENT OUTLET recipe
+//
+// COMBOS / ADD-ONS:
+//   Always belong to CURRENT OUTLET
 // =====================
 app.post("/menu/add", async (c) => {
 
-  const payload = await authenticate(c);
+  const payload =
+    await authenticate(c);
 
   if (!payload) {
-    return c.json(
-      { error: "Unauthorized" },
-      401
-    );
-  }
 
-  let {
-    name,
-    price,
-    online_price,
-    section,
-    recipe_id,
-    combo_items,
-    addon_items
-  } = await c.req.json();
-
-  // =====================
-  // BASIC VALUES
-  // =====================
-
-  name = name?.trim();
-  price = Number(price);
-
-  online_price =
-    online_price === null ||
-    online_price === undefined ||
-    online_price === ""
-      ? null
-      : Number(online_price);
-
-  // =====================
-  // REQUIRED FIELDS
-  // =====================
-
-  if (!name || !price || !section) {
-    return c.json(
-      {
-        error: "Missing required fields"
-      },
-      400
-    );
-  }
-
-  // =====================
-  // VALIDATE ONLINE PRICE
-  // =====================
-
-  if (
-    online_price !== null &&
-    (isNaN(online_price) || online_price <= 0)
-  ) {
-    return c.json(
-      {
-        error: "Invalid online price"
-      },
-      400
-    );
-  }
-
-  // =====================
-  // AUTO GROUP NAME
-  // =====================
-
-  let group_name = null;
-
-  if (name.includes("(")) {
-
-    const match =
-      name.match(/^(.+?)\s*\(/);
-
-    if (match) {
-      group_name = match[1].trim();
-    }
-  }
-
-  // =====================
-  // VALIDATE RECIPE
-  // =====================
-
-  if (recipe_id) {
-
-    const recipe =
-      await c.env.DB.prepare(`
-        SELECT id
-        FROM production_recipes
-        WHERE id = ?
-        AND location_id = ?
-        AND recipe_type = 'final'
-      `)
-      .bind(
-        recipe_id,
-        payload.location_id
-      )
-      .first();
-
-    if (!recipe) {
-      return c.json(
-        {
-          error:
-            "Invalid final recipe selected"
-        },
-        400
-      );
-    }
-  }
-
-  // =====================
-  // VALIDATE COMBO ITEMS
-  // =====================
-
-  if (combo_items) {
-
-    if (!Array.isArray(combo_items)) {
-      return c.json(
-        {
-          error:
-            "combo_items must be an array"
-        },
-        400
-      );
-    }
-
-    if (combo_items.length === 0) {
-      combo_items = null;
-    }
-
-    // Combos cannot have a recipe
-    recipe_id = null;
-  }
-
-  // =====================
-  // VALIDATE ADD-ON ITEMS
-  // =====================
-
-  if (addon_items) {
-
-    if (!Array.isArray(addon_items)) {
-      return c.json(
-        {
-          error:
-            "addon_items must be an array"
-        },
-        400
-      );
-    }
-
-    if (addon_items.length === 0) {
-      addon_items = null;
-    }
-  }
-
-  // =====================
-  // INSERT MENU ITEM
-  // =====================
-
-  await c.env.DB.prepare(`
-    INSERT INTO menu_items (
-      location_id,
-      item_name,
-      price,
-      online_price,
-      section,
-      group_name,
-      recipe_id,
-      combo_items,
-      addon_items,
-      is_active,
-      created_at
-    )
-    VALUES (
-      ?, ?, ?, ?, ?, ?, ?, ?, ?, 1,
-      datetime(
-        'now',
-        '+5 hours',
-        '+30 minutes'
-      )
-    )
-  `)
-  .bind(
-    payload.location_id,
-    name,
-    price,
-    online_price,
-    section,
-    group_name,
-    recipe_id || null,
-
-    combo_items
-      ? JSON.stringify(combo_items)
-      : null,
-
-    addon_items
-      ? JSON.stringify(addon_items)
-      : null
-  )
-  .run();
-
-  // =====================
-  // SUCCESS
-  // =====================
-
-  return c.json({
-    success: true
-  });
-
-});
-
-// =====================
-// UPDATE MENU ITEM
-// + ONLINE PRICE
-// + RECIPE
-// + ADD-ONS
-// =====================
-app.post("/menu/update", async (c) => {
-
-  const payload = await authenticate(c);
-
-  if (!payload) {
     return c.json(
       { error: "Unauthorized" },
       401
@@ -690,46 +590,77 @@ app.post("/menu/update", async (c) => {
 
   try {
 
-    const body = await c.req.json();
-
     let {
-      id,
       name,
       price,
       online_price,
       section,
       recipe_id,
+      combo_items,
       addon_items
-    } = body;
+    } = await c.req.json();
 
 
-    // =====================
-    // BASIC VALIDATION
-    // =====================
+    // =====================================================
+    // LOCATION CONTEXT
+    // =====================================================
+
+    const menuLocationId =
+      payload.location_id;
+
+    const recipeLocationId =
+      payload.inventory_location_id ||
+      payload.location_id;
+
+
+    // =====================================================
+    // BASIC VALUES
+    // =====================================================
+
+    name =
+      name?.trim();
+
+    price =
+      Number(price);
+
+    online_price =
+      online_price === null ||
+      online_price === undefined ||
+      online_price === ""
+        ? null
+        : Number(online_price);
+
+
+    // =====================================================
+    // REQUIRED FIELDS
+    // =====================================================
 
     if (
-      !id ||
       !name ||
-      typeof price !== "number"
+      !price ||
+      !section
     ) {
+
       return c.json(
         {
           error:
-            "Invalid input data"
+            "Missing required fields"
         },
         400
       );
     }
 
 
-    // =====================
-    // ONLINE PRICE
-    // =====================
+    // =====================================================
+    // VALIDATE ONLINE PRICE
+    // =====================================================
 
     if (
       online_price !== null &&
-      online_price !== undefined &&
-      typeof online_price !== "number"
+      (
+        isNaN(online_price) ||
+        online_price <= 0
+      )
     ) {
 
       return c.json(
@@ -739,68 +670,50 @@ app.post("/menu/update", async (c) => {
         },
         400
       );
+    }
+
+
+    // =====================================================
+    // AUTO GROUP NAME
+    // =====================================================
+
+    let group_name =
+      null;
+
+    if (
+      name.includes("(")
+    ) {
+
+      const match =
+        name.match(
+          /^(.+?)\s*\(/
+        );
+
+      if (match) {
+
+        group_name =
+          match[1].trim();
+
+      }
 
     }
 
 
-    // =====================
-    // NORMALIZE SECTION
-    // =====================
-
-    section =
-      section?.trim();
-
-
-    if (!section) {
-
-      return c.json(
-        {
-          error:
-            "Section is required"
-        },
-        400
-      );
-
-    }
-
-
-    // =====================
-    // GET CURRENT ITEM
-    // =====================
-
-    const currentItem =
-      await c.env.DB.prepare(`
-        SELECT
-          id,
-          section
-        FROM menu_items
-        WHERE id = ?
-        AND location_id = ?
-        AND is_active = 1
-      `)
-      .bind(
-        id,
-        payload.location_id
-      )
-      .first();
-
-
-    if (!currentItem) {
-
-      return c.json(
-        {
-          error:
-            "Menu item not found"
-        },
-        404
-      );
-
-    }
-
-
-    // =====================
+    // =====================================================
     // VALIDATE RECIPE
-    // =====================
+    //
+    // IMPORTANT:
+    //
+    // Menu belongs to current outlet.
+    //
+    // Recipe belongs to:
+    //
+    // SHARED:
+    //   MAIN
+    //
+    // SEPARATE:
+    //   CURRENT OUTLET
+    // =====================================================
 
     if (recipe_id) {
 
@@ -815,7 +728,7 @@ app.post("/menu/update", async (c) => {
         `)
         .bind(
           recipe_id,
-          payload.location_id
+          recipeLocationId
         )
         .first();
 
@@ -835,30 +748,425 @@ app.post("/menu/update", async (c) => {
     }
 
 
-    // =====================
-    // NORMALIZE ADD-ONS
-    // =====================
+    // =====================================================
+    // VALIDATE COMBO ITEMS
+    //
+    // Combo items are menu items belonging
+    // to the CURRENT OUTLET.
+    // =====================================================
 
-    if (!Array.isArray(addon_items)) {
-      addon_items = [];
+    if (
+      combo_items
+    ) {
+
+      if (
+        !Array.isArray(
+          combo_items
+        )
+      ) {
+
+        return c.json(
+          {
+            error:
+              "combo_items must be an array"
+          },
+          400
+        );
+
+      }
+
+
+      if (
+        combo_items.length === 0
+      ) {
+
+        combo_items =
+          null;
+
+      }
+
+
+      // Combos cannot have a recipe
+      recipe_id =
+        null;
+
     }
 
 
-    // =====================
+    // =====================================================
+    // VALIDATE ADD-ON ITEMS
+    //
+    // Add-ons are menu items belonging
+    // to CURRENT OUTLET.
+    // =====================================================
+
+    if (
+      addon_items
+    ) {
+
+      if (
+        !Array.isArray(
+          addon_items
+        )
+      ) {
+
+        return c.json(
+          {
+            error:
+              "addon_items must be an array"
+          },
+          400
+        );
+
+      }
+
+
+      if (
+        addon_items.length === 0
+      ) {
+
+        addon_items =
+          null;
+
+      }
+
+    }
+
+
+    // =====================================================
+    // INSERT MENU ITEM
+    //
+    // IMPORTANT:
+    // location_id = CURRENT OUTLET
+    //
+    // NOT inventory_location_id.
+    // =====================================================
+
+    await c.env.DB.prepare(`
+      INSERT INTO menu_items (
+        location_id,
+        item_name,
+        price,
+        online_price,
+        section,
+        group_name,
+        recipe_id,
+        combo_items,
+        addon_items,
+        is_active,
+        created_at
+      )
+      VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, 1,
+        datetime(
+          'now',
+          '+5 hours',
+          '+30 minutes'
+        )
+      )
+    `)
+    .bind(
+      menuLocationId,
+
+      name,
+
+      price,
+
+      online_price,
+
+      section,
+
+      group_name,
+
+      recipe_id || null,
+
+      combo_items
+        ? JSON.stringify(
+            combo_items
+          )
+        : null,
+
+      addon_items
+        ? JSON.stringify(
+            addon_items
+          )
+        : null
+    )
+    .run();
+
+
+    // =====================================================
+    // SUCCESS
+    // =====================================================
+
+    return c.json({
+
+      success:
+        true
+
+    });
+
+
+  } catch (err) {
+
+    console.error(
+      "MENU ADD ERROR:",
+      err
+    );
+
+    return c.json(
+      {
+        error:
+          err.message ||
+          "Failed to add menu item"
+      },
+      500
+    );
+
+  }
+
+});
+
+// =====================
+// UPDATE MENU ITEM
+// SHARED / SEPARATE RECIPE AWARE
+//
+// MENU ITEM:
+//   Always belongs to CURRENT OUTLET
+//
+// FINAL RECIPE:
+//   SHARED   → MAIN recipe
+//   SEPARATE → CURRENT OUTLET recipe
+//
+// ADD-ONS:
+//   Always belong to CURRENT OUTLET
+// =====================
+app.post("/menu/update", async (c) => {
+
+  const payload =
+    await authenticate(c);
+
+  if (!payload) {
+
+    return c.json(
+      { error: "Unauthorized" },
+      401
+    );
+  }
+
+  try {
+
+    const body =
+      await c.req.json();
+
+    let {
+      id,
+      name,
+      price,
+      online_price,
+      section,
+      recipe_id,
+      addon_items
+    } = body;
+
+
+    // =====================================================
+    // LOCATION CONTEXT
+    // =====================================================
+
+    const menuLocationId =
+      payload.location_id;
+
+    const recipeLocationId =
+      payload.inventory_location_id ||
+      payload.location_id;
+
+
+    // =====================================================
+    // BASIC VALIDATION
+    // =====================================================
+
+    if (
+      !id ||
+      !name ||
+      typeof price !== "number"
+    ) {
+
+      return c.json(
+        {
+          error:
+            "Invalid input data"
+        },
+        400
+      );
+
+    }
+
+
+    // =====================================================
+    // ONLINE PRICE
+    // =====================================================
+
+    if (
+      online_price !== null &&
+      online_price !== undefined &&
+      typeof online_price !== "number"
+    ) {
+
+      return c.json(
+        {
+          error:
+            "Invalid online price"
+        },
+        400
+      );
+
+    }
+
+
+    // =====================================================
+    // NORMALIZE SECTION
+    // =====================================================
+
+    section =
+      section?.trim();
+
+
+    if (!section) {
+
+      return c.json(
+        {
+          error:
+            "Section is required"
+        },
+        400
+      );
+
+    }
+
+
+    // =====================================================
+    // GET CURRENT MENU ITEM
+    //
+    // MENU ITEM MUST BELONG TO
+    // CURRENT OUTLET
+    // =====================================================
+
+    const currentItem =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          section
+        FROM menu_items
+
+        WHERE id = ?
+
+        AND location_id = ?
+
+        AND is_active = 1
+      `)
+      .bind(
+        id,
+        menuLocationId
+      )
+      .first();
+
+
+    if (!currentItem) {
+
+      return c.json(
+        {
+          error:
+            "Menu item not found"
+        },
+        404
+      );
+
+    }
+
+
+    // =====================================================
+    // VALIDATE FINAL RECIPE
+    //
+    // SHARED:
+    //   MAIN recipe
+    //
+    // SEPARATE:
+    //   Current outlet recipe
+    // =====================================================
+
+    if (recipe_id) {
+
+      const recipe =
+        await c.env.DB.prepare(`
+          SELECT
+            id
+          FROM production_recipes
+
+          WHERE id = ?
+
+          AND location_id = ?
+
+          AND recipe_type = 'final'
+        `)
+        .bind(
+          recipe_id,
+          recipeLocationId
+        )
+        .first();
+
+
+      if (!recipe) {
+
+        return c.json(
+          {
+            error:
+              "Invalid final recipe selected"
+          },
+          400
+        );
+
+      }
+
+    }
+
+
+    // =====================================================
+    // NORMALIZE ADD-ONS
+    // =====================================================
+
+    if (
+      !Array.isArray(
+        addon_items
+      )
+    ) {
+
+      addon_items = [];
+
+    }
+
+
+    // =====================================================
     // ADD-ONS CANNOT HAVE
     // THEIR OWN ADD-ONS
-    // =====================
+    // =====================================================
 
-    if (section === "Add-ons") {
+    if (
+      section === "Add-ons"
+    ) {
 
       addon_items = [];
 
     }
 
 
-    // =====================
+    // =====================================================
     // VALIDATE ADD-ON IDS
-    // =====================
+    //
+    // ADD-ONS ARE MENU ITEMS,
+    // SO THEY MUST BELONG TO
+    // CURRENT OUTLET.
+    // =====================================================
 
     if (
       section !== "Add-ons" &&
@@ -869,15 +1177,24 @@ app.post("/menu/update", async (c) => {
         [
           ...new Set(
             addon_items
-              .map(id => Number(id))
+              .map(
+                addonId =>
+                  Number(addonId)
+              )
               .filter(
-                id =>
-                  Number.isInteger(id) &&
-                  id > 0
+                addonId =>
+                  Number.isInteger(
+                    addonId
+                  ) &&
+                  addonId > 0
               )
           )
         ];
 
+
+      // =================================================
+      // VALIDATE ID LIST
+      // =================================================
 
       if (
         uniqueAddonIds.length !==
@@ -901,51 +1218,65 @@ app.post("/menu/update", async (c) => {
           .join(",");
 
 
-      // =====================
+      // =================================================
       // VERIFY ADD-ONS
-      // BELONG TO LOCATION
-      // AND ARE ACTUALLY ADD-ONS
-      // =====================
+      //
+      // CURRENT OUTLET ONLY
+      // =================================================
 
       const addonRows =
         await c.env.DB.prepare(`
           SELECT
             id
+
           FROM menu_items
+
           WHERE id IN (${placeholders})
+
           AND location_id = ?
+
           AND section = 'Add-ons'
+
           AND is_active = 1
         `)
         .bind(
           ...uniqueAddonIds,
-          payload.location_id
+          menuLocationId
         )
         .all();
 
 
       const validIds =
         new Set(
-          (addonRows.results || [])
-            .map(row =>
+          (
+            addonRows.results ||
+            []
+          )
+          .map(
+            row =>
               Number(row.id)
-            )
+          )
         );
 
 
       const invalidIds =
         uniqueAddonIds.filter(
           addonId =>
-            !validIds.has(addonId)
+            !validIds.has(
+              addonId
+            )
         );
 
 
-      if (invalidIds.length > 0) {
+      if (
+        invalidIds.length > 0
+      ) {
 
         return c.json(
           {
             error:
               "One or more selected add-ons are invalid or inactive",
+
             invalid_addon_ids:
               invalidIds
           },
@@ -955,34 +1286,48 @@ app.post("/menu/update", async (c) => {
       }
 
 
-      // Use unique validated IDs
+      // =================================================
+      // USE UNIQUE VALIDATED IDS
+      // =================================================
+
       addon_items =
         uniqueAddonIds;
 
-    } else {
+    }
+    else {
 
       addon_items = [];
 
     }
 
 
-    // =====================
+    // =====================================================
     // UPDATE MENU ITEM
-    // =====================
+    //
+    // location_id stays CURRENT OUTLET.
+    // =====================================================
 
     await c.env.DB.prepare(`
       UPDATE menu_items
 
       SET
+
         item_name = ?,
+
         price = ?,
+
         online_price = ?,
+
         section = ?,
+
         recipe_id = ?,
+
         addon_items = ?
 
       WHERE id = ?
+
       AND location_id = ?
+
       AND is_active = 1
     `)
     .bind(
@@ -998,23 +1343,28 @@ app.post("/menu/update", async (c) => {
       recipe_id || null,
 
       addon_items.length > 0
-        ? JSON.stringify(addon_items)
+        ? JSON.stringify(
+            addon_items
+          )
         : null,
 
       id,
 
-      payload.location_id
+      menuLocationId
 
     )
     .run();
 
 
-    // =====================
+    // =====================================================
     // SUCCESS
-    // =====================
+    // =====================================================
 
     return c.json({
-      success: true
+
+      success:
+        true
+
     });
 
 
@@ -1029,6 +1379,7 @@ app.post("/menu/update", async (c) => {
       {
         error:
           "Failed to update menu item",
+
         details:
           err.message
       },
@@ -1041,51 +1392,223 @@ app.post("/menu/update", async (c) => {
 
 // =====================
 // UPDATE RECIPE LINK ONLY
+// SHARED / SEPARATE AWARE
+//
+// MENU ITEM:
+//   Always belongs to CURRENT OUTLET
+//
+// RECIPE:
+//   SHARED   → MAIN recipe
+//   SEPARATE → CURRENT OUTLET recipe
 // =====================
 app.post("/menu/update-recipe", async (c) => {
 
-  const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
+  const payload =
+    await authenticate(c);
 
-  const { menu_id, recipe_id } = await c.req.json();
-
-  if (!menu_id) {
-    return c.json({ error: "Menu ID required" }, 400);
+  if (!payload) {
+    return c.json(
+      { error: "Unauthorized" },
+      401
+    );
   }
 
-  // 🔥 Validate recipe if provided
-  if (recipe_id) {
+  try {
 
-    const recipe = await c.env.DB.prepare(`
-      SELECT id
-      FROM production_recipes
-      WHERE id = ?
-      AND location_id = ?
-      AND recipe_type = 'final'
-    `)
-    .bind(recipe_id, payload.location_id)
-    .first();
+    const {
+      menu_id,
+      recipe_id
+    } = await c.req.json();
 
-    if (!recipe) {
-      return c.json({ error: "Invalid final recipe selected" }, 400);
+
+    // =====================================================
+    // LOCATION CONTEXT
+    // =====================================================
+
+    const menuLocationId =
+      payload.location_id;
+
+    const recipeLocationId =
+      payload.inventory_location_id ||
+      payload.location_id;
+
+
+    // =====================================================
+    // VALIDATE MENU ID
+    // =====================================================
+
+    if (!menu_id) {
+
+      return c.json(
+        {
+          error:
+            "Menu ID required"
+        },
+        400
+      );
+
     }
+
+
+    // =====================================================
+    // VALIDATE MENU ITEM
+    //
+    // Menu belongs to CURRENT OUTLET.
+    // =====================================================
+
+    const menuItem =
+      await c.env.DB.prepare(`
+        SELECT
+          id
+        FROM menu_items
+
+        WHERE id = ?
+
+        AND location_id = ?
+
+        AND is_active = 1
+      `)
+      .bind(
+        menu_id,
+        menuLocationId
+      )
+      .first();
+
+
+    if (!menuItem) {
+
+      return c.json(
+        {
+          error:
+            "Menu item not found"
+        },
+        404
+      );
+
+    }
+
+
+    // =====================================================
+    // VALIDATE FINAL RECIPE
+    //
+    // SHARED:
+    //   MAIN recipe
+    //
+    // SEPARATE:
+    //   Current outlet recipe
+    //
+    // If recipe_id is null/empty,
+    // we allow unlinking the recipe.
+    // =====================================================
+
+    if (recipe_id) {
+
+      const recipe =
+        await c.env.DB.prepare(`
+          SELECT
+            id
+          FROM production_recipes
+
+          WHERE id = ?
+
+          AND location_id = ?
+
+          AND recipe_type = 'final'
+        `)
+        .bind(
+          recipe_id,
+          recipeLocationId
+        )
+        .first();
+
+
+      if (!recipe) {
+
+        return c.json(
+          {
+            error:
+              "Invalid final recipe selected"
+          },
+          400
+        );
+
+      }
+
+    }
+
+
+    // =====================================================
+    // UPDATE MENU ITEM
+    //
+    // IMPORTANT:
+    // Menu remains in CURRENT OUTLET.
+    //
+    // Only the recipe reference changes.
+    // =====================================================
+
+    await c.env.DB.prepare(`
+      UPDATE menu_items
+
+      SET
+        recipe_id = ?
+
+      WHERE id = ?
+
+      AND location_id = ?
+
+      AND is_active = 1
+    `)
+    .bind(
+      recipe_id || null,
+      menu_id,
+      menuLocationId
+    )
+    .run();
+
+
+    // =====================================================
+    // SUCCESS
+    // =====================================================
+
+    return c.json({
+
+      success:
+        true,
+
+      menu_id,
+
+      recipe_id:
+        recipe_id || null,
+
+      menu_location_id:
+        menuLocationId,
+
+      recipe_location_id:
+        recipeLocationId
+
+    });
+
+
+  } catch (err) {
+
+    console.error(
+      "UPDATE RECIPE LINK ERROR:",
+      err
+    );
+
+    return c.json(
+      {
+        error:
+          "Failed to update recipe",
+
+        details:
+          err.message
+      },
+      500
+    );
+
   }
 
-  await c.env.DB.prepare(`
-    UPDATE menu_items
-    SET recipe_id = ?
-    WHERE id = ?
-    AND location_id = ?
-    AND is_active = 1
-  `)
-  .bind(
-    recipe_id || null,
-    menu_id,
-    payload.location_id
-  )
-  .run();
-
-  return c.json({ success: true });
 });
 
 // =====================

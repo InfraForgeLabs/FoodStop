@@ -27,16 +27,100 @@ app.use("/finance/*", async (c, next) => {
 
 // =========================================
 // FINANCE SUMMARY
+// SHARED / SEPARATE INVENTORY AWARE
 // =========================================
 
 app.get("/finance/summary", async (c) => {
 
   try {
 
-    const user = c.get("user");
+    const user =
+      c.get("user");
+
+    // =====================================
+    // CURRENT LOCATION
+    // =====================================
 
     const location_id =
       user.location_id;
+
+    const locationType =
+      String(
+        user.location_type || "MAIN"
+      ).toUpperCase();
+
+    const inventoryMode =
+      String(
+        user.inventory_mode || "SEPARATE"
+      ).toUpperCase();
+
+
+    // =====================================
+    // INVENTORY LOCATION
+    //
+    // This is ONLY for inventory operations.
+    //
+    // SHARED:
+    //   MAIN inventory
+    //
+    // SEPARATE:
+    //   Current outlet inventory
+    // =====================================
+
+    const inventory_location_id =
+      user.inventory_location_id ||
+      location_id;
+
+
+    // =====================================
+    // FINANCE PURCHASE LOCATION
+    //
+    // IMPORTANT:
+    //
+    // MAIN:
+    //   MAIN pays for MAIN purchases
+    //
+    // SHARED OUTLET:
+    //   Does NOT pay for MAIN kitchen
+    //   purchases.
+    //
+    // SEPARATE OUTLET:
+    //   Pays for its own purchases.
+    // =====================================
+
+    let financePurchaseLocationId =
+      location_id;
+
+    const isSharedOutlet =
+      locationType === "OUTLET" &&
+      inventoryMode === "SHARED";
+
+    const isMain =
+      locationType === "MAIN";
+
+    const isSeparateOutlet =
+      locationType === "OUTLET" &&
+      inventoryMode === "SEPARATE";
+
+
+    // =====================================
+    // SHARED OUTLET
+    //
+    // Do NOT include MAIN purchases
+    // in outlet wallet.
+    // =====================================
+
+    if (isSharedOutlet) {
+
+      financePurchaseLocationId =
+        null;
+
+    }
+
+
+    // =====================================
+    // DATE
+    // =====================================
 
     const to =
       c.req.query("to");
@@ -47,14 +131,18 @@ app.get("/finance/summary", async (c) => {
         .toISOString()
         .split("T")[0];
 
+
     // =====================================
     // BUSINESS START DATE
+    //
+    // Finance belongs to CURRENT LOCATION.
     // =====================================
 
     const opening =
       await c.env.DB.prepare(`
 
-        SELECT created_at
+        SELECT
+          created_at
 
         FROM finance_transactions
 
@@ -67,15 +155,21 @@ app.get("/finance/summary", async (c) => {
         LIMIT 1
 
       `)
-      .bind(location_id)
+      .bind(
+        location_id
+      )
       .first();
+
 
     const startDate =
       opening?.created_at ||
       endDate;
 
+
     // =====================================
     // SALES
+    //
+    // ALWAYS CURRENT LOCATION
     // =====================================
 
     const sales =
@@ -108,42 +202,91 @@ app.get("/finance/summary", async (c) => {
       )
       .first();
 
+
     // =====================================
     // PURCHASES
+    //
+    // MAIN:
+    //   MAIN purchases
+    //
+    // SEPARATE OUTLET:
+    //   Own purchases
+    //
+    // SHARED OUTLET:
+    //   ZERO
+    //
+    // IMPORTANT:
+    // Shared outlet uses MAIN inventory,
+    // but MAIN purchases do NOT reduce
+    // the outlet wallet.
     // =====================================
 
-    const purchases =
-      await c.env.DB.prepare(`
+    let purchases = {
 
-        SELECT
+      cash_purchase: 0,
 
-          COALESCE(
-            SUM(cash_amount),
-            0
-          ) AS cash_purchase,
+      upi_purchase: 0
 
-          COALESCE(
-            SUM(upi_amount),
-            0
-          ) AS upi_purchase
+    };
 
-        FROM inventory_purchases
 
-        WHERE location_id = ?
+    if (
+      isMain ||
+      isSeparateOutlet
+    ) {
 
-        AND DATE(purchased_at)
-        BETWEEN DATE(?) AND DATE(?)
+      const purchaseResult =
+        await c.env.DB.prepare(`
 
-      `)
-      .bind(
-        location_id,
-        startDate,
-        endDate
-      )
-      .first();
+          SELECT
+
+            COALESCE(
+              SUM(cash_amount),
+              0
+            ) AS cash_purchase,
+
+            COALESCE(
+              SUM(upi_amount),
+              0
+            ) AS upi_purchase
+
+          FROM inventory_purchases
+
+          WHERE location_id = ?
+
+          AND DATE(purchased_at)
+          BETWEEN DATE(?) AND DATE(?)
+
+        `)
+        .bind(
+          financePurchaseLocationId,
+          startDate,
+          endDate
+        )
+        .first();
+
+
+      purchases = {
+
+        cash_purchase:
+          Number(
+            purchaseResult?.cash_purchase || 0
+          ),
+
+        upi_purchase:
+          Number(
+            purchaseResult?.upi_purchase || 0
+          )
+
+      };
+
+    }
+
 
     // =====================================
-    // EXPENSES
+    // OVERHEAD EXPENSES
+    //
+    // ALWAYS CURRENT LOCATION
     // =====================================
 
     const expenses =
@@ -176,8 +319,11 @@ app.get("/finance/summary", async (c) => {
       )
       .first();
 
+
     // =====================================
-    // MANUAL
+    // MANUAL FINANCE
+    //
+    // ALWAYS CURRENT LOCATION
     // =====================================
 
     const manual =
@@ -188,53 +334,74 @@ app.get("/finance/summary", async (c) => {
           COALESCE(
             SUM(
               CASE
+
                 WHEN wallet = 'CASH'
                 AND type = 'Manual'
+
                 THEN amount
+
                 ELSE 0
+
               END
             ),
             0
           ) AS cash_add,
 
+
           COALESCE(
             SUM(
               CASE
+
                 WHEN wallet = 'UPI'
+
                 AND type IN (
                   'Manual',
                   'delivery_settlement'
                 )
+
                 THEN amount
+
                 ELSE 0
+
               END
             ),
             0
           ) AS upi_add,
 
+
           COALESCE(
             SUM(
               CASE
+
                 WHEN wallet = 'CASH'
                 AND type = 'manual_expense'
+
                 THEN amount
+
                 ELSE 0
+
               END
             ),
             0
           ) AS cash_manual_expense,
 
+
           COALESCE(
             SUM(
               CASE
+
                 WHEN wallet = 'UPI'
                 AND type = 'manual_expense'
+
                 THEN amount
+
                 ELSE 0
+
               END
             ),
             0
           ) AS upi_manual_expense
+
 
         FROM finance_transactions
 
@@ -251,14 +418,18 @@ app.get("/finance/summary", async (c) => {
       )
       .first();
 
+
     // =====================================
     // PENDING ONLINE
+    //
+    // ALWAYS CURRENT OUTLET
     // =====================================
 
     const pendingOnline =
       await c.env.DB.prepare(`
 
         SELECT
+
           COALESCE(
             SUM(final_amount),
             0
@@ -267,39 +438,94 @@ app.get("/finance/summary", async (c) => {
         FROM orders
 
         WHERE location_id = ?
+
         AND payment_type = 'Online'
 
       `)
-      .bind(location_id)
+      .bind(
+        location_id
+      )
       .first();
 
+
     // =====================================
-    // FINAL
+    // CASH BALANCE
     // =====================================
 
     const cash_balance =
 
-      Number(sales?.cash_sales || 0)
+      Number(
+        sales?.cash_sales || 0
+      )
+
       +
-      Number(manual?.cash_add || 0)
+
+      Number(
+        manual?.cash_add || 0
+      )
+
       -
-      Number(purchases?.cash_purchase || 0)
+
+      Number(
+        purchases?.cash_purchase || 0
+      )
+
       -
-      Number(expenses?.cash_expense || 0)
+
+      Number(
+        expenses?.cash_expense || 0
+      )
+
       -
-      Number(manual?.cash_manual_expense || 0);
+
+      Number(
+        manual?.cash_manual_expense || 0
+      );
+
+
+    // =====================================
+    // UPI BALANCE
+    // =====================================
 
     const upi_balance =
 
-      Number(sales?.upi_sales || 0)
+      Number(
+        sales?.upi_sales || 0
+      )
+
       +
-      Number(manual?.upi_add || 0)
+
+      Number(
+        manual?.upi_add || 0
+      )
+
       -
-      Number(purchases?.upi_purchase || 0)
+
+      Number(
+        purchases?.upi_purchase || 0
+      )
+
       -
-      Number(expenses?.upi_expense || 0)
+
+      Number(
+        expenses?.upi_expense || 0
+      )
+
       -
-      Number(manual?.upi_manual_expense || 0);
+
+      Number(
+        manual?.upi_manual_expense || 0
+      );
+
+
+    // =====================================
+    // TOTAL
+    // =====================================
+
+    const total_balance =
+      cash_balance +
+      upi_balance;
+
 
     // =====================================
     // DEBUG
@@ -310,44 +536,79 @@ app.get("/finance/summary", async (c) => {
     );
 
     console.log({
+
       location_id,
+
+      location_type:
+        locationType,
+
+      inventory_mode:
+        inventoryMode,
+
+      inventory_location_id,
+
+      finance_purchase_location_id:
+        financePurchaseLocationId,
+
+      is_main:
+        isMain,
+
+      is_shared_outlet:
+        isSharedOutlet,
+
+      is_separate_outlet:
+        isSeparateOutlet,
+
       startDate,
+
       endDate
+
     });
 
-    console.log("SALES :", sales);
 
     console.log(
-      "PURCHASES :",
+      "SALES:",
+      sales
+    );
+
+    console.log(
+      "PURCHASES:",
       purchases
     );
 
     console.log(
-      "EXPENSES :",
+      "EXPENSES:",
       expenses
     );
 
     console.log(
-      "MANUAL :",
+      "MANUAL:",
       manual
     );
 
     console.log(
-      "PENDING ONLINE :",
-      pendingOnline.total
+      "PENDING ONLINE:",
+      pendingOnline?.total
     );
 
     console.log({
+
       cash_balance,
+
       upi_balance,
-      total_balance:
-        cash_balance +
-        upi_balance
+
+      total_balance
+
     });
 
     console.log(
       "===================================="
     );
+
+
+    // =====================================
+    // RESPONSE
+    // =====================================
 
     return c.json({
 
@@ -355,19 +616,44 @@ app.get("/finance/summary", async (c) => {
 
       upi_balance,
 
-      total_balance:
-        cash_balance +
-        upi_balance,
+      total_balance,
 
       pending_online:
         Number(
-          pendingOnline.total || 0
+          pendingOnline?.total || 0
         ),
 
       business_start_date:
-        startDate
+        startDate,
+
+
+      // ===================================
+      // FRONTEND CONTEXT
+      // ===================================
+
+      location_id,
+
+      inventory_location_id,
+
+      location_type:
+        locationType,
+
+      inventory_mode:
+        inventoryMode,
+
+
+      // ===================================
+      // FINANCE CONTEXT
+      // ===================================
+
+      finance_purchase_location_id:
+        financePurchaseLocationId,
+
+      shared_kitchen_purchases_excluded:
+        isSharedOutlet
 
     });
+
 
   } catch (err) {
 
@@ -378,7 +664,8 @@ app.get("/finance/summary", async (c) => {
 
     return c.json(
       {
-        error: "Summary failed"
+        error:
+          "Summary failed"
       },
       500
     );
@@ -522,6 +809,7 @@ app.post("/finance/add", async (c) => {
 
 // =========================================
 // TRANSACTIONS
+// SHARED / SEPARATE INVENTORY AWARE
 // =========================================
 
 app.get("/finance/transactions", async (c) => {
@@ -531,8 +819,28 @@ app.get("/finance/transactions", async (c) => {
     const user =
       c.get("user");
 
+    // =====================================
+    // CURRENT OUTLET
+    // =====================================
+
     const location_id =
       user.location_id;
+
+
+    // =====================================
+    // INVENTORY LOCATION
+    //
+    // SHARED:
+    //   MAIN
+    //
+    // SEPARATE:
+    //   CURRENT OUTLET
+    // =====================================
+
+    const inventory_location_id =
+      user.inventory_location_id ||
+      location_id;
+
 
     const from =
       c.req.query("from");
@@ -543,8 +851,11 @@ app.get("/finance/transactions", async (c) => {
     const filter =
       c.req.query("filter") || "all";
 
+
     // =====================================
     // SALES
+    //
+    // ALWAYS CURRENT OUTLET
     // =====================================
 
     const orders =
@@ -567,12 +878,15 @@ app.get("/finance/transactions", async (c) => {
           ) AS upi_amount,
 
           CASE
+
             WHEN payment_type = 'Online'
             THEN final_amount
+
             ELSE
-              COALESCE(cash_amount,0)
+              COALESCE(cash_amount, 0)
               +
-              COALESCE(upi_amount,0)
+              COALESCE(upi_amount, 0)
+
           END AS total_amount,
 
           'Order Payment'
@@ -593,8 +907,17 @@ app.get("/finance/transactions", async (c) => {
       )
       .all();
 
+
     // =====================================
     // PURCHASES
+    //
+    // IMPORTANT:
+    //
+    // SHARED:
+    //   MAIN purchases
+    //
+    // SEPARATE:
+    //   OUTLET purchases
     // =====================================
 
     const purchases =
@@ -632,14 +955,17 @@ app.get("/finance/transactions", async (c) => {
 
       `)
       .bind(
-        location_id,
+        inventory_location_id,
         from,
         to
       )
       .all();
 
+
     // =====================================
     // OVERHEAD EXPENSES
+    //
+    // ALWAYS CURRENT OUTLET
     // =====================================
 
     const expenses =
@@ -683,8 +1009,11 @@ app.get("/finance/transactions", async (c) => {
       )
       .all();
 
+
     // =====================================
     // FINANCE TRANSACTIONS
+    //
+    // ALWAYS CURRENT OUTLET
     // =====================================
 
     const manual =
@@ -697,15 +1026,21 @@ app.get("/finance/transactions", async (c) => {
           created_at,
 
           CASE
+
             WHEN wallet = 'CASH'
             THEN amount
+
             ELSE 0
+
           END AS cash_amount,
 
           CASE
+
             WHEN wallet = 'UPI'
             THEN amount
+
             ELSE 0
+
           END AS upi_amount,
 
           amount AS total_amount,
@@ -727,44 +1062,60 @@ app.get("/finance/transactions", async (c) => {
       )
       .all();
 
+
     // =====================================
     // FILTERS
     // =====================================
 
     let rows = [];
 
-    if (filter === "finance") {
 
-      rows = (manual?.results || []).filter(
-        row =>
+    if (
+      filter === "finance"
+    ) {
 
-          row.source !==
-          "delivery_expense"
+      rows =
+        (
+          manual?.results || []
+        )
+        .filter(
+          row =>
 
-          &&
+            row.source !==
+            "delivery_expense"
 
-          row.source !==
-          "delivery_settlement"
-      );
+            &&
+
+            row.source !==
+            "delivery_settlement"
+        );
 
     }
+
+
     else if (
       filter === "delivery"
     ) {
 
-      rows = (manual?.results || []).filter(
-        row =>
+      rows =
+        (
+          manual?.results || []
+        )
+        .filter(
+          row =>
 
-          row.source ===
-          "delivery_expense"
+            row.source ===
+            "delivery_expense"
 
-          ||
+            ||
 
-          row.source ===
-          "delivery_settlement"
-      );
+            row.source ===
+            "delivery_settlement"
+        );
 
     }
+
+
     else {
 
       rows = [
@@ -780,6 +1131,7 @@ app.get("/finance/transactions", async (c) => {
       ];
 
     }
+
 
     // =====================================
     // SORT
@@ -797,6 +1149,55 @@ app.get("/finance/transactions", async (c) => {
         )
     );
 
+
+    // =====================================
+    // DEBUG
+    // =====================================
+
+    console.log(
+      "========== FINANCE TRANSACTIONS =========="
+    );
+
+    console.log({
+
+      location_id,
+
+      inventory_location_id,
+
+      location_type:
+        user.location_type,
+
+      inventory_mode:
+        user.inventory_mode,
+
+      filter,
+
+      from,
+
+      to,
+
+      sales_count:
+        orders?.results?.length || 0,
+
+      purchase_count:
+        purchases?.results?.length || 0,
+
+      expense_count:
+        expenses?.results?.length || 0,
+
+      manual_count:
+        manual?.results?.length || 0,
+
+      total_rows:
+        rows.length
+
+    });
+
+    console.log(
+      "=========================================="
+    );
+
+
     // =====================================
     // RESPONSE
     // =====================================
@@ -805,12 +1206,15 @@ app.get("/finance/transactions", async (c) => {
       rows
     );
 
-  } catch (err) {
+
+  }
+  catch (err) {
 
     console.error(
       "Finance transactions error:",
       err
     );
+
 
     return c.json(
       {

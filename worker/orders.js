@@ -115,6 +115,9 @@ app.post("/orders/create", async (c) => {
     locationId =
       Number(locationId);
 
+    const inventoryLocationId =
+      payload?.inventory_location_id ||
+      locationId;
 
     // =====================================================
     // OPEN SHIFT
@@ -164,6 +167,11 @@ app.post("/orders/create", async (c) => {
       body?.table_no ||
       null;
 
+
+    const customerMobile =
+      String(
+        body?.customer_mobile || ""
+      ).replace(/\D/g, "");
 
     const deliveryPartnerId =
       body?.delivery_partner_id ||
@@ -378,6 +386,8 @@ app.post("/orders/create", async (c) => {
           gst_rate,
           gst_amount,
 
+          customer_mobile,
+
           status,
           created_at,
 
@@ -385,6 +395,7 @@ app.post("/orders/create", async (c) => {
           user_name,
 
           table_no,
+          order_source,
 
           delivery_partner_id,
           delivery_partner_name,
@@ -399,6 +410,8 @@ app.post("/orders/create", async (c) => {
 
           ?, ?, 0,
 
+          ?,
+
           'pending',
 
           datetime(
@@ -410,6 +423,7 @@ app.post("/orders/create", async (c) => {
           ?, ?,
 
           ?,
+          'POS',
 
           ?, ?, ?
 
@@ -423,6 +437,8 @@ app.post("/orders/create", async (c) => {
 
         gstEnabled,
         gstRate,
+
+        customerMobile || null,
 
         userId,
         userName,
@@ -1061,7 +1077,7 @@ app.post("/orders/create", async (c) => {
                 `)
                 .bind(
                   addonMenuItem.recipe_id,
-                  locationId
+                  inventoryLocationId
                 )
                 .first();
 
@@ -1773,6 +1789,10 @@ app.post("/orders/add-items", async (c) => {
     const locationId =
       Number(order.location_id);
 
+    const inventoryLocationId =
+      payload?.inventory_location_id ||
+      locationId;
+
     const shiftId =
       Number(order.shift_id);
 
@@ -1947,7 +1967,7 @@ app.post("/orders/add-items", async (c) => {
             await getRecipeCost(
               c,
               menuItem.recipe_id,
-              locationId
+              inventoryLocationId
             )
           );
 
@@ -2079,7 +2099,7 @@ app.post("/orders/add-items", async (c) => {
               await getRecipeCost(
                 c,
                 subMenuItem?.recipe_id,
-                locationId
+                inventoryLocationId
               )
             );
 
@@ -2223,7 +2243,7 @@ app.post("/orders/add-items", async (c) => {
                 await getRecipeCost(
                   c,
                   addonMenuItem.recipe_id,
-                  locationId
+                  inventoryLocationId
                 )
               ) *
               itemQty;
@@ -2442,7 +2462,7 @@ app.post("/orders/add-items", async (c) => {
               await getRecipeCost(
                 c,
                 addonMenuItem.recipe_id,
-                locationId
+                inventoryLocationId
               )
             ) *
             itemQty;
@@ -2588,7 +2608,7 @@ app.post("/orders/add-items", async (c) => {
             await getRecipeCost(
               c,
               subMenuItem?.recipe_id,
-              locationId
+              inventoryLocationId
             )
           );
 
@@ -3323,137 +3343,285 @@ app.get("/promotions/active", async (c) => {
 });
 
 // =====================
-// GET TODAY ORDERS (FINAL - CLEAN ACTIVE ITEMS ONLY)
+// GET TODAY ORDERS
+// FINAL - CLEAN ACTIVE ITEMS ONLY
 // =====================
 app.get("/orders/today", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const locationId = payload.location_id;
+  if (!payload) {
+    return c.json({
+      error: "Unauthorized"
+    }, 401);
+  }
 
-  // =====================
-  // AUTO CANCEL OLD QR ORDERS (ORDERS)
-  // =====================
+  const locationId =
+    payload.location_id;
+
+
+  // =====================================================
+  // AUTO CANCEL OLD ONLINE ORDERS
+  // =====================================================
+  //
+  // IMPORTANT:
+  // ONLINE is determined by order_source.
+  // DO NOT use customer_mobile here.
+  //
+  // Customer mobile is optional for both POS and ONLINE.
+  //
   await c.env.DB.prepare(`
     UPDATE orders
     SET status = 'cancelled'
     WHERE location_id = ?
-    AND status = 'pending'
-    AND customer_mobile IS NOT NULL
-    AND created_at < datetime('now','+5 hours','+30 minutes','-150 minutes')
+      AND status = 'pending'
+      AND order_source = 'ONLINE'
+      AND created_at < datetime(
+        'now',
+        '+5 hours',
+        '+30 minutes',
+        '-150 minutes'
+      )
   `)
   .bind(locationId)
   .run();
 
-  // =====================
-  // AUTO CANCEL OLD QR ORDERS (ITEMS SYNC)
-  // =====================
+
+  // =====================================================
+  // AUTO CANCEL OLD ONLINE ORDERS
+  // SYNC THEIR ITEMS
+  // =====================================================
+  //
+  // When an ONLINE order is cancelled,
+  // make sure its active order_items are cancelled too.
+  //
   await c.env.DB.prepare(`
     UPDATE order_items
     SET status = 'cancelled'
     WHERE order_id IN (
-      SELECT id FROM orders
+      SELECT id
+      FROM orders
       WHERE location_id = ?
-      AND status = 'cancelled'
+        AND status = 'cancelled'
     )
+    AND status NOT IN ('cancelled', 'wasted')
   `)
   .bind(locationId)
   .run();
 
-  // =====================
-  // FETCH ONLY ACTIVE ITEMS (🔥 MAIN FIX)
-  // =====================
-  const rows = await c.env.DB.prepare(`
-    SELECT 
-      o.id,
-      o.location_id,
-      o.shift_id,
-      o.kot_number as order_kot_number,
 
-      o.order_mode,
-      o.table_no,
+  // =====================================================
+  // FETCH TODAY'S ACTIVE ORDERS
+  // =====================================================
+  //
+  // Only active order_items are returned.
+  //
+  const rows =
+    await c.env.DB.prepare(`
+      SELECT
 
-      o.total_amount,
-      o.status as order_status,
-      o.created_at,
-      o.food_cost,
-      o.customer_mobile,
+        o.id,
+        o.location_id,
+        o.shift_id,
 
-      oi.item_name,
-      oi.quantity,
-      oi.kot_number,
-      oi.status as item_status
+        o.kot_number
+          AS order_kot_number,
 
-    FROM orders o
-    LEFT JOIN order_items oi
-      ON oi.order_id = o.id
-      AND oi.status NOT IN ('cancelled', 'wasted')  -- 🔥 CRITICAL FIX
+        o.order_mode,
+        o.table_no,
 
-    WHERE o.location_id = ?
-    
-    AND o.status IN ('pending','confirmed','ready','paid')
+        o.total_amount,
 
-    AND date(o.created_at) = date('now', '+5 hours', '+30 minutes')
+        o.status
+          AS order_status,
 
-    ORDER BY o.id DESC
-  `)
-  .bind(locationId)
-  .all();
+        o.created_at,
+        o.food_cost,
 
-  // =====================
-  // GROUP DATA
-  // =====================
+        -- =============================================
+        -- ORDER SOURCE
+        -- =============================================
+        -- POS or ONLINE
+        -- This is the source of truth.
+        -- =============================================
+        o.order_source,
+
+        -- =============================================
+        -- CUSTOMER INFORMATION
+        -- =============================================
+        -- Optional for both POS and ONLINE.
+        -- Never use this to determine source.
+        -- =============================================
+        o.customer_mobile,
+
+        -- =============================================
+        -- ORDER ITEMS
+        -- =============================================
+        oi.item_name,
+        oi.quantity,
+        oi.kot_number,
+
+        oi.status
+          AS item_status
+
+      FROM orders o
+
+      LEFT JOIN order_items oi
+        ON oi.order_id = o.id
+
+        -- =============================================
+        -- ONLY ACTIVE ITEMS
+        -- =============================================
+        AND oi.status NOT IN (
+          'cancelled',
+          'wasted'
+        )
+
+      WHERE o.location_id = ?
+
+        -- =============================================
+        -- ACTIVE ORDERS ONLY
+        -- =============================================
+        AND o.status IN (
+          'pending',
+          'confirmed',
+          'ready',
+          'paid'
+        )
+
+        -- =============================================
+        -- TODAY
+        -- =============================================
+        AND date(o.created_at) =
+            date(
+              'now',
+              '+5 hours',
+              '+30 minutes'
+            )
+
+      ORDER BY o.id DESC
+    `)
+    .bind(locationId)
+    .all();
+
+
+  // =====================================================
+  // GROUP ORDER + ITEMS
+  // =====================================================
+
   const groupedOrders = {};
+
 
   for (const row of rows.results) {
 
+    // ================================================
+    // CREATE ORDER
+    // ================================================
     if (!groupedOrders[row.id]) {
 
       groupedOrders[row.id] = {
-        id: row.id,
-        location_id: row.location_id,
-        shift_id: row.shift_id,
-        kot_number: row.order_kot_number,
 
-        order_mode: row.order_mode,
-        table_no: row.table_no,
+        id:
+          row.id,
 
-        total_amount: row.total_amount,
-        status: row.order_status,
-        created_at: row.created_at,
-        food_cost: row.food_cost,
-        customer_mobile: row.customer_mobile,
+        location_id:
+          row.location_id,
+
+        shift_id:
+          row.shift_id,
+
+        kot_number:
+          row.order_kot_number,
+
+        order_mode:
+          row.order_mode,
+
+        table_no:
+          row.table_no,
+
+        total_amount:
+          row.total_amount,
+
+        status:
+          row.order_status,
+
+        created_at:
+          row.created_at,
+
+        food_cost:
+          row.food_cost,
+
+        // ==========================================
+        // 🔥 SOURCE OF TRUTH
+        // ==========================================
+        order_source:
+          row.order_source,
+
+        // ==========================================
+        // CUSTOMER MOBILE
+        // ==========================================
+        // Optional information only.
+        // ==========================================
+        customer_mobile:
+          row.customer_mobile,
+
         items: []
+
       };
 
     }
 
-    // ✅ ONLY ACTIVE ITEMS WILL COME NOW
+
+    // ================================================
+    // ADD ACTIVE ITEM
+    // ================================================
     if (row.item_name) {
 
       groupedOrders[row.id].items.push({
-        item_name: row.item_name,
-        quantity: row.quantity,
-        kot_number: row.kot_number,
-        status: row.item_status
+
+        item_name:
+          row.item_name,
+
+        quantity:
+          row.quantity,
+
+        kot_number:
+          row.kot_number,
+
+        status:
+          row.item_status
+
       });
 
     }
 
   }
 
-  // =====================
-  // OPTIONAL: REMOVE EMPTY ORDERS (EDGE CASE)
-  // =====================
-  const finalOrders = Object.values(groupedOrders)
-    .filter(o => o.items.length > 0);
 
-  // =====================
-  // RETURN RESPONSE
-  // =====================
+  // =====================================================
+  // REMOVE EMPTY ORDERS
+  // =====================================================
+  //
+  // Edge case:
+  // An order may exist but all of its items could
+  // already be cancelled/wasted.
+  //
+  const finalOrders =
+    Object.values(groupedOrders)
+      .filter(order =>
+        order.items.length > 0
+      );
+
+
+  // =====================================================
+  // RETURN TO KDS
+  // =====================================================
+
   return c.json({
-    orders: finalOrders
+
+    orders:
+      finalOrders
+
   });
 
 });
@@ -3478,6 +3646,13 @@ app.post("/orders/mark-kot-ready", async (c) => {
       401
     );
   }
+
+  const locationId =
+    Number(payload.location_id);
+
+  const inventoryLocationId =
+    payload.inventory_location_id ||
+    locationId;
 
   const {
     order_id,
@@ -3775,7 +3950,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
             await processRecipe(
               c,
               comboItem.recipe_id,
-              payload.location_id,
+              inventoryLocationId,
               qty,
               "SALE",
               order_id
@@ -3796,7 +3971,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
               `)
               .bind(
                 comboItem.recipe_id,
-                payload.location_id
+                inventoryLocationId
               )
               .first();
 
@@ -3850,7 +4025,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
         await processRecipe(
           c,
           menuItem.recipe_id,
-          payload.location_id,
+          inventoryLocationId,
           qty,
           "SALE",
           order_id
@@ -3871,7 +4046,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
           `)
           .bind(
             menuItem.recipe_id,
-            payload.location_id
+            inventoryLocationId
           )
           .first();
 
@@ -4076,7 +4251,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
           await processRecipe(
             c,
             addonMenuItem.recipe_id,
-            payload.location_id,
+            inventoryLocationId,
             addonQty,
             "SALE",
             order_id
@@ -5317,7 +5492,7 @@ app.post("/orders/collect-money", async (c) => {
         VALUES (?, ?, ?, ?, ?, ?)
       `)
         .bind(
-          payload.location_id,
+          locationId,
           "delivery_expense",
           "ONLINE",
           commission,
@@ -5358,13 +5533,17 @@ app.post("/orders/collect-money", async (c) => {
 });
 
 // =====================
-// GET FOR PAYMENT (FINAL - WITH LOYALTY AUTO-FILL)
+// GET FOR PAYMENT
+// FINAL - WITH LOYALTY AUTO-FILL
 // =====================
 app.get("/orders/for-payment", async (c) => {
 
   const payload = await authenticate(c);
+
   if (!payload) {
-    return c.json({ error: "Unauthorized" }, 401);
+    return c.json({
+      error: "Unauthorized"
+    }, 401);
   }
 
   try {
@@ -5372,190 +5551,430 @@ app.get("/orders/for-payment", async (c) => {
     // =====================
     // 🔥 FETCH ORDERS + LOYALTY
     // =====================
-    const ordersRes = await c.env.DB.prepare(`
-      SELECT
-        o.id,
-        o.kot_number,
-        o.order_mode,
-        o.table_no,
-        o.total_amount,
-        o.final_amount,
-        o.gst_enabled,
-        o.gst_rate,
-        o.gst_amount,
-        o.points_discount,
-        o.loyalty_discount,
-        o.promo_discount,
-        o.promo_code,
-        o.status,
-        o.money_collected,
-        o.payment_type,
-        o.cash_amount,
-        o.upi_amount,
-        o.user_id,
-        o.user_name,
-        o.customer_mobile,
+    const ordersRes =
+      await c.env.DB.prepare(`
+        SELECT
 
-        -- 🔥 NEW (ONLY CHANGE)
-        lc.name AS customer_name,
+          o.id,
+          o.kot_number,
+          o.order_mode,
+          o.table_no,
 
-        -- 🔥 LOYALTY DATA
-        CASE 
-          WHEN lc.reward_status = 'available' THEN lc.reward_code
-          ELSE NULL
-        END as reward_code,
+          o.total_amount,
+          o.final_amount,
 
-        lc.reward_status
+          o.gst_enabled,
+          o.gst_rate,
+          o.gst_amount,
 
-      FROM orders o
+          o.points_discount,
+          o.loyalty_discount,
+          o.promo_discount,
+          o.promo_code,
 
-      LEFT JOIN loyalty_customers lc
-      ON lc.mobile = o.customer_mobile
-      AND lc.location_id = o.location_id
+          o.status,
+          o.money_collected,
 
-      WHERE o.location_id = ?
-      AND o.status NOT IN ('paid', 'wasted', 'cancelled')
+          o.payment_type,
+          o.cash_amount,
+          o.upi_amount,
 
-      ORDER BY o.id DESC
-    `)
-    .bind(payload.location_id)
-    .all();
+          o.user_id,
+          o.user_name,
 
-    const orders = ordersRes.results || [];
+          -- ==========================================
+          -- 🔥 ORDER SOURCE
+          -- ==========================================
+          -- POS or ONLINE
+          -- This is the source of truth.
+          -- ==========================================
+          o.order_source,
 
+          -- ==========================================
+          -- 📱 CUSTOMER MOBILE
+          -- ==========================================
+          -- Optional customer information.
+          -- NEVER use this to determine POS/ONLINE.
+          -- ==========================================
+          o.customer_mobile,
+
+          -- ==========================================
+          -- 👤 CUSTOMER NAME
+          -- ==========================================
+          lc.name AS customer_name,
+
+          -- ==========================================
+          -- 🎁 LOYALTY DATA
+          -- ==========================================
+          CASE
+            WHEN lc.reward_status = 'available'
+            THEN lc.reward_code
+            ELSE NULL
+          END AS reward_code,
+
+          lc.reward_status
+
+        FROM orders o
+
+        LEFT JOIN loyalty_customers lc
+          ON lc.mobile = o.customer_mobile
+          AND lc.location_id = o.location_id
+
+        WHERE o.location_id = ?
+
+          AND o.status NOT IN (
+            'paid',
+            'wasted',
+            'cancelled'
+          )
+
+        ORDER BY o.id DESC
+      `)
+      .bind(payload.location_id)
+      .all();
+
+
+    const orders =
+      ordersRes.results || [];
+
+
+    // =====================
+    // 🔥 NO ORDERS
+    // =====================
     if (orders.length === 0) {
-      return c.json({ orders: [] });
+
+      return c.json({
+        orders: []
+      });
+
     }
+
 
     // =====================
     // 🔥 FETCH ITEMS
     // =====================
-    const orderIds = orders.map(o => o.id);
+    const orderIds =
+      orders.map(o => o.id);
 
-    const itemsRes = await c.env.DB.prepare(`
-      SELECT
-        order_id,
-        id,
-        item_name,
-        price,
-        quantity,
-        status,
-        kot_number
-      FROM order_items
-      WHERE order_id IN (${orderIds.map(() => '?').join(',')})
-    `)
-    .bind(...orderIds)
-    .all();
 
-    const items = itemsRes.results || [];
+    const itemsRes =
+      await c.env.DB.prepare(`
+        SELECT
+
+          order_id,
+          id,
+          item_name,
+          price,
+          quantity,
+          status,
+          kot_number
+
+        FROM order_items
+
+        WHERE order_id IN (
+          ${orderIds
+            .map(() => "?")
+            .join(",")}
+        )
+      `)
+      .bind(...orderIds)
+      .all();
+
+
+    const items =
+      itemsRes.results || [];
+
 
     // =====================
     // 🔥 GROUP ITEMS
     // =====================
     const itemsMap = {};
+
+
     items.forEach(item => {
+
       if (!itemsMap[item.order_id]) {
         itemsMap[item.order_id] = [];
       }
+
       itemsMap[item.order_id].push(item);
+
     });
+
 
     // =====================
     // 🔥 BUILD FINAL RESPONSE
     // =====================
-    const finalOrders = orders.map(order => {
+    const finalOrders =
+      orders.map(order => {
 
-      const orderItems = itemsMap[order.id] || [];
+        const orderItems =
+          itemsMap[order.id] || [];
 
-      // ✅ ACTIVE ITEMS ONLY
-      const activeItems = orderItems.filter(
-        i => !["cancelled", "wasted"].includes(i.status)
-      );
 
-      // =====================
-      // 🔥 SAFE BASE TOTAL
-      // =====================
-      const baseAmount = activeItems.reduce(
-        (sum, i) => sum + (Number(i.price || 0) * Number(i.quantity || 1)),
-        0
-      );
+        // =====================
+        // ✅ ACTIVE ITEMS ONLY
+        // =====================
+        const activeItems =
+          orderItems.filter(
+            i =>
+              ![
+                "cancelled",
+                "wasted"
+              ].includes(i.status)
+          );
 
-      const gstEnabled = Number(order.gst_enabled) === 1;
-      const gstRate = Number(order.gst_rate || 0);
 
-      let gstAmount = Number(order.gst_amount || 0);
-      let finalAmount = Number(order.final_amount);
+        // =====================
+        // 🔥 SAFE BASE TOTAL
+        // =====================
+        const baseAmount =
+          activeItems.reduce(
+            (sum, i) =>
+              sum +
+              (
+                Number(i.price || 0) *
+                Number(i.quantity || 1)
+              ),
+            0
+          );
 
-      if (finalAmount == null || isNaN(finalAmount)) {
-        if (gstEnabled) {
-          gstAmount = (baseAmount * gstRate) / 100;
-          finalAmount = baseAmount + gstAmount;
-        } else {
-          gstAmount = 0;
-          finalAmount = baseAmount;
+
+        // =====================
+        // 🔥 GST
+        // =====================
+        const gstEnabled =
+          Number(order.gst_enabled) === 1;
+
+        const gstRate =
+          Number(order.gst_rate || 0);
+
+
+        let gstAmount =
+          Number(order.gst_amount || 0);
+
+        let finalAmount =
+          Number(order.final_amount);
+
+
+        // =====================
+        // 🔥 FALLBACK TOTAL
+        // =====================
+        if (
+          order.final_amount == null ||
+          isNaN(finalAmount)
+        ) {
+
+          if (gstEnabled) {
+
+            gstAmount =
+              (
+                baseAmount *
+                gstRate
+              ) / 100;
+
+            finalAmount =
+              baseAmount +
+              gstAmount;
+
+          } else {
+
+            gstAmount = 0;
+
+            finalAmount =
+              baseAmount;
+
+          }
+
         }
-      }
 
-      const allItemsReady =
-        activeItems.length > 0 &&
-        activeItems.every(i => i.status === "ready");
 
-      const kotStatus = {};
-      activeItems.forEach(i => {
-        if (!kotStatus[i.kot_number]) {
-          kotStatus[i.kot_number] = { total: 0, ready: 0 };
+        // =====================
+        // 🔥 ALL ITEMS READY
+        // =====================
+        const allItemsReady =
+          activeItems.length > 0 &&
+          activeItems.every(
+            i =>
+              i.status === "ready"
+          );
+
+
+        // =====================
+        // 🔥 KOT STATUS
+        // =====================
+        const kotStatus = {};
+
+
+        activeItems.forEach(i => {
+
+          if (!kotStatus[i.kot_number]) {
+
+            kotStatus[i.kot_number] = {
+              total: 0,
+              ready: 0
+            };
+
+          }
+
+          kotStatus[i.kot_number].total++;
+
+
+          if (
+            i.status === "ready"
+          ) {
+
+            kotStatus[i.kot_number].ready++;
+
+          }
+
+        });
+
+
+        // =====================
+        // 🔥 PAYMENT AMOUNTS
+        // =====================
+        let cash =
+          Number(
+            order.cash_amount || 0
+          );
+
+        let upi =
+          Number(
+            order.upi_amount || 0
+          );
+
+
+        if (
+          order.payment_type === "Cash"
+        ) {
+
+          cash =
+            finalAmount;
+
+          upi = 0;
+
+        } else if (
+          order.payment_type === "UPI"
+        ) {
+
+          cash = 0;
+
+          upi =
+            finalAmount;
+
         }
-        kotStatus[i.kot_number].total++;
-        if (i.status === "ready") {
-          kotStatus[i.kot_number].ready++;
-        }
+
+
+        // =====================
+        // 🔥 FINAL ORDER
+        // =====================
+        return {
+
+          ...order,
+
+          // ========================================
+          // 🔥 ORDER SOURCE
+          // ========================================
+          // POS / ONLINE
+          // ========================================
+          order_source:
+            order.order_source || "POS",
+
+
+          // ========================================
+          // 🎁 LOYALTY
+          // ========================================
+          reward_code:
+            order.reward_code || null,
+
+          reward_status:
+            order.reward_status || null,
+
+
+          // ========================================
+          // 💰 TOTALS
+          // ========================================
+          total_amount:
+            baseAmount,
+
+          gst_amount:
+            gstAmount,
+
+          final_amount:
+            finalAmount,
+
+          gst_enabled:
+            gstEnabled ? 1 : 0,
+
+          gst_rate:
+            gstRate,
+
+
+          // ========================================
+          // 💵 PAYMENT
+          // ========================================
+          cash_amount:
+            cash,
+
+          upi_amount:
+            upi,
+
+
+          // ========================================
+          // 🍔 ITEMS
+          // ========================================
+          items:
+            activeItems,
+
+          all_items_ready:
+            allItemsReady,
+
+          kot_status:
+            kotStatus,
+
+
+          // ========================================
+          // 🔥 QR / ONLINE FLAG
+          // ========================================
+          // IMPORTANT:
+          // NEVER use customer_mobile here.
+          // ========================================
+          is_qr_order:
+            order.order_source === "ONLINE"
+
+        };
+
       });
 
-      let cash = Number(order.cash_amount || 0);
-      let upi = Number(order.upi_amount || 0);
 
-      if (order.payment_type === "Cash") {
-        cash = finalAmount;
-        upi = 0;
-      } else if (order.payment_type === "UPI") {
-        cash = 0;
-        upi = finalAmount;
-      }
-
-      return {
-        ...order,
-
-        reward_code: order.reward_code || null,
-        reward_status: order.reward_status || null,
-
-        total_amount: baseAmount,
-
-        gst_amount: gstAmount,
-        final_amount: finalAmount,
-        gst_enabled: gstEnabled ? 1 : 0,
-        gst_rate: gstRate,
-
-        cash_amount: cash,
-        upi_amount: upi,
-
-        items: activeItems,
-        all_items_ready: allItemsReady,
-        kot_status: kotStatus,
-        is_qr_order: !!order.customer_mobile
-      };
+    // =====================
+    // 🔥 RETURN RESPONSE
+    // =====================
+    return c.json({
+      orders:
+        finalOrders
     });
 
-    return c.json({ orders: finalOrders });
 
   } catch (err) {
 
-    console.error("FOR PAYMENT ERROR:", err);
+    console.error(
+      "FOR PAYMENT ERROR:",
+      err
+    );
 
     return c.json({
+
       success: false,
-      error: err.message
+
+      error:
+        err.message
+
     }, 500);
+
   }
+
 });
 
 // =====================

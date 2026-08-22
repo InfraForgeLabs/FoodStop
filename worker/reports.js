@@ -5,6 +5,7 @@ const app = new Hono();
 
 // =====================
 // REPORTS
+// SHARED / SEPARATE INVENTORY AWARE
 // =====================
 app.get("/reports", async (c) => {
 
@@ -23,6 +24,7 @@ app.get("/reports", async (c) => {
   // =====================
   // DEFAULT DATE = TODAY
   // =====================
+
   if (!from || !to) {
 
     const today =
@@ -40,7 +42,53 @@ app.get("/reports", async (c) => {
   try {
 
     // =====================================================
-    // 🔥 SUMMARY
+    // LOCATION CONTEXT
+    //
+    // CURRENT OUTLET:
+    //   Sales
+    //   Orders
+    //   Overheads
+    //   Delivery
+    //   Menu analytics
+    //
+    // INVENTORY LOCATION:
+    //   SHARED   → MAIN
+    //   SEPARATE → CURRENT OUTLET
+    // =====================================================
+
+    const locationId =
+      payload.location_id;
+
+    const inventoryLocationId =
+      payload.inventory_location_id ||
+      payload.location_id;
+
+
+    console.log(
+      "========== REPORTS =========="
+    );
+
+    console.log({
+      location_id:
+        locationId,
+
+      inventory_location_id:
+        inventoryLocationId,
+
+      location_type:
+        payload.location_type,
+
+      inventory_mode:
+        payload.inventory_mode,
+
+      from,
+      to
+    });
+
+
+    // =====================================================
+    // SUMMARY
+    // CURRENT OUTLET ONLY
     // =====================================================
 
     const summary =
@@ -107,9 +155,10 @@ app.get("/reports", async (c) => {
 
         AND DATE(created_at)
           BETWEEN ? AND ?
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -117,7 +166,8 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 PAYMENT SPLIT
+    // PAYMENT SPLIT
+    // CURRENT OUTLET
     // =====================================================
 
     const paymentSplit =
@@ -186,9 +236,10 @@ app.get("/reports", async (c) => {
 
         AND DATE(created_at)
           BETWEEN ? AND ?
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -196,7 +247,8 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 ORDER WASTAGE
+    // ORDER WASTAGE
+    // CURRENT OUTLET
     // =====================================================
 
     const orderWastage =
@@ -224,9 +276,10 @@ app.get("/reports", async (c) => {
 
         AND DATE(o.created_at)
           BETWEEN ? AND ?
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -234,7 +287,17 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 INVENTORY WASTAGE
+    // INVENTORY WASTAGE
+    //
+    // IMPORTANT:
+    //
+    // SHARED:
+    //   MAIN inventory
+    //
+    // SEPARATE:
+    //   CURRENT outlet inventory
+    //
+    // This MUST use inventoryLocationId.
     // =====================================================
 
     const invWastage =
@@ -260,9 +323,10 @@ app.get("/reports", async (c) => {
 
         AND DATE(created_at)
           BETWEEN ? AND ?
+
       `)
       .bind(
-        payload.location_id,
+        inventoryLocationId,
         from,
         to
       )
@@ -270,7 +334,7 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 BASIC TOTALS
+    // BASIC TOTALS
     // =====================================================
 
     const totalSales =
@@ -298,7 +362,8 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 OVERHEADS
+    // OVERHEADS
+    // CURRENT OUTLET
     // =====================================================
 
     const overhead =
@@ -316,9 +381,10 @@ app.get("/reports", async (c) => {
 
         AND expense_date
           BETWEEN ? AND ?
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -332,7 +398,7 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 PERCENTAGES
+    // PERCENTAGES
     // =====================================================
 
     const foodCostPercent =
@@ -358,7 +424,8 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 ORDERS
+    // ORDERS
+    // CURRENT OUTLET
     // =====================================================
 
     const ordersRes =
@@ -415,9 +482,10 @@ app.get("/reports", async (c) => {
           BETWEEN ? AND ?
 
         ORDER BY created_at ASC
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -429,7 +497,8 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 ITEMS FOR ORDER DETAILS
+    // ITEMS FOR ORDER DETAILS
+    // CURRENT OUTLET
     // =====================================================
 
     const orderItemsRes =
@@ -467,9 +536,10 @@ app.get("/reports", async (c) => {
         )
 
         ORDER BY order_id DESC
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -483,7 +553,9 @@ app.get("/reports", async (c) => {
       .forEach(i => {
 
         if (!itemsMap[i.order_id]) {
+
           itemsMap[i.order_id] = [];
+
         }
 
         itemsMap[i.order_id].push({
@@ -507,24 +579,11 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 PRODUCT SALES ANALYTICS
+    // PRODUCT SALES ANALYTICS
+    //
+    // CURRENT OUTLET
     //
     // MAIN ITEM + ADD-ONS
-    //
-    // Example:
-    //
-    // Smoked Chilli Veg Tacos
-    // Sales:    ₹125
-    // Food Cost: ₹36.85
-    //
-    // Main:
-    // ₹100 sales / ₹27.85 FC
-    //
-    // Add-on:
-    // ₹25 sales / ₹9 FC
-    //
-    // Add-on is NOT shown as a separate
-    // selling item.
     // =====================================================
 
     const analyticsRes =
@@ -598,6 +657,7 @@ app.get("/reports", async (c) => {
             OR item_name LIKE '->%'
 
             OR item_name LIKE '→%'
+
           )
 
           AND status NOT IN (
@@ -646,7 +706,6 @@ app.get("/reports", async (c) => {
         FROM parent_items p
 
         LEFT JOIN addon_totals a
-
           ON a.addon_group_id =
              p.addon_group_id
 
@@ -655,9 +714,10 @@ app.get("/reports", async (c) => {
 
         ORDER BY
           total_qty DESC
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -719,7 +779,8 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 DELIVERY ANALYTICS
+    // DELIVERY ANALYTICS
+    // CURRENT OUTLET
     // =====================================================
 
     const deliveriesRes =
@@ -767,9 +828,10 @@ app.get("/reports", async (c) => {
 
         ORDER BY
           total_sales DESC
+
       `)
       .bind(
-        payload.location_id,
+        locationId,
         from,
         to
       )
@@ -802,7 +864,7 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 TOTAL DELIVERY COMMISSION
+    // TOTAL DELIVERY COMMISSION
     // =====================================================
 
     const totalDeliveryCommission =
@@ -815,7 +877,7 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 NET PROFIT
+    // NET PROFIT
     // =====================================================
 
     const netProfit =
@@ -826,7 +888,7 @@ app.get("/reports", async (c) => {
 
 
     // =====================================================
-    // 🔥 FINAL RESPONSE
+    // FINAL RESPONSE
     // =====================================================
 
     return c.json({
@@ -853,7 +915,7 @@ app.get("/reports", async (c) => {
             paymentSplit?.upi_total || 0
           ),
 
-        // 🔥 ONLINE DELIVERY PAYMENTS
+        // ONLINE DELIVERY PAYMENTS
         online_total:
           Number(
             paymentSplit?.online_total || 0
@@ -945,6 +1007,7 @@ app.get("/reports", async (c) => {
         }))
 
     });
+
 
   } catch (err) {
 

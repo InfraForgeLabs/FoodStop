@@ -949,7 +949,8 @@ app.post("/public/order", async (c) => {
           status,
           created_at,
 
-          table_no
+          table_no,
+          order_source
         )
 
         VALUES (
@@ -969,7 +970,8 @@ app.post("/public/order", async (c) => {
             '+30 minutes'
           ),
 
-          ?
+          ?,
+          'ONLINE'
         )
       `)
       .bind(
