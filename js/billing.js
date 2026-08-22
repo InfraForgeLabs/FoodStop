@@ -3625,7 +3625,11 @@ async function loadPaymentQueue() {
                 : order.table_no === "DELIVERY"
                   ? `🚚 Delivery ${order.delivery_partner_name ? `- ${order.delivery_partner_name}` : ""}`
                   : `🪑 Table: ${order.table_no}`
-              : (order.customer_mobile ? "📱 Online" : "💻 POS")
+              : (
+                 order.order_source === "ONLINE"
+                  ? "📱 Online"
+                  : "💻 POS"
+                )
           } 
         </div>
         ${
@@ -3697,7 +3701,7 @@ async function loadPaymentQueue() {
       // =====================
       // ❌ HARD STOPS (CRITICAL)
       // =====================
-      if (!order.customer_mobile) return;          // only online
+      if (order.order_source !== "ONLINE") return;           // only online
       if (order.money_collected == 1) return;      // already paid
       if (paymentLock.has(order.id)) return;       // in progress
 
@@ -3799,8 +3803,9 @@ function addMoreItems(orderId) {
   // =====================
   // 🔥 ROLE PERMISSION CHECK
   // =====================
-  const isQROrder = !!order.customer_mobile;
-
+  const isQROrder =
+    order.order_source === "ONLINE";
+  
   if (
     user.role === "waiter" &&
     !isQROrder &&
