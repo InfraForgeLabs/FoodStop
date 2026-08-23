@@ -649,9 +649,10 @@ async function deleteDemoData(db, locationId) {
 
 // =====================
 // SIGNUP
-// FINAL - MAIN LOCATION
+// CLEAN FINAL VERSION
 // DEMO + PAID + LIFETIME
 // =====================
+
 app.post("/signup", async (c) => {
 
   try {
@@ -664,20 +665,28 @@ app.post("/signup", async (c) => {
       username,
       email,
       password,
+
       brand_name,
       location_name,
+
       latitude,
       longitude,
+
       google_review_url,
       google_map_url,
+
       logo_url,
       instagram_handle,
-      license_key
+
+      license_key,
+
+      // Explicit demo flag from frontend
+      is_demo
     } = await c.req.json();
 
 
     // =====================================================
-    // VALIDATION
+    // BASIC REQUIRED FIELD VALIDATION
     // =====================================================
 
     if (
@@ -709,10 +718,17 @@ app.post("/signup", async (c) => {
         .trim()
         .toLowerCase();
 
-    const normalizedUsername =
+    const requestedUsername =
       String(username)
         .trim();
 
+    const normalizedUsername =
+      requestedUsername;
+
+
+    // =====================================================
+    // BASIC EMPTY CHECKS
+    // =====================================================
 
     if (!normalizedEmail) {
 
@@ -735,7 +751,7 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // BASIC EMAIL VALIDATION
+    // EMAIL VALIDATION
     // =====================================================
 
     const emailRegex =
@@ -753,49 +769,134 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // 🔥 CHECK DUPLICATE ADMIN EMAIL
+    // DETERMINE DEMO MODE
     // =====================================================
     //
-    // locations.admin_email is UNIQUE.
+    // Frontend now sends:
     //
-    // Do this BEFORE attempting INSERT.
+    //   is_demo: true
+    //
+    // For backwards compatibility:
+    //
+    //   no license key = demo
+    //
+    // Explicit false always means normal registration.
     //
     // =====================================================
 
-    const existingEmail =
-      await c.env.DB.prepare(`
-        SELECT
-          id,
-          brand_name,
-          location_name,
-          admin_email,
-          location_type
-        FROM locations
-        WHERE LOWER(admin_email) = ?
-        LIMIT 1
-      `)
-      .bind(normalizedEmail)
-      .first();
+    const hasLicenseKey =
+      !!String(license_key || "").trim();
+
+    const isDemo =
+      is_demo === true ||
+      (
+        is_demo === undefined &&
+        !hasLicenseKey
+      );
 
 
-    if (existingEmail) {
+    // =====================================================
+    // INTERNAL ACCOUNT VALUES
+    // =====================================================
+    //
+    // IMPORTANT:
+    //
+    // Demo users should NEVER store their real email
+    // as locations.admin_email.
+    //
+    // Otherwise:
+    //
+    //   demo@gmail.com
+    //
+    // would conflict with an existing real account.
+    //
+    // We therefore create unique internal demo credentials.
+    //
+    // The user's entered email is only used to start
+    // the demo and is NOT stored as admin_email.
+    //
+    // =====================================================
 
-      return c.json({
-        success: false,
-        error: "EMAIL_ALREADY_REGISTERED",
-        message:
-          "An account with this email already exists.",
-        location_id:
-          existingEmail.id,
-        location_name:
-          existingEmail.location_name
-      }, 409);
+    let accountEmail =
+      normalizedEmail;
+
+    let accountUsername =
+      normalizedUsername;
+
+
+    if (isDemo) {
+
+      const uniqueId =
+        `${Date.now()}_${crypto
+          .randomUUID()
+          .replace(/-/g, "")
+          .substring(0, 8)}`;
+
+      accountEmail =
+        `demo_${uniqueId}@demo.foodstop.local`;
+
+      accountUsername =
+        `demo_${uniqueId}`;
 
     }
 
 
     // =====================================================
-    // OPTIONAL USERNAME DUPLICATE CHECK
+    // DUPLICATE EMAIL CHECK
+    // =====================================================
+    //
+    // ONLY NORMAL / PAID ACCOUNTS USE REAL EMAIL UNIQUENESS.
+    //
+    // Demo accounts use generated internal emails.
+    //
+    // =====================================================
+
+    if (!isDemo) {
+
+      const existingEmail =
+        await c.env.DB.prepare(`
+          SELECT
+            id,
+            brand_name,
+            location_name,
+            admin_email,
+            location_type
+          FROM locations
+          WHERE LOWER(admin_email) = ?
+          LIMIT 1
+        `)
+        .bind(accountEmail)
+        .first();
+
+
+      if (existingEmail) {
+
+        return c.json({
+          success: false,
+          error: "EMAIL_ALREADY_REGISTERED",
+          message:
+            "An account with this email already exists.",
+          location_id:
+            existingEmail.id,
+          location_name:
+            existingEmail.location_name
+        }, 409);
+
+      }
+
+    }
+
+
+    // =====================================================
+    // DUPLICATE USERNAME CHECK
+    // =====================================================
+    //
+    // For normal accounts:
+    //   User's username must be unique.
+    //
+    // For demo accounts:
+    //   We generated a unique internal username above.
+    //
     // =====================================================
 
     const existingUsername =
@@ -809,9 +910,7 @@ app.post("/signup", async (c) => {
         WHERE LOWER(admin_username) = ?
         LIMIT 1
       `)
-      .bind(
-        normalizedUsername.toLowerCase()
-      )
+      .bind(accountUsername.toLowerCase())
       .first();
 
 
@@ -825,21 +924,6 @@ app.post("/signup", async (c) => {
       }, 409);
 
     }
-
-
-    // =====================================================
-    // 🔥 DEMO CHECK
-    // =====================================================
-    //
-    // No license key = DEMO
-    //
-    // License key = PAID / LIFETIME
-    //
-    // =====================================================
-
-    const isDemo =
-      !license_key ||
-      !String(license_key).trim();
 
 
     // =====================================================
@@ -862,6 +946,10 @@ app.post("/signup", async (c) => {
       const normalizedLicenseKey =
         String(license_key).trim();
 
+
+      // ---------------------------------------------------
+      // FIND LICENSE
+      // ---------------------------------------------------
 
       license =
         await c.env.DB.prepare(`
@@ -932,8 +1020,6 @@ app.post("/signup", async (c) => {
 
       // ---------------------------------------------------
       // EXPIRY CHECK
-      //
-      // Lifetime licenses do not expire.
       // ---------------------------------------------------
 
       if (
@@ -1050,9 +1136,9 @@ app.post("/signup", async (c) => {
         .toUpperCase();
 
 
-    // -----------------------------------------------------
+    // =====================================================
     // GUARANTEE 3 CHARACTERS
-    // -----------------------------------------------------
+    // =====================================================
 
     if (brandCode.length < 3) {
 
@@ -1084,7 +1170,6 @@ app.post("/signup", async (c) => {
 
     let finalCode =
       baseCode;
-
 
     let counter = 1;
 
@@ -1148,13 +1233,20 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // 🏢 INSERT MAIN LOCATION
+    // INSERT MAIN LOCATION
     // =====================================================
     //
-    // EVERY NEW REGISTRATION IS A MAIN LOCATION.
+    // Every signup creates a MAIN location.
     //
-    // parent_location_id = NULL
-    // location_type      = MAIN
+    // Demo:
+    //   admin_email = generated internal email
+    //   admin_username = generated internal username
+    //   license_key = NULL
+    //
+    // Paid:
+    //   admin_email = real email
+    //   admin_username = requested username
+    //   license_key = real license key
     //
     // =====================================================
 
@@ -1191,22 +1283,38 @@ app.post("/signup", async (c) => {
         .bind(
           brand_name,
           location_name,
-          normalizedUsername,
-          normalizedEmail,
+
+          // Internal username for demo,
+          // real username for paid.
+          accountUsername,
+
+          // Internal email for demo,
+          // real email for paid.
+          accountEmail,
+
           hashed,
+
           latitude,
           longitude,
+
           google_review_url || null,
           google_map_url || null,
+
           finalCode,
+
           logo_url || null,
+
           formattedInstagram || null,
+
+          // Demo never consumes a license.
           isDemo
             ? null
             : String(license_key).trim(),
+
           planExpiryISO
         )
         .run();
+
 
     } catch (err) {
 
@@ -1217,10 +1325,11 @@ app.post("/signup", async (c) => {
 
 
       // ---------------------------------------------------
-      // Handle race-condition duplicate email
+      // PAID ACCOUNT EMAIL RACE CONDITION
       // ---------------------------------------------------
 
       if (
+        !isDemo &&
         String(err.message || "")
           .includes(
             "UNIQUE constraint failed: locations.admin_email"
@@ -1232,6 +1341,27 @@ app.post("/signup", async (c) => {
           error: "EMAIL_ALREADY_REGISTERED",
           message:
             "An account with this email already exists."
+        }, 409);
+
+      }
+
+
+      // ---------------------------------------------------
+      // USERNAME RACE CONDITION
+      // ---------------------------------------------------
+
+      if (
+        String(err.message || "")
+          .includes(
+            "UNIQUE constraint failed: locations.admin_username"
+          )
+      ) {
+
+        return c.json({
+          success: false,
+          error: "USERNAME_ALREADY_REGISTERED",
+          message:
+            "This username is already registered."
         }, 409);
 
       }
@@ -1260,7 +1390,7 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // 🔥 CREATE ADMIN USER
+    // CREATE ADMIN USER
     // =====================================================
 
     let userRes;
@@ -1286,11 +1416,12 @@ app.post("/signup", async (c) => {
           )
         `)
         .bind(
-          normalizedUsername,
+          accountUsername,
           hashed,
           locationId
         )
         .run();
+
 
     } catch (err) {
 
@@ -1300,12 +1431,32 @@ app.post("/signup", async (c) => {
       );
 
 
+      // ---------------------------------------------------
+      // CLEAN UP LOCATION IF ADMIN CREATION FAILED
+      // ---------------------------------------------------
+
+      try {
+
+        await c.env.DB.prepare(`
+          DELETE FROM locations
+          WHERE id = ?
+        `)
+        .bind(locationId)
+        .run();
+
+      } catch (cleanupErr) {
+
+        console.error(
+          "❌ Failed to cleanup location:",
+          cleanupErr
+        );
+
+      }
+
+
       return c.json({
         success: false,
-        error:
-          "ADMIN_USER_CREATION_FAILED",
-        location_id:
-          locationId,
+        error: "ADMIN_USER_CREATION_FAILED",
         message:
           err.message
       }, 500);
@@ -1331,7 +1482,7 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // 🚀 DEMO DATA
+    // DEMO DATA
     // =====================================================
     //
     // Clone Street Feast template:
@@ -1354,6 +1505,7 @@ app.post("/signup", async (c) => {
             12,
             locationId
           );
+
 
       } catch (err) {
 
@@ -1379,7 +1531,7 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // 🔥 MARK LICENSE USED
+    // MARK LICENSE USED
     // =====================================================
 
     if (!isDemo && license) {
@@ -1424,7 +1576,7 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // 🔥 PERMISSIONS
+    // PERMISSIONS
     // =====================================================
 
     const permissions =
@@ -1432,7 +1584,7 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // 🔐 TOKEN
+    // CREATE JWT
     // =====================================================
 
     const token =
@@ -1446,7 +1598,7 @@ app.post("/signup", async (c) => {
             adminUserId,
 
           user_name:
-            normalizedUsername,
+            accountUsername,
 
           location_id:
             locationId,
@@ -1466,35 +1618,22 @@ app.post("/signup", async (c) => {
           longitude:
             parseFloat(longitude),
 
-          // =============================================
           // MAIN LOCATION
-          // =============================================
-
           parent_location_id:
             null,
 
           location_type:
             "MAIN",
 
-          // =============================================
           // PLAN
-          // =============================================
-
           is_demo:
             isDemo,
 
           plan_expiry:
             planExpiryISO,
 
-          // =============================================
           // TOKEN EXPIRY
-          // =============================================
-          //
-          // Existing behavior:
           // 8 hours
-          //
-          // =============================================
-
           exp:
             Math.floor(
               Date.now() / 1000
@@ -1507,7 +1646,7 @@ app.post("/signup", async (c) => {
 
 
     // =====================================================
-    // ✅ SUCCESS
+    // SUCCESS
     // =====================================================
 
     return c.json({
@@ -1522,7 +1661,7 @@ app.post("/signup", async (c) => {
           adminUserId,
 
         name:
-          normalizedUsername,
+          accountUsername,
 
         role:
           "admin",
@@ -1531,9 +1670,10 @@ app.post("/signup", async (c) => {
 
       },
 
-      // ==============================================
+
+      // ===================================================
       // ACCOUNT
-      // ==============================================
+      // ===================================================
 
       is_demo:
         isDemo,
@@ -1541,9 +1681,10 @@ app.post("/signup", async (c) => {
       plan_expiry:
         planExpiryISO,
 
-      // ==============================================
+
+      // ===================================================
       // LOCATION
-      // ==============================================
+      // ===================================================
 
       location_id:
         locationId,
@@ -1560,9 +1701,10 @@ app.post("/signup", async (c) => {
       location_type:
         "MAIN",
 
-      // ==============================================
+
+      // ===================================================
       // DEMO DATA
-      // ==============================================
+      // ===================================================
 
       demo_data:
         demoData
@@ -1572,9 +1714,9 @@ app.post("/signup", async (c) => {
 
   } catch (err) {
 
-    // =================================================
+    // =====================================================
     // GLOBAL ERROR HANDLER
-    // =================================================
+    // =====================================================
 
     console.error(
       "❌ SIGNUP ERROR:",
@@ -1596,7 +1738,7 @@ app.post("/signup", async (c) => {
 
 });
 
-// =====================
+//===================
 // LOGIN
 // FINAL - OUTLET AWARE
 // PLAN EXPIRY + RENEW MODAL
