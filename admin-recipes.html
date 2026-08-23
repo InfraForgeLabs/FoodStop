@@ -243,58 +243,299 @@ async function loadRecipes() {
   loadIngredients(); // keep this
 }
   
-/* =========================
+/* =========================================================
    LOAD INGREDIENT OPTIONS
-========================= */
+
+   IMPORTANT:
+
+   Raw:
+     value = inventory_items.id
+
+   Sub Recipe:
+     value = inventory_items.id
+
+   The backend will determine:
+     raw vs recipe
+   ========================================================= */
 
 async function loadIngredientOptions() {
 
-  const type = document.getElementById("ingredientType").value;
-  const select = document.getElementById("ingredientSelect");
-  const qtyInput = document.getElementById("ingredientQty");
+  try {
 
-  select.innerHTML = "";
+    const type =
+      document
+        .getElementById("ingredientType")
+        .value;
 
-  if (type === "recipe") {
-    qtyInput.placeholder = "Quantity Required (portions)";
-  } 
+    const select =
+      document
+        .getElementById("ingredientSelect");
 
-  if (type === "raw") {
+    const qtyInput =
+      document
+        .getElementById("ingredientQty");
 
-    const res = await api("/api/inventory/items");
-    if (!res?.items) return;
 
-    res.items.forEach(item => {
-      select.innerHTML += `
-        <option value="${item.id}">
-          ${item.name} (${item.unit})
-        </option>
-      `;
-    });
+    select.innerHTML =
+      `<option value="">Select ingredient</option>`;
 
-  } else {
 
-    const res = await api("/api/production/recipes?type=sub");
-    if (!res?.recipes) return;
+    // =======================================================
+    // RAW MATERIAL
+    // =======================================================
 
-    res.recipes.forEach(r => {
+    if (type === "raw") {
 
-      let label = r.name;
+      qtyInput.placeholder =
+        "Quantity Required (g/ml/pcs)";
 
-      // Show portion output for sub recipes
-      if (r.output_quantity && r.output_unit) {
-        label += ` (${r.output_quantity} ${r.output_unit} / portion)`;
+
+      const res =
+        await api(
+          "/api/inventory/items"
+        );
+
+
+      if (
+        !res ||
+        !Array.isArray(res.items)
+      ) {
+
+        console.error(
+          "❌ Failed to load inventory items:",
+          res
+        );
+
+        return;
+
       }
 
-      select.innerHTML += `
-        <option value="${r.id}">
-          ${label}
-        </option>
-      `;
 
-    });
+      // -------------------------------------------------------
+      // ONLY SHOW TRUE RAW ITEMS
+      //
+      // recipe_id NULL = raw
+      // -------------------------------------------------------
+
+      const rawItems =
+        res.items.filter(
+          item =>
+            item.recipe_id === null ||
+            item.recipe_id === undefined ||
+            item.recipe_id === ""
+        );
+
+
+      rawItems.forEach(
+        item => {
+
+          const unit =
+            item.unit ||
+            item.stock_unit ||
+            "";
+
+
+          select.innerHTML += `
+            <option
+              value="${item.id}"
+            >
+              ${item.name}${unit ? ` (${unit})` : ""}
+            </option>
+          `;
+
+        }
+      );
+
+
+      return;
+
+    }
+
+
+    // =======================================================
+    // SUB-RECIPE
+    // =======================================================
+
+    if (type === "recipe") {
+
+      qtyInput.placeholder =
+        "Quantity Required (portions)";
+
+
+      // -------------------------------------------------------
+      // LOAD SUB RECIPES
+      // -------------------------------------------------------
+
+      const recipesRes =
+        await api(
+          "/api/production/recipes?type=sub"
+        );
+
+
+      if (
+        !recipesRes ||
+        !Array.isArray(recipesRes.recipes)
+      ) {
+
+        console.error(
+          "❌ Failed to load sub-recipes:",
+          recipesRes
+        );
+
+        return;
+
+      }
+
+
+      // -------------------------------------------------------
+      // LOAD INVENTORY ITEMS
+      // -------------------------------------------------------
+
+      const inventoryRes =
+        await api(
+          "/api/inventory/items"
+        );
+
+
+      if (
+        !inventoryRes ||
+        !Array.isArray(inventoryRes.items)
+      ) {
+
+        console.error(
+          "❌ Failed to load inventory items:",
+          inventoryRes
+        );
+
+        return;
+
+      }
+
+
+      const inventoryItems =
+        inventoryRes.items;
+
+
+      // -------------------------------------------------------
+      // MAP:
+      //
+      // production_recipe.id
+      //        ↓
+      // inventory_items.recipe_id
+      //        ↓
+      // inventory_items.id
+      // -------------------------------------------------------
+
+      const inventoryByRecipeId =
+        {};
+
+
+      inventoryItems.forEach(
+        item => {
+
+          if (
+            item.recipe_id !== null &&
+            item.recipe_id !== undefined &&
+            item.recipe_id !== ""
+          ) {
+
+            inventoryByRecipeId[
+              String(item.recipe_id)
+            ] = item;
+
+          }
+
+        }
+      );
+
+
+      // -------------------------------------------------------
+      // BUILD SUB-RECIPE OPTIONS
+      // -------------------------------------------------------
+
+      recipesRes.recipes.forEach(
+        recipe => {
+
+          const inventoryItem =
+            inventoryByRecipeId[
+              String(recipe.id)
+            ];
+
+
+          // ---------------------------------------------------
+          // No inventory item = cannot be used as ingredient
+          // ---------------------------------------------------
+
+          if (!inventoryItem) {
+
+            console.warn(
+              "⚠️ SUB-RECIPE HAS NO INVENTORY ITEM:",
+              {
+                recipeId:
+                  recipe.id,
+
+                recipeName:
+                  recipe.name
+              }
+            );
+
+            return;
+
+          }
+
+
+          let label =
+            recipe.name;
+
+
+          // ---------------------------------------------------
+          // SHOW PORTION SIZE
+          //
+          // Example:
+          //
+          // Rumali Roti (35 g / portion)
+          // ---------------------------------------------------
+
+          if (
+            recipe.output_quantity &&
+            recipe.output_unit
+          ) {
+
+            label +=
+              ` (${recipe.output_quantity} ${recipe.output_unit} / portion)`;
+
+          }
+
+
+          select.innerHTML += `
+            <option
+              value="${inventoryItem.id}"
+              data-recipe-id="${recipe.id}"
+              data-portion-size="${recipe.output_quantity || ""}"
+              data-portion-unit="${recipe.output_unit || ""}"
+            >
+              ${label}
+            </option>
+          `;
+
+        }
+      );
+
+
+      return;
+
+    }
 
   }
+  catch (err) {
+
+    console.error(
+      "❌ loadIngredientOptions error:",
+      err
+    );
+
+  }
+
 }
 
 /* =========================
@@ -915,64 +1156,203 @@ async function deleteRecipe() {
   loadRecipes();
 }
   
-/* =========================
+/* =========================================================
    ADD INGREDIENT
-========================= */
+   ========================================================= */
 
 async function addIngredient() {
 
-  const recipeId =
-    document.getElementById("recipeSelect").value;
+  try {
 
-  const ingredientId =
-    document.getElementById("ingredientSelect").value;
+    const recipeId =
+      document
+        .getElementById("recipeSelect")
+        .value;
 
-  const qty =
-    parseFloat(document.getElementById("ingredientQty").value);
 
-  const type =
-    document.getElementById("ingredientType").value;
+    const ingredientId =
+      document
+        .getElementById("ingredientSelect")
+        .value;
 
-  if (!recipeId || !ingredientId || !qty) {
-    alert("Enter all fields");
-    return;
+
+    const qty =
+      parseFloat(
+        document
+          .getElementById("ingredientQty")
+          .value
+      );
+
+
+    const type =
+      document
+        .getElementById("ingredientType")
+        .value;
+
+
+    // =======================================================
+    // VALIDATION
+    // =======================================================
+
+    if (!recipeId) {
+
+      alert(
+        "Please select a recipe"
+      );
+
+      return;
+
+    }
+
+
+    if (!ingredientId) {
+
+      alert(
+        "Please select an ingredient"
+      );
+
+      return;
+
+    }
+
+
+    if (
+      !Number.isFinite(qty) ||
+      qty <= 0
+    ) {
+
+      alert(
+        "Please enter a valid quantity"
+      );
+
+      return;
+
+    }
+
+
+    // =======================================================
+    // DEBUG
+    // =======================================================
+
+    const selectedOption =
+      document
+        .getElementById("ingredientSelect")
+        .selectedOptions[0];
+
+
+    console.log(
+      "➕ ADD INGREDIENT:",
+      {
+        parentRecipeId:
+          recipeId,
+
+        selectedIngredientId:
+          ingredientId,
+
+        requestedType:
+          type,
+
+        selectedName:
+          selectedOption?.textContent?.trim(),
+
+        quantity:
+          qty
+      }
+    );
+
+
+    // =======================================================
+    // SEND
+    //
+    // IMPORTANT:
+    //
+    // ingredient_id is ALWAYS inventory_items.id.
+    //
+    // Backend resolves the actual type.
+    // =======================================================
+
+    const res =
+      await api(
+        "/api/production/ingredient",
+        "POST",
+        {
+          recipe_id:
+            Number(recipeId),
+
+          ingredient_id:
+            Number(ingredientId),
+
+          // Kept for compatibility/debugging.
+          // Backend DOES NOT TRUST this value.
+          ingredient_type:
+            type,
+
+          quantity_required:
+            qty
+        }
+      );
+
+
+    // =======================================================
+    // ERROR
+    // =======================================================
+
+    if (
+      !res ||
+      res.error
+    ) {
+
+      console.error(
+        "❌ ADD INGREDIENT FAILED:",
+        res
+      );
+
+
+      alert(
+        res?.error ||
+        "Failed to add ingredient"
+      );
+
+      return;
+
+    }
+
+
+    // =======================================================
+    // SUCCESS
+    // =======================================================
+
+    console.log(
+      "✅ INGREDIENT ADDED:",
+      res
+    );
+
+
+    document
+      .getElementById(
+        "ingredientQty"
+      )
+      .value = "";
+
+
+    await loadIngredients();
+
+  }
+  catch (err) {
+
+    console.error(
+      "❌ addIngredient error:",
+      err
+    );
+
+
+    alert(
+      err?.message ||
+      "Failed to add ingredient"
+    );
+
   }
 
-  const res =
-    await api("/api/production/ingredient", "POST", {
-      recipe_id: recipeId,
-      ingredient_id: ingredientId,
-      ingredient_type: type,
-      quantity_required: qty
-    });
-
-  if (!res || res.error) {
-    alert(res?.error || "Failed");
-    return;
-  }
-
-  document.getElementById("ingredientQty").value = "";
-
-  loadIngredients();
-}
-
-function calculatePortions() {
-
-  const bulk = parseFloat(document.getElementById("bulkQty").value);
-  const portion = parseFloat(document.getElementById("portionSize").value);
-
-  if (!bulk || !portion || portion <= 0) {
-    document.getElementById("portionResult").innerText = "";
-    return;
-  }
-
-  const portions = bulk / portion;
-  const rounded = Math.floor(portions);
-
-  document.getElementById("portionResult").innerText =
-    `≈ ${portions.toFixed(2)} portions (use ${rounded})`;
-
-  document.getElementById("produceQty").value = rounded;
 }
   
 /* =========================
