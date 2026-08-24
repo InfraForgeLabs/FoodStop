@@ -3034,73 +3034,100 @@
        LOCATION
        ===================================================== */
 
-    async function loadLocation() {
+let restaurantContext = null;
 
-      try {
+async function loadLocation() {
 
-        const data =
-          await growthApi(
-            "/api/location/get"
-          );
+  try {
 
+    const data = await growthApi(
+      "/api/location/get"
+    );
 
-        if (
-          !data ||
-          data.success === false
-        ) {
+    if (!data || data.success === false) {
+      throw new Error("Unable to load location");
+    }
 
-          return;
+    restaurantContext = data;
 
-        }
+    document.getElementById(
+      "growthRestaurantName"
+    ).textContent =
+      data.brand_name ||
+      data.location_name ||
+      "Restaurant";
 
+    document.getElementById(
+      "growthLocationName"
+    ).textContent =
+      data.location_name || "";
 
-        const name =
-          data.brand_name ||
-          data.location_name ||
-          payload.brand_name ||
-          "Restaurant";
+    /*
+     * Optional: keep branding synchronized
+     * with the actual returned location.
+     */
 
+    if (data.logo_url) {
 
-        document.getElementById(
-          "growthRestaurantName"
-        ).textContent =
-          name;
-
-
-        document.getElementById(
-          "growthLocationName"
-        ).textContent =
-          data.location_name ||
-          payload.location_name ||
-          "";
-
-
-      } catch (error) {
-
-        /*
-         * JWT already contains location
-         * information, so the page can still
-         * continue if this endpoint fails.
-         */
-
-        document.getElementById(
-          "growthRestaurantName"
-        ).textContent =
-          payload.brand_name ||
-          payload.location_name ||
-          "Restaurant";
-
-
-        document.getElementById(
-          "growthLocationName"
-        ).textContent =
-          payload.location_name ||
-          "";
-
-      }
+      document.documentElement
+        .style
+        .setProperty(
+          "--growth-logo",
+          `url("${data.logo_url}")`
+        );
 
     }
 
+    console.log(
+      "Growth location context:",
+      {
+        location_id:
+          data.location_id,
+
+        location_code:
+          data.location_code,
+
+        location_type:
+          data.location_type,
+
+        inventory_mode:
+          data.inventory_mode,
+
+        inventory_location_id:
+          data.inventory_location_id,
+
+        languages:
+          data.languages
+      }
+    );
+
+  } catch (error) {
+
+    console.error(
+      "Location load failed:",
+      error
+    );
+
+    /*
+     * JWT contains fallback identity.
+     */
+
+    document.getElementById(
+      "growthRestaurantName"
+    ).textContent =
+      payload.brand_name ||
+      payload.location_name ||
+      "Restaurant";
+
+    document.getElementById(
+      "growthLocationName"
+    ).textContent =
+      payload.location_name ||
+      "";
+
+  }
+
+}
 
     /* =====================================================
        LOAD GROWTH DATA
