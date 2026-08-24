@@ -4428,263 +4428,467 @@ function renderContentMenu() {
 
 
 // =====================================================
+// CONTENT CLEANING
+// =====================================================
+
+function clean(value) {
+  return String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+
+// =====================================================
 // CONTENT ENGINE
 // =====================================================
 
-function generateContent(
-  location,
-  menu,
-  sales,
+async function generateContent(
   channel = "both",
-  menuItem = null
+  menuItemId = null
 ) {
 
-  const restaurant =
-    clean(
-      location.brand_name ||
-      location.location_name ||
-      "Restaurant"
-    );
+  showStatus(
+    `Generating ${channel === "both" ? "Google + Instagram" : channel} content...`
+  );
 
 
-  const locationName =
-    clean(
-      location.location_name
-    );
+  try {
+
+    // ===================================================
+    // GET ACTUAL MENU DATA FROM CURRENT GROWTH RESPONSE
+    // ===================================================
+
+    const menu =
+      growthData?.menuIntelligence ||
+      growthData?.menu ||
+      {};
 
 
-  // ===================================================
-  // DETERMINE ITEMS
-  //
-  // If the user selected one specific menu item:
-  // generate content only for that item.
-  //
-  // Otherwise:
-  // generate content for the top 5 actual menu items.
-  // ===================================================
-
-  let items = [];
+    const menuItems =
+      Array.isArray(menu)
+        ? menu
+        : (
+            menu.items ||
+            []
+          );
 
 
-  // ---------------------------------------------------
-  // SPECIFIC MENU ITEM
-  // ---------------------------------------------------
+    // ===================================================
+    // GET RESTAURANT DATA
+    // ===================================================
 
-  if (
-    menuItem
-  ) {
+    const location =
+      restaurantContext ||
+      growthData?.location ||
+      payload ||
+      {};
 
-    const selectedName =
-      clean(
-        menuItem.item_name ||
-        menuItem.name
-      );
+
+    // ===================================================
+    // GET SELECTED MENU ITEM
+    // ===================================================
+
+    let selectedItem = null;
 
 
     if (
-      selectedName
+      menuItemId !== null &&
+      menuItemId !== undefined
     ) {
+
+      selectedItem =
+        menuItems.find(
+          item =>
+            String(item.id) ===
+            String(menuItemId)
+        ) || null;
+
+    }
+
+
+    // ===================================================
+    // GENERAL GENERATION
+    //
+    // IMPORTANT:
+    // Use DIFFERENT actual menu items.
+    //
+    // Do NOT use only sales.top_items[0].
+    // ===================================================
+
+    let items = [];
+
+
+    if (selectedItem) {
 
       items = [
-        selectedName
+        selectedItem
       ];
 
+    } else {
+
+      items =
+        menuItems
+          .filter(
+            item =>
+              clean(
+                item.item_name ||
+                item.name
+              )
+          )
+          .slice(
+            0,
+            5
+          );
+
     }
 
-  }
 
+    // ===================================================
+    // FALLBACK TO SALES ITEMS
+    // ===================================================
 
-  // ---------------------------------------------------
-  // GENERAL GENERATION
-  //
-  // IMPORTANT:
-  // Do NOT use sales.top_items[0] here.
-  //
-  // That was causing every generated post to use
-  // the same item (Water bottle).
-  // ---------------------------------------------------
-
-  if (
-    !items.length
-  ) {
-
-    items =
-      (
-        menu?.items ||
-        []
+    if (
+      !items.length &&
+      Array.isArray(
+        growthData?.sales?.top_items
       )
-      .filter(
-        item =>
-          clean(
-            item.item_name ||
-            item.name
+    ) {
+
+      items =
+        growthData.sales.top_items
+          .filter(
+            item =>
+              clean(
+                item.item_name ||
+                item.name
+              )
           )
-      )
-      .slice(
-        0,
-        5
-      )
-      .map(
-        item =>
-          clean(
-            item.item_name ||
-            item.name
-          )
+          .slice(
+            0,
+            5
+          );
+
+    }
+
+
+    if (!items.length) {
+
+      throw new Error(
+        "No menu items are available for content generation."
       );
 
-  }
+    }
 
 
-  // ===================================================
-  // FALLBACK
-  // ===================================================
+    // ===================================================
+    // CREATE LOCAL CONTENT
+    //
+    // One Google + one Instagram item
+    // for each actual menu item.
+    // ===================================================
 
-  if (
-    !items.length &&
-    sales?.top_items?.length
-  ) {
+    const restaurant =
+      clean(
+        location.brand_name ||
+        location.location_name ||
+        "Restaurant"
+      );
 
-    items =
-      sales.top_items
-        .slice(
-          0,
-          5
-        )
-        .map(
-          item =>
-            clean(
-              item.item_name ||
-              item.name
-            )
-        )
-        .filter(
-          Boolean
+
+    const locationName =
+      clean(
+        location.location_name
+      );
+
+
+    const output = [];
+
+
+    for (
+      const menuItem of items
+    ) {
+
+      const itemName =
+        clean(
+          menuItem.item_name ||
+          menuItem.name
         );
 
-  }
+
+      if (!itemName) {
+        continue;
+      }
 
 
-  const output = [];
+      // =================================================
+      // GOOGLE
+      // =================================================
+
+      if (
+        channel === "google" ||
+        channel === "both"
+      ) {
+
+        const body =
+          `${itemName} is one of the dishes to try at ${restaurant}` +
+          (
+            locationName
+              ? `, ${locationName}`
+              : ""
+          ) +
+          `. Visit us and discover more from our menu.`;
 
 
-  // ===================================================
-  // GENERATE CONTENT FOR EACH ITEM
-  // ===================================================
+        output.push({
 
-  for (
-    const item of
-    items.slice(
-      0,
-      5
-    )
-  ) {
+          channel:
+            "google",
 
-    // =================================================
-    // GOOGLE
-    // =================================================
+          type:
+            "promotion",
 
-    if (
-      channel === "google" ||
-      channel === "both"
-    ) {
+          content_type:
+            "promotion",
 
-      const body =
-        `${item} is one of the dishes to try at ${restaurant}` +
-        (
-          locationName
-            ? `, ${locationName}`
-            : ""
-        ) +
-        `. Visit us and discover more from our menu.`;
+          title:
+            `${itemName} at ${restaurant}`,
 
-
-      output.push({
-
-        channel:
-          "google",
-
-        type:
-          "promotion",
-
-        content_type:
-          "promotion",
-
-        title:
-          `${item} at ${restaurant}`,
-
-        body,
-
-        text:
           body,
 
-        source_item:
-          item
+          text:
+            body,
 
-      });
+          source_item:
+            itemName,
+
+          source_item_id:
+            menuItem.id
+
+        });
+
+      }
+
+
+      // =================================================
+      // INSTAGRAM
+      // =================================================
+
+      if (
+        channel === "instagram" ||
+        channel === "both"
+      ) {
+
+        const body =
+          `Craving something delicious? 🍽️\n\n` +
+
+          `Try ${itemName} at ${restaurant}` +
+
+          (
+            locationName
+              ? ` in ${locationName}`
+              : ""
+          ) +
+
+          `.\n\n` +
+
+          `Come hungry. Leave happy. ❤️\n\n` +
+
+          `#${restaurant.replace(
+            /[^a-zA-Z0-9]/g,
+            ""
+          )}`;
+
+
+        output.push({
+
+          channel:
+            "instagram",
+
+          type:
+            "post",
+
+          content_type:
+            "post",
+
+          title:
+            `${itemName} — ${restaurant}`,
+
+          body,
+
+          caption:
+            body,
+
+          source_item:
+            itemName,
+
+          source_item_id:
+            menuItem.id
+
+        });
+
+      }
 
     }
 
 
-    // =================================================
-    // INSTAGRAM
-    // =================================================
+    // ===================================================
+    // SAVE GENERATED CONTENT THROUGH BACKEND
+    // ===================================================
+
+    const response =
+      await growthApi(
+        "/api/admin/growth/generate",
+        {
+          method:
+            "POST",
+
+          body:
+            JSON.stringify({
+
+              channel,
+
+              item_id:
+                menuItemId || null
+
+            })
+
+        }
+      );
+
+
+    // ===================================================
+    // USE BACKEND RESPONSE WHEN AVAILABLE
+    // ===================================================
 
     if (
-      channel === "instagram" ||
-      channel === "both"
+      response
     ) {
 
-      const body =
-        `Craving something delicious? 🍽️\n\n` +
-
-        `Try ${item} at ${restaurant}` +
-
-        (
-          locationName
-            ? ` in ${locationName}`
-            : ""
-        ) +
-
-        `.\n\n` +
-
-        `Come hungry. Leave happy. ❤️\n\n` +
-
-        `#${restaurant.replace(
-          /[^a-zA-Z0-9]/g,
-          ""
-        )}`;
+      const generated =
+        response.content ||
+        response.generated ||
+        response.data?.content ||
+        response.data?.generated;
 
 
-      output.push({
+      if (
+        Array.isArray(
+          generated
+        )
+      ) {
 
-        channel:
-          "instagram",
+        growthData = {
 
-        type:
-          "post",
+          ...(growthData || {}),
 
-        content_type:
-          "post",
+          content:
+            generated
 
-        title:
-          `${item} — ${restaurant}`,
+        };
 
-        body,
-
-        caption:
-          body,
-
-        source_item:
-          item
-
-      });
+      }
 
     }
 
+
+    // ===================================================
+    // IF BACKEND DOES NOT RETURN CONTENT,
+    // KEEP THE LOCAL GENERATED RESULT
+    // ===================================================
+
+    if (
+      !Array.isArray(
+        growthData?.content
+      ) ||
+      !growthData.content.length
+    ) {
+
+      growthData = {
+
+        ...(growthData || {}),
+
+        content:
+          output
+
+      };
+
+    }
+
+
+    // ===================================================
+    // RENDER
+    // ===================================================
+
+    renderGoogleContent();
+
+    renderInstagramContent();
+
+
+    // Selected Content Studio
+    if (
+      selectedMenuItem
+    ) {
+
+      const selectedContent =
+        growthData.content
+          .filter(
+            item =>
+              String(
+                item.source_item_id ??
+                ""
+              ) ===
+              String(
+                selectedMenuItem.id
+              )
+          );
+
+
+      if (
+        selectedContent.length
+      ) {
+
+        renderSelectedGenerated({
+          content:
+            selectedContent
+        });
+
+      }
+
+    }
+
+
+    showStatus(
+      `Generated ${output.length} content pieces.`,
+      "success"
+    );
+
+
+    return (
+      response || {
+        content:
+          output
+      }
+    );
+
+
+  } catch (error) {
+
+    console.error(
+      "Growth content generation failed:",
+      error
+    );
+
+
+    showStatus(
+      error.message ||
+      "Content generation failed.",
+      "error"
+    );
+
+
+    throw error;
+
   }
-
-
-  return output;
 
 }
 
