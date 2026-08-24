@@ -11,6 +11,7 @@ export const rolePermissions = {
     "recipes",
     "settings",
     "loyalty",
+    "growth",
     "users",
     "qr"
   ],
@@ -22,6 +23,7 @@ export const rolePermissions = {
     "wallet",
     "inventory_view",
     "loyalty",
+    "growth",
     "qr"
   ],
 

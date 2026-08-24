@@ -123,11 +123,28 @@ app.get("/inventory/items", async (c) => {
 });
 
 /* ============================================================
-   PURCHASE (CASH / UPI / SPLIT)
+   PURCHASE
+   CASH / UPI / SPLIT
    SHARED / SEPARATE INVENTORY AWARE
+
+   INVENTORY IDENTITY:
+
+      item_id
+          +
+      inventory_location_id
+
+   IMPORTANT:
+   - NEVER identify inventory items by name
+   - item_id must be inventory_items.id
+   - inventory location comes from authenticated payload
+   - all inventory operations use item_id + location_id
 ============================================================ */
 
 app.post("/inventory/purchase", async (c) => {
+
+  // ==========================================================
+  // AUTHENTICATE
+  // ==========================================================
 
   const payload =
     await authenticate(c);
@@ -142,8 +159,7 @@ app.post("/inventory/purchase", async (c) => {
 
 
   // ==========================================================
-  // 📦 RESOLVE INVENTORY LOCATION
-  // ==========================================================
+  // RESOLVE INVENTORY LOCATION
   //
   // MAIN:
   //   inventory_location_id = MAIN
@@ -153,15 +169,21 @@ app.post("/inventory/purchase", async (c) => {
   //
   // OUTLET + SEPARATE:
   //   inventory_location_id = OUTLET
-  //
   // ==========================================================
 
   const inventoryLocationId =
-    payload.inventory_location_id ||
-    payload.location_id;
+    Number(
+      payload.inventory_location_id ||
+      payload.location_id
+    );
 
 
-  if (!inventoryLocationId) {
+  if (
+    !Number.isInteger(
+      inventoryLocationId
+    ) ||
+    inventoryLocationId <= 0
+  ) {
 
     return c.json({
       error:
@@ -173,9 +195,9 @@ app.post("/inventory/purchase", async (c) => {
 
   try {
 
-    /* ======================================================
-       INPUT
-    ====================================================== */
+    // ========================================================
+    // INPUT
+    // ========================================================
 
     const {
       item_id,
@@ -186,71 +208,141 @@ app.post("/inventory/purchase", async (c) => {
     } = await c.req.json();
 
 
+    // ========================================================
+    // NORMALIZE IDs / NUMBERS
+    // ========================================================
+
+    const itemId =
+      Number(item_id);
+
     const qty =
       Number(quantity_added);
-
 
     const purchaseCost =
       Number(total_purchase_cost);
 
-
     const cashAmount =
       Number(cash_amount || 0);
-
 
     const upiAmount =
       Number(upi_amount || 0);
 
 
-    /* ======================================================
-       VALIDATION
-    ====================================================== */
+    // ========================================================
+    // VALIDATE ITEM ID
+    // ========================================================
 
     if (
-      !item_id ||
-      !isFinite(qty) ||
-      !isFinite(purchaseCost) ||
-      qty <= 0 ||
-      purchaseCost <= 0
+      !Number.isInteger(itemId) ||
+      itemId <= 0
     ) {
 
-      return c.json(
-        {
-          error:
-            "Invalid input"
-        },
-        400
-      );
+      return c.json({
+        error:
+          "Invalid item_id",
+
+        item_id
+      }, 400);
+
+    }
+
+
+    // ========================================================
+    // VALIDATE QUANTITY / COST
+    // ========================================================
+
+    if (
+      !Number.isFinite(qty) ||
+      qty <= 0
+    ) {
+
+      return c.json({
+        error:
+          "Invalid quantity_added",
+
+        quantity_added
+      }, 400);
 
     }
 
 
     if (
+      !Number.isFinite(purchaseCost) ||
+      purchaseCost <= 0
+    ) {
+
+      return c.json({
+        error:
+          "Invalid total_purchase_cost",
+
+        total_purchase_cost
+      }, 400);
+
+    }
+
+
+    if (
+      !Number.isFinite(cashAmount) ||
+      cashAmount < 0 ||
+      !Number.isFinite(upiAmount) ||
+      upiAmount < 0
+    ) {
+
+      return c.json({
+        error:
+          "Invalid payment amounts"
+      }, 400);
+
+    }
+
+
+    // ========================================================
+    // PAYMENT TOTAL VALIDATION
+    // ========================================================
+
+    const paymentTotal =
       Number(
         (
           cashAmount +
           upiAmount
         ).toFixed(2)
-      ) !==
+      );
+
+    const purchaseTotal =
       Number(
         purchaseCost.toFixed(2)
-      )
+      );
+
+
+    if (
+      paymentTotal !==
+      purchaseTotal
     ) {
 
-      return c.json(
-        {
-          error:
-            "Cash + UPI must equal purchase total"
-        },
-        400
-      );
+      return c.json({
+        error:
+          "Cash + UPI must equal purchase total",
+
+        cash_amount:
+          cashAmount,
+
+        upi_amount:
+          upiAmount,
+
+        purchase_total:
+          purchaseTotal,
+
+        payment_total:
+          paymentTotal
+
+      }, 400);
 
     }
 
 
-    /* ======================================================
-       PAYMENT METHOD
-    ====================================================== */
+    // ========================================================
+    // PAYMENT METHOD
+    // ========================================================
 
     let paymentMethod =
       "CASH";
@@ -266,8 +358,7 @@ app.post("/inventory/purchase", async (c) => {
 
     }
     else if (
-      upiAmount > 0 &&
-      cashAmount === 0
+      upiAmount > 0
     ) {
 
       paymentMethod =
@@ -276,41 +367,83 @@ app.post("/inventory/purchase", async (c) => {
     }
 
 
-    /* ======================================================
-       GET CURRENT INVENTORY
-       🔥 USE INVENTORY LOCATION
-    ====================================================== */
+    // ========================================================
+    // GET EXACT INVENTORY ITEM
+    //
+    // IDENTITY:
+    //
+    //     inventory_items.id
+    //             +
+    //     inventory_items.location_id
+    //
+    // NEVER SEARCH BY NAME.
+    // ========================================================
 
     const item =
       await c.env.DB.prepare(`
         SELECT
+          id,
+          name,
+          unit,
           stock_quantity,
           avg_cost_per_unit,
-          name
+          recipe_id
         FROM inventory_items
         WHERE id = ?
           AND location_id = ?
           AND is_deleted = 0
+        LIMIT 1
       `)
       .bind(
-        item_id,
+        itemId,
         inventoryLocationId
       )
       .first();
 
 
+    // ========================================================
+    // ITEM NOT FOUND
+    // ========================================================
+
     if (!item) {
 
-      return c.json(
+      console.error(
+        "❌ INVENTORY ITEM NOT FOUND:",
         {
-          error:
-            "Item not found"
-        },
-        404
+          item_id:
+            itemId,
+
+          inventory_location_id:
+            inventoryLocationId,
+
+          requested_by_location:
+            payload.location_id
+        }
       );
+
+
+      return c.json({
+
+        success:
+          false,
+
+        error:
+          "Inventory item not found",
+
+        item_id:
+          itemId,
+
+        inventory_location_id:
+          inventoryLocationId
+
+      }, 404);
 
     }
 
+
+    // ========================================================
+    // CURRENT STOCK
+    // ========================================================
 
     const oldStock =
       Number(
@@ -318,9 +451,15 @@ app.post("/inventory/purchase", async (c) => {
       );
 
 
-    /* ======================================================
-       PURCHASE UNIT COST
-    ====================================================== */
+    const oldAvgCost =
+      Number(
+        item.avg_cost_per_unit || 0
+      );
+
+
+    // ========================================================
+    // PURCHASE UNIT COST
+    // ========================================================
 
     const purchaseUnitCost =
       Number(
@@ -331,9 +470,9 @@ app.post("/inventory/purchase", async (c) => {
       );
 
 
-    /* ======================================================
-       NEW STOCK
-    ====================================================== */
+    // ========================================================
+    // NEW STOCK
+    // ========================================================
 
     const newStock =
       Number(
@@ -344,13 +483,20 @@ app.post("/inventory/purchase", async (c) => {
       );
 
 
-    /* ======================================================
-       LATEST PURCHASE COSTING
-    ====================================================== */
+    // ========================================================
+    // NEW AVERAGE COST
+    //
+    // CURRENT SYSTEM BEHAVIOUR:
+    // latest purchase cost becomes avg cost
+    // ========================================================
 
     const newAvgCost =
       purchaseUnitCost;
 
+
+    // ========================================================
+    // DEBUG
+    // ========================================================
 
     console.log(
       "🔥 PURCHASE UPDATE",
@@ -360,6 +506,9 @@ app.post("/inventory/purchase", async (c) => {
 
         inventory_location:
           inventoryLocationId,
+
+        item_id:
+          itemId,
 
         item:
           item.name,
@@ -371,7 +520,16 @@ app.post("/inventory/purchase", async (c) => {
           qty,
 
         old_cost:
-          item.avg_cost_per_unit,
+          oldAvgCost,
+
+        purchase_cost:
+          purchaseCost,
+
+        purchase_unit_cost:
+          purchaseUnitCost,
+
+        new_stock:
+          newStock,
 
         new_cost:
           newAvgCost,
@@ -388,33 +546,50 @@ app.post("/inventory/purchase", async (c) => {
     );
 
 
-    /* ======================================================
-       UPDATE INVENTORY
-       🔥 USE INVENTORY LOCATION
-    ====================================================== */
+    // ========================================================
+    // UPDATE INVENTORY
+    //
+    // ALWAYS:
+    //
+    //     id + location_id
+    // ========================================================
 
-    await c.env.DB.prepare(`
-      UPDATE inventory_items
-      SET
-        stock_quantity = ?,
-        avg_cost_per_unit = ?
-      WHERE id = ?
-        AND location_id = ?
-        AND is_deleted = 0
-    `)
-    .bind(
-      newStock,
-      newAvgCost,
-      item_id,
-      inventoryLocationId
-    )
-    .run();
+    const updateResult =
+      await c.env.DB.prepare(`
+        UPDATE inventory_items
+        SET
+          stock_quantity = ?,
+          avg_cost_per_unit = ?
+        WHERE id = ?
+          AND location_id = ?
+          AND is_deleted = 0
+      `)
+      .bind(
+        newStock,
+        newAvgCost,
+        itemId,
+        inventoryLocationId
+      )
+      .run();
 
 
-    /* ======================================================
-       INSERT PURCHASE LOG
-       🔥 USE INVENTORY LOCATION
-    ====================================================== */
+    if (
+      !updateResult.meta ||
+      updateResult.meta.changes !== 1
+    ) {
+
+      throw new Error(
+        `Inventory update failed for item ${itemId} at location ${inventoryLocationId}`
+      );
+
+    }
+
+
+    // ========================================================
+    // INSERT PURCHASE
+    //
+    // item_id + inventory location
+    // ========================================================
 
     const purchase =
       await c.env.DB.prepare(`
@@ -441,7 +616,7 @@ app.post("/inventory/purchase", async (c) => {
       `)
       .bind(
         inventoryLocationId,
-        item_id,
+        itemId,
         qty,
         purchaseCost,
         cashAmount,
@@ -455,145 +630,197 @@ app.post("/inventory/purchase", async (c) => {
       purchase.meta.last_row_id;
 
 
-    /* ======================================================
-       INSERT INVENTORY MOVEMENT
-       🔥 USE INVENTORY LOCATION
-    ====================================================== */
+    // ========================================================
+    // INSERT INVENTORY MOVEMENT
+    //
+    // item_id + inventory location
+    // ========================================================
 
-    await c.env.DB.prepare(`
-      INSERT INTO inventory_movements
-      (
-        location_id,
-        item_id,
-        movement_type,
-        quantity,
-        cost_per_unit,
-        reference_type,
-        reference_id,
-        created_at
-      )
-      VALUES
-      (
-        ?, ?, 'IN',
-        ?, ?, 'PURCHASE', ?,
-        datetime(
-          'now',
-          '+5 hours',
-          '+30 minutes'
+    const movement =
+      await c.env.DB.prepare(`
+        INSERT INTO inventory_movements
+        (
+          location_id,
+          item_id,
+          movement_type,
+          quantity,
+          cost_per_unit,
+          reference_type,
+          reference_id,
+          created_at
         )
+        VALUES
+        (
+          ?, ?,
+          'IN',
+          ?, ?,
+          'PURCHASE',
+          ?,
+          datetime(
+            'now',
+            '+5 hours',
+            '+30 minutes'
+          )
+        )
+      `)
+      .bind(
+        inventoryLocationId,
+        itemId,
+        qty,
+        purchaseUnitCost,
+        purchaseId
       )
-    `)
-    .bind(
-      inventoryLocationId,
-      item_id,
-      qty,
-      purchaseUnitCost,
-      purchaseId
-    )
-    .run();
+      .run();
 
 
-    /* ======================================================
-       AUTO RECALCULATE RECIPES
-       🔥 USE INVENTORY LOCATION
-    ====================================================== */
+    // ========================================================
+    // FIND RECIPES USING THIS EXACT INVENTORY ITEM
+    //
+    // IMPORTANT:
+    //
+    // ingredient_id = inventory_items.id
+    //
+    // AND
+    //
+    // location_id = inventory location
+    //
+    // NO NAME MATCHING.
+    // ========================================================
 
     const recipes =
       await c.env.DB.prepare(`
         SELECT DISTINCT
-          recipe_id
-        FROM production_ingredients
-        WHERE ingredient_id = ?
-          AND location_id = ?
+          pi.recipe_id
+        FROM production_ingredients pi
+        INNER JOIN production_recipes pr
+          ON pr.id = pi.recipe_id
+         AND pr.location_id = pi.location_id
+        WHERE pi.ingredient_id = ?
+          AND pi.location_id = ?
       `)
       .bind(
-        item_id,
+        itemId,
         inventoryLocationId
       )
       .all();
 
+
+    // ========================================================
+    // RECALCULATE AFFECTED RECIPES
+    // ========================================================
 
     for (
       const r of
       recipes.results || []
     ) {
 
+      const recipeId =
+        Number(
+          r.recipe_id
+        );
+
+
+      if (
+        !Number.isInteger(recipeId) ||
+        recipeId <= 0
+      ) {
+
+        console.warn(
+          "⚠️ INVALID RECIPE ID:",
+          {
+            recipe_id:
+              r.recipe_id,
+
+            item_id:
+              itemId,
+
+            inventory_location_id:
+              inventoryLocationId
+          }
+        );
+
+        continue;
+
+      }
+
+
       console.log(
         "🔥 RECALCULATING RECIPE:",
-        r.recipe_id,
-        "inventory_location:",
-        inventoryLocationId
+        {
+          recipe_id:
+            recipeId,
+
+          item_id:
+            itemId,
+
+          inventory_location_id:
+            inventoryLocationId
+        }
       );
 
 
       await recalculateRecipe(
         c,
-        r.recipe_id,
+        recipeId,
         inventoryLocationId
       );
 
     }
 
 
-    /* ======================================================
-       SUCCESS
-    ====================================================== */
+    // ========================================================
+    // SUCCESS
+    // ========================================================
 
     return c.json({
 
       success:
         true,
 
-
       item_id:
-        item_id,
+        itemId,
 
+      item_name:
+        item.name,
+
+      unit:
+        item.unit,
 
       quantity_added:
         qty,
 
-
       purchase_cost:
         purchaseCost,
-
-
-      cash_amount:
-        cashAmount,
-
-
-      upi_amount:
-        upiAmount,
-
 
       purchase_unit_cost:
         purchaseUnitCost,
 
-
       payment_method:
         paymentMethod,
 
+      cash_amount:
+        cashAmount,
+
+      upi_amount:
+        upiAmount,
 
       old_stock:
         oldStock,
 
-
       new_stock:
         newStock,
 
-
       old_cost:
-        Number(
-          item.avg_cost_per_unit || 0
-        ),
-
+        oldAvgCost,
 
       new_avg_cost:
         newAvgCost,
 
+      purchase_id:
+        purchaseId,
 
-      // ==============================================
-      // LOCATION INFORMATION
-      // ==============================================
+      movement_id:
+        movement.meta.last_row_id,
 
       location_id:
         payload.location_id,
@@ -608,15 +835,31 @@ app.post("/inventory/purchase", async (c) => {
   catch (err) {
 
     console.error(
-      "❌ Inventory purchase error:",
-      err
+      "❌ INVENTORY PURCHASE ERROR:",
+      {
+        error:
+          err?.message,
+
+        stack:
+          err?.stack,
+
+        item_id:
+          c.req.header("item_id") ||
+          null,
+
+        inventory_location_id:
+          inventoryLocationId
+      }
     );
 
 
     return c.json({
 
+      success:
+        false,
+
       error:
-        err.message ||
+        err?.message ||
         "Purchase failed"
 
     }, 400);

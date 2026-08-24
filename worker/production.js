@@ -138,16 +138,39 @@ app.get("/production/recipes", async (c) => {
 /* ============================================================
    CREATE PRODUCTION RECIPE
    SHARED / SEPARATE INVENTORY AWARE
+
+   IMPORTANT:
+
+   EVERY production recipe gets an inventory_items row.
+
+   Relationship:
+
+   production_recipes.id
+          +
+   production_recipes.location_id
+          ↓
+   inventory_items.recipe_id
+          +
+   inventory_items.location_id
+
+
+   NEVER identify recipe inventory items by name.
+
+   This applies to BOTH:
+
+   - sub recipes
+   - final recipes
 ============================================================ */
 
 app.post("/production/create", async (c) => {
 
-  // =========================
-  // 🔐 AUTH
-  // =========================
+  // ==========================================================
+  // AUTH
+  // ==========================================================
 
   const payload =
     await authenticate(c);
+
 
   if (!payload) {
 
@@ -158,9 +181,8 @@ app.post("/production/create", async (c) => {
   }
 
 
-  // =========================
-  // 📦 INVENTORY LOCATION
-  // =========================
+  // ==========================================================
+  // RESOLVE INVENTORY LOCATION
   //
   // MAIN:
   //   own inventory
@@ -170,15 +192,21 @@ app.post("/production/create", async (c) => {
   //
   // OUTLET + SEPARATE:
   //   own outlet inventory
-  //
-  // =========================
+  // ==========================================================
 
   const inventoryLocationId =
-    payload.inventory_location_id ||
-    payload.location_id;
+    Number(
+      payload.inventory_location_id ||
+      payload.location_id
+    );
 
 
-  if (!inventoryLocationId) {
+  if (
+    !Number.isInteger(
+      inventoryLocationId
+    ) ||
+    inventoryLocationId <= 0
+  ) {
 
     return c.json({
       error:
@@ -188,104 +216,116 @@ app.post("/production/create", async (c) => {
   }
 
 
-  // =========================
-  // INPUT
-  // =========================
+  try {
 
-  const {
-    name,
-    output_quantity,
-    unit,
-    recipe_type
-  } = await c.req.json();
+    // ========================================================
+    // INPUT
+    // ========================================================
 
-
-  // =========================
-  // VALIDATION
-  // =========================
-
-  if (
-    !name ||
-    !output_quantity ||
-    !unit ||
-    !recipe_type
-  ) {
-
-    return c.json({
-      error:
-        "Missing fields"
-    }, 400);
-
-  }
-
-
-  // =========================
-  // CREATE RECIPE FIRST
-  // =========================
-
-  const recipeResult =
-    await c.env.DB.prepare(`
-      INSERT INTO production_recipes
-      (
-        location_id,
-        name,
-        output_quantity,
-        output_unit,
-        recipe_type,
-        created_at
-      )
-      VALUES
-      (
-        ?, ?, ?, ?, ?,
-        datetime(
-          'now',
-          '+5 hours',
-          '+30 minutes'
-        )
-      )
-    `)
-    .bind(
-      inventoryLocationId,
-      name.trim(),
+    const {
+      name,
       output_quantity,
       unit,
       recipe_type
-    )
-    .run();
+    } = await c.req.json();
 
 
-  const recipeId =
-    recipeResult.meta.last_row_id;
+    const recipeName =
+      String(
+        name || ""
+      ).trim();
 
 
-  let inventoryItemId =
-    null;
+    const outputQuantity =
+      Number(
+        output_quantity
+      );
 
 
-  // =====================================================
-  // CREATE INVENTORY ITEM
-  // ONLY FOR SUB-RECIPES
-  // =====================================================
+    const outputUnit =
+      String(
+        unit || ""
+      ).trim();
 
-  if (
-    recipe_type === "sub"
-  ) {
 
-    const invResult =
+    const recipeType =
+      String(
+        recipe_type || ""
+      ).trim();
+
+
+    // ========================================================
+    // VALIDATION
+    // ========================================================
+
+    if (
+      !recipeName ||
+      !isFinite(outputQuantity) ||
+      outputQuantity <= 0 ||
+      !outputUnit ||
+      !recipeType
+    ) {
+
+      return c.json({
+        error:
+          "Missing or invalid fields"
+      }, 400);
+
+    }
+
+
+    // ========================================================
+    // VALID RECIPE TYPES
+    //
+    // Keep this flexible if your application has additional
+    // recipe types, but explicitly support sub/final.
+    // ========================================================
+
+    if (
+      recipeType !== "sub" &&
+      recipeType !== "final"
+    ) {
+
+      return c.json({
+        error:
+          "Invalid recipe type"
+      }, 400);
+
+    }
+
+
+    // ========================================================
+    // DUPLICATE PROTECTION
+    //
+    // IMPORTANT:
+    //
+    // We do NOT use name as identity.
+    //
+    // This only prevents a duplicate recipe inventory link
+    // AFTER the recipe itself is created.
+    //
+    // Recipe IDs are generated by production_recipes.
+    // ========================================================
+
+
+    // ========================================================
+    // CREATE RECIPE
+    // ========================================================
+
+    const recipeResult =
       await c.env.DB.prepare(`
-        INSERT INTO inventory_items
+        INSERT INTO production_recipes
         (
           location_id,
           name,
-          unit,
-          stock_quantity,
-          avg_cost_per_unit,
-          recipe_id,
+          output_quantity,
+          output_unit,
+          recipe_type,
           created_at
         )
         VALUES
         (
-          ?, ?, ?, 0, 0, ?,
+          ?, ?, ?, ?, ?,
           datetime(
             'now',
             '+5 hours',
@@ -295,20 +335,212 @@ app.post("/production/create", async (c) => {
       `)
       .bind(
         inventoryLocationId,
-        name.trim(),
-        unit,
-        recipeId
+        recipeName,
+        outputQuantity,
+        outputUnit,
+        recipeType
       )
       .run();
 
 
-    inventoryItemId =
-      invResult.meta.last_row_id;
+    const recipeId =
+      Number(
+        recipeResult.meta.last_row_id
+      );
 
 
-    // ===================================================
-    // LINK INVENTORY ITEM TO RECIPE
-    // ===================================================
+    if (
+      !Number.isInteger(recipeId) ||
+      recipeId <= 0
+    ) {
+
+      throw new Error(
+        "Failed to create production recipe"
+      );
+
+    }
+
+
+    console.log(
+      "✅ PRODUCTION RECIPE CREATED:",
+      {
+        recipeId,
+
+        recipeName,
+
+        recipeType,
+
+        locationId:
+          inventoryLocationId
+      }
+    );
+
+
+    // ========================================================
+    // CREATE INVENTORY ITEM
+    //
+    // EVERY RECIPE GETS ONE.
+    //
+    // This is the critical fix.
+    //
+    // Previously:
+    //
+    //   sub  → inventory item
+    //   final → NO inventory item
+    //
+    // Now:
+    //
+    //   sub   → inventory item
+    //   final → inventory item
+    //
+    // Identity:
+    //
+    //   recipe_id + location_id
+    // ========================================================
+
+    const existingInventoryItem =
+      await c.env.DB.prepare(`
+        SELECT
+          id
+        FROM inventory_items
+        WHERE recipe_id = ?
+          AND location_id = ?
+          AND is_deleted = 0
+        LIMIT 1
+      `)
+      .bind(
+        recipeId,
+        inventoryLocationId
+      )
+      .first();
+
+
+    let inventoryItemId;
+
+
+    // ========================================================
+    // SHOULD NEVER EXIST FOR A BRAND NEW RECIPE,
+    // BUT KEEP THIS PROTECTION.
+    // ========================================================
+
+    if (
+      existingInventoryItem
+    ) {
+
+      inventoryItemId =
+        Number(
+          existingInventoryItem.id
+        );
+
+
+      console.warn(
+        "⚠️ INVENTORY ITEM ALREADY EXISTS FOR NEW RECIPE:",
+        {
+          recipeId,
+
+          inventoryItemId,
+
+          locationId:
+            inventoryLocationId
+        }
+      );
+
+    }
+
+    // ========================================================
+    // CREATE INVENTORY ITEM
+    // ========================================================
+
+    else {
+
+      const inventoryResult =
+        await c.env.DB.prepare(`
+          INSERT INTO inventory_items
+          (
+            location_id,
+            name,
+            unit,
+            stock_quantity,
+            avg_cost_per_unit,
+            recipe_id,
+            created_at,
+            is_deleted
+          )
+          VALUES
+          (
+            ?, ?, ?,
+            0,
+            0,
+            ?,
+            datetime(
+              'now',
+              '+5 hours',
+              '+30 minutes'
+            ),
+            0
+          )
+        `)
+        .bind(
+          inventoryLocationId,
+          recipeName,
+          outputUnit,
+          recipeId
+        )
+        .run();
+
+
+      inventoryItemId =
+        Number(
+          inventoryResult.meta.last_row_id
+        );
+
+
+      if (
+        !Number.isInteger(
+          inventoryItemId
+        ) ||
+        inventoryItemId <= 0
+      ) {
+
+        throw new Error(
+          `Failed to create inventory item for recipe ${recipeId}`
+        );
+
+      }
+
+
+      console.log(
+        "✅ RECIPE INVENTORY ITEM CREATED:",
+        {
+          recipeId,
+
+          inventoryItemId,
+
+          recipeName,
+
+          recipeType,
+
+          locationId:
+            inventoryLocationId
+        }
+      );
+
+    }
+
+
+    // ========================================================
+    // OPTIONAL BACK-REFERENCE
+    //
+    // If production_recipes has inventory_item_id in your
+    // current schema, keep it synchronized.
+    //
+    // IMPORTANT:
+    // This is only a convenience/back-reference.
+    //
+    // The real relationship remains:
+    //
+    // inventory_items.recipe_id + location_id
+    // ========================================================
 
     await c.env.DB.prepare(`
       UPDATE production_recipes
@@ -324,28 +556,145 @@ app.post("/production/create", async (c) => {
     )
     .run();
 
+
+    // ========================================================
+    // VERIFY THE RELATIONSHIP
+    //
+    // Make sure the newly-created recipe actually has
+    // the correct inventory item at the SAME location.
+    // ========================================================
+
+    const verifiedInventoryItem =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          recipe_id,
+          location_id,
+          name,
+          unit,
+          stock_quantity,
+          avg_cost_per_unit,
+          is_deleted
+        FROM inventory_items
+        WHERE id = ?
+          AND recipe_id = ?
+          AND location_id = ?
+          AND is_deleted = 0
+        LIMIT 1
+      `)
+      .bind(
+        inventoryItemId,
+        recipeId,
+        inventoryLocationId
+      )
+      .first();
+
+
+    if (
+      !verifiedInventoryItem
+    ) {
+
+      throw new Error(
+        `Inventory item verification failed for recipe ${recipeId} at location ${inventoryLocationId}`
+      );
+
+    }
+
+
+    // ========================================================
+    // SUCCESS
+    // ========================================================
+
+    return c.json({
+
+      success:
+        true,
+
+      recipe_id:
+        recipeId,
+
+      recipe_name:
+        recipeName,
+
+      recipe_type:
+        recipeType,
+
+      output_quantity:
+        outputQuantity,
+
+      output_unit:
+        outputUnit,
+
+      inventory_item_id:
+        inventoryItemId,
+
+      inventory_location_id:
+        inventoryLocationId,
+
+      inventory_item: {
+
+        id:
+          Number(
+            verifiedInventoryItem.id
+          ),
+
+        recipe_id:
+          Number(
+            verifiedInventoryItem.recipe_id
+          ),
+
+        location_id:
+          Number(
+            verifiedInventoryItem.location_id
+          ),
+
+        name:
+          verifiedInventoryItem.name,
+
+        unit:
+          verifiedInventoryItem.unit,
+
+        stock_quantity:
+          Number(
+            verifiedInventoryItem.stock_quantity || 0
+          ),
+
+        avg_cost_per_unit:
+          Number(
+            verifiedInventoryItem.avg_cost_per_unit || 0
+          )
+
+      }
+
+    });
+
+
   }
+  catch (err) {
+
+    console.error(
+      "❌ CREATE PRODUCTION RECIPE ERROR:",
+      {
+        error:
+          err.message,
+
+        stack:
+          err.stack,
+
+        inventoryLocationId
+      }
+    );
 
 
-  // =========================
-  // RESPONSE
-  // =========================
+    return c.json({
 
-  return c.json({
+      error:
+        err.message ||
+        "Failed to create production recipe"
 
-    success:
-      true,
+    }, 400);
 
-    recipe_id:
-      recipeId,
-
-    inventory_item_id:
-      inventoryItemId,
-
-    inventory_location_id:
-      inventoryLocationId
-
-  });
+  }
 
 });
 
@@ -3463,28 +3812,55 @@ export async function calculateRecipeCost(
 /* ============================================================
    RECALCULATE RECIPE
    SHARED / SEPARATE INVENTORY AWARE
+   RECURSIVE PARENT PROPAGATION
 
    DATA MODEL:
 
    production_ingredients.ingredient_id
-          ↓
+             ↓
    inventory_items.id
-          ↓
+             ↓
    inventory_items.recipe_id
-          ↓
+             ↓
    production_recipes.id
 
-   Therefore:
 
-   To find PARENTS of a recipe:
+   LOCATION IS ALWAYS PART OF THE IDENTITY:
 
-   recipe ID
-      ↓
+   recipe_id + location_id
+   inventory_item_id + location_id
+
+
+   DEPENDENCY:
+
+   RAW
+     ↓
+   SUB RECIPE
+     ↓
+   SUB RECIPE
+     ↓
+   FINAL RECIPE
+
+   If any lower-level recipe changes,
+   every parent recipe is recalculated.
+
+   Parent discovery:
+
+   recipe.id
+       ↓
    inventory_items.recipe_id
-      ↓
+       +
+   inventory_items.location_id
+       ↓
    inventory_items.id
-      ↓
+       +
+   inventory_items.location_id
+       ↓
    production_ingredients.ingredient_id
+       +
+   production_ingredients.location_id
+       ↓
+   parent recipe
 ============================================================ */
 
 export async function recalculateRecipe(
@@ -3494,12 +3870,20 @@ export async function recalculateRecipe(
   visited = new Set()
 ) {
 
+  // ==========================================================
+  // NORMALIZE IDS
+  // ==========================================================
+
   const numericRecipeId =
     Number(recipeId);
 
   const numericLocationId =
     Number(inventoryLocationId);
 
+
+  // ==========================================================
+  // LOG
+  // ==========================================================
 
   console.log(
     "================================="
@@ -3520,12 +3904,12 @@ export async function recalculateRecipe(
   );
 
 
-  // =========================================================
-  // VALIDATE
-  // =========================================================
+  // ==========================================================
+  // VALIDATE RECIPE ID
+  // ==========================================================
 
   if (
-    !Number.isFinite(
+    !Number.isInteger(
       numericRecipeId
     ) ||
     numericRecipeId <= 0
@@ -3538,8 +3922,12 @@ export async function recalculateRecipe(
   }
 
 
+  // ==========================================================
+  // VALIDATE LOCATION ID
+  // ==========================================================
+
   if (
-    !Number.isFinite(
+    !Number.isInteger(
       numericLocationId
     ) ||
     numericLocationId <= 0
@@ -3552,13 +3940,34 @@ export async function recalculateRecipe(
   }
 
 
-  // =========================================================
+  // ==========================================================
+  // LOCATION-AWARE RECURSION KEY
+  //
+  // IMPORTANT:
+  //
+  // Recipe 94 at location 12
+  //
+  // is:
+  //
+  //     12:94
+  //
+  // not simply:
+  //
+  //     94
+  //
+  // ==========================================================
+
+  const visitKey =
+    `${numericLocationId}:${numericRecipeId}`;
+
+
+  // ==========================================================
   // CIRCULAR RECIPE PROTECTION
-  // =========================================================
+  // ==========================================================
 
   if (
     visited.has(
-      numericRecipeId
+      visitKey
     )
   ) {
 
@@ -3568,31 +3977,45 @@ export async function recalculateRecipe(
         recipeId:
           numericRecipeId,
 
+        inventoryLocationId:
+          numericLocationId,
+
+        visitKey,
+
         path:
           [...visited]
       }
     );
 
+
     throw new Error(
-      `Circular recipe detected: ${[
-        ...visited,
-        numericRecipeId
-      ].join(" -> ")}`
+      `Circular recipe detected: ${
+        [
+          ...visited,
+          visitKey
+        ].join(" -> ")
+      }`
     );
 
   }
 
 
+  // ==========================================================
+  // ADD CURRENT RECIPE TO RECURSION PATH
+  // ==========================================================
+
   visited.add(
-    numericRecipeId
+    visitKey
   );
 
 
   try {
 
-    // =======================================================
+    // ========================================================
     // VERIFY RECIPE EXISTS
-    // =======================================================
+    //
+    // ALWAYS recipe_id + location_id
+    // ========================================================
 
     const recipe =
       await c.env.DB.prepare(`
@@ -3618,7 +4041,7 @@ export async function recalculateRecipe(
     if (!recipe) {
 
       throw new Error(
-        `Recipe ${numericRecipeId} not found`
+        `Recipe ${numericRecipeId} not found at location ${numericLocationId}`
       );
 
     }
@@ -3640,33 +4063,32 @@ export async function recalculateRecipe(
           recipe.output_unit,
 
         recipeType:
-          recipe.recipe_type
+          recipe.recipe_type,
+
+        inventoryLocationId:
+          numericLocationId
       }
     );
 
 
-    // =======================================================
+    // ========================================================
     // CALCULATE CURRENT RECIPE COST
     //
-    // calculateRecipeCost() resolves:
+    // calculateRecipeCost() must also use:
     //
-    // recipe ingredient
-    //       ↓
-    // inventory item
-    //       ↓
-    // inventory_item.recipe_id
-    //       ↓
-    // sub-recipe
-    // =======================================================
+    //     recipe_id + location_id
+    //
+    // and:
+    //
+    //     ingredient_id + location_id
+    //
+    // ========================================================
 
     const totalCost =
       await calculateRecipeCost(
         c,
-
         numericRecipeId,
-
         numericLocationId,
-
         new Set()
       );
 
@@ -3675,8 +4097,7 @@ export async function recalculateRecipe(
       Number(
         Number(
           totalCost || 0
-        )
-        .toFixed(6)
+        ).toFixed(6)
       );
 
 
@@ -3689,14 +4110,19 @@ export async function recalculateRecipe(
         recipeName:
           recipe.name,
 
-        calculatedCost
+        calculatedCost,
+
+        inventoryLocationId:
+          numericLocationId
       }
     );
 
 
-    // =======================================================
-    // UPDATE CURRENT RECIPE
-    // =======================================================
+    // ========================================================
+    // UPDATE CURRENT RECIPE COST
+    //
+    // recipe_id + location_id
+    // ========================================================
 
     const updateResult =
       await c.env.DB.prepare(`
@@ -3708,9 +4134,7 @@ export async function recalculateRecipe(
       `)
       .bind(
         calculatedCost,
-
         numericRecipeId,
-
         numericLocationId
       )
       .run();
@@ -3722,7 +4146,7 @@ export async function recalculateRecipe(
     ) {
 
       throw new Error(
-        `Failed to update recipe cost for recipe ${numericRecipeId}`
+        `Failed to update recipe cost for recipe ${numericRecipeId} at location ${numericLocationId}`
       );
 
     }
@@ -3742,19 +4166,29 @@ export async function recalculateRecipe(
     );
 
 
-    // =======================================================
+    // ========================================================
     // FIND INVENTORY ITEM FOR THIS RECIPE
+    //
+    // THIS IS THE CRITICAL RELATIONSHIP:
+    //
+    // production_recipes.id
+    //       +
+    // production_recipes.location_id
+    //             ↓
+    // inventory_items.recipe_id
+    //       +
+    // inventory_items.location_id
     //
     // Example:
     //
-    // production_recipes.id = 300
-    //        ↓
-    // inventory_items.recipe_id = 300
-    //        ↓
-    // inventory_items.id = 363
+    // recipe 94
+    // location 12
+    //       ↓
+    // inventory item 545
+    // location 12
     //
-    // 363 is what production_ingredients stores.
-    // =======================================================
+    // NEVER SEARCH BY NAME.
+    // ========================================================
 
     const recipeInventoryItem =
       await c.env.DB.prepare(`
@@ -3762,24 +4196,35 @@ export async function recalculateRecipe(
           id,
           name,
           recipe_id,
-          location_id
+          location_id,
+          stock_quantity,
+          avg_cost_per_unit
         FROM inventory_items
         WHERE recipe_id = ?
           AND location_id = ?
+          AND is_deleted = 0
+        ORDER BY id
         LIMIT 1
       `)
       .bind(
         numericRecipeId,
-
         numericLocationId
       )
       .first();
 
 
+    // ========================================================
+    // INVENTORY ITEM MUST EXIST
+    //
+    // If this recipe is being recalculated and it doesn't
+    // have an inventory representation, we cannot propagate
+    // the dependency to its parents.
+    // ========================================================
+
     if (!recipeInventoryItem) {
 
-      console.warn(
-        "⚠️ NO INVENTORY ITEM FOR RECIPE:",
+      console.error(
+        "❌ NO INVENTORY ITEM FOR RECIPE:",
         {
           recipeId:
             numericRecipeId,
@@ -3792,25 +4237,36 @@ export async function recalculateRecipe(
         }
       );
 
-      // This is not necessarily fatal.
-      //
-      // A recipe can exist before its inventory item
-      // is created.
-      //
-      // We can still finish recalculating this recipe.
+
+      throw new Error(
+        `Inventory item not found for recipe ${numericRecipeId} at location ${numericLocationId}`
+      );
+
     }
 
 
-    // =======================================================
+    // ========================================================
     // INVENTORY ITEM ID
-    // =======================================================
+    // ========================================================
 
     const recipeInventoryItemId =
-      recipeInventoryItem
-        ? Number(
-            recipeInventoryItem.id
-          )
-        : null;
+      Number(
+        recipeInventoryItem.id
+      );
+
+
+    if (
+      !Number.isInteger(
+        recipeInventoryItemId
+      ) ||
+      recipeInventoryItemId <= 0
+    ) {
+
+      throw new Error(
+        `Invalid inventory item ID for recipe ${numericRecipeId} at location ${numericLocationId}`
+      );
+
+    }
 
 
     console.log(
@@ -3826,69 +4282,129 @@ export async function recalculateRecipe(
           recipeInventoryItemId,
 
         inventoryItemName:
-          recipeInventoryItem?.name ||
-          null
+          recipeInventoryItem.name,
+
+        inventoryItemLocation:
+          recipeInventoryItem.location_id,
+
+        inventoryItemRecipeId:
+          recipeInventoryItem.recipe_id
       }
     );
 
 
-    // =======================================================
-    // FIND PARENT RECIPES
+    // ========================================================
+    // UPDATE INVENTORY ITEM COST
     //
-    // THIS IS THE IMPORTANT FIX.
+    // The recipe's calculated cost becomes the cost of the
+    // inventory item representing that recipe.
     //
-    // OLD / WRONG:
+    // IMPORTANT:
     //
-    // ingredient_id = recipeId
+    // stock_quantity is NOT touched.
     //
-    // NEW / CORRECT:
-    //
-    // ingredient_id = inventoryItems.id
-    //
-    // Example:
-    //
-    // Rumali Roti:
-    //
-    // recipe ID = 300
-    // inventory ID = 363
-    //
-    // Parent search:
-    //
-    // production_ingredients.ingredient_id = 363
-    // =======================================================
+    // Only avg_cost_per_unit is updated.
+    // ========================================================
 
-    let parents = {
-      results: []
-    };
+    const inventoryUpdate =
+      await c.env.DB.prepare(`
+        UPDATE inventory_items
+        SET
+          avg_cost_per_unit = ?
+        WHERE id = ?
+          AND location_id = ?
+          AND recipe_id = ?
+          AND is_deleted = 0
+      `)
+      .bind(
+        calculatedCost,
+        recipeInventoryItemId,
+        numericLocationId,
+        numericRecipeId
+      )
+      .run();
 
 
     if (
-      recipeInventoryItemId
+      !inventoryUpdate.meta ||
+      inventoryUpdate.meta.changes !== 1
     ) {
 
-      parents =
-        await c.env.DB.prepare(`
-          SELECT DISTINCT
-            pi.recipe_id
-          FROM production_ingredients pi
-          INNER JOIN production_recipes parent_recipe
-            ON parent_recipe.id = pi.recipe_id
-            AND parent_recipe.location_id = pi.location_id
-          WHERE pi.ingredient_type = 'recipe'
-            AND pi.ingredient_id = ?
-            AND pi.location_id = ?
-            AND pi.recipe_id != ?
-        `)
-        .bind(
-          recipeInventoryItemId,
-
-          numericLocationId,
-
-          numericRecipeId
-        )
-        .all();
+      throw new Error(
+        `Failed to update inventory cost for item ${recipeInventoryItemId} at location ${numericLocationId}`
+      );
 
     }
+
+
+    console.log(
+      "✅ RECIPE INVENTORY COST UPDATED:",
+      {
+        recipeId:
+          numericRecipeId,
+
+        inventoryItemId:
+          recipeInventoryItemId,
+
+        locationId:
+          numericLocationId,
+
+        avgCostPerUnit:
+          calculatedCost
+      }
+    );
+
+
+    // ========================================================
+    // FIND ALL PARENT RECIPES
+    //
+    // CURRENT RECIPE:
+    //
+    // recipe 94
+    //      ↓
+    // inventory item 545
+    //
+    // Parent lookup:
+    //
+    // production_ingredients.ingredient_id = 545
+    //
+    // AND:
+    //
+    // production_ingredients.location_id = 12
+    //
+    // This finds BOTH:
+    //
+    //     sub recipes
+    //
+    // AND:
+    //
+    //     final recipes
+    //
+    // We intentionally DO NOT filter recipe_type.
+    // ========================================================
+
+    const parents =
+      await c.env.DB.prepare(`
+        SELECT DISTINCT
+          pi.recipe_id,
+          parent_recipe.name AS recipe_name,
+          parent_recipe.recipe_type
+        FROM production_ingredients pi
+        INNER JOIN production_recipes parent_recipe
+          ON parent_recipe.id = pi.recipe_id
+          AND parent_recipe.location_id = pi.location_id
+        WHERE pi.ingredient_type = 'recipe'
+          AND pi.ingredient_id = ?
+          AND pi.location_id = ?
+          AND pi.recipe_id != ?
+        ORDER BY pi.recipe_id
+      `)
+      .bind(
+        recipeInventoryItemId,
+        numericLocationId,
+        numericRecipeId
+      )
+      .all();
 
 
     console.log(
@@ -3900,8 +4416,14 @@ export async function recalculateRecipe(
         childRecipeName:
           recipe.name,
 
+        childRecipeType:
+          recipe.recipe_type,
+
         childInventoryItemId:
           recipeInventoryItemId,
+
+        inventoryLocationId:
+          numericLocationId,
 
         parentCount:
           parents.results?.length || 0,
@@ -3912,25 +4434,19 @@ export async function recalculateRecipe(
     );
 
 
-    // =======================================================
-    // RECALCULATE PARENTS
+    // ========================================================
+    // RECALCULATE ALL PARENTS
     //
-    // Example:
+    // NO recipe_type FILTER.
     //
-    // Rumali Roti
-    //    ↓
-    // Butter Chicken Tacos
+    // Therefore:
     //
-    // Recalculate Rumali Roti
-    //    ↓
-    // find inventory item 363
-    //    ↓
-    // find parents using ingredient_id 363
-    //    ↓
-    // recipe 293
-    //    ↓
-    // recalculate 293
-    // =======================================================
+    // sub → sub
+    // sub → final
+    // final cannot normally have parent, but if it does,
+    // it is still propagated.
+    //
+    // ========================================================
 
     for (
       const parent of
@@ -3944,20 +4460,35 @@ export async function recalculateRecipe(
 
 
       if (
-        !Number.isFinite(
+        !Number.isInteger(
           parentRecipeId
         ) ||
         parentRecipeId <= 0
       ) {
+
+        console.warn(
+          "⚠️ INVALID PARENT RECIPE ID:",
+          {
+            parent
+          }
+        );
 
         continue;
 
       }
 
 
+      // ======================================================
+      // LOCATION-AWARE CIRCULAR PROTECTION
+      // ======================================================
+
+      const parentVisitKey =
+        `${numericLocationId}:${parentRecipeId}`;
+
+
       if (
         visited.has(
-          parentRecipeId
+          parentVisitKey
         )
       ) {
 
@@ -3966,13 +4497,26 @@ export async function recalculateRecipe(
           {
             parentRecipeId,
 
+            parentRecipeName:
+              parent.recipe_name,
+
+            parentRecipeType:
+              parent.recipe_type,
+
             currentRecipeId:
               numericRecipeId,
+
+            currentRecipeName:
+              recipe.name,
+
+            inventoryLocationId:
+              numericLocationId,
 
             path:
               [...visited]
           }
         );
+
 
         continue;
 
@@ -3988,27 +4532,43 @@ export async function recalculateRecipe(
           childRecipeName:
             recipe.name,
 
-          parentRecipeId
+          childRecipeType:
+            recipe.recipe_type,
+
+          childInventoryItemId:
+            recipeInventoryItemId,
+
+          parentRecipeId,
+
+          parentRecipeName:
+            parent.recipe_name,
+
+          parentRecipeType:
+            parent.recipe_type,
+
+          inventoryLocationId:
+            numericLocationId
         }
       );
 
 
+      // ======================================================
+      // RECURSIVE PARENT RECALCULATION
+      // ======================================================
+
       await recalculateRecipe(
         c,
-
         parentRecipeId,
-
         numericLocationId,
-
         visited
       );
 
     }
 
 
-    // =======================================================
+    // ========================================================
     // COMPLETE
-    // =======================================================
+    // ========================================================
 
     console.log(
       "🏁 RECALCULATE COMPLETE:",
@@ -4019,7 +4579,16 @@ export async function recalculateRecipe(
         recipeName:
           recipe.name,
 
-        calculatedCost
+        recipeType:
+          recipe.recipe_type,
+
+        calculatedCost,
+
+        inventoryItemId:
+          recipeInventoryItemId,
+
+        inventoryLocationId:
+          numericLocationId
       }
     );
 
@@ -4028,6 +4597,10 @@ export async function recalculateRecipe(
       "================================="
     );
 
+
+    // ========================================================
+    // RETURN
+    // ========================================================
 
     return {
 
@@ -4040,6 +4613,9 @@ export async function recalculateRecipe(
       recipe_name:
         recipe.name,
 
+      recipe_type:
+        recipe.recipe_type,
+
       calculated_cost:
         calculatedCost,
 
@@ -4047,19 +4623,26 @@ export async function recalculateRecipe(
         numericLocationId,
 
       inventory_item_id:
-        recipeInventoryItemId
+        recipeInventoryItemId,
+
+      parents_recalculated:
+        parents.results?.length || 0
 
     };
 
 
-  } finally {
+  }
+  finally {
 
-    // =======================================================
-    // REMOVE FROM CURRENT RECURSION PATH
-    // =======================================================
+    // ========================================================
+    // REMOVE CURRENT RECIPE FROM RECURSION PATH
+    //
+    // This allows the same recipe to be reached through a
+    // different branch without falsely treating it as a cycle.
+    // ========================================================
 
     visited.delete(
-      numericRecipeId
+      visitKey
     );
 
   }
