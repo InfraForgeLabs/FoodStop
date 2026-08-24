@@ -16,6 +16,7 @@ import financeRoutes from "./finance.js";
 import deliveryPartners from "./delivery-partners.js";
 import outletRoutes from "./outlets.js";
 import growthRoutes from "./growth.js";
+import instagramRoutes from "./instagram.js";
 
 import { deleteLocationData } from "./cleanup.js";
 
@@ -113,6 +114,8 @@ app.route("/api", deliveryPartners);
 app.route("/api", outletRoutes);
 
 app.route("/api", growthRoutes);
+
+app.route("/api", instagramRoutes);
 
 // =====================================
 // EXPORT WORKER
