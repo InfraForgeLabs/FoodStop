@@ -101,6 +101,7 @@ document.addEventListener("headerReady", () => {
     qr: { id: "btnQR", label: "QR Setup", path: "/qr-generator.html" },
     settings: { id: "btnSettings", label: "Settings", path: "/admin-settings.html" },
     wallet: { id: "btnWallet", label: "Wallet", path: "/admin-finance.html" },
+    growth: { id: "btnGrowth", label: "Growth", path: "/admin-growth.html" },
   };
 
   // =====================
@@ -122,6 +123,7 @@ document.addEventListener("headerReady", () => {
     "inventory_view",
     "recipes",
     "loyalty",
+    "growth",
     "users",
     "qr",
     "settings",
@@ -134,7 +136,9 @@ document.addEventListener("headerReady", () => {
     if (!route) return;
 
     // ❌ HIDE CURRENT PAGE BUTTON
-    if (path.includes(route.path.replace(".html", ""))) return;
+    const currentPath = window.location.pathname;
+
+    if (currentPath === route.path) return;
 
     buttonsHTML += `
       <button id="${route.id}">
