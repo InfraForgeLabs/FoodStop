@@ -1,2113 +1,5689 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FoodStop Growth Center</title>
 
-<style>
-* {
-    box-sizing: border-box;
-}
-
-:root {
-    --red: #ff0015;
-    --red-dark: #d90012;
-    --bg: #0d0d0d;
-    --panel: #171717;
-    --panel-2: #1d1d1d;
-    --border: #303030;
-    --text: #f5f5f5;
-    --muted: #999;
-    --green: #20d67b;
-    --yellow: #ffbd17;
-    --blue: #4da3ff;
-}
-
-body {
-    margin: 0;
-    font-family: Arial, Helvetica, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-}
-
-/* HEADER */
-
-.topbar {
-    background: var(--red);
-    height: 66px;
-    display: flex;
-    align-items: center;
-    padding: 0 28px;
-    gap: 15px;
-}
-
-.logo {
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    object-fit: cover;
-}
-
-.topbar-title {
-    font-size: 21px;
-    font-weight: 700;
-}
-
-.topbar-subtitle {
-    margin-left: auto;
-    font-size: 13px;
-    opacity: .9;
-}
-
-/* NAV */
-
-.nav {
-    background: #111;
-    border-bottom: 1px solid #292929;
-    padding: 13px 25px;
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-}
-
-.nav button {
-    border: none;
-    background: #222;
-    color: white;
-    padding: 11px 18px;
-    border-radius: 7px;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.nav button:hover,
-.nav button.active {
-    background: var(--red);
-}
-
-/* MAIN */
-
-.container {
-    max-width: 1450px;
-    margin: auto;
-    padding: 28px;
-}
-
-.page-title {
-    font-size: 27px;
-    font-weight: 700;
-}
-
-.page-subtitle {
-    color: var(--muted);
-    margin-top: 6px;
-    margin-bottom: 25px;
-}
-
-/* CARDS */
-
-.grid {
-    display: grid;
-    gap: 18px;
-}
-
-.grid-4 {
-    grid-template-columns: repeat(4, 1fr);
-}
-
-.grid-3 {
-    grid-template-columns: repeat(3, 1fr);
-}
-
-.grid-2 {
-    grid-template-columns: repeat(2, 1fr);
-}
-
-.card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
-}
-
-.card-title {
-    font-size: 15px;
-    color: #aaa;
-    margin-bottom: 12px;
-}
-
-.big-number {
-    font-size: 32px;
-    font-weight: 700;
-}
-
-.green {
-    color: var(--green);
-}
-
-.yellow {
-    color: var(--yellow);
-}
-
-.red {
-    color: var(--red);
-}
-
-.blue {
-    color: var(--blue);
-}
-
-/* SCORE */
-
-.score-card {
-    position: relative;
-    overflow: hidden;
-}
-
-.score {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-}
-
-.score-circle {
-    width: 90px;
-    height: 90px;
-    border-radius: 50%;
-    border: 8px solid var(--green);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 25px;
-    font-weight: bold;
-}
-
-/* CHANNEL */
-
-.channel-card {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-}
-
-.channel-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    background: #262626;
-}
-
-.channel-name {
-    font-weight: bold;
-    font-size: 17px;
-}
-
-.channel-status {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 5px;
-}
-
-/* BUTTONS */
-
-.btn {
-    border: none;
-    border-radius: 7px;
-    padding: 11px 17px;
-    cursor: pointer;
-    font-weight: 600;
-    color: white;
-}
-
-.btn-red {
-    background: var(--red);
-}
-
-.btn-red:hover {
-    background: var(--red-dark);
-}
-
-.btn-dark {
-    background: #292929;
-}
-
-.btn-green {
-    background: #15965a;
-}
-
-.btn-blue {
-    background: #246fae;
-}
-
-/* SECTION */
-
-.section {
-    margin-top: 28px;
-}
-
-.section-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 15px;
-}
-
-.section-header h2 {
-    margin: 0;
-    font-size: 20px;
-}
-
-/* OPPORTUNITY */
-
-.opportunity {
-    border-left: 4px solid var(--red);
-}
-
-.opportunity-title {
-    font-size: 18px;
-    font-weight: bold;
-}
-
-.reason {
-    margin-top: 12px;
-    color: #bbb;
-    line-height: 1.6;
-}
-
-.reason span {
-    display: block;
-}
-
-/* PRODUCT */
-
-.product {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid #2a2a2a;
-    padding: 14px 0;
-}
-
-.product:last-child {
-    border-bottom: none;
-}
-
-.product-name {
-    font-weight: bold;
-}
-
-.product-meta {
-    color: #999;
-    font-size: 13px;
-    margin-top: 4px;
-}
-
-.product-score {
-    font-weight: bold;
-    font-size: 18px;
-}
-
-/* CONTENT */
-
-.content-item {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 17px;
-    margin-bottom: 12px;
-}
-
-.content-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.badge {
-    display: inline-block;
-    padding: 5px 9px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: bold;
-    background: #292929;
-}
-
-.badge-google {
-    background: #34311d;
-    color: #ffd83d;
-}
-
-.badge-instagram {
-    background: #332032;
-    color: #ff78cf;
-}
-
-.badge-draft {
-    background: #252525;
-    color: #aaa;
-}
-
-.content-title {
-    font-size: 17px;
-    font-weight: bold;
-    margin-top: 12px;
-}
-
-.content-preview {
-    color: #aaa;
-    line-height: 1.6;
-    margin-top: 9px;
-}
-
-.content-actions {
-    margin-top: 14px;
-    display: flex;
-    gap: 8px;
-}
-
-/* CALENDAR */
-
-.calendar {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 8px;
-}
-
-.day {
-    min-height: 145px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 11px;
-}
-
-.day-name {
-    color: #999;
-    font-size: 12px;
-}
-
-.day-number {
-    font-weight: bold;
-    margin: 4px 0 12px;
-}
-
-.calendar-post {
-    font-size: 12px;
-    background: #242424;
-    padding: 8px;
-    border-radius: 6px;
-    margin-top: 6px;
-}
-
-.calendar-post.instagram {
-    border-left: 3px solid #d84aa5;
-}
-
-.calendar-post.google {
-    border-left: 3px solid #ffd338;
-}
-
-/* REVIEW */
-
-.review {
-    padding: 16px 0;
-    border-bottom: 1px solid #292929;
-}
-
-.review:last-child {
-    border-bottom: none;
-}
-
-.stars {
-    color: #ffc107;
-}
-
-.review-text {
-    margin-top: 8px;
-    color: #ccc;
-    line-height: 1.5;
-}
-
-.reply-box {
-    margin-top: 10px;
-    padding: 12px;
-    background: #111;
-    border-radius: 7px;
-    color: #aaa;
-}
-
-/* CHECKLIST */
-
-.check {
-    display: flex;
-    justify-content: space-between;
-    padding: 13px 0;
-    border-bottom: 1px solid #292929;
-}
-
-.check:last-child {
-    border-bottom: none;
-}
-
-.check-status {
-    font-weight: bold;
-}
-
-.done {
-    color: var(--green);
-}
-
-.warning {
-    color: var(--yellow);
-}
-
-/* MODAL */
-
-.modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,.75);
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-}
-
-.modal-box {
-    width: min(850px, 92%);
-    max-height: 90vh;
-    overflow-y: auto;
-    background: #171717;
-    border: 1px solid #444;
-    border-radius: 13px;
-    padding: 25px;
-}
-
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.close {
-    cursor: pointer;
-    font-size: 25px;
-    color: #aaa;
-}
-
-textarea {
-    width: 100%;
-    min-height: 220px;
-    background: #0e0e0e;
-    border: 1px solid #444;
-    color: white;
-    padding: 15px;
-    border-radius: 8px;
-    resize: vertical;
-    margin-top: 15px;
-}
-
-/* HIDDEN */
-
-.tab {
-    display: none;
-}
-
-.tab.active {
-    display: block;
-}
-
-/* RESPONSIVE */
-
-@media(max-width: 1100px) {
-    .grid-4 {
-        grid-template-columns: repeat(2, 1fr);
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1"
+  >
+
+  <title>FoodStop Growth</title>
+
+  <!-- EXISTING FOODSTOP GLOBAL CSS -->
+  <link
+    rel="stylesheet"
+    href="/css/styles.css"
+  >
+
+  <style>
+
+    /* =========================================================
+       FOODSTOP GROWTH CENTER
+       Everything for this page stays inside this HTML file.
+       ========================================================= */
+
+    :root {
+      --growth-red: #e50914;
+      --growth-red-soft: #ff3b3b;
+      --growth-green: #00ff88;
+      --growth-orange: #ffaa00;
+      --growth-blue: #4da3ff;
+      --growth-bg: #0f0f0f;
+      --growth-card: #181818;
+      --growth-card-2: #141414;
+      --growth-border: #2c2c2c;
+      --growth-text: #ffffff;
+      --growth-muted: #999999;
     }
 
-    .calendar {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
 
-@media(max-width: 700px) {
-    .container {
-        padding: 16px;
+    /* =========================================================
+       PAGE
+       ========================================================= */
+
+    .growth-page {
+
+      width: 100%;
+      box-sizing: border-box;
+
+      padding: 24px;
+
+      padding-bottom: 100px;
+
     }
 
-    .grid-4,
-    .grid-3,
-    .grid-2 {
+
+    .growth-page * {
+      box-sizing: border-box;
+    }
+
+
+    /* =========================================================
+       HEADER AREA
+       ========================================================= */
+
+    .growth-hero {
+
+      display: flex;
+
+      justify-content: space-between;
+
+      align-items: center;
+
+      gap: 20px;
+
+      margin-bottom: 20px;
+
+      flex-wrap: wrap;
+
+    }
+
+
+    .growth-hero-left {
+
+      min-width: 250px;
+
+    }
+
+
+    .growth-eyebrow {
+
+      font-size: 11px;
+
+      letter-spacing: 1.8px;
+
+      color: var(--growth-red-soft);
+
+      font-weight: 800;
+
+      margin-bottom: 7px;
+
+    }
+
+
+    .growth-title {
+
+      margin: 0;
+
+      font-size: 30px;
+
+      font-weight: 800;
+
+    }
+
+
+    .growth-subtitle {
+
+      margin: 7px 0 0;
+
+      color: var(--growth-muted);
+
+      font-size: 14px;
+
+    }
+
+
+    .growth-hero-actions {
+
+      display: flex;
+
+      gap: 10px;
+
+      align-items: center;
+
+      flex-wrap: wrap;
+
+    }
+
+
+    /* =========================================================
+       BUTTONS
+       ========================================================= */
+
+    .growth-btn {
+
+      border: none;
+
+      border-radius: 8px;
+
+      padding: 10px 16px;
+
+      font-weight: 700;
+
+      cursor: pointer;
+
+      transition: .2s;
+
+      font-size: 14px;
+
+    }
+
+
+    .growth-btn:hover {
+
+      transform: translateY(-1px);
+
+    }
+
+
+    .growth-btn:disabled {
+
+      opacity: .5;
+
+      cursor: not-allowed;
+
+      transform: none;
+
+    }
+
+
+    .growth-btn-primary {
+
+      background: var(--growth-red);
+
+      color: white;
+
+    }
+
+
+    .growth-btn-primary:hover {
+
+      background: #ff1621;
+
+    }
+
+
+    .growth-btn-secondary {
+
+      background: #292929;
+
+      color: white;
+
+      border: 1px solid #3b3b3b;
+
+    }
+
+
+    .growth-btn-green {
+
+      background: var(--growth-green);
+
+      color: #000;
+
+    }
+
+
+    .growth-btn-orange {
+
+      background: var(--growth-orange);
+
+      color: #000;
+
+    }
+
+
+    .growth-btn-danger {
+
+      background: #8f0000;
+
+      color: white;
+
+    }
+
+
+    /* =========================================================
+       STATUS
+       ========================================================= */
+
+    #growthStatus {
+
+      min-height: 20px;
+
+      margin-bottom: 12px;
+
+      color: var(--growth-muted);
+
+      font-size: 13px;
+
+    }
+
+
+    #growthStatus.error {
+
+      color: #ff6666;
+
+    }
+
+
+    #growthStatus.success {
+
+      color: var(--growth-green);
+
+    }
+
+
+    /* =========================================================
+       SCORE GRID
+       ========================================================= */
+
+    .growth-score-grid {
+
+      display: grid;
+
+      grid-template-columns:
+        minmax(260px, 1.5fr)
+        repeat(4, minmax(150px, 1fr));
+
+      gap: 12px;
+
+      margin-bottom: 16px;
+
+    }
+
+
+    .growth-card {
+
+      background: var(--growth-card);
+
+      border: 1px solid var(--growth-border);
+
+      border-radius: 14px;
+
+      padding: 18px;
+
+    }
+
+
+    .growth-card:hover {
+
+      border-color: #444;
+
+    }
+
+
+    .growth-main-score {
+
+      display: flex;
+
+      align-items: center;
+
+      gap: 18px;
+
+      min-height: 145px;
+
+    }
+
+
+    .growth-score-circle {
+
+      width: 100px;
+
+      height: 100px;
+
+      border-radius: 50%;
+
+      border: 7px solid #333;
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+      flex-direction: column;
+
+      flex-shrink: 0;
+
+      background: #111;
+
+    }
+
+
+    .growth-score-number {
+
+      font-size: 32px;
+
+      font-weight: 900;
+
+      line-height: 1;
+
+    }
+
+
+    .growth-score-small {
+
+      font-size: 10px;
+
+      color: #888;
+
+      margin-top: 5px;
+
+    }
+
+
+    .growth-card-label {
+
+      color: #aaa;
+
+      font-size: 12px;
+
+      text-transform: uppercase;
+
+      letter-spacing: 1px;
+
+      font-weight: 700;
+
+    }
+
+
+    .growth-metric {
+
+      font-size: 31px;
+
+      font-weight: 900;
+
+      margin-top: 12px;
+
+    }
+
+
+    .growth-metric-description {
+
+      color: #888;
+
+      font-size: 12px;
+
+      margin-top: 5px;
+
+    }
+
+
+    /* =========================================================
+       TABS
+       ========================================================= */
+
+    .growth-tabs {
+
+      display: flex;
+
+      gap: 7px;
+
+      overflow-x: auto;
+
+      padding: 5px;
+
+      margin-bottom: 16px;
+
+      background: #151515;
+
+      border: 1px solid #282828;
+
+      border-radius: 12px;
+
+      scrollbar-width: none;
+
+    }
+
+
+    .growth-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+
+    .growth-tab {
+
+      flex: 0 0 auto;
+
+      border: none;
+
+      background: transparent;
+
+      color: #aaa;
+
+      padding: 10px 15px;
+
+      border-radius: 8px;
+
+      cursor: pointer;
+
+      font-weight: 700;
+
+      white-space: nowrap;
+
+    }
+
+
+    .growth-tab:hover {
+
+      background: #252525;
+
+      color: white;
+
+    }
+
+
+    .growth-tab.active {
+
+      background: var(--growth-red);
+
+      color: white;
+
+    }
+
+
+    /* =========================================================
+       PANELS
+       ========================================================= */
+
+    .growth-panel {
+
+      display: none;
+
+    }
+
+
+    .growth-panel.active {
+
+      display: block;
+
+    }
+
+
+    /* =========================================================
+       TWO COLUMN
+       ========================================================= */
+
+    .growth-two-column {
+
+      display: grid;
+
+      grid-template-columns: 1.3fr 1fr;
+
+      gap: 15px;
+
+      margin-bottom: 15px;
+
+    }
+
+
+    .growth-section-header {
+
+      display: flex;
+
+      justify-content: space-between;
+
+      align-items: flex-start;
+
+      gap: 15px;
+
+      margin-bottom: 15px;
+
+    }
+
+
+    .growth-section-header h2 {
+
+      margin: 0;
+
+      font-size: 19px;
+
+    }
+
+
+    .growth-section-header p {
+
+      margin: 5px 0 0;
+
+      color: #888;
+
+      font-size: 13px;
+
+    }
+
+
+    /* =========================================================
+       OPPORTUNITIES
+       ========================================================= */
+
+    .growth-opportunity {
+
+      display: flex;
+
+      justify-content: space-between;
+
+      align-items: center;
+
+      gap: 15px;
+
+      padding: 14px;
+
+      background: #121212;
+
+      border: 1px solid #292929;
+
+      border-radius: 10px;
+
+      margin-bottom: 9px;
+
+    }
+
+
+    .growth-opportunity:last-child {
+
+      margin-bottom: 0;
+
+    }
+
+
+    .growth-opportunity-content {
+
+      min-width: 0;
+
+    }
+
+
+    .growth-opportunity-title {
+
+      font-size: 15px;
+
+      font-weight: 800;
+
+      margin-bottom: 4px;
+
+    }
+
+
+    .growth-opportunity-description {
+
+      color: #999;
+
+      font-size: 12px;
+
+      line-height: 1.5;
+
+    }
+
+
+    .growth-priority {
+
+      display: inline-block;
+
+      font-size: 9px;
+
+      font-weight: 900;
+
+      text-transform: uppercase;
+
+      letter-spacing: .7px;
+
+      padding: 3px 6px;
+
+      border-radius: 5px;
+
+      margin-bottom: 6px;
+
+    }
+
+
+    .priority-high {
+
+      color: #fff;
+
+      background: #a40000;
+
+    }
+
+
+    .priority-medium {
+
+      color: #000;
+
+      background: var(--growth-orange);
+
+    }
+
+
+    .priority-low {
+
+      color: #000;
+
+      background: var(--growth-green);
+
+    }
+
+
+    /* =========================================================
+       MENU ITEMS
+       ========================================================= */
+
+    .growth-menu-list {
+
+      display: flex;
+
+      flex-direction: column;
+
+      gap: 8px;
+
+    }
+
+
+    .growth-menu-row {
+
+      display: grid;
+
+      grid-template-columns: 1fr auto;
+
+      gap: 10px;
+
+      padding: 13px;
+
+      background: #121212;
+
+      border: 1px solid #292929;
+
+      border-radius: 9px;
+
+    }
+
+
+    .growth-menu-name {
+
+      font-weight: 800;
+
+    }
+
+
+    .growth-menu-meta {
+
+      color: #888;
+
+      font-size: 12px;
+
+      margin-top: 4px;
+
+    }
+
+
+    .growth-menu-score {
+
+      min-width: 50px;
+
+      text-align: center;
+
+      font-size: 20px;
+
+      font-weight: 900;
+
+    }
+
+
+    /* =========================================================
+       FULL WIDTH CARDS
+       ========================================================= */
+
+    .growth-full-card {
+
+      margin-bottom: 15px;
+
+    }
+
+
+    /* =========================================================
+       CHANNEL CARDS
+       ========================================================= */
+
+    .growth-channel-grid {
+
+      display: grid;
+
+      grid-template-columns: 1fr 1fr;
+
+      gap: 15px;
+
+    }
+
+
+    .growth-channel-card {
+
+      min-height: 280px;
+
+    }
+
+
+    .channel-heading {
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: space-between;
+
+      gap: 10px;
+
+      margin-bottom: 15px;
+
+    }
+
+
+    .channel-heading h2 {
+
+      margin: 0;
+
+      font-size: 19px;
+
+    }
+
+
+    .channel-badge {
+
+      padding: 5px 8px;
+
+      border-radius: 6px;
+
+      font-size: 10px;
+
+      text-transform: uppercase;
+
+      font-weight: 900;
+
+    }
+
+
+    .channel-google {
+
+      background: #2b4d83;
+
+      color: white;
+
+    }
+
+
+    .channel-instagram {
+
+      background: #713d68;
+
+      color: white;
+
+    }
+
+
+    /* =========================================================
+       CONTENT CARDS
+       ========================================================= */
+
+    .growth-content-list {
+
+      display: flex;
+
+      flex-direction: column;
+
+      gap: 10px;
+
+    }
+
+
+    .growth-content-card {
+
+      background: #121212;
+
+      border: 1px solid #292929;
+
+      border-radius: 10px;
+
+      padding: 15px;
+
+    }
+
+
+    .growth-content-top {
+
+      display: flex;
+
+      justify-content: space-between;
+
+      align-items: center;
+
+      gap: 10px;
+
+      margin-bottom: 9px;
+
+    }
+
+
+    .growth-content-title {
+
+      font-weight: 800;
+
+      font-size: 15px;
+
+    }
+
+
+    .growth-content-status {
+
+      font-size: 9px;
+
+      text-transform: uppercase;
+
+      font-weight: 900;
+
+      padding: 4px 7px;
+
+      background: #333;
+
+      border-radius: 5px;
+
+    }
+
+
+    .growth-content-body {
+
+      white-space: pre-wrap;
+
+      line-height: 1.55;
+
+      color: #ccc;
+
+      font-size: 13px;
+
+      background: #0e0e0e;
+
+      border: 1px solid #242424;
+
+      border-radius: 8px;
+
+      padding: 12px;
+
+      max-height: 240px;
+
+      overflow-y: auto;
+
+    }
+
+
+    .growth-content-actions {
+
+      display: flex;
+
+      gap: 8px;
+
+      flex-wrap: wrap;
+
+      margin-top: 10px;
+
+    }
+
+
+    /* =========================================================
+       MENU INTELLIGENCE
+       ========================================================= */
+
+    .growth-intelligence-grid {
+
+      display: grid;
+
+      grid-template-columns:
+        repeat(auto-fill, minmax(270px, 1fr));
+
+      gap: 12px;
+
+    }
+
+
+    .growth-intelligence-card {
+
+      background: #121212;
+
+      border: 1px solid #292929;
+
+      border-radius: 11px;
+
+      padding: 15px;
+
+    }
+
+
+    .growth-intelligence-card h3 {
+
+      margin: 0;
+
+      font-size: 15px;
+
+    }
+
+
+    .growth-intelligence-section {
+
+      color: #888;
+
+      font-size: 11px;
+
+      margin-top: 4px;
+
+    }
+
+
+    .growth-intelligence-score {
+
+      font-size: 31px;
+
+      font-weight: 900;
+
+      margin: 14px 0;
+
+    }
+
+
+    .growth-intelligence-stats {
+
+      display: grid;
+
+      grid-template-columns: 1fr 1fr;
+
+      gap: 7px;
+
+      margin-bottom: 12px;
+
+    }
+
+
+    .growth-stat {
+
+      background: #1a1a1a;
+
+      border-radius: 7px;
+
+      padding: 8px;
+
+    }
+
+
+    .growth-stat-label {
+
+      color: #777;
+
+      font-size: 9px;
+
+      text-transform: uppercase;
+
+    }
+
+
+    .growth-stat-value {
+
+      margin-top: 3px;
+
+      font-weight: 800;
+
+      font-size: 13px;
+
+    }
+
+
+    /* =========================================================
+       CONTENT GENERATOR
+       ========================================================= */
+
+    .growth-generator {
+
+      display: grid;
+
+      grid-template-columns: 280px 1fr;
+
+      gap: 15px;
+
+    }
+
+
+    .growth-menu-selector {
+
+      max-height: 600px;
+
+      overflow-y: auto;
+
+      display: flex;
+
+      flex-direction: column;
+
+      gap: 6px;
+
+    }
+
+
+    .growth-menu-select-item {
+
+      padding: 11px;
+
+      border-radius: 8px;
+
+      border: 1px solid #292929;
+
+      background: #121212;
+
+      cursor: pointer;
+
+    }
+
+
+    .growth-menu-select-item:hover {
+
+      border-color: var(--growth-red);
+
+    }
+
+
+    .growth-menu-select-item.active {
+
+      background: rgba(229, 9, 20, .12);
+
+      border-color: var(--growth-red);
+
+    }
+
+
+    .growth-menu-select-name {
+
+      font-weight: 700;
+
+      font-size: 13px;
+
+    }
+
+
+    .growth-menu-select-price {
+
+      color: #888;
+
+      font-size: 11px;
+
+      margin-top: 3px;
+
+    }
+
+
+    /* =========================================================
+       CALENDAR
+       ========================================================= */
+
+    .growth-calendar {
+
+      display: grid;
+
+      grid-template-columns:
+        repeat(7, minmax(100px, 1fr));
+
+      gap: 6px;
+
+      overflow-x: auto;
+
+    }
+
+
+    .growth-calendar-day {
+
+      min-height: 170px;
+
+      background: #111;
+
+      border: 1px solid #292929;
+
+      border-radius: 8px;
+
+      padding: 9px;
+
+    }
+
+
+    .growth-calendar-day-title {
+
+      font-weight: 800;
+
+      font-size: 11px;
+
+      margin-bottom: 7px;
+
+      color: #bbb;
+
+    }
+
+
+    .growth-calendar-item {
+
+      background: #1c1c1c;
+
+      border-left: 3px solid var(--growth-red);
+
+      padding: 7px;
+
+      border-radius: 5px;
+
+      margin-bottom: 5px;
+
+      font-size: 10px;
+
+    }
+
+
+    .growth-calendar-item strong {
+
+      display: block;
+
+      font-size: 10px;
+
+    }
+
+
+    .growth-calendar-item span {
+
+      display: block;
+
+      color: #777;
+
+      margin-top: 3px;
+
+    }
+
+
+    /* =========================================================
+       AUTOMATION
+       ========================================================= */
+
+    .growth-automation-row {
+
+      display: flex;
+
+      justify-content: space-between;
+
+      align-items: center;
+
+      gap: 15px;
+
+      padding: 15px 0;
+
+      border-bottom: 1px solid #292929;
+
+    }
+
+
+    .growth-automation-row:last-child {
+
+      border-bottom: none;
+
+    }
+
+
+    .growth-automation-title {
+
+      font-weight: 800;
+
+    }
+
+
+    .growth-automation-description {
+
+      color: #888;
+
+      font-size: 12px;
+
+      margin-top: 4px;
+
+    }
+
+
+    /* =========================================================
+       SWITCH
+       ========================================================= */
+
+    .growth-switch {
+
+      position: relative;
+
+      display: inline-block;
+
+      width: 48px;
+
+      height: 25px;
+
+      flex-shrink: 0;
+
+    }
+
+
+    .growth-switch input {
+
+      opacity: 0;
+
+      width: 0;
+
+      height: 0;
+
+    }
+
+
+    .growth-slider {
+
+      position: absolute;
+
+      inset: 0;
+
+      cursor: pointer;
+
+      background: #444;
+
+      border-radius: 30px;
+
+      transition: .2s;
+
+    }
+
+
+    .growth-slider:before {
+
+      content: "";
+
+      position: absolute;
+
+      width: 19px;
+
+      height: 19px;
+
+      left: 3px;
+
+      top: 3px;
+
+      background: #fff;
+
+      border-radius: 50%;
+
+      transition: .2s;
+
+    }
+
+
+    .growth-switch input:checked +
+    .growth-slider {
+
+      background: var(--growth-green);
+
+    }
+
+
+    .growth-switch input:checked +
+    .growth-slider:before {
+
+      transform: translateX(23px);
+
+    }
+
+
+    /* =========================================================
+       EMPTY
+       ========================================================= */
+
+    .growth-empty {
+
+      padding: 35px 20px;
+
+      text-align: center;
+
+      color: #777;
+
+      border: 1px dashed #333;
+
+      border-radius: 10px;
+
+    }
+
+
+    /* =========================================================
+       LOADING
+       ========================================================= */
+
+    .growth-loading {
+
+      padding: 40px;
+
+      text-align: center;
+
+      color: #777;
+
+    }
+
+
+    .growth-spinner {
+
+      width: 28px;
+
+      height: 28px;
+
+      border: 3px solid #333;
+
+      border-top-color: var(--growth-red);
+
+      border-radius: 50%;
+
+      margin: 0 auto 12px;
+
+      animation:
+        growthSpin .8s linear infinite;
+
+    }
+
+
+    @keyframes growthSpin {
+
+      to {
+        transform: rotate(360deg);
+      }
+
+    }
+
+
+    /* =========================================================
+       MODAL
+       ========================================================= */
+
+    .growth-modal-overlay {
+
+      position: fixed;
+
+      inset: 0;
+
+      background: rgba(0,0,0,.82);
+
+      z-index: 9999;
+
+      display: none;
+
+      align-items: center;
+
+      justify-content: center;
+
+      padding: 20px;
+
+    }
+
+
+    .growth-modal-overlay.show {
+
+      display: flex;
+
+    }
+
+
+    .growth-modal {
+
+      width: 100%;
+
+      max-width: 700px;
+
+      max-height: 90vh;
+
+      overflow-y: auto;
+
+      background: #151515;
+
+      border: 1px solid #333;
+
+      border-radius: 15px;
+
+      padding: 20px;
+
+    }
+
+
+    .growth-modal-header {
+
+      display: flex;
+
+      justify-content: space-between;
+
+      align-items: center;
+
+      margin-bottom: 15px;
+
+    }
+
+
+    .growth-modal-header h2 {
+
+      margin: 0;
+
+      font-size: 20px;
+
+    }
+
+
+    .growth-close {
+
+      background: #333;
+
+      color: white;
+
+      border: none;
+
+      width: 34px;
+
+      height: 34px;
+
+      border-radius: 7px;
+
+      cursor: pointer;
+
+      font-size: 18px;
+
+    }
+
+
+    /* =========================================================
+       FORM
+       ========================================================= */
+
+    .growth-field {
+
+      margin-bottom: 12px;
+
+    }
+
+
+    .growth-field label {
+
+      display: block;
+
+      color: #aaa;
+
+      font-size: 12px;
+
+      font-weight: 700;
+
+      margin-bottom: 6px;
+
+    }
+
+
+    .growth-field input,
+    .growth-field textarea,
+    .growth-field select {
+
+      width: 100%;
+
+      background: #0d0d0d;
+
+      border: 1px solid #333;
+
+      color: white;
+
+      border-radius: 8px;
+
+      padding: 10px;
+
+      outline: none;
+
+      font-family: inherit;
+
+    }
+
+
+    .growth-field textarea {
+
+      min-height: 140px;
+
+      resize: vertical;
+
+    }
+
+
+    .growth-field input:focus,
+    .growth-field textarea:focus,
+    .growth-field select:focus {
+
+      border-color: var(--growth-red);
+
+    }
+
+
+    /* =========================================================
+       RESPONSIVE
+       ========================================================= */
+
+    @media (max-width: 1100px) {
+
+      .growth-score-grid {
+
+        grid-template-columns:
+          repeat(3, 1fr);
+
+      }
+
+
+      .growth-main-score {
+
+        grid-column: span 3;
+
+      }
+
+    }
+
+
+    @media (max-width: 850px) {
+
+      .growth-two-column,
+      .growth-channel-grid,
+      .growth-generator {
+
         grid-template-columns: 1fr;
+
+      }
+
+
+      .growth-calendar {
+
+        grid-template-columns:
+          repeat(7, 150px);
+
+      }
+
     }
 
-    .calendar {
+
+    @media (max-width: 650px) {
+
+      .growth-page {
+
+        padding: 12px;
+
+      }
+
+
+      .growth-score-grid {
+
+        grid-template-columns:
+          repeat(2, 1fr);
+
+      }
+
+
+      .growth-main-score {
+
+        grid-column: span 2;
+
+      }
+
+
+      .growth-hero {
+
+        align-items: flex-start;
+
+      }
+
+
+      .growth-title {
+
+        font-size: 24px;
+
+      }
+
+
+      .growth-hero-actions {
+
+        width: 100%;
+
+      }
+
+
+      .growth-hero-actions button {
+
+        flex: 1;
+
+      }
+
+
+      .growth-opportunity {
+
+        flex-direction: column;
+
+        align-items: stretch;
+
+      }
+
+
+      .growth-opportunity button {
+
+        width: 100%;
+
+      }
+
+    }
+
+
+    @media (max-width: 430px) {
+
+      .growth-score-grid {
+
         grid-template-columns: 1fr;
+
+      }
+
+
+      .growth-main-score {
+
+        grid-column: span 1;
+
+      }
+
+
+      .growth-main-score {
+
+        flex-direction: column;
+
+        align-items: flex-start;
+
+      }
+
     }
 
-    .topbar-subtitle {
-        display: none;
-    }
-}
-</style>
+  </style>
+
 </head>
+
 
 <body>
 
-<!-- HEADER -->
+  <!-- =======================================================
+       EXISTING FOODSTOP HEADER CONTAINER
 
-<div class="topbar">
+       header.js will render the same header used elsewhere.
+       ======================================================= -->
 
-    <!-- Replace with your FoodStop logo -->
-    <img class="logo"
-         src="/assets/logo.png"
-         onerror="this.style.display='none'">
-
-    <div class="topbar-title">
-        Street Feast — Growth Center
-    </div>
-
-    <div class="topbar-subtitle">
-        FoodStop Intelligence
-    </div>
-
-</div>
+  <div id="nav-container"></div>
 
 
-<!-- NAV -->
+  <!-- =======================================================
+       MAIN GROWTH PAGE
+       ======================================================= -->
 
-<div class="nav">
+  <main class="growth-page">
 
-    <button class="active" onclick="showTab('overview', this)">
+
+    <!-- =====================================================
+         HERO
+         ===================================================== -->
+
+    <section class="growth-hero">
+
+      <div class="growth-hero-left">
+
+        <div class="growth-eyebrow">
+          FOODSTOP GROWTH CENTER
+        </div>
+
+        <h1
+          id="growthRestaurantName"
+          class="growth-title"
+        >
+          Loading...
+        </h1>
+
+        <p
+          id="growthLocationName"
+          class="growth-subtitle"
+        >
+          Loading restaurant data...
+        </p>
+
+      </div>
+
+
+      <div class="growth-hero-actions">
+
+        <button
+          id="growthRefreshBtn"
+          class="growth-btn growth-btn-secondary"
+        >
+          ↻ Refresh
+        </button>
+
+
+        <button
+          id="growthGenerateAllBtn"
+          class="growth-btn growth-btn-primary"
+        >
+          ✨ Generate Growth Plan
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- STATUS -->
+
+    <div id="growthStatus"></div>
+
+
+    <!-- =====================================================
+         SCORE CARDS
+         ===================================================== -->
+
+    <section class="growth-score-grid">
+
+
+      <!-- OVERALL -->
+
+      <div class="growth-card">
+
+        <div class="growth-main-score">
+
+          <div
+            id="growthScoreCircle"
+            class="growth-score-circle"
+          >
+
+            <div
+              id="growthOverallScore"
+              class="growth-score-number"
+            >
+              --
+            </div>
+
+            <div class="growth-score-small">
+              / 100
+            </div>
+
+          </div>
+
+
+          <div>
+
+            <div class="growth-card-label">
+              Overall Growth
+            </div>
+
+            <div
+              id="growthOverallText"
+              style="
+                margin-top:8px;
+                font-size:14px;
+                line-height:1.5;
+              "
+            >
+              Analyzing...
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- MENU -->
+
+      <div class="growth-card">
+
+        <div class="growth-card-label">
+          Menu
+        </div>
+
+        <div
+          id="growthMenuScore"
+          class="growth-metric"
+        >
+          --
+        </div>
+
+        <div class="growth-metric-description">
+          Menu growth opportunity
+        </div>
+
+      </div>
+
+
+      <!-- CONTENT -->
+
+      <div class="growth-card">
+
+        <div class="growth-card-label">
+          Content
+        </div>
+
+        <div
+          id="growthContentScore"
+          class="growth-metric"
+        >
+          --
+        </div>
+
+        <div class="growth-metric-description">
+          Content opportunity
+        </div>
+
+      </div>
+
+
+      <!-- REVIEWS -->
+
+      <div class="growth-card">
+
+        <div class="growth-card-label">
+          Reviews
+        </div>
+
+        <div
+          id="growthReviewScore"
+          class="growth-metric"
+        >
+          --
+        </div>
+
+        <div class="growth-metric-description">
+          Review opportunity
+        </div>
+
+      </div>
+
+
+      <!-- SALES -->
+
+      <div class="growth-card">
+
+        <div class="growth-card-label">
+          Sales
+        </div>
+
+        <div
+          id="growthSalesScore"
+          class="growth-metric"
+        >
+          --
+        </div>
+
+        <div class="growth-metric-description">
+          Sales intelligence
+        </div>
+
+      </div>
+
+
+    </section>
+
+
+    <!-- =====================================================
+         TABS
+         ===================================================== -->
+
+    <nav class="growth-tabs">
+
+
+      <button
+        class="growth-tab active"
+        data-growth-tab="overview"
+      >
         Overview
-    </button>
+      </button>
 
-    <button onclick="showTab('google', this)">
+
+      <button
+        class="growth-tab"
+        data-growth-tab="google"
+      >
         Google
-    </button>
+      </button>
 
-    <button onclick="showTab('instagram', this)">
+
+      <button
+        class="growth-tab"
+        data-growth-tab="instagram"
+      >
         Instagram
-    </button>
+      </button>
 
-    <button onclick="showTab('content', this)">
+
+      <button
+        class="growth-tab"
+        data-growth-tab="content"
+      >
         Content Studio
-    </button>
+      </button>
 
-    <button onclick="showTab('reviews', this)">
-        Reviews
-    </button>
 
-    <button onclick="showTab('calendar', this)">
+      <button
+        class="growth-tab"
+        data-growth-tab="menu"
+      >
+        Menu Intelligence
+      </button>
+
+
+      <button
+        class="growth-tab"
+        data-growth-tab="calendar"
+      >
         Calendar
-    </button>
+      </button>
 
-    <button onclick="showTab('seo', this)">
-        Profile & SEO
-    </button>
 
-</div>
+      <button
+        class="growth-tab"
+        data-growth-tab="automation"
+      >
+        Automation
+      </button>
 
 
-<div class="container">
+    </nav>
 
 
-<!-- ========================================================= -->
-<!-- OVERVIEW -->
-<!-- ========================================================= -->
+    <!-- =====================================================
+         OVERVIEW
+         ===================================================== -->
 
-<div id="overview" class="tab active">
+    <section
+      id="growthPanelOverview"
+      class="growth-panel active"
+    >
 
-    <div class="page-title">
-        Growth Overview
-    </div>
 
-    <div class="page-subtitle">
-        FoodStop automatically analyzes your restaurant and recommends what to improve and promote.
-    </div>
+      <div class="growth-two-column">
 
 
-    <!-- TOP STATS -->
+        <!-- OPPORTUNITIES -->
 
-    <div class="grid grid-4">
+        <div class="growth-card">
 
-        <div class="card score-card">
-
-            <div class="card-title">
-                Overall Growth Score
-            </div>
-
-            <div class="score">
-
-                <div class="score-circle">
-                    78
-                </div>
-
-                <div>
-                    <div class="green">
-                        Good
-                    </div>
-
-                    <div style="color:#aaa;margin-top:6px;">
-                        22 points available
-                    </div>
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="card">
-
-            <div class="card-title">
-                Menu Items
-            </div>
-
-            <div class="big-number">
-                51
-            </div>
-
-            <div style="color:#20d67b;margin-top:7px;">
-                ✓ Menu connected
-            </div>
-
-        </div>
-
-
-        <div class="card">
-
-            <div class="card-title">
-                Content Opportunities
-            </div>
-
-            <div class="big-number">
-                12
-            </div>
-
-            <div style="color:#ffbd17;margin-top:7px;">
-                Ready to generate
-            </div>
-
-        </div>
-
-
-        <div class="card">
-
-            <div class="card-title">
-                Reviews
-            </div>
-
-            <div class="big-number">
-                4.6 ★
-            </div>
-
-            <div style="color:#20d67b;margin-top:7px;">
-                Excellent
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- CHANNELS -->
-
-    <div class="section">
-
-        <div class="section-header">
-            <h2>Channels</h2>
-        </div>
-
-        <div class="grid grid-2">
-
-            <div class="card channel-card">
-
-                <div class="channel-icon">
-                    G
-                </div>
-
-                <div>
-                    <div class="channel-name">
-                        Google Business Profile
-                    </div>
-
-                    <div class="channel-status">
-                        API access pending
-                    </div>
-                </div>
-
-                <div style="margin-left:auto;">
-                    <span class="badge badge-google">
-                        CONTENT READY
-                    </span>
-                </div>
-
-            </div>
-
-
-            <div class="card channel-card">
-
-                <div class="channel-icon">
-                    ◎
-                </div>
-
-                <div>
-                    <div class="channel-name">
-                        Instagram
-                    </div>
-
-                    <div class="channel-status">
-                        Content engine ready
-                    </div>
-                </div>
-
-                <div style="margin-left:auto;">
-                    <span class="badge badge-instagram">
-                        READY
-                    </span>
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- BEST OPPORTUNITY -->
-
-    <div class="section">
-
-        <div class="section-header">
-            <h2>🔥 Recommended Today</h2>
-        </div>
-
-        <div class="card opportunity">
-
-            <div class="opportunity-title">
-                Classic Chicken Roll
-            </div>
-
-            <div style="font-size:14px;color:#aaa;margin-top:5px;">
-                ₹80 · Rolls
-            </div>
-
-            <div class="reason">
-
-                <span>✓ Strong sales performance</span>
-                <span>✓ Good price point for social promotion</span>
-                <span>✓ Hasn't been promoted recently</span>
-                <span>✓ Suitable for both Google and Instagram</span>
-
-            </div>
-
-            <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
-
-                <button class="btn btn-red"
-                        onclick="generateContent('both')">
-                    Generate Both
-                </button>
-
-                <button class="btn btn-dark"
-                        onclick="generateContent('google')">
-                    Google
-                </button>
-
-                <button class="btn btn-dark"
-                        onclick="generateContent('instagram')">
-                    Instagram
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- TOP MENU ITEMS -->
-
-    <div class="section">
-
-        <div class="section-header">
-            <h2>Menu Intelligence</h2>
-        </div>
-
-        <div class="grid grid-2">
-
-            <div class="card">
-
-                <div class="card-title">
-                    Best Content Candidates
-                </div>
-
-                <div class="product">
-
-                    <div>
-                        <div class="product-name">
-                            Classic Chicken Roll
-                        </div>
-
-                        <div class="product-meta">
-                            184 orders · ₹14,720
-                        </div>
-                    </div>
-
-                    <div class="product-score green">
-                        91
-                    </div>
-
-                </div>
-
-
-                <div class="product">
-
-                    <div>
-                        <div class="product-name">
-                            Spicy Desi Chicken Roll
-                        </div>
-
-                        <div class="product-meta">
-                            143 orders · ₹12,870
-                        </div>
-                    </div>
-
-                    <div class="product-score green">
-                        84
-                    </div>
-
-                </div>
-
-
-                <div class="product">
-
-                    <div>
-                        <div class="product-name">
-                            Chattak Chicken Tacos
-                        </div>
-
-                        <div class="product-meta">
-                            118 orders · ₹9,440
-                        </div>
-                    </div>
-
-                    <div class="product-score">
-                        81
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <div class="card">
-
-                <div class="card-title">
-                    Growth Opportunities
-                </div>
-
-                <div class="check">
-
-                    <span>
-                        Add missing menu descriptions
-                    </span>
-
-                    <span class="check-status warning">
-                        +6
-                    </span>
-
-                </div>
-
-                <div class="check">
-
-                    <span>
-                        Create weekly Google posts
-                    </span>
-
-                    <span class="check-status warning">
-                        +5
-                    </span>
-
-                </div>
-
-                <div class="check">
-
-                    <span>
-                        Instagram consistency
-                    </span>
-
-                    <span class="check-status warning">
-                        +4
-                    </span>
-
-                </div>
-
-                <div class="check">
-
-                    <span>
-                        Review response coverage
-                    </span>
-
-                    <span class="check-status done">
-                        ✓
-                    </span>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- ========================================================= -->
-<!-- GOOGLE -->
-<!-- ========================================================= -->
-
-<div id="google" class="tab">
-
-    <div class="page-title">
-        Google Growth
-    </div>
-
-    <div class="page-subtitle">
-        Build and manage Google Business Profile content.
-    </div>
-
-
-    <div class="card">
-
-        <div style="display:flex;align-items:center;gap:15px;">
-
-            <div class="channel-icon">
-                G
-            </div>
+          <div class="growth-section-header">
 
             <div>
 
-                <div style="font-size:20px;font-weight:bold;">
-                    Google Business Profile
-                </div>
+              <h2>
+                What should improve?
+              </h2>
 
-                <div style="color:#aaa;margin-top:5px;">
-                    API connection pending approval
-                </div>
-
-            </div>
-
-            <div style="margin-left:auto;">
-
-                <span class="badge badge-google">
-                    API PENDING
-                </span>
+              <p>
+                FoodStop identifies opportunities from this
+                restaurant's own data.
+              </p>
 
             </div>
 
-        </div>
-
-    </div>
+          </div>
 
 
-    <div class="section">
+          <div
+            id="growthOpportunities"
+          >
 
-        <div class="grid grid-3">
+            <div class="growth-loading">
 
-            <div class="card">
+              <div class="growth-spinner"></div>
 
-                <div class="card-title">
-                    Profile Score
-                </div>
-
-                <div class="big-number">
-                    78
-                </div>
-
-                <div style="color:#aaa;margin-top:8px;">
-                    22 points available
-                </div>
+              Analyzing...
 
             </div>
 
-
-            <div class="card">
-
-                <div class="card-title">
-                    Reviews
-                </div>
-
-                <div class="big-number">
-                    4.6 ★
-                </div>
-
-                <div style="color:#20d67b;">
-                    Strong
-                </div>
-
-            </div>
-
-
-            <div class="card">
-
-                <div class="card-title">
-                    Content
-                </div>
-
-                <div class="big-number">
-                    8
-                </div>
-
-                <div style="color:#ffbd17;">
-                    Opportunities
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <div class="section">
-
-        <div class="section-header">
-            <h2>Google Content</h2>
-
-            <button class="btn btn-red"
-                    onclick="generateContent('google')">
-                + Generate Post
-            </button>
+          </div>
 
         </div>
 
 
-        <div class="content-item">
+        <!-- TOP ITEMS -->
 
-            <div class="content-top">
+        <div class="growth-card">
 
-                <span class="badge badge-google">
-                    GOOGLE POST
-                </span>
+          <div class="growth-section-header">
 
-                <span class="badge badge-draft">
-                    DRAFT
-                </span>
+            <div>
 
-            </div>
+              <h2>
+                Menu Opportunities
+              </h2>
 
-            <div class="content-title">
-                Classic Chicken Roll
-            </div>
-
-            <div class="content-preview">
-                Looking for a quick and tasty meal?
-                Try our freshly prepared Classic Chicken Roll
-                for just ₹80.
-            </div>
-
-            <div class="content-actions">
-
-                <button class="btn btn-red"
-                        onclick="openEditor('Google Post')">
-                    Edit
-                </button>
-
-                <button class="btn btn-dark">
-                    Save Draft
-                </button>
+              <p>
+                Items that can become content or campaigns.
+              </p>
 
             </div>
 
-        </div>
-
-    </div>
+          </div>
 
 
-    <div class="section">
+          <div
+            id="growthTopMenu"
+            class="growth-menu-list"
+          >
 
-        <div class="section-header">
-            <h2>Google Profile Checklist</h2>
-        </div>
-
-        <div class="card">
-
-            <div class="check">
-                <span>Business name</span>
-                <span class="done">✓ Complete</span>
+            <div class="growth-loading">
+              Loading...
             </div>
 
-            <div class="check">
-                <span>Business description</span>
-                <span class="done">✓ Complete</span>
-            </div>
-
-            <div class="check">
-                <span>Menu information</span>
-                <span class="warning">Needs improvement</span>
-            </div>
-
-            <div class="check">
-                <span>Photos</span>
-                <span class="warning">Add more</span>
-            </div>
-
-            <div class="check">
-                <span>Regular posts</span>
-                <span class="warning">Needs attention</span>
-            </div>
-
-            <div class="check">
-                <span>Review responses</span>
-                <span class="done">✓ Good</span>
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- ========================================================= -->
-<!-- INSTAGRAM -->
-<!-- ========================================================= -->
-
-<div id="instagram" class="tab">
-
-    <div class="page-title">
-        Instagram Growth
-    </div>
-
-    <div class="page-subtitle">
-        Turn your restaurant menu and sales data into Instagram content.
-    </div>
-
-
-    <div class="grid grid-4">
-
-        <div class="card">
-
-            <div class="card-title">
-                Content Score
-            </div>
-
-            <div class="big-number green">
-                82
-            </div>
-
-        </div>
-
-        <div class="card">
-
-            <div class="card-title">
-                Posts Ready
-            </div>
-
-            <div class="big-number">
-                7
-            </div>
-
-        </div>
-
-        <div class="card">
-
-            <div class="card-title">
-                Reel Ideas
-            </div>
-
-            <div class="big-number">
-                5
-            </div>
-
-        </div>
-
-        <div class="card">
-
-            <div class="card-title">
-                Opportunities
-            </div>
-
-            <div class="big-number yellow">
-                12
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <div class="section">
-
-        <div class="section-header">
-
-            <h2>Generate Content</h2>
-
-        </div>
-
-        <div class="grid grid-3">
-
-            <div class="card">
-
-                <div style="font-size:28px;">
-                    📸
-                </div>
-
-                <h3>
-                    Feed Post
-                </h3>
-
-                <p style="color:#aaa;">
-                    Create a restaurant post from a menu item.
-                </p>
-
-                <button class="btn btn-red"
-                        onclick="generateContent('instagram')">
-                    Generate
-                </button>
-
-            </div>
-
-
-            <div class="card">
-
-                <div style="font-size:28px;">
-                    🎬
-                </div>
-
-                <h3>
-                    Reel
-                </h3>
-
-                <p style="color:#aaa;">
-                    Create a short-form video concept.
-                </p>
-
-                <button class="btn btn-red"
-                        onclick="openEditor('Instagram Reel')">
-                    Create Reel
-                </button>
-
-            </div>
-
-
-            <div class="card">
-
-                <div style="font-size:28px;">
-                    📱
-                </div>
-
-                <h3>
-                    Story
-                </h3>
-
-                <p style="color:#aaa;">
-                    Create a quick promotion or story.
-                </p>
-
-                <button class="btn btn-red"
-                        onclick="openEditor('Instagram Story')">
-                    Create Story
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <div class="section">
-
-        <div class="section-header">
-
-            <h2>Recommended Instagram Content</h2>
+          </div>
 
         </div>
 
 
-        <div class="content-item">
+      </div>
 
-            <div class="content-top">
 
-                <span class="badge badge-instagram">
-                    INSTAGRAM FEED
-                </span>
+      <!-- QUICK ACTIONS -->
 
-                <span class="badge badge-draft">
-                    DRAFT
-                </span>
+      <div class="growth-card growth-full-card">
 
-            </div>
+        <div class="growth-section-header">
 
-            <div class="content-title">
-                🌯 Classic Chicken Roll
-            </div>
+          <div>
 
-            <div class="content-preview">
-
-                Your next craving = sorted.
-
-                Classic Chicken Roll ₹80.
-
-                Freshly prepared. Packed with flavour.
-                Ready when you are 🔥
-
-                📍 Street Feast, Chiplun
-
-                #StreetFeast #ChiplunFood
-                #ChickenRoll #FoodInChiplun
-
-            </div>
-
-            <div class="content-actions">
-
-                <button class="btn btn-red"
-                        onclick="openEditor('Instagram Post')">
-                    Edit
-                </button>
-
-                <button class="btn btn-dark">
-                    Save Draft
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- ========================================================= -->
-<!-- CONTENT STUDIO -->
-<!-- ========================================================= -->
-
-<div id="content" class="tab">
-
-    <div class="page-title">
-        Content Studio
-    </div>
-
-    <div class="page-subtitle">
-        Create once and generate platform-specific versions automatically.
-    </div>
-
-
-    <div class="card">
-
-        <h2>
-            Select Menu Item
-        </h2>
-
-        <select id="menuSelect"
-                style="width:100%;padding:13px;background:#0d0d0d;color:white;border:1px solid #444;border-radius:7px;">
-
-            <option>
-                Classic Chicken Roll — ₹80
-            </option>
-
-            <option>
-                Spicy Desi Chicken Roll — ₹90
-            </option>
-
-            <option>
-                Cheese Chicken Roll — ₹100
-            </option>
-
-            <option>
-                Dynamite Chicken Roll — ₹110
-            </option>
-
-            <option>
-                Chattak Chicken Tacos — ₹80
-            </option>
-
-            <option>
-                Butter Chicken Tacos — ₹90
-            </option>
-
-        </select>
-
-
-        <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;">
-
-            <button class="btn btn-red"
-                    onclick="generateContent('both')">
-                Generate Google + Instagram
-            </button>
-
-            <button class="btn btn-dark"
-                    onclick="generateContent('google')">
-                Google Only
-            </button>
-
-            <button class="btn btn-dark"
-                    onclick="generateContent('instagram')">
-                Instagram Only
-            </button>
-
-        </div>
-
-    </div>
-
-
-    <div class="section">
-
-        <div class="grid grid-2">
-
-            <div class="card">
-
-                <h3>
-                    Google Version
-                </h3>
-
-                <div id="googlePreview"
-                     class="content-preview">
-
-                    Select a menu item and generate content.
-
-                </div>
-
-            </div>
-
-
-            <div class="card">
-
-                <h3>
-                    Instagram Version
-                </h3>
-
-                <div id="instagramPreview"
-                     class="content-preview">
-
-                    Select a menu item and generate content.
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- ========================================================= -->
-<!-- REVIEWS -->
-<!-- ========================================================= -->
-
-<div id="reviews" class="tab">
-
-    <div class="page-title">
-        Review Intelligence
-    </div>
-
-    <div class="page-subtitle">
-        Analyze reviews and prepare intelligent responses.
-    </div>
-
-
-    <div class="grid grid-3">
-
-        <div class="card">
-
-            <div class="card-title">
-                Average Rating
-            </div>
-
-            <div class="big-number">
-                4.6 ★
-            </div>
-
-        </div>
-
-
-        <div class="card">
-
-            <div class="card-title">
-                Positive Reviews
-            </div>
-
-            <div class="big-number green">
-                92%
-            </div>
-
-        </div>
-
-
-        <div class="card">
-
-            <div class="card-title">
-                Needs Reply
-            </div>
-
-            <div class="big-number yellow">
-                4
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <div class="section">
-
-        <div class="card">
-
-            <div class="review">
-
-                <div class="stars">
-                    ★★★★★
-                </div>
-
-                <div class="review-text">
-                    Amazing food and very quick service!
-                </div>
-
-                <div class="reply-box">
-                    Thank you so much for your wonderful review!
-                    We're glad you enjoyed the food and service.
-                    We look forward to serving you again! ❤️
-                </div>
-
-                <div style="margin-top:10px;">
-
-                    <button class="btn btn-red">
-                        Approve Reply
-                    </button>
-
-                    <button class="btn btn-dark">
-                        Edit
-                    </button>
-
-                </div>
-
-            </div>
-
-
-            <div class="review">
-
-                <div class="stars">
-                    ★★★★☆
-                </div>
-
-                <div class="review-text">
-                    Food was good but waiting time was slightly high.
-                </div>
-
-                <div class="reply-box">
-                    Thank you for your feedback. We're happy you
-                    enjoyed the food, and we appreciate you letting
-                    us know about the waiting time. We're working
-                    to make our service even faster.
-                </div>
-
-                <div style="margin-top:10px;">
-
-                    <button class="btn btn-red">
-                        Approve Reply
-                    </button>
-
-                    <button class="btn btn-dark">
-                        Edit
-                    </button>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- ========================================================= -->
-<!-- CALENDAR -->
-<!-- ========================================================= -->
-
-<div id="calendar" class="tab">
-
-    <div class="page-title">
-        Content Calendar
-    </div>
-
-    <div class="page-subtitle">
-        Plan your restaurant's Google and Instagram content.
-    </div>
-
-
-    <div class="card">
-
-        <div class="calendar">
-
-            <div class="day">
-                <div class="day-name">MON</div>
-                <div class="day-number">26</div>
-
-                <div class="calendar-post instagram">
-                    🌯 Instagram<br>
-                    Classic Chicken Roll
-                </div>
-
-                <div class="calendar-post google">
-                    Google Post
-                </div>
-            </div>
-
-
-            <div class="day">
-                <div class="day-name">TUE</div>
-                <div class="day-number">27</div>
-
-                <div class="calendar-post instagram">
-                    🌮 Chicken Tacos
-                </div>
-            </div>
-
-
-            <div class="day">
-                <div class="day-name">WED</div>
-                <div class="day-number">28</div>
-
-                <div class="calendar-post instagram">
-                    🎬 Reel
-                </div>
-
-                <div class="calendar-post google">
-                    ⭐ Customer Favourite
-                </div>
-            </div>
-
-
-            <div class="day">
-                <div class="day-name">THU</div>
-                <div class="day-number">29</div>
-
-                <div class="calendar-post instagram">
-                    🔥 Offer
-                </div>
-            </div>
-
-
-            <div class="day">
-                <div class="day-name">FRI</div>
-                <div class="day-number">30</div>
-
-                <div class="calendar-post instagram">
-                    🍔 Weekend Post
-                </div>
-
-                <div class="calendar-post google">
-                    Weekend Offer
-                </div>
-            </div>
-
-
-            <div class="day">
-                <div class="day-name">SAT</div>
-                <div class="day-number">31</div>
-
-                <div class="calendar-post instagram">
-                    📱 Story
-                </div>
-            </div>
-
-
-            <div class="day">
-                <div class="day-name">SUN</div>
-                <div class="day-number">1</div>
-
-                <div class="calendar-post instagram">
-                    ❤️ Customer Favourite
-                </div>
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- ========================================================= -->
-<!-- PROFILE / SEO -->
-<!-- ========================================================= -->
-
-<div id="seo" class="tab">
-
-    <div class="page-title">
-        Profile & Local SEO
-    </div>
-
-    <div class="page-subtitle">
-        FoodStop checks the restaurant profile and identifies improvements.
-    </div>
-
-
-    <div class="grid grid-2">
-
-        <div class="card">
-
-            <h3>
-                Profile Health
-            </h3>
-
-            <div class="check">
-
-                <span>
-                    Business information
-                </span>
-
-                <span class="done">
-                    ✓
-                </span>
-
-            </div>
-
-            <div class="check">
-
-                <span>
-                    Menu coverage
-                </span>
-
-                <span class="warning">
-                    Improve
-                </span>
-
-            </div>
-
-            <div class="check">
-
-                <span>
-                    Menu descriptions
-                </span>
-
-                <span class="warning">
-                    Improve
-                </span>
-
-            </div>
-
-            <div class="check">
-
-                <span>
-                    Photos
-                </span>
-
-                <span class="warning">
-                    Add
-                </span>
-
-            </div>
-
-            <div class="check">
-
-                <span>
-                    Reviews
-                </span>
-
-                <span class="done">
-                    ✓
-                </span>
-
-            </div>
-
-            <div class="check">
-
-                <span>
-                    Recent posts
-                </span>
-
-                <span class="warning">
-                    Improve
-                </span>
-
-            </div>
-
-        </div>
-
-
-        <div class="card">
-
-            <h3>
-                Automatic Suggestions
-            </h3>
-
-            <div class="content-item">
-
-                Add descriptions to the top 10 menu items.
-
-            </div>
-
-            <div class="content-item">
-
-                Create one Google update every week.
-
-            </div>
-
-            <div class="content-item">
-
-                Create 3 Instagram posts every week.
-
-            </div>
-
-            <div class="content-item">
-
-                Promote the restaurant's best-selling items.
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-</div>
-
-
-<!-- ========================================================= -->
-<!-- EDITOR MODAL -->
-<!-- ========================================================= -->
-
-<div id="editorModal" class="modal">
-
-    <div class="modal-box">
-
-        <div class="modal-header">
-
-            <h2 id="editorTitle">
-                Content Editor
+            <h2>
+              Growth Actions
             </h2>
 
-            <div class="close"
-                 onclick="closeEditor()">
-                ×
+            <p>
+              Turn analysis into actual improvements.
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <div
+          id="growthQuickActions"
+          class="growth-intelligence-grid"
+        >
+
+        </div>
+
+      </div>
+
+
+    </section>
+
+
+    <!-- =====================================================
+         GOOGLE
+         ===================================================== -->
+
+    <section
+      id="growthPanelGoogle"
+      class="growth-panel"
+    >
+
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Google Growth
+            </h2>
+
+            <p>
+              Generate Google-ready content using this
+              restaurant's actual menu, offers and identity.
+            </p>
+
+          </div>
+
+
+          <button
+            id="growthGenerateGoogleBtn"
+            class="growth-btn growth-btn-primary"
+          >
+            ✨ Generate Google Content
+          </button>
+
+        </div>
+
+
+        <div
+          id="growthGoogleContent"
+          class="growth-content-list"
+        >
+
+          <div class="growth-empty">
+            No Google content generated yet.
+          </div>
+
+        </div>
+
+      </div>
+
+
+    </section>
+
+
+    <!-- =====================================================
+         INSTAGRAM
+         ===================================================== -->
+
+    <section
+      id="growthPanelInstagram"
+      class="growth-panel"
+    >
+
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Instagram Growth
+            </h2>
+
+            <p>
+              Generate posts, captions, stories and reel ideas
+              from the restaurant's actual menu.
+            </p>
+
+          </div>
+
+
+          <button
+            id="growthGenerateInstagramBtn"
+            class="growth-btn growth-btn-primary"
+          >
+            ✨ Generate Instagram Content
+          </button>
+
+        </div>
+
+
+        <div
+          id="growthInstagramContent"
+          class="growth-content-list"
+        >
+
+          <div class="growth-empty">
+            No Instagram content generated yet.
+          </div>
+
+        </div>
+
+      </div>
+
+
+    </section>
+
+
+    <!-- =====================================================
+         CONTENT STUDIO
+         ===================================================== -->
+
+    <section
+      id="growthPanelContent"
+      class="growth-panel"
+    >
+
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Content Studio
+            </h2>
+
+            <p>
+              Select an actual menu item and generate content
+              specifically around it.
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <div class="growth-generator">
+
+
+          <!-- MENU -->
+
+          <div>
+
+            <div
+              class="growth-card-label"
+              style="margin-bottom:9px;"
+            >
+              MENU ITEMS
             </div>
 
+
+            <div
+              id="growthContentMenu"
+              class="growth-menu-selector"
+            >
+
+              Loading...
+
+            </div>
+
+          </div>
+
+
+          <!-- GENERATOR -->
+
+          <div>
+
+            <div
+              id="growthSelectedMenu"
+              class="growth-empty"
+              style="margin-bottom:12px;"
+            >
+
+              Select a menu item.
+
+            </div>
+
+
+            <div
+              style="
+                display:grid;
+                grid-template-columns:1fr 1fr;
+                gap:10px;
+                margin-bottom:12px;
+              "
+            >
+
+              <button
+                id="growthGenerateSelectedGoogle"
+                class="growth-btn growth-btn-secondary"
+              >
+                Google
+              </button>
+
+
+              <button
+                id="growthGenerateSelectedInstagram"
+                class="growth-btn growth-btn-secondary"
+              >
+                Instagram
+              </button>
+
+            </div>
+
+
+            <div
+              id="growthGeneratedSelected"
+            ></div>
+
+          </div>
+
+
+        </div>
+
+      </div>
+
+
+    </section>
+
+
+    <!-- =====================================================
+         MENU INTELLIGENCE
+         ===================================================== -->
+
+    <section
+      id="growthPanelMenu"
+      class="growth-panel"
+    >
+
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Menu Intelligence
+            </h2>
+
+            <p>
+              Analyze the restaurant's real menu and available
+              sales data instead of using generic recommendations.
+            </p>
+
+          </div>
+
         </div>
 
 
-        <textarea id="editorText"></textarea>
+        <div
+          id="growthMenuIntelligence"
+          class="growth-intelligence-grid"
+        >
 
-
-        <div style="margin-top:15px;display:flex;gap:10px;">
-
-            <button class="btn btn-red"
-                    onclick="saveDraft()">
-                Save Draft
-            </button>
-
-            <button class="btn btn-green"
-                    onclick="approveContent()">
-                Approve
-            </button>
-
-            <button class="btn btn-dark"
-                    onclick="closeEditor()">
-                Cancel
-            </button>
+          <div class="growth-loading">
+            Loading...
+          </div>
 
         </div>
+
+      </div>
+
+
+    </section>
+
+
+    <!-- =====================================================
+         CALENDAR
+         ===================================================== -->
+
+    <section
+      id="growthPanelCalendar"
+      class="growth-panel"
+    >
+
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Content Calendar
+            </h2>
+
+            <p>
+              Generated and approved content for this restaurant.
+            </p>
+
+          </div>
+
+
+          <button
+            id="growthGenerateCalendarBtn"
+            class="growth-btn growth-btn-primary"
+          >
+            Generate Week
+          </button>
+
+        </div>
+
+
+        <div
+          id="growthCalendar"
+          class="growth-calendar"
+        >
+
+          <div class="growth-empty">
+            No calendar data yet.
+          </div>
+
+        </div>
+
+      </div>
+
+
+    </section>
+
+
+    <!-- =====================================================
+         AUTOMATION
+         ===================================================== -->
+
+    <section
+      id="growthPanelAutomation"
+      class="growth-panel"
+    >
+
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Growth Automation
+            </h2>
+
+            <p>
+              Let FoodStop continuously prepare improvements
+              for this restaurant.
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <!-- AUTO ANALYSIS -->
+
+        <div class="growth-automation-row">
+
+          <div>
+
+            <div class="growth-automation-title">
+              Automatic Analysis
+            </div>
+
+            <div class="growth-automation-description">
+              Analyze menu, sales and existing content
+              automatically.
+            </div>
+
+          </div>
+
+
+          <label class="growth-switch">
+
+            <input
+              type="checkbox"
+              id="growthAutoAnalysis"
+            >
+
+            <span class="growth-slider"></span>
+
+          </label>
+
+        </div>
+
+
+        <!-- GOOGLE -->
+
+        <div class="growth-automation-row">
+
+          <div>
+
+            <div class="growth-automation-title">
+              Google Content
+            </div>
+
+            <div class="growth-automation-description">
+              Automatically prepare Google-ready drafts.
+            </div>
+
+          </div>
+
+
+          <label class="growth-switch">
+
+            <input
+              type="checkbox"
+              id="growthGoogleAutomation"
+            >
+
+            <span class="growth-slider"></span>
+
+          </label>
+
+        </div>
+
+
+        <!-- INSTAGRAM -->
+
+        <div class="growth-automation-row">
+
+          <div>
+
+            <div class="growth-automation-title">
+              Instagram Content
+            </div>
+
+            <div class="growth-automation-description">
+              Automatically prepare Instagram posts,
+              stories and reel ideas.
+            </div>
+
+          </div>
+
+
+          <label class="growth-switch">
+
+            <input
+              type="checkbox"
+              id="growthInstagramAutomation"
+            >
+
+            <span class="growth-slider"></span>
+
+          </label>
+
+        </div>
+
+
+        <!-- APPROVAL -->
+
+        <div class="growth-automation-row">
+
+          <div>
+
+            <div class="growth-automation-title">
+              Require Approval
+            </div>
+
+            <div class="growth-automation-description">
+              Generated content stays as a draft until
+              the restaurant approves it.
+            </div>
+
+          </div>
+
+
+          <label class="growth-switch">
+
+            <input
+              type="checkbox"
+              id="growthRequireApproval"
+              checked
+            >
+
+            <span class="growth-slider"></span>
+
+          </label>
+
+        </div>
+
+
+        <div style="margin-top:18px;">
+
+          <button
+            id="growthSaveAutomationBtn"
+            class="growth-btn growth-btn-primary"
+          >
+            Save Automation Settings
+          </button>
+
+        </div>
+
+
+      </div>
+
+
+    </section>
+
+
+  </main>
+
+
+  <!-- =======================================================
+       CONTENT EDIT MODAL
+       ======================================================= -->
+
+  <div
+    id="growthContentModal"
+    class="growth-modal-overlay"
+  >
+
+    <div class="growth-modal">
+
+      <div class="growth-modal-header">
+
+        <h2>
+          Edit Content
+        </h2>
+
+        <button
+          id="growthCloseModal"
+          class="growth-close"
+        >
+          ×
+        </button>
+
+      </div>
+
+
+      <input
+        type="hidden"
+        id="growthEditContentId"
+      >
+
+
+      <div class="growth-field">
+
+        <label>
+          Title
+        </label>
+
+        <input
+          id="growthEditTitle"
+        >
+
+      </div>
+
+
+      <div class="growth-field">
+
+        <label>
+          Content
+        </label>
+
+        <textarea
+          id="growthEditBody"
+        ></textarea>
+
+      </div>
+
+
+      <div class="growth-content-actions">
+
+        <button
+          id="growthSaveContentBtn"
+          class="growth-btn growth-btn-primary"
+        >
+          Save Draft
+        </button>
+
+
+        <button
+          id="growthApproveContentBtn"
+          class="growth-btn growth-btn-green"
+        >
+          Approve
+        </button>
+
+
+        <button
+          id="growthDeleteContentBtn"
+          class="growth-btn growth-btn-danger"
+        >
+          Delete
+        </button>
+
+      </div>
 
     </div>
 
-</div>
+  </div>
 
 
-<script>
+  <!-- =======================================================
+       EXISTING FOODSTOP SHARED JS
 
-/* =========================================================
-   TAB SYSTEM
-========================================================= */
+       Same architecture as existing pages.
+       ======================================================= -->
 
-function showTab(id, button) {
+  <script src="/js/api.js"></script>
 
-    document.querySelectorAll('.tab')
-        .forEach(tab => tab.classList.remove('active'));
+  <script src="/js/auth.js"></script>
 
-    document.getElementById(id)
-        .classList.add('active');
+  <script src="/js/navigation.js"></script>
 
-    document.querySelectorAll('.nav button')
-        .forEach(btn => btn.classList.remove('active'));
 
-    button.classList.add('active');
-}
+  <!-- =======================================================
+       GROWTH PAGE
+       ======================================================= -->
 
+  <script type="module">
 
-/* =========================================================
-   CONTENT GENERATOR
-========================================================= */
+    import {
+      applyBrand
+    } from "/js/branding.js";
 
-function generateContent(channel) {
 
-    const menu =
-        document.getElementById('menuSelect')?.value ||
-        'Classic Chicken Roll — ₹80';
+    import {
+      renderHeader
+    } from "/js/header.js";
 
-    const itemName =
-        menu.split(' — ')[0];
 
-    const price =
-        menu.split(' — ')[1] || '₹80';
+    /* =====================================================
+       STATE
+       ===================================================== */
 
+    let token = null;
 
-    const googleText = `
-Try our ${itemName}!
+    let payload = null;
 
-Freshly prepared and packed with flavour.
+    let locationId = null;
 
-Price: ${price}
+    let growthData = null;
 
-Visit Street Feast, Chiplun and enjoy your next favourite meal.
+    let selectedMenuItem = null;
 
-We look forward to serving you!
-`;
+    let selectedContentId = null;
 
 
-    const instagramText = `
-🌯 Your next craving = sorted!
+    /* =====================================================
+       INIT
+       ===================================================== */
 
-${itemName}
-${price}
+    document.addEventListener(
+      "DOMContentLoaded",
+      initGrowth
+    );
 
-Freshly prepared. Packed with flavour.
-Ready when you are 🔥
 
-📍 Street Feast, Chiplun
+    async function initGrowth() {
 
-#StreetFeast
-#ChiplunFood
-#FoodInChiplun
-#Foodie
-#StreetFood
-`;
+      try {
 
+        /*
+         * Same authentication pattern used
+         * throughout FoodStop.
+         */
 
-    if (document.getElementById('googlePreview')) {
+        token =
+          localStorage.getItem("token");
 
-        document.getElementById('googlePreview')
-            .innerText = googleText.trim();
 
-    }
+        if (!token) {
 
+          window.location.href =
+            "/admin-login.html";
 
-    if (document.getElementById('instagramPreview')) {
+          return;
 
-        document.getElementById('instagramPreview')
-            .innerText = instagramText.trim();
-
-    }
-
-
-    if (channel === 'google') {
-
-        openEditor('Google Post');
-
-        document.getElementById('editorText')
-            .value = googleText.trim();
-
-    }
-
-
-    if (channel === 'instagram') {
-
-        openEditor('Instagram Post');
-
-        document.getElementById('editorText')
-            .value = instagramText.trim();
-
-    }
-
-
-    if (channel === 'both') {
-
-        openEditor('Google + Instagram');
-
-        document.getElementById('editorText')
-            .value =
-            'GOOGLE VERSION\n\n' +
-            googleText.trim() +
-            '\n\n------------------------\n\n' +
-            'INSTAGRAM VERSION\n\n' +
-            instagramText.trim();
-
-    }
-
-}
-
-
-/* =========================================================
-   EDITOR
-========================================================= */
-
-function openEditor(title) {
-
-    document.getElementById('editorTitle')
-        .innerText = title;
-
-    document.getElementById('editorText')
-        .value = '';
-
-    document.getElementById('editorModal')
-        .style.display = 'flex';
-
-}
-
-
-function closeEditor() {
-
-    document.getElementById('editorModal')
-        .style.display = 'none';
-
-}
-
-
-function saveDraft() {
-
-    alert('Draft saved. Next step: connect this to D1.');
-
-    closeEditor();
-
-}
-
-
-function approveContent() {
-
-    alert('Content approved. Publishing will be enabled after the platform connection is configured.');
-
-    closeEditor();
-
-}
-
-
-/* =========================================================
-   CLOSE MODAL WHEN CLICKING OUTSIDE
-========================================================= */
-
-document.getElementById('editorModal')
-    .addEventListener('click', function(e) {
-
-        if (e.target === this) {
-            closeEditor();
         }
 
-    });
 
-</script>
+        /*
+         * api.js exposes decodeJWT in the
+         * existing application.
+         */
+
+        payload =
+          typeof decodeJWT === "function"
+            ? decodeJWT(token)
+            : decodeJWTLocal(token);
+
+
+        if (!payload) {
+
+          localStorage.removeItem(
+            "token"
+          );
+
+          window.location.href =
+            "/admin-login.html";
+
+          return;
+
+        }
+
+
+        locationId =
+          payload.location_id;
+
+
+        if (!locationId) {
+
+          showStatus(
+            "No restaurant location is attached to this login.",
+            "error"
+          );
+
+          return;
+
+        }
+
+
+        /*
+         * Existing FoodStop branding/header.
+         */
+
+        try {
+
+          await applyBrand(
+            "Growth"
+          );
+
+        } catch (e) {
+
+          console.warn(
+            "Branding failed:",
+            e
+          );
+
+        }
+
+
+        try {
+
+          await renderHeader(
+            "Growth"
+          );
+
+        } catch (e) {
+
+          console.warn(
+            "Header failed:",
+            e
+          );
+
+        }
+
+
+        bindEvents();
+
+
+        /*
+         * Load restaurant information first,
+         * then Growth information.
+         */
+
+        await loadLocation();
+
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        console.error(
+          "Growth initialization failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+          "Growth Center failed to load.",
+          "error"
+        );
+
+      }
+
+    }
+
+
+    /* =====================================================
+       AUTH FALLBACK
+       ===================================================== */
+
+    function decodeJWTLocal(
+      jwt
+    ) {
+
+      try {
+
+        const parts =
+          jwt.split(".");
+
+
+        if (
+          parts.length !== 3
+        ) {
+
+          return null;
+
+        }
+
+
+        const base64 =
+          parts[1]
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+
+        const json =
+          decodeURIComponent(
+            atob(base64)
+              .split("")
+              .map(
+                c =>
+                  "%" +
+                  (
+                    "00" +
+                    c.charCodeAt(0)
+                      .toString(16)
+                  ).slice(-2)
+              )
+              .join("")
+          );
+
+
+        return JSON.parse(
+          json
+        );
+
+
+      } catch (e) {
+
+        return null;
+
+      }
+
+    }
+
+
+    /* =====================================================
+       API HELPER
+
+       Uses the same JWT Authorization mechanism
+       used by FoodStop's backend.
+       ===================================================== */
+
+    async function growthApi(
+      url,
+      options = {}
+    ) {
+
+      const headers = {
+
+        "Content-Type":
+          "application/json",
+
+        ...(options.headers || {})
+
+      };
+
+
+      if (token) {
+
+        headers.Authorization =
+          `Bearer ${token}`;
+
+      }
+
+
+      const response =
+        await fetch(
+          url,
+          {
+            ...options,
+            headers
+          }
+        );
+
+
+      if (
+        response.status === 401
+      ) {
+
+        localStorage.removeItem(
+          "token"
+        );
+
+        window.location.href =
+          "/admin-login.html";
+
+        return null;
+
+      }
+
+
+      let data = null;
+
+
+      try {
+
+        data =
+          await response.json();
+
+      } catch (e) {
+
+        data = null;
+
+      }
+
+
+      if (!response.ok) {
+
+        throw new Error(
+          data?.error ||
+          data?.message ||
+          `Request failed (${response.status})`
+        );
+
+      }
+
+
+      return data;
+
+    }
+
+
+    /* =====================================================
+       LOCATION
+       ===================================================== */
+
+    async function loadLocation() {
+
+      try {
+
+        const data =
+          await growthApi(
+            "/api/location/get"
+          );
+
+
+        if (
+          !data ||
+          data.success === false
+        ) {
+
+          return;
+
+        }
+
+
+        const name =
+          data.brand_name ||
+          data.location_name ||
+          payload.brand_name ||
+          "Restaurant";
+
+
+        document.getElementById(
+          "growthRestaurantName"
+        ).textContent =
+          name;
+
+
+        document.getElementById(
+          "growthLocationName"
+        ).textContent =
+          data.location_name ||
+          payload.location_name ||
+          "";
+
+
+      } catch (error) {
+
+        /*
+         * JWT already contains location
+         * information, so the page can still
+         * continue if this endpoint fails.
+         */
+
+        document.getElementById(
+          "growthRestaurantName"
+        ).textContent =
+          payload.brand_name ||
+          payload.location_name ||
+          "Restaurant";
+
+
+        document.getElementById(
+          "growthLocationName"
+        ).textContent =
+          payload.location_name ||
+          "";
+
+      }
+
+    }
+
+
+    /* =====================================================
+       LOAD GROWTH DATA
+       ===================================================== */
+
+    async function loadGrowth() {
+
+      showStatus(
+        "Analyzing restaurant data..."
+      );
+
+
+      try {
+
+        /*
+         * IMPORTANT:
+         *
+         * The backend should resolve the
+         * authenticated location from JWT.
+         *
+         * We do NOT trust a restaurant ID
+         * supplied by the browser.
+         */
+
+        growthData =
+          await growthApi(
+            "/api/admin/growth"
+          );
+
+
+        if (
+          !growthData
+        ) {
+
+          return;
+
+        }
+
+
+        renderGrowth();
+
+
+        showStatus(
+          "Growth analysis updated.",
+          "success"
+        );
+
+
+      } catch (error) {
+
+        console.error(
+          "Growth API failed:",
+          error
+        );
+
+
+        showStatus(
+          "Growth API is not connected yet: " +
+          error.message,
+          "error"
+        );
+
+
+        /*
+         * Keep the UI usable even while
+         * backend endpoints are being added.
+         */
+
+        renderEmptyGrowth();
+
+      }
+
+    }
+
+
+    /* =====================================================
+       RENDER EVERYTHING
+       ===================================================== */
+
+    function renderGrowth() {
+
+      renderScores();
+
+      renderOpportunities();
+
+      renderTopMenu();
+
+      renderGoogleContent();
+
+      renderInstagramContent();
+
+      renderMenuIntelligence();
+
+      renderContentMenu();
+
+      renderCalendar();
+
+      renderAutomation();
+
+      renderQuickActions();
+
+    }
+
+
+    /* =====================================================
+       SCORES
+       ===================================================== */
+
+    function renderScores() {
+
+      const score =
+        growthData?.score ||
+        growthData?.scores ||
+        {};
+
+
+      const overall =
+        number(
+          score.overall,
+          0
+        );
+
+
+      const menu =
+        number(
+          score.menu,
+          0
+        );
+
+
+      const content =
+        number(
+          score.content,
+          0
+        );
+
+
+      const reviews =
+        number(
+          score.reviews,
+          0
+        );
+
+
+      const sales =
+        number(
+          score.sales,
+          0
+        );
+
+
+      setText(
+        "growthOverallScore",
+        overall
+      );
+
+
+      setText(
+        "growthMenuScore",
+        menu
+      );
+
+
+      setText(
+        "growthContentScore",
+        content
+      );
+
+
+      setText(
+        "growthReviewScore",
+        reviews
+      );
+
+
+      setText(
+        "growthSalesScore",
+        sales
+      );
+
+
+      const circle =
+        document.getElementById(
+          "growthScoreCircle"
+        );
+
+
+      if (circle) {
+
+        const color =
+          overall >= 80
+            ? "#00ff88"
+            : overall >= 60
+              ? "#ffaa00"
+              : "#ff3b3b";
+
+
+        circle.style.borderColor =
+          color;
+
+      }
+
+
+      let message =
+        "Several opportunities are available.";
+
+
+      if (overall >= 80) {
+
+        message =
+          "Strong foundation. Keep improving consistently.";
+
+      } else if (
+        overall >= 60
+      ) {
+
+        message =
+          "Good foundation with clear growth opportunities.";
+
+      } else if (
+        overall > 0
+      ) {
+
+        message =
+          "There are several areas where FoodStop can help improve visibility.";
+
+      }
+
+
+      setText(
+        "growthOverallText",
+        message
+      );
+
+    }
+
+
+    /* =====================================================
+       OPPORTUNITIES
+       ===================================================== */
+
+    function renderOpportunities() {
+
+      const container =
+        document.getElementById(
+          "growthOpportunities"
+        );
+
+
+      const opportunities =
+        growthData?.opportunities ||
+        growthData?.actions ||
+        [];
+
+
+      if (
+        !Array.isArray(
+          opportunities
+        ) ||
+        opportunities.length === 0
+      ) {
+
+        container.innerHTML =
+          empty(
+            "No improvement opportunities returned yet."
+          );
+
+        return;
+
+      }
+
+
+      container.innerHTML =
+        opportunities
+          .map(
+            opportunity => {
+
+              const priority =
+                String(
+                  opportunity.priority ||
+                  "medium"
+                ).toLowerCase();
+
+
+              return `
+
+                <div class="growth-opportunity">
+
+                  <div class="growth-opportunity-content">
+
+                    <span
+                      class="growth-priority priority-${escapeHtml(
+                        priority
+                      )}"
+                    >
+                      ${escapeHtml(
+                        priority
+                      )}
+                    </span>
+
+                    <div class="growth-opportunity-title">
+                      ${escapeHtml(
+                        opportunity.title ||
+                        opportunity.name ||
+                        "Growth opportunity"
+                      )}
+                    </div>
+
+                    <div class="growth-opportunity-description">
+                      ${escapeHtml(
+                        opportunity.description ||
+                        opportunity.reason ||
+                        ""
+                      )}
+                    </div>
+
+                  </div>
+
+                  <button
+                    class="growth-btn growth-btn-primary"
+                    data-opportunity-action="${escapeHtml(
+                      opportunity.type ||
+                      opportunity.action ||
+                      ""
+                    )}"
+                  >
+                    ${escapeHtml(
+                      opportunity.button_label ||
+                      opportunity.action_label ||
+                      "Improve"
+                    )}
+                  </button>
+
+                </div>
+
+              `;
+
+            }
+          )
+          .join("");
+
+
+      container
+        .querySelectorAll(
+          "[data-opportunity-action]"
+        )
+        .forEach(
+          button => {
+
+            button.addEventListener(
+              "click",
+              () => {
+
+                handleOpportunity(
+                  button.dataset
+                    .opportunityAction
+                );
+
+              }
+            );
+
+          }
+        );
+
+    }
+
+
+    /* =====================================================
+       TOP MENU
+       ===================================================== */
+
+    function renderTopMenu() {
+
+      const container =
+        document.getElementById(
+          "growthTopMenu"
+        );
+
+
+      const items =
+        growthData?.menuIntelligence ||
+        growthData?.menu ||
+        [];
+
+
+      if (
+        !Array.isArray(items) ||
+        !items.length
+      ) {
+
+        container.innerHTML =
+          empty(
+            "Menu intelligence is not available yet."
+          );
+
+        return;
+
+      }
+
+
+      container.innerHTML =
+        items
+          .slice(0, 8)
+          .map(
+            item => `
+
+              <div class="growth-menu-row">
+
+                <div>
+
+                  <div class="growth-menu-name">
+                    ${escapeHtml(
+                      item.item_name ||
+                      item.name ||
+                      "Menu item"
+                    )}
+                  </div>
+
+                  <div class="growth-menu-meta">
+                    ${escapeHtml(
+                      item.section ||
+                      item.category ||
+                      ""
+                    )}
+                    ${item.price != null
+                      ? ` · ₹${escapeHtml(
+                          item.price
+                        )}`
+                      : ""}
+                  </div>
+
+                </div>
+
+                <div class="growth-menu-score">
+
+                  ${escapeHtml(
+                    item.content_score ??
+                    item.score ??
+                    "--"
+                  )}
+
+                </div>
+
+              </div>
+
+            `
+          )
+          .join("");
+
+    }
+
+
+    /* =====================================================
+       GOOGLE CONTENT
+       ===================================================== */
+
+    function renderGoogleContent() {
+
+      const container =
+        document.getElementById(
+          "growthGoogleContent"
+        );
+
+
+      const content =
+        (growthData?.content || [])
+          .filter(
+            item =>
+              String(
+                item.channel ||
+                ""
+              ).toLowerCase() ===
+              "google"
+          );
+
+
+      renderContentList(
+        container,
+        content,
+        "google"
+      );
+
+    }
+
+
+    /* =====================================================
+       INSTAGRAM CONTENT
+       ===================================================== */
+
+    function renderInstagramContent() {
+
+      const container =
+        document.getElementById(
+          "growthInstagramContent"
+        );
+
+
+      const content =
+        (growthData?.content || [])
+          .filter(
+            item =>
+              String(
+                item.channel ||
+                ""
+              ).toLowerCase() ===
+              "instagram"
+          );
+
+
+      renderContentList(
+        container,
+        content,
+        "instagram"
+      );
+
+    }
+
+
+    /* =====================================================
+       CONTENT LIST
+       ===================================================== */
+
+    function renderContentList(
+      container,
+      content,
+      channel
+    ) {
+
+      if (
+        !Array.isArray(content) ||
+        !content.length
+      ) {
+
+        container.innerHTML =
+          empty(
+            `No ${channel} content generated yet.`
+          );
+
+        return;
+
+      }
+
+
+      container.innerHTML =
+        content
+          .map(
+            item =>
+              contentCard(
+                item,
+                channel
+              )
+          )
+          .join("");
+
+
+      bindContentButtons(
+        container
+      );
+
+    }
+
+
+    /* =====================================================
+       CONTENT CARD
+       ===================================================== */
+
+    function contentCard(
+      item,
+      channel
+    ) {
+
+      return `
+
+        <article
+          class="growth-content-card"
+          data-content-card="${escapeHtml(
+            item.id || ""
+          )}"
+        >
+
+          <div class="growth-content-top">
+
+            <div>
+
+              <span
+                class="
+                  channel-badge
+                  ${
+                    channel === "google"
+                      ? "channel-google"
+                      : "channel-instagram"
+                  }
+                "
+              >
+                ${escapeHtml(
+                  item.content_type ||
+                  channel
+                )}
+              </span>
+
+              <div
+                class="growth-content-title"
+                style="margin-top:7px;"
+              >
+                ${escapeHtml(
+                  item.title ||
+                  "Untitled content"
+                )}
+              </div>
+
+            </div>
+
+            <span
+              class="growth-content-status"
+            >
+              ${escapeHtml(
+                item.status ||
+                "draft"
+              )}
+            </span>
+
+          </div>
+
+
+          <div class="growth-content-body">
+
+            ${escapeHtml(
+              item.body ||
+              item.content ||
+              ""
+            )}
+
+          </div>
+
+
+          <div class="growth-content-actions">
+
+            <button
+              class="
+                growth-btn
+                growth-btn-secondary
+              "
+              data-copy-content
+            >
+              Copy
+            </button>
+
+
+            <button
+              class="
+                growth-btn
+                growth-btn-secondary
+              "
+              data-edit-content
+              data-id="${escapeHtml(
+                item.id || ""
+              )}"
+            >
+              Edit
+            </button>
+
+
+            <button
+              class="
+                growth-btn
+                growth-btn-green
+              "
+              data-approve-content
+              data-id="${escapeHtml(
+                item.id || ""
+              )}"
+            >
+              Approve
+            </button>
+
+          </div>
+
+        </article>
+
+      `;
+
+    }
+
+
+    /* =====================================================
+       CONTENT BUTTONS
+       ===================================================== */
+
+    function bindContentButtons(
+      container
+    ) {
+
+      container
+        .querySelectorAll(
+          "[data-copy-content]"
+        )
+        .forEach(
+          button => {
+
+            button.addEventListener(
+              "click",
+              async () => {
+
+                const card =
+                  button.closest(
+                    ".growth-content-card"
+                  );
+
+
+                const body =
+                  card
+                    ?.querySelector(
+                      ".growth-content-body"
+                    )
+                    ?.innerText ||
+                  "";
+
+
+                try {
+
+                  await navigator
+                    .clipboard
+                    .writeText(
+                      body
+                    );
+
+
+                  button.textContent =
+                    "Copied";
+
+
+                  setTimeout(
+                    () => {
+
+                      button.textContent =
+                        "Copy";
+
+                    },
+                    1200
+                  );
+
+
+                } catch (e) {
+
+                  alert(
+                    "Could not copy content."
+                  );
+
+                }
+
+              }
+            );
+
+          }
+        );
+
+
+      container
+        .querySelectorAll(
+          "[data-edit-content]"
+        )
+        .forEach(
+          button => {
+
+            button.addEventListener(
+              "click",
+              () => {
+
+                openEditModal(
+                  button.dataset.id
+                );
+
+              }
+            );
+
+          }
+        );
+
+
+      container
+        .querySelectorAll(
+          "[data-approve-content]"
+        )
+        .forEach(
+          button => {
+
+            button.addEventListener(
+              "click",
+              async () => {
+
+                await approveContent(
+                  button.dataset.id
+                );
+
+              }
+            );
+
+          }
+        );
+
+    }
+
+
+    /* =====================================================
+       MENU INTELLIGENCE
+       ===================================================== */
+
+    function renderMenuIntelligence() {
+
+      const container =
+        document.getElementById(
+          "growthMenuIntelligence"
+        );
+
+
+      const items =
+        growthData?.menuIntelligence ||
+        growthData?.menu ||
+        [];
+
+
+      if (
+        !Array.isArray(items) ||
+        !items.length
+      ) {
+
+        container.innerHTML =
+          empty(
+            "No menu intelligence available."
+          );
+
+        return;
+
+      }
+
+
+      container.innerHTML =
+        items
+          .map(
+            item => `
+
+              <div
+                class="growth-intelligence-card"
+              >
+
+                <h3>
+                  ${escapeHtml(
+                    item.item_name ||
+                    item.name ||
+                    "Menu item"
+                  )}
+                </h3>
+
+                <div
+                  class="growth-intelligence-section"
+                >
+                  ${escapeHtml(
+                    item.section ||
+                    item.category ||
+                    ""
+                  )}
+                </div>
+
+
+                <div
+                  class="growth-intelligence-score"
+                >
+                  ${escapeHtml(
+                    item.content_score ??
+                    item.score ??
+                    "--"
+                  )}
+                </div>
+
+
+                <div
+                  class="growth-intelligence-stats"
+                >
+
+                  <div class="growth-stat">
+
+                    <div
+                      class="growth-stat-label"
+                    >
+                      Price
+                    </div>
+
+                    <div
+                      class="growth-stat-value"
+                    >
+                      ${
+                        item.price != null
+                          ? "₹" +
+                            escapeHtml(
+                              item.price
+                            )
+                          : "--"
+                      }
+                    </div>
+
+                  </div>
+
+
+                  <div class="growth-stat">
+
+                    <div
+                      class="growth-stat-label"
+                    >
+                      Orders
+                    </div>
+
+                    <div
+                      class="growth-stat-value"
+                    >
+                      ${escapeHtml(
+                        item.quantity ??
+                        item.orders ??
+                        "--"
+                      )}
+                    </div>
+
+                  </div>
+
+
+                  <div class="growth-stat">
+
+                    <div
+                      class="growth-stat-label"
+                    >
+                      Revenue
+                    </div>
+
+                    <div
+                      class="growth-stat-value"
+                    >
+                      ${
+                        item.revenue != null
+                          ? "₹" +
+                            Math.round(
+                              Number(
+                                item.revenue
+                              )
+                            )
+                          : "--"
+                      }
+                    </div>
+
+                  </div>
+
+
+                  <div class="growth-stat">
+
+                    <div
+                      class="growth-stat-label"
+                    >
+                      Opportunity
+                    </div>
+
+                    <div
+                      class="growth-stat-value"
+                    >
+                      ${escapeHtml(
+                        item.opportunity ||
+                        "Content"
+                      )}
+                    </div>
+
+                  </div>
+
+                </div>
+
+
+                <button
+                  class="
+                    growth-btn
+                    growth-btn-primary
+                  "
+                  data-generate-menu-content
+                  data-menu-id="${escapeHtml(
+                    item.id || ""
+                  )}"
+                  style="width:100%;"
+                >
+                  Generate Content
+                </button>
+
+              </div>
+
+            `
+          )
+          .join("");
+
+
+      container
+        .querySelectorAll(
+          "[data-generate-menu-content]"
+        )
+        .forEach(
+          button => {
+
+            button.addEventListener(
+              "click",
+              async () => {
+
+                await generateForMenuItem(
+                  button.dataset.menuId
+                );
+
+              }
+            );
+
+          }
+        );
+
+    }
+
+
+    /* =====================================================
+       CONTENT MENU
+       ===================================================== */
+
+    function renderContentMenu() {
+
+      const container =
+        document.getElementById(
+          "growthContentMenu"
+        );
+
+
+      const items =
+        growthData?.menuIntelligence ||
+        growthData?.menu ||
+        [];
+
+
+      if (
+        !Array.isArray(items) ||
+        !items.length
+      ) {
+
+        container.innerHTML =
+          "No menu items available.";
+
+        return;
+
+      }
+
+
+      container.innerHTML =
+        items
+          .map(
+            item => `
+
+              <div
+                class="growth-menu-select-item"
+                data-select-menu="${escapeHtml(
+                  item.id || ""
+                )}"
+              >
+
+                <div
+                  class="growth-menu-select-name"
+                >
+                  ${escapeHtml(
+                    item.item_name ||
+                    item.name ||
+                    "Menu item"
+                  )}
+                </div>
+
+                <div
+                  class="growth-menu-select-price"
+                >
+                  ${
+                    item.price != null
+                      ? "₹" +
+                        escapeHtml(
+                          item.price
+                        )
+                      : ""
+                  }
+                </div>
+
+              </div>
+
+            `
+          )
+          .join("");
+
+
+      container
+        .querySelectorAll(
+          "[data-select-menu]"
+        )
+        .forEach(
+          element => {
+
+            element.addEventListener(
+              "click",
+              () => {
+
+                selectMenuItem(
+                  element.dataset
+                    .selectMenu
+                );
+
+              }
+            );
+
+          }
+        );
+
+    }
+
+
+    /* =====================================================
+       SELECT MENU
+       ===================================================== */
+
+    function selectMenuItem(
+      id
+    ) {
+
+      const items =
+        growthData?.menuIntelligence ||
+        growthData?.menu ||
+        [];
+
+
+      selectedMenuItem =
+        items.find(
+          item =>
+            String(
+              item.id
+            ) ===
+            String(id)
+        );
+
+
+      if (!selectedMenuItem) {
+
+        return;
+
+      }
+
+
+      document
+        .querySelectorAll(
+          "[data-select-menu]"
+        )
+        .forEach(
+          element => {
+
+            element.classList.toggle(
+              "active",
+              String(
+                element.dataset.selectMenu
+              ) ===
+              String(id)
+            );
+
+          }
+        );
+
+
+      const container =
+        document.getElementById(
+          "growthSelectedMenu"
+        );
+
+
+      container.className =
+        "growth-card";
+
+
+      container.innerHTML = `
+
+        <strong>
+          ${escapeHtml(
+            selectedMenuItem.item_name ||
+            selectedMenuItem.name ||
+            "Selected item"
+          )}
+        </strong>
+
+        <div
+          style="
+            color:#888;
+            font-size:12px;
+            margin-top:5px;
+          "
+        >
+          ${
+            selectedMenuItem.price != null
+              ? "₹" +
+                escapeHtml(
+                  selectedMenuItem.price
+                )
+              : ""
+          }
+
+          ${
+            selectedMenuItem.section
+              ? " · " +
+                escapeHtml(
+                  selectedMenuItem.section
+                )
+              : ""
+          }
+        </div>
+
+      `;
+
+    }
+
+
+    /* =====================================================
+       GENERATE SELECTED GOOGLE
+       ===================================================== */
+
+    async function generateSelectedGoogle() {
+
+      if (!selectedMenuItem) {
+
+        alert(
+          "Select a menu item first."
+        );
+
+        return;
+
+      }
+
+
+      await generateContent(
+        "google",
+        selectedMenuItem.id
+      );
+
+    }
+
+
+    /* =====================================================
+       GENERATE SELECTED INSTAGRAM
+       ===================================================== */
+
+    async function generateSelectedInstagram() {
+
+      if (!selectedMenuItem) {
+
+        alert(
+          "Select a menu item first."
+        );
+
+        return;
+
+      }
+
+
+      await generateContent(
+        "instagram",
+        selectedMenuItem.id
+      );
+
+    }
+
+
+    /* =====================================================
+       GENERATE MENU ITEM
+       ===================================================== */
+
+    async function generateForMenuItem(
+      menuItemId
+    ) {
+
+      await generateContent(
+        "both",
+        menuItemId
+      );
+
+    }
+
+
+    /* =====================================================
+       GENERATE CONTENT
+       ===================================================== */
+
+    async function generateContent(
+      channel,
+      menuItemId = null
+    ) {
+
+      showStatus(
+        "Generating restaurant-specific content..."
+      );
+
+
+      try {
+
+        const response =
+          await growthApi(
+            "/api/admin/growth/generate",
+            {
+              method: "POST",
+
+              body:
+                JSON.stringify({
+
+                  /*
+                   * Backend MUST use authenticated
+                   * location_id.
+                   */
+
+                  channel,
+
+                  menu_item_id:
+                    menuItemId
+
+                })
+
+            }
+          );
+
+
+        if (
+          response?.success === false
+        ) {
+
+          throw new Error(
+            response.error ||
+            "Content generation failed."
+          );
+
+        }
+
+
+        showStatus(
+          "Content generated.",
+          "success"
+        );
+
+
+        await loadGrowth();
+
+
+        if (
+          selectedMenuItem
+        ) {
+
+          renderSelectedGenerated(
+            response
+          );
+
+        }
+
+
+      } catch (error) {
+
+        showStatus(
+          error.message,
+          "error"
+        );
+
+      }
+
+    }
+
+
+    /* =====================================================
+       SELECTED GENERATED
+       ===================================================== */
+
+    function renderSelectedGenerated(
+      response
+    ) {
+
+      const container =
+        document.getElementById(
+          "growthGeneratedSelected"
+        );
+
+
+      const content =
+        response?.content ||
+        response?.generated ||
+        [];
+
+
+      if (
+        !content
+      ) {
+
+        return;
+
+      }
+
+
+      const items =
+        Array.isArray(content)
+          ? content
+          : [
+              content
+            ];
+
+
+      container.innerHTML =
+        items
+          .map(
+            item =>
+              contentCard(
+                item,
+                item.channel ||
+                "content"
+              )
+          )
+          .join("");
+
+
+      bindContentButtons(
+        container
+      );
+
+    }
+
+
+    /* =====================================================
+       CALENDAR
+       ===================================================== */
+
+    function renderCalendar() {
+
+      const container =
+        document.getElementById(
+          "growthCalendar"
+        );
+
+
+      const calendar =
+        growthData?.calendar ||
+        [];
+
+
+      if (
+        !Array.isArray(calendar) ||
+        !calendar.length
+      ) {
+
+        container.innerHTML =
+          empty(
+            "No scheduled content yet."
+          );
+
+        return;
+
+      }
+
+
+      container.innerHTML =
+        calendar
+          .map(
+            day => `
+
+              <div
+                class="growth-calendar-day"
+              >
+
+                <div
+                  class="
+                    growth-calendar-day-title
+                  "
+                >
+                  ${escapeHtml(
+                    day.label ||
+                    day.date ||
+                    ""
+                  )}
+                </div>
+
+
+                ${
+                  (
+                    day.items ||
+                    day.content ||
+                    []
+                  )
+                    .map(
+                      item => `
+
+                        <div
+                          class="
+                            growth-calendar-item
+                          "
+                        >
+
+                          <strong>
+                            ${escapeHtml(
+                              item.title ||
+                              "Content"
+                            )}
+                          </strong>
+
+                          <span>
+                            ${escapeHtml(
+                              item.channel ||
+                              ""
+                            )}
+                          </span>
+
+                        </div>
+
+                      `
+                    )
+                    .join("")
+                }
+
+              </div>
+
+            `
+          )
+          .join("");
+
+    }
+
+
+    /* =====================================================
+       AUTOMATION
+       ===================================================== */
+
+    function renderAutomation() {
+
+      const settings =
+        growthData?.settings ||
+        growthData?.automation ||
+        {};
+
+
+      document.getElementById(
+        "growthAutoAnalysis"
+      ).checked =
+        Boolean(
+          settings.auto_analysis ??
+          settings.auto_generate
+        );
+
+
+      document.getElementById(
+        "growthGoogleAutomation"
+      ).checked =
+        Boolean(
+          settings.google_enabled
+        );
+
+
+      document.getElementById(
+        "growthInstagramAutomation"
+      ).checked =
+        Boolean(
+          settings.instagram_enabled
+        );
+
+
+      document.getElementById(
+        "growthRequireApproval"
+      ).checked =
+        settings.require_approval !== false;
+
+    }
+
+
+    /* =====================================================
+       QUICK ACTIONS
+       ===================================================== */
+
+    function renderQuickActions() {
+
+      const container =
+        document.getElementById(
+          "growthQuickActions"
+        );
+
+
+      const actions = [
+
+        {
+          title:
+            "Generate Google Content",
+
+          description:
+            "Create Google-ready content from this restaurant's data.",
+
+          channel:
+            "google"
+        },
+
+        {
+          title:
+            "Generate Instagram Content",
+
+          description:
+            "Create Instagram posts and ideas using actual menu items.",
+
+          channel:
+            "instagram"
+        },
+
+        {
+          title:
+            "Generate Both",
+
+          description:
+            "Prepare content for Google and Instagram together.",
+
+          channel:
+            "both"
+        }
+
+      ];
+
+
+      container.innerHTML =
+        actions
+          .map(
+            action => `
+
+              <div
+                class="growth-intelligence-card"
+              >
+
+                <h3>
+                  ${escapeHtml(
+                    action.title
+                  )}
+                </h3>
+
+                <div
+                  style="
+                    color:#888;
+                    font-size:12px;
+                    line-height:1.5;
+                    margin:8px 0 14px;
+                  "
+                >
+                  ${escapeHtml(
+                    action.description
+                  )}
+                </div>
+
+                <button
+                  class="
+                    growth-btn
+                    growth-btn-primary
+                  "
+                  data-quick-channel="${escapeHtml(
+                    action.channel
+                  )}"
+                  style="width:100%;"
+                >
+                  Generate
+                </button>
+
+              </div>
+
+            `
+          )
+          .join("");
+
+
+      container
+        .querySelectorAll(
+          "[data-quick-channel]"
+        )
+        .forEach(
+          button => {
+
+            button.addEventListener(
+              "click",
+              async () => {
+
+                await generateContent(
+                  button.dataset
+                    .quickChannel
+                );
+
+              }
+            );
+
+          }
+        );
+
+    }
+
+
+    /* =====================================================
+       SAVE AUTOMATION
+       ===================================================== */
+
+    async function saveAutomation() {
+
+      showStatus(
+        "Saving automation settings..."
+      );
+
+
+      try {
+
+        await growthApi(
+          "/api/admin/growth/settings",
+          {
+            method: "PUT",
+
+            body:
+              JSON.stringify({
+
+                auto_analysis:
+                  document.getElementById(
+                    "growthAutoAnalysis"
+                  ).checked,
+
+                google_enabled:
+                  document.getElementById(
+                    "growthGoogleAutomation"
+                  ).checked,
+
+                instagram_enabled:
+                  document.getElementById(
+                    "growthInstagramAutomation"
+                  ).checked,
+
+                require_approval:
+                  document.getElementById(
+                    "growthRequireApproval"
+                  ).checked
+
+              })
+
+          }
+        );
+
+
+        showStatus(
+          "Automation settings saved.",
+          "success"
+        );
+
+
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        showStatus(
+          error.message,
+          "error"
+        );
+
+      }
+
+    }
+
+
+    /* =====================================================
+       APPROVE CONTENT
+       ===================================================== */
+
+    async function approveContent(
+      id
+    ) {
+
+      if (!id) {
+
+        return;
+
+      }
+
+
+      try {
+
+        await growthApi(
+          `/api/admin/growth/content/${encodeURIComponent(id)}`,
+          {
+            method: "PUT",
+
+            body:
+              JSON.stringify({
+
+                status:
+                  "approved"
+
+              })
+
+          }
+        );
+
+
+        showStatus(
+          "Content approved.",
+          "success"
+        );
+
+
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        showStatus(
+          error.message,
+          "error"
+        );
+
+      }
+
+    }
+
+
+    /* =====================================================
+       EDIT MODAL
+       ===================================================== */
+
+    function openEditModal(
+      id
+    ) {
+
+      const content =
+        (growthData?.content || [])
+          .find(
+            item =>
+              String(
+                item.id
+              ) ===
+              String(id)
+          );
+
+
+      if (!content) {
+
+        return;
+
+      }
+
+
+      selectedContentId =
+        id;
+
+
+      document.getElementById(
+        "growthEditContentId"
+      ).value =
+        id;
+
+
+      document.getElementById(
+        "growthEditTitle"
+      ).value =
+        content.title ||
+        "";
+
+
+      document.getElementById(
+        "growthEditBody"
+      ).value =
+        content.body ||
+        content.content ||
+        "";
+
+
+      document.getElementById(
+        "growthContentModal"
+      ).classList.add(
+        "show"
+      );
+
+    }
+
+
+    /* =====================================================
+       SAVE CONTENT
+       ===================================================== */
+
+    async function saveEditedContent() {
+
+      if (!selectedContentId) {
+
+        return;
+
+      }
+
+
+      try {
+
+        await growthApi(
+          `/api/admin/growth/content/${encodeURIComponent(
+            selectedContentId
+          )}`,
+          {
+            method: "PUT",
+
+            body:
+              JSON.stringify({
+
+                title:
+                  document.getElementById(
+                    "growthEditTitle"
+                  ).value,
+
+                body:
+                  document.getElementById(
+                    "growthEditBody"
+                  ).value,
+
+                status:
+                  "draft"
+
+              })
+
+          }
+        );
+
+
+        closeEditModal();
+
+
+        showStatus(
+          "Draft saved.",
+          "success"
+        );
+
+
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        showStatus(
+          error.message,
+          "error"
+        );
+
+      }
+
+    }
+
+
+    /* =====================================================
+       DELETE CONTENT
+       ===================================================== */
+
+    async function deleteContent() {
+
+      if (!selectedContentId) {
+
+        return;
+
+      }
+
+
+      if (
+        !confirm(
+          "Delete this content draft?"
+        )
+      ) {
+
+        return;
+
+      }
+
+
+      try {
+
+        await growthApi(
+          `/api/admin/growth/content/${encodeURIComponent(
+            selectedContentId
+          )}`,
+          {
+            method: "DELETE"
+          }
+        );
+
+
+        closeEditModal();
+
+
+        showStatus(
+          "Content deleted.",
+          "success"
+        );
+
+
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        showStatus(
+          error.message,
+          "error"
+        );
+
+      }
+
+    }
+
+
+    /* =====================================================
+       CLOSE MODAL
+       ===================================================== */
+
+    function closeEditModal() {
+
+      selectedContentId =
+        null;
+
+
+      document.getElementById(
+        "growthContentModal"
+      ).classList.remove(
+        "show"
+      );
+
+    }
+
+
+    /* =====================================================
+       OPPORTUNITY HANDLER
+       ===================================================== */
+
+    function handleOpportunity(
+      action
+    ) {
+
+      const value =
+        String(
+          action ||
+          ""
+        ).toLowerCase();
+
+
+      if (
+        value.includes(
+          "instagram"
+        )
+      ) {
+
+        switchGrowthTab(
+          "instagram"
+        );
+
+        return;
+
+      }
+
+
+      if (
+        value.includes(
+          "google"
+        )
+      ) {
+
+        switchGrowthTab(
+          "google"
+        );
+
+        return;
+
+      }
+
+
+      if (
+        value.includes(
+          "menu"
+        )
+      ) {
+
+        switchGrowthTab(
+          "menu"
+        );
+
+        return;
+
+      }
+
+
+      switchGrowthTab(
+        "content"
+      );
+
+    }
+
+
+    /* =====================================================
+       TABS
+       ===================================================== */
+
+    function switchGrowthTab(
+      tab
+    ) {
+
+      document
+        .querySelectorAll(
+          ".growth-tab"
+        )
+        .forEach(
+          button => {
+
+            button.classList.toggle(
+              "active",
+              button.dataset
+                .growthTab ===
+              tab
+            );
+
+          }
+        );
+
+
+      document
+        .querySelectorAll(
+          ".growth-panel"
+        )
+        .forEach(
+          panel => {
+
+            panel.classList.remove(
+              "active"
+            );
+
+          }
+        );
+
+
+      const panelMap = {
+
+        overview:
+          "growthPanelOverview",
+
+        google:
+          "growthPanelGoogle",
+
+        instagram:
+          "growthPanelInstagram",
+
+        content:
+          "growthPanelContent",
+
+        menu:
+          "growthPanelMenu",
+
+        calendar:
+          "growthPanelCalendar",
+
+        automation:
+          "growthPanelAutomation"
+
+      };
+
+
+      document.getElementById(
+        panelMap[tab]
+      )?.classList.add(
+        "active"
+      );
+
+    }
+
+
+    /* =====================================================
+       EVENTS
+       ===================================================== */
+
+    function bindEvents() {
+
+
+      /* TABS */
+
+      document
+        .querySelectorAll(
+          ".growth-tab"
+        )
+        .forEach(
+          button => {
+
+            button.addEventListener(
+              "click",
+              () => {
+
+                switchGrowthTab(
+                  button.dataset
+                    .growthTab
+                );
+
+              }
+            );
+
+          }
+        );
+
+
+      /* REFRESH */
+
+      document.getElementById(
+        "growthRefreshBtn"
+      )?.addEventListener(
+        "click",
+        loadGrowth
+      );
+
+
+      /* GENERATE ALL */
+
+      document.getElementById(
+        "growthGenerateAllBtn"
+      )?.addEventListener(
+        "click",
+        async () => {
+
+          await generateContent(
+            "both"
+          );
+
+        }
+      );
+
+
+      /* GOOGLE */
+
+      document.getElementById(
+        "growthGenerateGoogleBtn"
+      )?.addEventListener(
+        "click",
+        async () => {
+
+          await generateContent(
+            "google"
+          );
+
+        }
+      );
+
+
+      /* INSTAGRAM */
+
+      document.getElementById(
+        "growthGenerateInstagramBtn"
+      )?.addEventListener(
+        "click",
+        async () => {
+
+          await generateContent(
+            "instagram"
+          );
+
+        }
+      );
+
+
+      /* SELECTED GOOGLE */
+
+      document.getElementById(
+        "growthGenerateSelectedGoogle"
+      )?.addEventListener(
+        "click",
+        generateSelectedGoogle
+      );
+
+
+      /* SELECTED INSTAGRAM */
+
+      document.getElementById(
+        "growthGenerateSelectedInstagram"
+      )?.addEventListener(
+        "click",
+        generateSelectedInstagram
+      );
+
+
+      /* AUTOMATION */
+
+      document.getElementById(
+        "growthSaveAutomationBtn"
+      )?.addEventListener(
+        "click",
+        saveAutomation
+      );
+
+
+      /* CALENDAR */
+
+      document.getElementById(
+        "growthGenerateCalendarBtn"
+      )?.addEventListener(
+        "click",
+        async () => {
+
+          try {
+
+            await growthApi(
+              "/api/admin/growth/calendar/generate",
+              {
+                method: "POST"
+              }
+            );
+
+
+            showStatus(
+              "Content calendar generated.",
+              "success"
+            );
+
+
+            await loadGrowth();
+
+
+          } catch (error) {
+
+            showStatus(
+              error.message,
+              "error"
+            );
+
+          }
+
+        }
+      );
+
+
+      /* MODAL CLOSE */
+
+      document.getElementById(
+        "growthCloseModal"
+      )?.addEventListener(
+        "click",
+        closeEditModal
+      );
+
+
+      document.getElementById(
+        "growthContentModal"
+      )?.addEventListener(
+        "click",
+        event => {
+
+          if (
+            event.target.id ===
+            "growthContentModal"
+          ) {
+
+            closeEditModal();
+
+          }
+
+        }
+      );
+
+
+      /* SAVE CONTENT */
+
+      document.getElementById(
+        "growthSaveContentBtn"
+      )?.addEventListener(
+        "click",
+        saveEditedContent
+      );
+
+
+      /* APPROVE */
+
+      document.getElementById(
+        "growthApproveContentBtn"
+      )?.addEventListener(
+        "click",
+        async () => {
+
+          await approveContent(
+            selectedContentId
+          );
+
+          closeEditModal();
+
+        }
+      );
+
+
+      /* DELETE */
+
+      document.getElementById(
+        "growthDeleteContentBtn"
+      )?.addEventListener(
+        "click",
+        deleteContent
+      );
+
+    }
+
+
+    /* =====================================================
+       EMPTY GROWTH
+       ===================================================== */
+
+    function renderEmptyGrowth() {
+
+      setText(
+        "growthOverallScore",
+        "--"
+      );
+
+      setText(
+        "growthMenuScore",
+        "--"
+      );
+
+      setText(
+        "growthContentScore",
+        "--"
+      );
+
+      setText(
+        "growthReviewScore",
+        "--"
+      );
+
+      setText(
+        "growthSalesScore",
+        "--"
+      );
+
+
+      document.getElementById(
+        "growthOpportunities"
+      ).innerHTML =
+        empty(
+          "Connect the Growth API to begin analysis."
+        );
+
+
+      document.getElementById(
+        "growthTopMenu"
+      ).innerHTML =
+        empty(
+          "Menu data will appear here."
+        );
+
+
+      document.getElementById(
+        "growthMenuIntelligence"
+      ).innerHTML =
+        empty(
+          "Menu intelligence will appear here."
+        );
+
+    }
+
+
+    /* =====================================================
+       STATUS
+       ===================================================== */
+
+    function showStatus(
+      message,
+      type = ""
+    ) {
+
+      const element =
+        document.getElementById(
+          "growthStatus"
+        );
+
+
+      if (!element) {
+
+        return;
+
+      }
+
+
+      element.textContent =
+        message ||
+        "";
+
+
+      element.className =
+        type;
+
+    }
+
+
+    /* =====================================================
+       HELPERS
+       ===================================================== */
+
+    function setText(
+      id,
+      value
+    ) {
+
+      const element =
+        document.getElementById(
+          id
+        );
+
+
+      if (element) {
+
+        element.textContent =
+          value ??
+          "";
+
+      }
+
+    }
+
+
+    function number(
+      value,
+      fallback = 0
+    ) {
+
+      const n =
+        Number(
+          value
+        );
+
+
+      return Number.isFinite(
+        n
+      )
+        ? n
+        : fallback;
+
+    }
+
+
+    function empty(
+      message
+    ) {
+
+      return `
+
+        <div class="growth-empty">
+
+          ${escapeHtml(
+            message
+          )}
+
+        </div>
+
+      `;
+
+    }
+
+
+    function escapeHtml(
+      value
+    ) {
+
+      return String(
+        value ??
+        ""
+      )
+      .replace(
+        /&/g,
+        "&amp;"
+      )
+      .replace(
+        /</g,
+        "&lt;"
+      )
+      .replace(
+        />/g,
+        "&gt;"
+      )
+      .replace(
+        /"/g,
+        "&quot;"
+      )
+      .replace(
+        /'/g,
+        "&#039;"
+      );
+
+    }
+
+  </script>
+
 
 </body>
+
 </html>
