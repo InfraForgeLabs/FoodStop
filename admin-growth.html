@@ -2156,59 +2156,220 @@
     </section>
 
 
-    <!-- =====================================================
-         INSTAGRAM
-         ===================================================== -->
+<!-- =====================================================
+     INSTAGRAM
+     ===================================================== -->
 
-    <section
-      id="growthPanelInstagram"
-      class="growth-panel"
+<section
+  id="growthPanelInstagram"
+  class="growth-panel"
+>
+
+  <!-- INSTAGRAM CONNECTION -->
+
+  <div class="growth-card">
+
+    <div class="growth-section-header">
+
+      <div>
+        <h2>
+          Instagram
+        </h2>
+
+        <p>
+          Connect Instagram to manage the restaurant's
+          account and publish FoodStop content.
+        </p>
+      </div>
+
+      <div
+        id="instagramConnectionActions"
+        style="
+          display:flex;
+          gap:8px;
+          flex-wrap:wrap;
+        "
+      ></div>
+
+    </div>
+
+
+    <!-- CONNECTION STATUS -->
+
+    <div
+      id="instagramConnectionStatus"
+      class="growth-empty"
+    >
+      Checking Instagram connection...
+    </div>
+
+
+    <!-- ACCOUNT INFORMATION -->
+
+    <div
+      id="instagramAccountInfo"
+      style="
+        display:none;
+        margin-top:15px;
+      "
     >
 
+      <div
+        style="
+          display:grid;
+          grid-template-columns:
+            repeat(3,minmax(0,1fr));
+          gap:10px;
+        "
+      >
 
-      <div class="growth-card">
-
-        <div class="growth-section-header">
-
-          <div>
-
-            <h2>
-              Instagram Growth
-            </h2>
-
-            <p>
-              Generate posts, captions, stories and reel ideas
-              from the restaurant's actual menu.
-            </p>
-
+        <div
+          class="growth-stat"
+        >
+          <div class="growth-stat-label">
+            Account
           </div>
 
-
-          <button
-            id="growthGenerateInstagramBtn"
-            class="growth-btn growth-btn-primary"
+          <div
+            id="instagramAccountUsername"
+            class="growth-stat-value"
           >
-            ✨ Generate Instagram Content
-          </button>
-
+            --
+          </div>
         </div>
 
 
         <div
-          id="growthInstagramContent"
-          class="growth-content-list"
+          class="growth-stat"
         >
-
-          <div class="growth-empty">
-            No Instagram content generated yet.
+          <div class="growth-stat-label">
+            Instagram ID
           </div>
 
+          <div
+            id="instagramAccountId"
+            class="growth-stat-value"
+          >
+            --
+          </div>
+        </div>
+
+
+        <div
+          class="growth-stat"
+        >
+          <div class="growth-stat-label">
+            Token Expires
+          </div>
+
+          <div
+            id="instagramTokenExpiry"
+            class="growth-stat-value"
+          >
+            --
+          </div>
         </div>
 
       </div>
 
+    </div>
 
-    </section>
+  </div>
+
+
+  <!-- INSTAGRAM POSTS -->
+
+  <div
+    id="instagramPostsCard"
+    class="growth-card"
+    style="margin-top:15px;"
+  >
+
+    <div class="growth-section-header">
+
+      <div>
+
+        <h2>
+          Instagram Posts
+        </h2>
+
+        <p>
+          Recent posts published on the connected
+          Instagram account.
+        </p>
+
+      </div>
+
+      <button
+        id="instagramRefreshPostsBtn"
+        class="growth-btn growth-btn-secondary"
+      >
+        ↻ Refresh
+      </button>
+
+    </div>
+
+
+    <div
+      id="instagramPosts"
+      class="growth-intelligence-grid"
+    >
+
+      <div class="growth-empty">
+        Connect Instagram to load posts.
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- FOODSTOP GENERATED CONTENT -->
+
+  <div
+    class="growth-card"
+    style="margin-top:15px;"
+  >
+
+    <div class="growth-section-header">
+
+      <div>
+
+        <h2>
+          FoodStop Instagram Content
+        </h2>
+
+        <p>
+          Generate posts, captions, stories and reel ideas
+          from the restaurant's actual menu.
+        </p>
+
+      </div>
+
+      <button
+        id="growthGenerateInstagramBtn"
+        class="growth-btn growth-btn-primary"
+      >
+        ✨ Generate Instagram Content
+      </button>
+
+    </div>
+
+
+    <div
+      id="growthInstagramContent"
+      class="growth-content-list"
+    >
+
+      <div class="growth-empty">
+        No Instagram content generated yet.
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
 
 
     <!-- =====================================================
@@ -2741,6 +2902,9 @@
 
     let selectedContentId = null;
 
+    let instagramConnection = null;
+    let instagramPopup = null;
+    let instagramPopupTimer = null;
 
     /* =====================================================
        INIT
@@ -2863,6 +3027,8 @@
         await loadLocation();
 
         await loadGrowth();
+
+        await loadInstagramConnection();
 
 
       } catch (error) {
@@ -5728,235 +5894,1456 @@ function renderCalendar() {
     }
 
 
-    /* =====================================================
-       EVENTS
-       ===================================================== */
 
-    function bindEvents() {
+/* =====================================================
+   INSTAGRAM CONNECTION
+   ===================================================== */
+
+async function loadInstagramConnection() {
+
+  const statusEl =
+    document.getElementById(
+      "instagramConnectionStatus"
+    );
+
+  const accountEl =
+    document.getElementById(
+      "instagramAccountInfo"
+    );
+
+  const actionsEl =
+    document.getElementById(
+      "instagramConnectionActions"
+    );
+
+  if (!statusEl) {
+    return;
+  }
+
+  statusEl.innerHTML = `
+    <div class="growth-loading">
+      <div class="growth-spinner"></div>
+      Checking Instagram connection...
+    </div>
+  `;
+
+  accountEl.style.display = "none";
+
+  actionsEl.innerHTML = "";
+
+  try {
+
+    const data =
+      await growthApi(
+        "/api/admin/instagram/status"
+      );
+
+    if (!data?.success) {
+
+      throw new Error(
+        data?.error ||
+        "Unable to check Instagram connection."
+      );
+
+    }
+
+    instagramConnection = data;
 
 
-      /* TABS */
+    /* =================================================
+       NOT CONNECTED
+       ================================================= */
+
+    if (!data.connected) {
+
+      statusEl.className =
+        "growth-empty";
+
+      statusEl.innerHTML = `
+        <div
+          style="
+            font-size:30px;
+            margin-bottom:10px;
+          "
+        >
+          📷
+        </div>
+
+        <strong>
+          Instagram is not connected
+        </strong>
+
+        <div
+          style="
+            margin-top:7px;
+            color:#888;
+          "
+        >
+          Connect the restaurant's Instagram
+          Business account to FoodStop.
+        </div>
+      `;
+
+
+      actionsEl.innerHTML = `
+        <button
+          id="instagramConnectBtn"
+          class="
+            growth-btn
+            growth-btn-primary
+          "
+        >
+          Connect Instagram
+        </button>
+      `;
+
 
       document
-        .querySelectorAll(
-          ".growth-tab"
+        .getElementById(
+          "instagramConnectBtn"
         )
-        .forEach(
-          button => {
-
-            button.addEventListener(
-              "click",
-              () => {
-
-                switchGrowthTab(
-                  button.dataset
-                    .growthTab
-                );
-
-              }
-            );
-
-          }
+        ?.addEventListener(
+          "click",
+          connectInstagram
         );
 
 
-      /* REFRESH */
+      renderInstagramPosts([]);
 
-      document.getElementById(
-        "growthRefreshBtn"
-      )?.addEventListener(
+      return;
+    }
+
+
+    /* =================================================
+       CONNECTED
+       ================================================= */
+
+    statusEl.className =
+      "growth-empty";
+
+    statusEl.innerHTML = `
+      <div
+        style="
+          font-size:30px;
+          margin-bottom:8px;
+        "
+      >
+        ✅
+      </div>
+
+      <strong>
+        Instagram connected
+      </strong>
+
+      <div
+        style="
+          margin-top:6px;
+          color:#888;
+        "
+      >
+        FoodStop can access this Instagram account.
+      </div>
+    `;
+
+
+    accountEl.style.display =
+      "block";
+
+
+    setText(
+      "instagramAccountUsername",
+      data.instagram_username
+        ? `@${data.instagram_username}`
+        : "--"
+    );
+
+
+    setText(
+      "instagramAccountId",
+      data.instagram_user_id || "--"
+    );
+
+
+    setText(
+      "instagramTokenExpiry",
+      formatInstagramDate(
+        data.expires_at
+      )
+    );
+
+
+    actionsEl.innerHTML = `
+      <button
+        id="instagramReconnectBtn"
+        class="
+          growth-btn
+          growth-btn-secondary
+        "
+      >
+        Reconnect
+      </button>
+    `;
+
+
+    document
+      .getElementById(
+        "instagramReconnectBtn"
+      )
+      ?.addEventListener(
         "click",
-        loadGrowth
+        connectInstagram
+      );
+
+    await loadInstagramProfile();
+    await loadInstagramPosts();
+
+  } catch (error) {
+
+    console.error(
+      "Instagram connection load failed:",
+      error
+    );
+
+    statusEl.className =
+      "growth-empty";
+
+    statusEl.innerHTML = `
+      <strong>
+        Instagram status unavailable
+      </strong>
+
+      <div
+        style="
+          margin-top:7px;
+          color:#ff6666;
+        "
+      >
+        ${escapeHtml(
+          error.message ||
+          "Unable to check Instagram."
+        )}
+      </div>
+    `;
+
+  }
+
+}
+
+async function connectInstagram() {
+
+  try {
+
+    showStatus(
+      "Opening Instagram connection...",
+      "success"
+    );
+
+
+    const data =
+      await growthApi(
+        "/api/admin/instagram/oauth/start"
       );
 
 
-      /* GENERATE ALL */
+    if (
+      !data?.success ||
+      !data.authorization_url
+    ) {
 
-      document.getElementById(
-        "growthGenerateAllBtn"
-      )?.addEventListener(
-        "click",
-        async () => {
-
-          await generateContent(
-            "both"
-          );
-
-        }
-      );
-
-
-      /* GOOGLE */
-
-      document.getElementById(
-        "growthGenerateGoogleBtn"
-      )?.addEventListener(
-        "click",
-        async () => {
-
-          await generateContent(
-            "google"
-          );
-
-        }
-      );
-
-
-      /* INSTAGRAM */
-
-      document.getElementById(
-        "growthGenerateInstagramBtn"
-      )?.addEventListener(
-        "click",
-        async () => {
-
-          await generateContent(
-            "instagram"
-          );
-
-        }
-      );
-
-
-      /* SELECTED GOOGLE */
-
-      document.getElementById(
-        "growthGenerateSelectedGoogle"
-      )?.addEventListener(
-        "click",
-        generateSelectedGoogle
-      );
-
-
-      /* SELECTED INSTAGRAM */
-
-      document.getElementById(
-        "growthGenerateSelectedInstagram"
-      )?.addEventListener(
-        "click",
-        generateSelectedInstagram
-      );
-
-
-      /* AUTOMATION */
-
-      document.getElementById(
-        "growthSaveAutomationBtn"
-      )?.addEventListener(
-        "click",
-        saveAutomation
-      );
-
-
-      /* CALENDAR */
-
-      document.getElementById(
-        "growthGenerateCalendarBtn"
-      )?.addEventListener(
-        "click",
-        async () => {
-
-          try {
-
-            await growthApi(
-              "/api/admin/growth/calendar/generate",
-              {
-                method: "POST"
-              }
-            );
-
-
-            showStatus(
-              "Content calendar generated.",
-              "success"
-            );
-
-
-            await loadGrowth();
-
-
-          } catch (error) {
-
-            showStatus(
-              error.message,
-              "error"
-            );
-
-          }
-
-        }
-      );
-
-
-      /* MODAL CLOSE */
-
-      document.getElementById(
-        "growthCloseModal"
-      )?.addEventListener(
-        "click",
-        closeEditModal
-      );
-
-
-      document.getElementById(
-        "growthContentModal"
-      )?.addEventListener(
-        "click",
-        event => {
-
-          if (
-            event.target.id ===
-            "growthContentModal"
-          ) {
-
-            closeEditModal();
-
-          }
-
-        }
-      );
-
-
-      /* SAVE CONTENT */
-
-      document.getElementById(
-        "growthSaveContentBtn"
-      )?.addEventListener(
-        "click",
-        saveEditedContent
-      );
-
-
-      /* APPROVE */
-
-      document.getElementById(
-        "growthApproveContentBtn"
-      )?.addEventListener(
-        "click",
-        async () => {
-
-          await approveContent(
-            selectedContentId
-          );
-
-          closeEditModal();
-
-        }
-      );
-
-
-      /* DELETE */
-
-      document.getElementById(
-        "growthDeleteContentBtn"
-      )?.addEventListener(
-        "click",
-        deleteContent
+      throw new Error(
+        data?.error ||
+        "Instagram authorization URL was not returned."
       );
 
     }
 
 
+    /*
+     * Open OAuth in a separate window.
+     */
+
+    instagramPopup =
+      window.open(
+        data.authorization_url,
+        "foodstopInstagramOAuth",
+        [
+          "width=600",
+          "height=750",
+          "left=200",
+          "top=100",
+          "resizable=yes",
+          "scrollbars=yes"
+        ].join(",")
+      );
+
+
+    if (!instagramPopup) {
+
+      /*
+       * Popup blocker fallback.
+       */
+
+      window.location.href =
+        data.authorization_url;
+
+      return;
+
+    }
+
+
+    /*
+     * Check when OAuth popup closes.
+     */
+
+    if (instagramPopupTimer) {
+
+      clearInterval(
+        instagramPopupTimer
+      );
+
+    }
+
+
+    instagramPopupTimer =
+      setInterval(
+        async () => {
+
+          try {
+
+            if (
+              !instagramPopup ||
+              instagramPopup.closed
+            ) {
+
+              clearInterval(
+                instagramPopupTimer
+              );
+
+              instagramPopupTimer =
+                null;
+
+              /*
+               * Give callback a moment to finish
+               * writing the connection.
+               */
+
+              setTimeout(
+                async () => {
+
+                  await loadInstagramConnection();
+
+                  await loadGrowth();
+
+                },
+                1000
+              );
+
+            }
+
+          } catch (error) {
+
+            console.warn(
+              "Instagram popup check failed:",
+              error
+            );
+
+          }
+
+        },
+        800
+      );
+
+  } catch (error) {
+
+    console.error(
+      "Instagram connect failed:",
+      error
+    );
+
+    showStatus(
+      error.message ||
+      "Unable to connect Instagram.",
+      "error"
+    );
+
+  }
+
+}
+
+function formatInstagramDate(
+  value
+) {
+
+  if (!value) {
+    return "--";
+  }
+
+  try {
+
+    return new Date(
+      value
+    ).toLocaleString(
+      "en-IN",
+      {
+        dateStyle: "medium",
+        timeStyle: "short"
+      }
+    );
+
+  } catch {
+
+    return String(value);
+
+  }
+
+}
+
+async function loadInstagramProfile() {
+
+  try {
+
+    const data =
+      await growthApi(
+        "/api/admin/instagram/profile"
+      );
+
+    if (
+      !data?.success ||
+      !data.instagram
+    ) {
+      return null;
+    }
+
+    setText(
+      "instagramAccountUsername",
+      data.instagram.username
+        ? `@${data.instagram.username}`
+        : "--"
+    );
+
+    setText(
+      "instagramAccountId",
+      data.instagram.id || "--"
+    );
+
+    if (data.token?.expires_at) {
+
+      setText(
+        "instagramTokenExpiry",
+        formatInstagramDate(
+          data.token.expires_at
+        )
+      );
+
+    }
+
+    return data;
+
+  } catch (error) {
+
+    console.warn(
+      "Instagram profile load failed:",
+      error
+    );
+
+    return null;
+
+  }
+
+}
+
+async function loadInstagramPosts() {
+
+  const container =
+    document.getElementById(
+      "instagramPosts"
+    );
+
+  if (!container) {
+    return;
+  }
+
+
+  container.innerHTML = `
+    <div class="growth-loading">
+      <div class="growth-spinner"></div>
+      Loading Instagram posts...
+    </div>
+  `;
+
+
+  try {
+
+    const data =
+      await growthApi(
+        "/api/admin/instagram/media"
+      );
+
+
+    if (
+      !data?.success ||
+      !Array.isArray(data.media) ||
+      !data.media.length
+    ) {
+
+      renderInstagramPosts([]);
+
+      return;
+
+    }
+
+
+    renderInstagramPosts(
+      data.media
+    );
+
+  } catch (error) {
+
+    console.error(
+      "Instagram media load failed:",
+      error
+    );
+
+
+    container.innerHTML = `
+      <div class="growth-empty">
+
+        <strong>
+          Unable to load Instagram posts
+        </strong>
+
+        <div
+          style="
+            margin-top:7px;
+            color:#888;
+          "
+        >
+          ${escapeHtml(
+            error.message ||
+            "Instagram media could not be loaded."
+          )}
+        </div>
+
+      </div>
+    `;
+
+  }
+
+}
+
+function renderInstagramPosts(
+  posts
+) {
+
+  const container =
+    document.getElementById(
+      "instagramPosts"
+    );
+
+  if (!container) {
+    return;
+  }
+
+
+  if (
+    !Array.isArray(posts) ||
+    !posts.length
+  ) {
+
+    container.innerHTML = `
+      <div class="growth-empty">
+        No Instagram posts found.
+      </div>
+    `;
+
+    return;
+
+  }
+
+
+  container.innerHTML =
+    posts
+      .map(
+        post => {
+
+          const image =
+            post.media_url ||
+            post.thumbnail_url ||
+            "";
+
+
+          const caption =
+            post.caption ||
+            "";
+
+
+          const permalink =
+            post.permalink ||
+            "";
+
+
+          return `
+            <article
+              class="growth-intelligence-card"
+              style="
+                overflow:hidden;
+                padding:0;
+              "
+            >
+
+              ${
+                image
+                  ? `
+                    <img
+                      src="${escapeHtml(image)}"
+                      alt="Instagram post"
+                      style="
+                        width:100%;
+                        aspect-ratio:1;
+                        object-fit:cover;
+                        display:block;
+                      "
+                    >
+                  `
+                  : ""
+              }
+
+
+              <div
+                style="
+                  padding:14px;
+                "
+              >
+
+                <div
+                  style="
+                    color:#888;
+                    font-size:11px;
+                    margin-bottom:8px;
+                  "
+                >
+                  ${escapeHtml(
+                    post.media_type ||
+                    "POST"
+                  )}
+                </div>
+
+
+                <div
+                  style="
+                    color:#ccc;
+                    font-size:13px;
+                    line-height:1.5;
+                    max-height:100px;
+                    overflow:hidden;
+                  "
+                >
+                  ${escapeHtml(
+                    caption ||
+                    "No caption"
+                  )}
+                </div>
+
+
+                ${
+                  permalink
+                    ? `
+                      <div
+                        style="
+                          margin-top:12px;
+                        "
+                      >
+                        <a
+                          href="${escapeHtml(permalink)}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="
+                            growth-btn
+                            growth-btn-secondary
+                          "
+                          style="
+                            display:inline-block;
+                            text-decoration:none;
+                          "
+                        >
+                          View on Instagram
+                        </a>
+                      </div>
+                    `
+                    : ""
+                }
+
+              </div>
+
+            </article>
+          `;
+
+        }
+      )
+      .join("");
+
+}    
+ /* =====================================================
+   EVENTS
+   ===================================================== */
+
+function bindEvents() {
+
+  /* =====================================================
+     TABS
+     ===================================================== */
+
+  document
+    .querySelectorAll(".growth-tab")
+    .forEach(button => {
+
+      button.addEventListener(
+        "click",
+        () => {
+
+          switchGrowthTab(
+            button.dataset.growthTab
+          );
+
+        }
+      );
+
+    });
+
+
+  /* =====================================================
+     REFRESH
+     ===================================================== */
+
+  document.getElementById(
+    "growthRefreshBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        await loadGrowth();
+
+        /*
+         * Also refresh Instagram information
+         * whenever Growth is refreshed.
+         */
+        if (
+          typeof loadInstagramConnection ===
+          "function"
+        ) {
+
+          await loadInstagramConnection();
+
+        }
+
+      } catch (error) {
+
+        console.error(
+          "[GROWTH] Refresh failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to refresh Growth data.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     GENERATE ALL
+     ===================================================== */
+
+  document.getElementById(
+    "growthGenerateAllBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      await generateContent(
+        "both"
+      );
+
+    }
+  );
+
+
+  /* =====================================================
+     GOOGLE
+     ===================================================== */
+
+  document.getElementById(
+    "growthGenerateGoogleBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      await generateContent(
+        "google"
+      );
+
+    }
+  );
+
+
+  /* =====================================================
+     INSTAGRAM GENERATE CONTENT
+     ===================================================== */
+
+  document.getElementById(
+    "growthGenerateInstagramBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      await generateContent(
+        "instagram"
+      );
+
+    }
+  );
+
+
+  /* =====================================================
+     SELECTED GOOGLE
+     ===================================================== */
+
+  document.getElementById(
+    "growthGenerateSelectedGoogle"
+  )?.addEventListener(
+    "click",
+    generateSelectedGoogle
+  );
+
+
+  /* =====================================================
+     SELECTED INSTAGRAM
+     ===================================================== */
+
+  document.getElementById(
+    "growthGenerateSelectedInstagram"
+  )?.addEventListener(
+    "click",
+    generateSelectedInstagram
+  );
+
+
+  /* =====================================================
+     AUTOMATION
+     ===================================================== */
+
+  document.getElementById(
+    "growthSaveAutomationBtn"
+  )?.addEventListener(
+    "click",
+    saveAutomation
+  );
+
+
+  /* =====================================================
+     CALENDAR
+     ===================================================== */
+
+  document.getElementById(
+    "growthGenerateCalendarBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        await growthApi(
+          "/api/admin/growth/calendar/generate",
+          {
+            method: "POST"
+          }
+        );
+
+
+        showStatus(
+          "Content calendar generated.",
+          "success"
+        );
+
+
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        console.error(
+          "[GROWTH] Calendar generation failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to generate content calendar.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     INSTAGRAM
+     CONNECT
+     ===================================================== */
+
+  document.getElementById(
+    "growthInstagramConnectBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        if (
+          typeof connectInstagram !==
+          "function"
+        ) {
+
+          throw new Error(
+            "Instagram connection handler is not available."
+          );
+
+        }
+
+
+        await connectInstagram();
+
+
+      } catch (error) {
+
+        console.error(
+          "[INSTAGRAM] Connect failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to connect Instagram.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     INSTAGRAM
+     RECONNECT
+     ===================================================== */
+
+  document.getElementById(
+    "growthInstagramReconnectBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        if (
+          typeof connectInstagram !==
+          "function"
+        ) {
+
+          throw new Error(
+            "Instagram connection handler is not available."
+          );
+
+        }
+
+
+        showStatus(
+          "Opening Instagram connection...",
+          "success"
+        );
+
+
+        await connectInstagram();
+
+
+      } catch (error) {
+
+        console.error(
+          "[INSTAGRAM] Reconnect failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to reconnect Instagram.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     INSTAGRAM
+     DISCONNECT
+     ===================================================== */
+
+  document.getElementById(
+    "growthInstagramDisconnectBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        if (
+          typeof disconnectInstagram !==
+          "function"
+        ) {
+
+          throw new Error(
+            "Instagram disconnect handler is not available."
+          );
+
+        }
+
+
+        const confirmed =
+          window.confirm(
+            "Disconnect the connected Instagram account from this location?"
+          );
+
+
+        if (!confirmed) {
+
+          return;
+
+        }
+
+
+        await disconnectInstagram();
+
+
+        /*
+         * Reload account information
+         * after disconnecting.
+         */
+        if (
+          typeof loadInstagramConnection ===
+          "function"
+        ) {
+
+          await loadInstagramConnection();
+
+        }
+
+
+        /*
+         * Reload Growth data as well.
+         */
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        console.error(
+          "[INSTAGRAM] Disconnect failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to disconnect Instagram.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     INSTAGRAM
+     REFRESH
+     ===================================================== */
+
+  document.getElementById(
+    "growthInstagramRefreshBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        if (
+          typeof loadInstagramConnection ===
+          "function"
+        ) {
+
+          await loadInstagramConnection();
+
+        }
+
+
+        if (
+          typeof loadInstagramMedia ===
+          "function"
+        ) {
+
+          await loadInstagramMedia();
+
+        }
+
+
+        showStatus(
+          "Instagram information refreshed.",
+          "success"
+        );
+
+
+      } catch (error) {
+
+        console.error(
+          "[INSTAGRAM] Refresh failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to refresh Instagram.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     INSTAGRAM
+     LOAD POSTS
+     ===================================================== */
+
+  document.getElementById(
+    "growthInstagramLoadPostsBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        if (
+          typeof loadInstagramMedia !==
+          "function"
+        ) {
+
+          throw new Error(
+            "Instagram media handler is not available."
+          );
+
+        }
+
+
+        await loadInstagramMedia();
+
+
+      } catch (error) {
+
+        console.error(
+          "[INSTAGRAM] Media loading failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to load Instagram posts.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     INSTAGRAM OAUTH CALLBACK
+     =====================================================
+
+     The backend callback redirects to a small page
+     which sends:
+
+       FOODSTOP_INSTAGRAM_CONNECTED
+
+     back to this frontend window.
+
+     We listen here so the frontend automatically
+     refreshes the Instagram account after OAuth.
+     ===================================================== */
+
+  window.addEventListener(
+    "message",
+    async event => {
+
+      /*
+       * Only accept messages from our own
+       * FoodStop frontend origin.
+       */
+      const allowedOrigin =
+        window.location.origin;
+
+
+      if (
+        event.origin !==
+        allowedOrigin
+      ) {
+
+        return;
+
+      }
+
+
+      const data =
+        event.data;
+
+
+      if (
+        !data ||
+        data.type !==
+          "FOODSTOP_INSTAGRAM_CONNECTED"
+      ) {
+
+        return;
+
+      }
+
+
+      console.log(
+        "[INSTAGRAM] Connection message received:",
+        data
+      );
+
+
+      try {
+
+        showStatus(
+          "Instagram connected successfully.",
+          "success"
+        );
+
+
+        /*
+         * Reload Instagram connection.
+         */
+        if (
+          typeof loadInstagramConnection ===
+          "function"
+        ) {
+
+          await loadInstagramConnection();
+
+        }
+
+
+        /*
+         * Load the actual Instagram posts.
+         */
+        if (
+          typeof loadInstagramMedia ===
+          "function"
+        ) {
+
+          await loadInstagramMedia();
+
+        }
+
+
+        /*
+         * Refresh the complete Growth dashboard.
+         */
+        await loadGrowth();
+
+
+      } catch (error) {
+
+        console.error(
+          "[INSTAGRAM] Post-OAuth refresh failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Instagram connected, but the account information could not be refreshed.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     MODAL CLOSE
+     ===================================================== */
+
+  document.getElementById(
+    "growthCloseModal"
+  )?.addEventListener(
+    "click",
+    closeEditModal
+  );
+
+
+  document.getElementById(
+    "growthContentModal"
+  )?.addEventListener(
+    "click",
+    event => {
+
+      if (
+        event.target.id ===
+        "growthContentModal"
+      ) {
+
+        closeEditModal();
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     SAVE CONTENT
+     ===================================================== */
+
+  document.getElementById(
+    "growthSaveContentBtn"
+  )?.addEventListener(
+    "click",
+    saveEditedContent
+  );
+
+
+  /* =====================================================
+     APPROVE
+     ===================================================== */
+
+  document.getElementById(
+    "growthApproveContentBtn"
+  )?.addEventListener(
+    "click",
+    async () => {
+
+      try {
+
+        await approveContent(
+          selectedContentId
+        );
+
+        closeEditModal();
+
+
+      } catch (error) {
+
+        console.error(
+          "[GROWTH] Approve failed:",
+          error
+        );
+
+        showStatus(
+          error.message ||
+            "Failed to approve content.",
+          "error"
+        );
+
+      }
+
+    }
+  );
+
+
+  /* =====================================================
+     DELETE
+     ===================================================== */
+
+  document.getElementById(
+    "growthDeleteContentBtn"
+  )?.addEventListener(
+    "click",
+    deleteContent
+  );
+
+
+  /* =====================================================
+     INITIAL INSTAGRAM LOAD
+     =====================================================
+
+     When the Growth page opens:
+
+       1. Check Instagram connection
+       2. If connected, load profile
+       3. Load recent posts
+       4. Update the Instagram section
+     ===================================================== */
+
+  if (
+    typeof loadInstagramConnection ===
+    "function"
+  ) {
+
+    loadInstagramConnection()
+      .then(
+        async () => {
+
+          /*
+           * Only load media if the account
+           * is connected.
+           *
+           * The function itself should safely
+           * handle the disconnected state.
+           */
+
+          if (
+            typeof loadInstagramMedia ===
+            "function"
+          ) {
+
+            await loadInstagramMedia();
+
+          }
+
+        }
+      )
+      .catch(
+        error => {
+
+          console.error(
+            "[INSTAGRAM] Initial load failed:",
+            error
+          );
+
+        }
+      );
+
+  }
+
+}
     /* =====================================================
        EMPTY GROWTH
        ===================================================== */
