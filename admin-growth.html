@@ -2950,84 +2950,100 @@
        used by FoodStop's backend.
        ===================================================== */
 
-    async function growthApi(
-      url,
-      options = {}
-    ) {
+ async function growthApi(
+  url,
+  options = {}
+) {
 
-      const headers = {
+  const headers = {
 
-        "Content-Type":
-          "application/json",
+    "Content-Type":
+      "application/json",
 
-        ...(options.headers || {})
+    ...(options.headers || {})
 
-      };
+  };
 
 
-      if (token) {
+  if (token) {
 
-        headers.Authorization =
-          `Bearer ${token}`;
+    headers.Authorization =
+      `Bearer ${token}`;
 
+  }
+
+
+  /*
+   * FoodStop API Worker
+   */
+
+  const API_BASE =
+    "https://foodstop-api.infraforgelabs.workers.dev/api";
+
+
+  const apiUrl =
+    url.startsWith("/api/")
+      ? API_BASE + url.substring(4)
+      : url.startsWith("/")
+        ? API_BASE + url
+        : API_BASE + "/" + url;
+
+
+  const response =
+    await fetch(
+      apiUrl,
+      {
+        ...options,
+        headers
       }
+    );
 
 
-      const response =
-        await fetch(
-          url,
-          {
-            ...options,
-            headers
-          }
-        );
+  if (
+    response.status === 401
+  ) {
+
+    localStorage.removeItem(
+      "token"
+    );
+
+    window.location.href =
+      "/admin-login.html";
+
+    return null;
+
+  }
 
 
-      if (
-        response.status === 401
-      ) {
-
-        localStorage.removeItem(
-          "token"
-        );
-
-        window.location.href =
-          "/admin-login.html";
-
-        return null;
-
-      }
+  let data = null;
 
 
-      let data = null;
+  try {
+
+    data =
+      await response.json();
+
+  } catch (e) {
+
+    data = null;
+
+  }
 
 
-      try {
+  if (!response.ok) {
 
-        data =
-          await response.json();
+    throw new Error(
+      data?.error ||
+      data?.message ||
+      `Request failed (${response.status})`
+    );
 
-      } catch (e) {
-
-        data = null;
-
-      }
-
-
-      if (!response.ok) {
-
-        throw new Error(
-          data?.error ||
-          data?.message ||
-          `Request failed (${response.status})`
-        );
-
-      }
+  }
 
 
-      return data;
+  return data;
 
-    }
+}
 
 
     /* =====================================================
