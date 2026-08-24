@@ -3947,275 +3947,94 @@ async function loadLocation() {
     }
 
 
-    /* =====================================================
-       MENU INTELLIGENCE
-       ===================================================== */
+  // =====================================================
+// MENU INTELLIGENCE
+// =====================================================
 
-    function renderMenuIntelligence() {
+function renderMenuIntelligence() {
 
-      const container =
-        document.getElementById(
-          "growthMenuIntelligence"
-        );
-
-
-      const items =
-        growthData?.menuIntelligence ||
-        growthData?.menu ||
-        [];
+  const container =
+    document.getElementById(
+      "growthMenuIntelligence"
+    );
 
 
-      if (
-        !Array.isArray(items) ||
-        !items.length
-      ) {
-
-        container.innerHTML =
-          empty(
-            "No menu intelligence available."
-          );
-
-        return;
-
-      }
+  const items =
+    growthData?.menu?.intelligence ||
+    growthData?.menu?.items ||
+    growthData?.menuIntelligence ||
+    [];
 
 
-      container.innerHTML =
-        items
-          .map(
-            item => `
+  if (
+    !Array.isArray(items) ||
+    !items.length
+  ) {
 
-              <div
-                class="growth-intelligence-card"
-              >
+    container.innerHTML =
+      empty(
+        "No menu intelligence available."
+      );
 
-                <h3>
-                  ${escapeHtml(
-                    item.item_name ||
-                    item.name ||
-                    "Menu item"
-                  )}
-                </h3>
+    return;
 
-                <div
-                  class="growth-intelligence-section"
-                >
-                  ${escapeHtml(
-                    item.section ||
-                    item.category ||
-                    ""
-                  )}
-                </div>
+  }
 
 
-                <div
-                  class="growth-intelligence-score"
-                >
-                  ${escapeHtml(
-                    item.content_score ??
-                    item.score ??
-                    "--"
-                  )}
-                </div>
+  container.innerHTML =
+    items
+      .map(
+        item => `
+
+          <div
+            class="growth-intelligence-card"
+          >
+
+            <h3>
+              ${escapeHtml(
+                item.item_name ||
+                item.name ||
+                "Menu item"
+              )}
+            </h3>
 
 
-                <div
-                  class="growth-intelligence-stats"
-                >
-
-                  <div class="growth-stat">
-
-                    <div
-                      class="growth-stat-label"
-                    >
-                      Price
-                    </div>
-
-                    <div
-                      class="growth-stat-value"
-                    >
-                      ${
-                        item.price != null
-                          ? "₹" +
-                            escapeHtml(
-                              item.price
-                            )
-                          : "--"
-                      }
-                    </div>
-
-                  </div>
+            <div
+              class="growth-intelligence-section"
+            >
+              ${escapeHtml(
+                item.section ||
+                item.category ||
+                ""
+              )}
+            </div>
 
 
-                  <div class="growth-stat">
-
-                    <div
-                      class="growth-stat-label"
-                    >
-                      Orders
-                    </div>
-
-                    <div
-                      class="growth-stat-value"
-                    >
-                      ${escapeHtml(
-                        item.quantity ??
-                        item.orders ??
-                        "--"
-                      )}
-                    </div>
-
-                  </div>
+            <div
+              class="growth-intelligence-score"
+            >
+              ${escapeHtml(
+                item.content_score ??
+                item.score ??
+                "--"
+              )}
+            </div>
 
 
-                  <div class="growth-stat">
+            <div
+              class="growth-intelligence-stats"
+            >
 
-                    <div
-                      class="growth-stat-label"
-                    >
-                      Revenue
-                    </div>
-
-                    <div
-                      class="growth-stat-value"
-                    >
-                      ${
-                        item.revenue != null
-                          ? "₹" +
-                            Math.round(
-                              Number(
-                                item.revenue
-                              )
-                            )
-                          : "--"
-                      }
-                    </div>
-
-                  </div>
-
-
-                  <div class="growth-stat">
-
-                    <div
-                      class="growth-stat-label"
-                    >
-                      Opportunity
-                    </div>
-
-                    <div
-                      class="growth-stat-value"
-                    >
-                      ${escapeHtml(
-                        item.opportunity ||
-                        "Content"
-                      )}
-                    </div>
-
-                  </div>
-
-                </div>
-
-
-                <button
-                  class="
-                    growth-btn
-                    growth-btn-primary
-                  "
-                  data-generate-menu-content
-                  data-menu-id="${escapeHtml(
-                    item.id || ""
-                  )}"
-                  style="width:100%;"
-                >
-                  Generate Content
-                </button>
-
-              </div>
-
-            `
-          )
-          .join("");
-
-
-      container
-        .querySelectorAll(
-          "[data-generate-menu-content]"
-        )
-        .forEach(
-          button => {
-
-            button.addEventListener(
-              "click",
-              async () => {
-
-                await generateForMenuItem(
-                  button.dataset.menuId
-                );
-
-              }
-            );
-
-          }
-        );
-
-    }
-
-
-    /* =====================================================
-       CONTENT MENU
-       ===================================================== */
-
-    function renderContentMenu() {
-
-      const container =
-        document.getElementById(
-          "growthContentMenu"
-        );
-
-
-      const items =
-        growthData?.menuIntelligence ||
-        growthData?.menu ||
-        [];
-
-
-      if (
-        !Array.isArray(items) ||
-        !items.length
-      ) {
-
-        container.innerHTML =
-          "No menu items available.";
-
-        return;
-
-      }
-
-
-      container.innerHTML =
-        items
-          .map(
-            item => `
-
-              <div
-                class="growth-menu-select-item"
-                data-select-menu="${escapeHtml(
-                  item.id || ""
-                )}"
-              >
+              <div class="growth-stat">
 
                 <div
-                  class="growth-menu-select-name"
+                  class="growth-stat-label"
                 >
-                  ${escapeHtml(
-                    item.item_name ||
-                    item.name ||
-                    "Menu item"
-                  )}
+                  Price
                 </div>
 
                 <div
-                  class="growth-menu-select-price"
+                  class="growth-stat-value"
                 >
                   ${
                     item.price != null
@@ -4223,41 +4042,223 @@ async function loadLocation() {
                         escapeHtml(
                           item.price
                         )
-                      : ""
+                      : "--"
                   }
                 </div>
 
               </div>
 
-            `
-          )
-          .join("");
+
+              <div class="growth-stat">
+
+                <div
+                  class="growth-stat-label"
+                >
+                  Orders
+                </div>
+
+                <div
+                  class="growth-stat-value"
+                >
+                  ${escapeHtml(
+                    item.quantity ??
+                    item.orders ??
+                    "--"
+                  )}
+                </div>
+
+              </div>
 
 
-      container
-        .querySelectorAll(
-          "[data-select-menu]"
-        )
-        .forEach(
-          element => {
+              <div class="growth-stat">
 
-            element.addEventListener(
-              "click",
-              () => {
+                <div
+                  class="growth-stat-label"
+                >
+                  Revenue
+                </div>
 
-                selectMenuItem(
-                  element.dataset
-                    .selectMenu
-                );
+                <div
+                  class="growth-stat-value"
+                >
+                  ${
+                    item.revenue != null
+                      ? "₹" +
+                        Math.round(
+                          Number(
+                            item.revenue
+                          )
+                        )
+                      : "--"
+                  }
+                </div>
 
-              }
+              </div>
+
+
+              <div class="growth-stat">
+
+                <div
+                  class="growth-stat-label"
+                >
+                  Opportunity
+                </div>
+
+                <div
+                  class="growth-stat-value"
+                >
+                  ${escapeHtml(
+                    item.opportunity ||
+                    "Content"
+                  )}
+                </div>
+
+              </div>
+
+            </div>
+
+
+            <button
+              class="
+                growth-btn
+                growth-btn-primary
+              "
+              data-generate-menu-content
+              data-menu-id="${escapeHtml(
+                item.id || ""
+              )}"
+              style="width:100%;"
+            >
+              Generate Content
+            </button>
+
+          </div>
+
+        `
+      )
+      .join("");
+
+
+  container
+    .querySelectorAll(
+      "[data-generate-menu-content]"
+    )
+    .forEach(
+      button => {
+
+        button.addEventListener(
+          "click",
+          async () => {
+
+            await generateForMenuItem(
+              button.dataset.menuId
             );
 
           }
         );
 
-    }
+      }
+    );
 
+}
+
+
+/* =====================================================
+   CONTENT MENU
+   ===================================================== */
+
+function renderContentMenu() {
+
+  const container =
+    document.getElementById(
+      "growthContentMenu"
+    );
+
+
+  const items =
+    growthData?.menu?.items ||
+    growthData?.menuIntelligence ||
+    [];
+
+
+  if (
+    !Array.isArray(items) ||
+    !items.length
+  ) {
+
+    container.innerHTML =
+      "No menu items available.";
+
+    return;
+
+  }
+
+
+  container.innerHTML =
+    items
+      .map(
+        item => `
+
+          <div
+            class="growth-menu-select-item"
+            data-select-menu="${escapeHtml(
+              item.id ?? ""
+            )}"
+          >
+
+            <div
+              class="growth-menu-select-name"
+            >
+              ${escapeHtml(
+                item.item_name ||
+                item.name ||
+                "Menu item"
+              )}
+            </div>
+
+            <div
+              class="growth-menu-select-price"
+            >
+              ${
+                item.price != null
+                  ? "₹" +
+                    escapeHtml(
+                      item.price
+                    )
+                  : ""
+              }
+            </div>
+
+          </div>
+
+        `
+      )
+      .join("");
+
+
+  container
+    .querySelectorAll(
+      "[data-select-menu]"
+    )
+    .forEach(
+      element => {
+
+        element.addEventListener(
+          "click",
+          () => {
+
+            selectMenuItem(
+              element.dataset
+                .selectMenu
+            );
+
+          }
+        );
+
+      }
+    );
+
+}
 
     /* =====================================================
        SELECT MENU
