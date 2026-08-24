@@ -4954,104 +4954,138 @@ async function generateContent(
     }
 
 
-    /* =====================================================
-       CALENDAR
-       ===================================================== */
+ /* =====================================================
+   CALENDAR
+   ===================================================== */
 
-    function renderCalendar() {
+function renderCalendar() {
 
-      const container =
-        document.getElementById(
-          "growthCalendar"
-        );
-
-
-      const calendar =
-        growthData?.calendar ||
-        [];
+  const container =
+    document.getElementById(
+      "growthCalendar"
+    );
 
 
-      if (
-        !Array.isArray(calendar) ||
-        !calendar.length
-      ) {
-
-        container.innerHTML =
-          empty(
-            "No scheduled content yet."
-          );
-
-        return;
-
-      }
+  const calendar =
+    growthData?.calendar ||
+    [];
 
 
-      container.innerHTML =
-        calendar
-          .map(
-            day => `
+  if (
+    !Array.isArray(calendar) ||
+    !calendar.length
+  ) {
+
+    container.innerHTML =
+      empty(
+        "No scheduled content yet."
+      );
+
+    return;
+
+  }
+
+
+  container.innerHTML =
+    calendar
+      .map(
+        day => {
+
+          const title =
+            day.title ||
+            "Content";
+
+
+          const channel =
+            day.channel ||
+            day.platform ||
+            "";
+
+
+          const body =
+            day.body ||
+            day.content ||
+            "";
+
+
+          const status =
+            day.status ||
+            "draft";
+
+
+          return `
+
+            <div
+              class="growth-calendar-day"
+            >
 
               <div
-                class="growth-calendar-day"
+                class="
+                  growth-calendar-day-title
+                "
+              >
+                ${escapeHtml(
+                  day.label ||
+                  day.date ||
+                  ""
+                )}
+              </div>
+
+
+              <div
+                class="
+                  growth-calendar-item
+                "
               >
 
-                <div
-                  class="
-                    growth-calendar-day-title
-                  "
-                >
+                <strong>
                   ${escapeHtml(
-                    day.label ||
-                    day.date ||
-                    ""
+                    title
                   )}
-                </div>
+                </strong>
+
+
+                <span>
+                  ${escapeHtml(
+                    channel
+                  )}
+                </span>
 
 
                 ${
-                  (
-                    day.items ||
-                    day.content ||
-                    []
-                  )
-                    .map(
-                      item => `
-
-                        <div
-                          class="
-                            growth-calendar-item
-                          "
-                        >
-
-                          <strong>
-                            ${escapeHtml(
-                              item.title ||
-                              "Content"
-                            )}
-                          </strong>
-
-                          <span>
-                            ${escapeHtml(
-                              item.channel ||
-                              ""
-                            )}
-                          </span>
-
-                        </div>
-
-                      `
-                    )
-                    .join("")
+                  body
+                    ? `
+                      <div
+                        class="
+                          growth-calendar-item-body
+                        "
+                      >
+                        ${escapeHtml(
+                          body
+                        )}
+                      </div>
+                    `
+                    : ""
                 }
+
+
+                <small>
+                  ${escapeHtml(
+                    status
+                  )}
+                </small>
 
               </div>
 
-            `
-          )
-          .join("");
+            </div>
 
-    }
+          `;
 
+        }
+      )
+      .join("");
+
+}
 
     /* =====================================================
        AUTOMATION
