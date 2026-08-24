@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodStop Growth Center</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --red: #ff0015;
+    --red-dark: #d90012;
+    --bg: #0d0d0d;
+    --panel: #171717;
+    --panel-2: #1d1d1d;
+    --border: #303030;
+    --text: #f5f5f5;
+    --muted: #999;
+    --green: #20d67b;
+    --yellow: #ffbd17;
+    --blue: #4da3ff;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+}
+
+/* HEADER */
+
+.topbar {
+    background: var(--red);
+    height: 66px;
+    display: flex;
+    align-items: center;
+    padding: 0 28px;
+    gap: 15px;
+}
+
+.logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.topbar-title {
+    font-size: 21px;
+    font-weight: 700;
+}
+
+.topbar-subtitle {
+    margin-left: auto;
+    font-size: 13px;
+    opacity: .9;
+}
+
+/* NAV */
+
+.nav {
+    background: #111;
+    border-bottom: 1px solid #292929;
+    padding: 13px 25px;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+}
+
+.nav button {
+    border: none;
+    background: #222;
+    color: white;
+    padding: 11px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.nav button:hover,
+.nav button.active {
+    background: var(--red);
+}
+
+/* MAIN */
+
+.container {
+    max-width: 1450px;
+    margin: auto;
+    padding: 28px;
+}
+
+.page-title {
+    font-size: 27px;
+    font-weight: 700;
+}
+
+.page-subtitle {
+    color: var(--muted);
+    margin-top: 6px;
+    margin-bottom: 25px;
+}
+
+/* CARDS */
+
+.grid {
+    display: grid;
+    gap: 18px;
+}
+
+.grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.card-title {
+    font-size: 15px;
+    color: #aaa;
+    margin-bottom: 12px;
+}
+
+.big-number {
+    font-size: 32px;
+    font-weight: 700;
+}
+
+.green {
+    color: var(--green);
+}
+
+.yellow {
+    color: var(--yellow);
+}
+
+.red {
+    color: var(--red);
+}
+
+.blue {
+    color: var(--blue);
+}
+
+/* SCORE */
+
+.score-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.score {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.score-circle {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    border: 8px solid var(--green);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+/* CHANNEL */
+
+.channel-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.channel-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    background: #262626;
+}
+
+.channel-name {
+    font-weight: bold;
+    font-size: 17px;
+}
+
+.channel-status {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 5px;
+}
+
+/* BUTTONS */
+
+.btn {
+    border: none;
+    border-radius: 7px;
+    padding: 11px 17px;
+    cursor: pointer;
+    font-weight: 600;
+    color: white;
+}
+
+.btn-red {
+    background: var(--red);
+}
+
+.btn-red:hover {
+    background: var(--red-dark);
+}
+
+.btn-dark {
+    background: #292929;
+}
+
+.btn-green {
+    background: #15965a;
+}
+
+.btn-blue {
+    background: #246fae;
+}
+
+/* SECTION */
+
+.section {
+    margin-top: 28px;
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 15px;
+}
+
+.section-header h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+/* OPPORTUNITY */
+
+.opportunity {
+    border-left: 4px solid var(--red);
+}
+
+.opportunity-title {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.reason {
+    margin-top: 12px;
+    color: #bbb;
+    line-height: 1.6;
+}
+
+.reason span {
+    display: block;
+}
+
+/* PRODUCT */
+
+.product {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #2a2a2a;
+    padding: 14px 0;
+}
+
+.product:last-child {
+    border-bottom: none;
+}
+
+.product-name {
+    font-weight: bold;
+}
+
+.product-meta {
+    color: #999;
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.product-score {
+    font-weight: bold;
+    font-size: 18px;
+}
+
+/* CONTENT */
+
+.content-item {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 17px;
+    margin-bottom: 12px;
+}
+
+.content-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.badge {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+    background: #292929;
+}
+
+.badge-google {
+    background: #34311d;
+    color: #ffd83d;
+}
+
+.badge-instagram {
+    background: #332032;
+    color: #ff78cf;
+}
+
+.badge-draft {
+    background: #252525;
+    color: #aaa;
+}
+
+.content-title {
+    font-size: 17px;
+    font-weight: bold;
+    margin-top: 12px;
+}
+
+.content-preview {
+    color: #aaa;
+    line-height: 1.6;
+    margin-top: 9px;
+}
+
+.content-actions {
+    margin-top: 14px;
+    display: flex;
+    gap: 8px;
+}
+
+/* CALENDAR */
+
+.calendar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+}
+
+.day {
+    min-height: 145px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 11px;
+}
+
+.day-name {
+    color: #999;
+    font-size: 12px;
+}
+
+.day-number {
+    font-weight: bold;
+    margin: 4px 0 12px;
+}
+
+.calendar-post {
+    font-size: 12px;
+    background: #242424;
+    padding: 8px;
+    border-radius: 6px;
+    margin-top: 6px;
+}
+
+.calendar-post.instagram {
+    border-left: 3px solid #d84aa5;
+}
+
+.calendar-post.google {
+    border-left: 3px solid #ffd338;
+}
+
+/* REVIEW */
+
+.review {
+    padding: 16px 0;
+    border-bottom: 1px solid #292929;
+}
+
+.review:last-child {
+    border-bottom: none;
+}
+
+.stars {
+    color: #ffc107;
+}
+
+.review-text {
+    margin-top: 8px;
+    color: #ccc;
+    line-height: 1.5;
+}
+
+.reply-box {
+    margin-top: 10px;
+    padding: 12px;
+    background: #111;
+    border-radius: 7px;
+    color: #aaa;
+}
+
+/* CHECKLIST */
+
+.check {
+    display: flex;
+    justify-content: space-between;
+    padding: 13px 0;
+    border-bottom: 1px solid #292929;
+}
+
+.check:last-child {
+    border-bottom: none;
+}
+
+.check-status {
+    font-weight: bold;
+}
+
+.done {
+    color: var(--green);
+}
+
+.warning {
+    color: var(--yellow);
+}
+
+/* MODAL */
+
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.75);
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-box {
+    width: min(850px, 92%);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #171717;
+    border: 1px solid #444;
+    border-radius: 13px;
+    padding: 25px;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.close {
+    cursor: pointer;
+    font-size: 25px;
+    color: #aaa;
+}
+
+textarea {
+    width: 100%;
+    min-height: 220px;
+    background: #0e0e0e;
+    border: 1px solid #444;
+    color: white;
+    padding: 15px;
+    border-radius: 8px;
+    resize: vertical;
+    margin-top: 15px;
+}
+
+/* HIDDEN */
+
+.tab {
+    display: none;
+}
+
+.tab.active {
+    display: block;
+}
+
+/* RESPONSIVE */
+
+@media(max-width: 1100px) {
+    .grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .calendar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media(max-width: 700px) {
+    .container {
+        padding: 16px;
+    }
+
+    .grid-4,
+    .grid-3,
+    .grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .calendar {
+        grid-template-columns: 1fr;
+    }
+
+    .topbar-subtitle {
+        display: none;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- HEADER -->
+
+<div class="topbar">
+
+    <!-- Replace with your FoodStop logo -->
+    <img class="logo"
+         src="/assets/logo.png"
+         onerror="this.style.display='none'">
+
+    <div class="topbar-title">
+        Street Feast — Growth Center
+    </div>
+
+    <div class="topbar-subtitle">
+        FoodStop Intelligence
+    </div>
+
+</div>
+
+
+<!-- NAV -->
+
+<div class="nav">
+
+    <button class="active" onclick="showTab('overview', this)">
+        Overview
+    </button>
+
+    <button onclick="showTab('google', this)">
+        Google
+    </button>
+
+    <button onclick="showTab('instagram', this)">
+        Instagram
+    </button>
+
+    <button onclick="showTab('content', this)">
+        Content Studio
+    </button>
+
+    <button onclick="showTab('reviews', this)">
+        Reviews
+    </button>
+
+    <button onclick="showTab('calendar', this)">
+        Calendar
+    </button>
+
+    <button onclick="showTab('seo', this)">
+        Profile & SEO
+    </button>
+
+</div>
+
+
+<div class="container">
+
+
+<!-- ========================================================= -->
+<!-- OVERVIEW -->
+<!-- ========================================================= -->
+
+<div id="overview" class="tab active">
+
+    <div class="page-title">
+        Growth Overview
+    </div>
+
+    <div class="page-subtitle">
+        FoodStop automatically analyzes your restaurant and recommends what to improve and promote.
+    </div>
+
+
+    <!-- TOP STATS -->
+
+    <div class="grid grid-4">
+
+        <div class="card score-card">
+
+            <div class="card-title">
+                Overall Growth Score
+            </div>
+
+            <div class="score">
+
+                <div class="score-circle">
+                    78
+                </div>
+
+                <div>
+                    <div class="green">
+                        Good
+                    </div>
+
+                    <div style="color:#aaa;margin-top:6px;">
+                        22 points available
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="card">
+
+            <div class="card-title">
+                Menu Items
+            </div>
+
+            <div class="big-number">
+                51
+            </div>
+
+            <div style="color:#20d67b;margin-top:7px;">
+                ✓ Menu connected
+            </div>
+
+        </div>
+
+
+        <div class="card">
+
+            <div class="card-title">
+                Content Opportunities
+            </div>
+
+            <div class="big-number">
+                12
+            </div>
+
+            <div style="color:#ffbd17;margin-top:7px;">
+                Ready to generate
+            </div>
+
+        </div>
+
+
+        <div class="card">
+
+            <div class="card-title">
+                Reviews
+            </div>
+
+            <div class="big-number">
+                4.6 ★
+            </div>
+
+            <div style="color:#20d67b;margin-top:7px;">
+                Excellent
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- CHANNELS -->
+
+    <div class="section">
+
+        <div class="section-header">
+            <h2>Channels</h2>
+        </div>
+
+        <div class="grid grid-2">
+
+            <div class="card channel-card">
+
+                <div class="channel-icon">
+                    G
+                </div>
+
+                <div>
+                    <div class="channel-name">
+                        Google Business Profile
+                    </div>
+
+                    <div class="channel-status">
+                        API access pending
+                    </div>
+                </div>
+
+                <div style="margin-left:auto;">
+                    <span class="badge badge-google">
+                        CONTENT READY
+                    </span>
+                </div>
+
+            </div>
+
+
+            <div class="card channel-card">
+
+                <div class="channel-icon">
+                    ◎
+                </div>
+
+                <div>
+                    <div class="channel-name">
+                        Instagram
+                    </div>
+
+                    <div class="channel-status">
+                        Content engine ready
+                    </div>
+                </div>
+
+                <div style="margin-left:auto;">
+                    <span class="badge badge-instagram">
+                        READY
+                    </span>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- BEST OPPORTUNITY -->
+
+    <div class="section">
+
+        <div class="section-header">
+            <h2>🔥 Recommended Today</h2>
+        </div>
+
+        <div class="card opportunity">
+
+            <div class="opportunity-title">
+                Classic Chicken Roll
+            </div>
+
+            <div style="font-size:14px;color:#aaa;margin-top:5px;">
+                ₹80 · Rolls
+            </div>
+
+            <div class="reason">
+
+                <span>✓ Strong sales performance</span>
+                <span>✓ Good price point for social promotion</span>
+                <span>✓ Hasn't been promoted recently</span>
+                <span>✓ Suitable for both Google and Instagram</span>
+
+            </div>
+
+            <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
+
+                <button class="btn btn-red"
+                        onclick="generateContent('both')">
+                    Generate Both
+                </button>
+
+                <button class="btn btn-dark"
+                        onclick="generateContent('google')">
+                    Google
+                </button>
+
+                <button class="btn btn-dark"
+                        onclick="generateContent('instagram')">
+                    Instagram
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- TOP MENU ITEMS -->
+
+    <div class="section">
+
+        <div class="section-header">
+            <h2>Menu Intelligence</h2>
+        </div>
+
+        <div class="grid grid-2">
+
+            <div class="card">
+
+                <div class="card-title">
+                    Best Content Candidates
+                </div>
+
+                <div class="product">
+
+                    <div>
+                        <div class="product-name">
+                            Classic Chicken Roll
+                        </div>
+
+                        <div class="product-meta">
+                            184 orders · ₹14,720
+                        </div>
+                    </div>
+
+                    <div class="product-score green">
+                        91
+                    </div>
+
+                </div>
+
+
+                <div class="product">
+
+                    <div>
+                        <div class="product-name">
+                            Spicy Desi Chicken Roll
+                        </div>
+
+                        <div class="product-meta">
+                            143 orders · ₹12,870
+                        </div>
+                    </div>
+
+                    <div class="product-score green">
+                        84
+                    </div>
+
+                </div>
+
+
+                <div class="product">
+
+                    <div>
+                        <div class="product-name">
+                            Chattak Chicken Tacos
+                        </div>
+
+                        <div class="product-meta">
+                            118 orders · ₹9,440
+                        </div>
+                    </div>
+
+                    <div class="product-score">
+                        81
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <div class="card-title">
+                    Growth Opportunities
+                </div>
+
+                <div class="check">
+
+                    <span>
+                        Add missing menu descriptions
+                    </span>
+
+                    <span class="check-status warning">
+                        +6
+                    </span>
+
+                </div>
+
+                <div class="check">
+
+                    <span>
+                        Create weekly Google posts
+                    </span>
+
+                    <span class="check-status warning">
+                        +5
+                    </span>
+
+                </div>
+
+                <div class="check">
+
+                    <span>
+                        Instagram consistency
+                    </span>
+
+                    <span class="check-status warning">
+                        +4
+                    </span>
+
+                </div>
+
+                <div class="check">
+
+                    <span>
+                        Review response coverage
+                    </span>
+
+                    <span class="check-status done">
+                        ✓
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- GOOGLE -->
+<!-- ========================================================= -->
+
+<div id="google" class="tab">
+
+    <div class="page-title">
+        Google Growth
+    </div>
+
+    <div class="page-subtitle">
+        Build and manage Google Business Profile content.
+    </div>
+
+
+    <div class="card">
+
+        <div style="display:flex;align-items:center;gap:15px;">
+
+            <div class="channel-icon">
+                G
+            </div>
+
+            <div>
+
+                <div style="font-size:20px;font-weight:bold;">
+                    Google Business Profile
+                </div>
+
+                <div style="color:#aaa;margin-top:5px;">
+                    API connection pending approval
+                </div>
+
+            </div>
+
+            <div style="margin-left:auto;">
+
+                <span class="badge badge-google">
+                    API PENDING
+                </span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <div class="grid grid-3">
+
+            <div class="card">
+
+                <div class="card-title">
+                    Profile Score
+                </div>
+
+                <div class="big-number">
+                    78
+                </div>
+
+                <div style="color:#aaa;margin-top:8px;">
+                    22 points available
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <div class="card-title">
+                    Reviews
+                </div>
+
+                <div class="big-number">
+                    4.6 ★
+                </div>
+
+                <div style="color:#20d67b;">
+                    Strong
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <div class="card-title">
+                    Content
+                </div>
+
+                <div class="big-number">
+                    8
+                </div>
+
+                <div style="color:#ffbd17;">
+                    Opportunities
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <div class="section-header">
+            <h2>Google Content</h2>
+
+            <button class="btn btn-red"
+                    onclick="generateContent('google')">
+                + Generate Post
+            </button>
+
+        </div>
+
+
+        <div class="content-item">
+
+            <div class="content-top">
+
+                <span class="badge badge-google">
+                    GOOGLE POST
+                </span>
+
+                <span class="badge badge-draft">
+                    DRAFT
+                </span>
+
+            </div>
+
+            <div class="content-title">
+                Classic Chicken Roll
+            </div>
+
+            <div class="content-preview">
+                Looking for a quick and tasty meal?
+                Try our freshly prepared Classic Chicken Roll
+                for just ₹80.
+            </div>
+
+            <div class="content-actions">
+
+                <button class="btn btn-red"
+                        onclick="openEditor('Google Post')">
+                    Edit
+                </button>
+
+                <button class="btn btn-dark">
+                    Save Draft
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <div class="section-header">
+            <h2>Google Profile Checklist</h2>
+        </div>
+
+        <div class="card">
+
+            <div class="check">
+                <span>Business name</span>
+                <span class="done">✓ Complete</span>
+            </div>
+
+            <div class="check">
+                <span>Business description</span>
+                <span class="done">✓ Complete</span>
+            </div>
+
+            <div class="check">
+                <span>Menu information</span>
+                <span class="warning">Needs improvement</span>
+            </div>
+
+            <div class="check">
+                <span>Photos</span>
+                <span class="warning">Add more</span>
+            </div>
+
+            <div class="check">
+                <span>Regular posts</span>
+                <span class="warning">Needs attention</span>
+            </div>
+
+            <div class="check">
+                <span>Review responses</span>
+                <span class="done">✓ Good</span>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- INSTAGRAM -->
+<!-- ========================================================= -->
+
+<div id="instagram" class="tab">
+
+    <div class="page-title">
+        Instagram Growth
+    </div>
+
+    <div class="page-subtitle">
+        Turn your restaurant menu and sales data into Instagram content.
+    </div>
+
+
+    <div class="grid grid-4">
+
+        <div class="card">
+
+            <div class="card-title">
+                Content Score
+            </div>
+
+            <div class="big-number green">
+                82
+            </div>
+
+        </div>
+
+        <div class="card">
+
+            <div class="card-title">
+                Posts Ready
+            </div>
+
+            <div class="big-number">
+                7
+            </div>
+
+        </div>
+
+        <div class="card">
+
+            <div class="card-title">
+                Reel Ideas
+            </div>
+
+            <div class="big-number">
+                5
+            </div>
+
+        </div>
+
+        <div class="card">
+
+            <div class="card-title">
+                Opportunities
+            </div>
+
+            <div class="big-number yellow">
+                12
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <div class="section-header">
+
+            <h2>Generate Content</h2>
+
+        </div>
+
+        <div class="grid grid-3">
+
+            <div class="card">
+
+                <div style="font-size:28px;">
+                    📸
+                </div>
+
+                <h3>
+                    Feed Post
+                </h3>
+
+                <p style="color:#aaa;">
+                    Create a restaurant post from a menu item.
+                </p>
+
+                <button class="btn btn-red"
+                        onclick="generateContent('instagram')">
+                    Generate
+                </button>
+
+            </div>
+
+
+            <div class="card">
+
+                <div style="font-size:28px;">
+                    🎬
+                </div>
+
+                <h3>
+                    Reel
+                </h3>
+
+                <p style="color:#aaa;">
+                    Create a short-form video concept.
+                </p>
+
+                <button class="btn btn-red"
+                        onclick="openEditor('Instagram Reel')">
+                    Create Reel
+                </button>
+
+            </div>
+
+
+            <div class="card">
+
+                <div style="font-size:28px;">
+                    📱
+                </div>
+
+                <h3>
+                    Story
+                </h3>
+
+                <p style="color:#aaa;">
+                    Create a quick promotion or story.
+                </p>
+
+                <button class="btn btn-red"
+                        onclick="openEditor('Instagram Story')">
+                    Create Story
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <div class="section-header">
+
+            <h2>Recommended Instagram Content</h2>
+
+        </div>
+
+
+        <div class="content-item">
+
+            <div class="content-top">
+
+                <span class="badge badge-instagram">
+                    INSTAGRAM FEED
+                </span>
+
+                <span class="badge badge-draft">
+                    DRAFT
+                </span>
+
+            </div>
+
+            <div class="content-title">
+                🌯 Classic Chicken Roll
+            </div>
+
+            <div class="content-preview">
+
+                Your next craving = sorted.
+
+                Classic Chicken Roll ₹80.
+
+                Freshly prepared. Packed with flavour.
+                Ready when you are 🔥
+
+                📍 Street Feast, Chiplun
+
+                #StreetFeast #ChiplunFood
+                #ChickenRoll #FoodInChiplun
+
+            </div>
+
+            <div class="content-actions">
+
+                <button class="btn btn-red"
+                        onclick="openEditor('Instagram Post')">
+                    Edit
+                </button>
+
+                <button class="btn btn-dark">
+                    Save Draft
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- CONTENT STUDIO -->
+<!-- ========================================================= -->
+
+<div id="content" class="tab">
+
+    <div class="page-title">
+        Content Studio
+    </div>
+
+    <div class="page-subtitle">
+        Create once and generate platform-specific versions automatically.
+    </div>
+
+
+    <div class="card">
+
+        <h2>
+            Select Menu Item
+        </h2>
+
+        <select id="menuSelect"
+                style="width:100%;padding:13px;background:#0d0d0d;color:white;border:1px solid #444;border-radius:7px;">
+
+            <option>
+                Classic Chicken Roll — ₹80
+            </option>
+
+            <option>
+                Spicy Desi Chicken Roll — ₹90
+            </option>
+
+            <option>
+                Cheese Chicken Roll — ₹100
+            </option>
+
+            <option>
+                Dynamite Chicken Roll — ₹110
+            </option>
+
+            <option>
+                Chattak Chicken Tacos — ₹80
+            </option>
+
+            <option>
+                Butter Chicken Tacos — ₹90
+            </option>
+
+        </select>
+
+
+        <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;">
+
+            <button class="btn btn-red"
+                    onclick="generateContent('both')">
+                Generate Google + Instagram
+            </button>
+
+            <button class="btn btn-dark"
+                    onclick="generateContent('google')">
+                Google Only
+            </button>
+
+            <button class="btn btn-dark"
+                    onclick="generateContent('instagram')">
+                Instagram Only
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <div class="grid grid-2">
+
+            <div class="card">
+
+                <h3>
+                    Google Version
+                </h3>
+
+                <div id="googlePreview"
+                     class="content-preview">
+
+                    Select a menu item and generate content.
+
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <h3>
+                    Instagram Version
+                </h3>
+
+                <div id="instagramPreview"
+                     class="content-preview">
+
+                    Select a menu item and generate content.
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- REVIEWS -->
+<!-- ========================================================= -->
+
+<div id="reviews" class="tab">
+
+    <div class="page-title">
+        Review Intelligence
+    </div>
+
+    <div class="page-subtitle">
+        Analyze reviews and prepare intelligent responses.
+    </div>
+
+
+    <div class="grid grid-3">
+
+        <div class="card">
+
+            <div class="card-title">
+                Average Rating
+            </div>
+
+            <div class="big-number">
+                4.6 ★
+            </div>
+
+        </div>
+
+
+        <div class="card">
+
+            <div class="card-title">
+                Positive Reviews
+            </div>
+
+            <div class="big-number green">
+                92%
+            </div>
+
+        </div>
+
+
+        <div class="card">
+
+            <div class="card-title">
+                Needs Reply
+            </div>
+
+            <div class="big-number yellow">
+                4
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="section">
+
+        <div class="card">
+
+            <div class="review">
+
+                <div class="stars">
+                    ★★★★★
+                </div>
+
+                <div class="review-text">
+                    Amazing food and very quick service!
+                </div>
+
+                <div class="reply-box">
+                    Thank you so much for your wonderful review!
+                    We're glad you enjoyed the food and service.
+                    We look forward to serving you again! ❤️
+                </div>
+
+                <div style="margin-top:10px;">
+
+                    <button class="btn btn-red">
+                        Approve Reply
+                    </button>
+
+                    <button class="btn btn-dark">
+                        Edit
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <div class="review">
+
+                <div class="stars">
+                    ★★★★☆
+                </div>
+
+                <div class="review-text">
+                    Food was good but waiting time was slightly high.
+                </div>
+
+                <div class="reply-box">
+                    Thank you for your feedback. We're happy you
+                    enjoyed the food, and we appreciate you letting
+                    us know about the waiting time. We're working
+                    to make our service even faster.
+                </div>
+
+                <div style="margin-top:10px;">
+
+                    <button class="btn btn-red">
+                        Approve Reply
+                    </button>
+
+                    <button class="btn btn-dark">
+                        Edit
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- CALENDAR -->
+<!-- ========================================================= -->
+
+<div id="calendar" class="tab">
+
+    <div class="page-title">
+        Content Calendar
+    </div>
+
+    <div class="page-subtitle">
+        Plan your restaurant's Google and Instagram content.
+    </div>
+
+
+    <div class="card">
+
+        <div class="calendar">
+
+            <div class="day">
+                <div class="day-name">MON</div>
+                <div class="day-number">26</div>
+
+                <div class="calendar-post instagram">
+                    🌯 Instagram<br>
+                    Classic Chicken Roll
+                </div>
+
+                <div class="calendar-post google">
+                    Google Post
+                </div>
+            </div>
+
+
+            <div class="day">
+                <div class="day-name">TUE</div>
+                <div class="day-number">27</div>
+
+                <div class="calendar-post instagram">
+                    🌮 Chicken Tacos
+                </div>
+            </div>
+
+
+            <div class="day">
+                <div class="day-name">WED</div>
+                <div class="day-number">28</div>
+
+                <div class="calendar-post instagram">
+                    🎬 Reel
+                </div>
+
+                <div class="calendar-post google">
+                    ⭐ Customer Favourite
+                </div>
+            </div>
+
+
+            <div class="day">
+                <div class="day-name">THU</div>
+                <div class="day-number">29</div>
+
+                <div class="calendar-post instagram">
+                    🔥 Offer
+                </div>
+            </div>
+
+
+            <div class="day">
+                <div class="day-name">FRI</div>
+                <div class="day-number">30</div>
+
+                <div class="calendar-post instagram">
+                    🍔 Weekend Post
+                </div>
+
+                <div class="calendar-post google">
+                    Weekend Offer
+                </div>
+            </div>
+
+
+            <div class="day">
+                <div class="day-name">SAT</div>
+                <div class="day-number">31</div>
+
+                <div class="calendar-post instagram">
+                    📱 Story
+                </div>
+            </div>
+
+
+            <div class="day">
+                <div class="day-name">SUN</div>
+                <div class="day-number">1</div>
+
+                <div class="calendar-post instagram">
+                    ❤️ Customer Favourite
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- PROFILE / SEO -->
+<!-- ========================================================= -->
+
+<div id="seo" class="tab">
+
+    <div class="page-title">
+        Profile & Local SEO
+    </div>
+
+    <div class="page-subtitle">
+        FoodStop checks the restaurant profile and identifies improvements.
+    </div>
+
+
+    <div class="grid grid-2">
+
+        <div class="card">
+
+            <h3>
+                Profile Health
+            </h3>
+
+            <div class="check">
+
+                <span>
+                    Business information
+                </span>
+
+                <span class="done">
+                    ✓
+                </span>
+
+            </div>
+
+            <div class="check">
+
+                <span>
+                    Menu coverage
+                </span>
+
+                <span class="warning">
+                    Improve
+                </span>
+
+            </div>
+
+            <div class="check">
+
+                <span>
+                    Menu descriptions
+                </span>
+
+                <span class="warning">
+                    Improve
+                </span>
+
+            </div>
+
+            <div class="check">
+
+                <span>
+                    Photos
+                </span>
+
+                <span class="warning">
+                    Add
+                </span>
+
+            </div>
+
+            <div class="check">
+
+                <span>
+                    Reviews
+                </span>
+
+                <span class="done">
+                    ✓
+                </span>
+
+            </div>
+
+            <div class="check">
+
+                <span>
+                    Recent posts
+                </span>
+
+                <span class="warning">
+                    Improve
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="card">
+
+            <h3>
+                Automatic Suggestions
+            </h3>
+
+            <div class="content-item">
+
+                Add descriptions to the top 10 menu items.
+
+            </div>
+
+            <div class="content-item">
+
+                Create one Google update every week.
+
+            </div>
+
+            <div class="content-item">
+
+                Create 3 Instagram posts every week.
+
+            </div>
+
+            <div class="content-item">
+
+                Promote the restaurant's best-selling items.
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+</div>
+
+
+<!-- ========================================================= -->
+<!-- EDITOR MODAL -->
+<!-- ========================================================= -->
+
+<div id="editorModal" class="modal">
+
+    <div class="modal-box">
+
+        <div class="modal-header">
+
+            <h2 id="editorTitle">
+                Content Editor
+            </h2>
+
+            <div class="close"
+                 onclick="closeEditor()">
+                ×
+            </div>
+
+        </div>
+
+
+        <textarea id="editorText"></textarea>
+
+
+        <div style="margin-top:15px;display:flex;gap:10px;">
+
+            <button class="btn btn-red"
+                    onclick="saveDraft()">
+                Save Draft
+            </button>
+
+            <button class="btn btn-green"
+                    onclick="approveContent()">
+                Approve
+            </button>
+
+            <button class="btn btn-dark"
+                    onclick="closeEditor()">
+                Cancel
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+/* =========================================================
+   TAB SYSTEM
+========================================================= */
+
+function showTab(id, button) {
+
+    document.querySelectorAll('.tab')
+        .forEach(tab => tab.classList.remove('active'));
+
+    document.getElementById(id)
+        .classList.add('active');
+
+    document.querySelectorAll('.nav button')
+        .forEach(btn => btn.classList.remove('active'));
+
+    button.classList.add('active');
+}
+
+
+/* =========================================================
+   CONTENT GENERATOR
+========================================================= */
+
+function generateContent(channel) {
+
+    const menu =
+        document.getElementById('menuSelect')?.value ||
+        'Classic Chicken Roll — ₹80';
+
+    const itemName =
+        menu.split(' — ')[0];
+
+    const price =
+        menu.split(' — ')[1] || '₹80';
+
+
+    const googleText = `
+Try our ${itemName}!
+
+Freshly prepared and packed with flavour.
+
+Price: ${price}
+
+Visit Street Feast, Chiplun and enjoy your next favourite meal.
+
+We look forward to serving you!
+`;
+
+
+    const instagramText = `
+🌯 Your next craving = sorted!
+
+${itemName}
+${price}
+
+Freshly prepared. Packed with flavour.
+Ready when you are 🔥
+
+📍 Street Feast, Chiplun
+
+#StreetFeast
+#ChiplunFood
+#FoodInChiplun
+#Foodie
+#StreetFood
+`;
+
+
+    if (document.getElementById('googlePreview')) {
+
+        document.getElementById('googlePreview')
+            .innerText = googleText.trim();
+
+    }
+
+
+    if (document.getElementById('instagramPreview')) {
+
+        document.getElementById('instagramPreview')
+            .innerText = instagramText.trim();
+
+    }
+
+
+    if (channel === 'google') {
+
+        openEditor('Google Post');
+
+        document.getElementById('editorText')
+            .value = googleText.trim();
+
+    }
+
+
+    if (channel === 'instagram') {
+
+        openEditor('Instagram Post');
+
+        document.getElementById('editorText')
+            .value = instagramText.trim();
+
+    }
+
+
+    if (channel === 'both') {
+
+        openEditor('Google + Instagram');
+
+        document.getElementById('editorText')
+            .value =
+            'GOOGLE VERSION\n\n' +
+            googleText.trim() +
+            '\n\n------------------------\n\n' +
+            'INSTAGRAM VERSION\n\n' +
+            instagramText.trim();
+
+    }
+
+}
+
+
+/* =========================================================
+   EDITOR
+========================================================= */
+
+function openEditor(title) {
+
+    document.getElementById('editorTitle')
+        .innerText = title;
+
+    document.getElementById('editorText')
+        .value = '';
+
+    document.getElementById('editorModal')
+        .style.display = 'flex';
+
+}
+
+
+function closeEditor() {
+
+    document.getElementById('editorModal')
+        .style.display = 'none';
+
+}
+
+
+function saveDraft() {
+
+    alert('Draft saved. Next step: connect this to D1.');
+
+    closeEditor();
+
+}
+
+
+function approveContent() {
+
+    alert('Content approved. Publishing will be enabled after the platform connection is configured.');
+
+    closeEditor();
+
+}
+
+
+/* =========================================================
+   CLOSE MODAL WHEN CLICKING OUTSIDE
+========================================================= */
+
+document.getElementById('editorModal')
+    .addEventListener('click', function(e) {
+
+        if (e.target === this) {
+            closeEditor();
+        }
+
+    });
+
+</script>
+
+</body>
+</html>
