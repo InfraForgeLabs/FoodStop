@@ -4269,9 +4269,14 @@ function renderContentMenu() {
     ) {
 
       const items =
-        growthData?.menuIntelligence ||
-        growthData?.menu ||
-        [];
+        growthData?.menu?.items ||
+        (
+         Array.isArray(
+           growthData?.menuIntelligence
+        )
+           ? growthData.menuIntelligence
+           : []
+      );
 
 
       selectedMenuItem =
