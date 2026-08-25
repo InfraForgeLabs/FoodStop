@@ -4041,42 +4041,31 @@ function contentCard(
    * generated marketing image.
    */
 
-  const sourceImage =
-    [...mediaItems]
-      .reverse()
-      .find(
-        media => {
+ const sourceImage =
+  [...mediaItems]
+    .reverse()
+    .find(media => {
+      const type = String(
+        media.media_type || media.type || ""
+      ).toLowerCase();
 
-          const type =
-            String(
-              media.media_type ||
-              media.type ||
-              ""
-            ).toLowerCase();
+      const provider = String(
+        media.provider || ""
+      ).toLowerCase();
 
-          const provider =
-            String(
-              media.provider ||
-              ""
-            ).toLowerCase();
+      const status = String(
+        media.status || ""
+      ).toLowerCase();
 
-          const status =
-            String(
-              media.status ||
-              ""
-            ).toLowerCase();
-
-          return (
-            type === "image" &&
-            provider === "user" &&
-            (
-              status === "uploaded" ||
-              status === "completed"
-            )
-          );
-
-        }
+      return (
+        type === "image" &&
+        provider === "user" &&
+        (
+          status === "uploaded" ||
+          status === "completed"
+        )
       );
+    });
 
 
   /*
