@@ -17,8 +17,13 @@ import deliveryPartners from "./delivery-partners.js";
 import outletRoutes from "./outlets.js";
 import growthRoutes from "./growth.js";
 import instagramRoutes from "./instagram.js";
+import mediaRoutes from "./generateMedia.js";
 
 import { deleteLocationData } from "./cleanup.js";
+
+import {
+  cleanupExpiredMedia
+} from "./generateMedia.js";
 
 const app = new Hono();
 
@@ -117,6 +122,8 @@ app.route("/api", growthRoutes);
 
 app.route("/api", instagramRoutes);
 
+app.route("/api", mediaRoutes);
+
 // =====================================
 // EXPORT WORKER
 // =====================================
@@ -127,7 +134,11 @@ export default {
   // FETCH
   // =====================================
 
-  async fetch(request, env, ctx) {
+  async fetch(
+    request,
+    env,
+    ctx
+  ) {
 
     return app.fetch(
       request,
@@ -137,17 +148,67 @@ export default {
 
   },
 
+
   // =====================================
   // CRON CLEANUP
   // =====================================
 
-  async scheduled(event, env, ctx) {
+  async scheduled(
+    event,
+    env,
+    ctx
+  ) {
 
     console.log(
       "🧹 Running cleanup job..."
     );
 
+
     try {
+
+      // =====================================
+      // CLEAN EXPIRED GENERATED MEDIA
+      // =====================================
+
+      console.log(
+        "🎨 Cleaning expired generated media..."
+      );
+
+
+      try {
+
+        const mediaCleanup =
+          await cleanupExpiredMedia(
+            env
+          );
+
+
+        console.log(
+          "🎨 Media cleanup completed:",
+          mediaCleanup
+        );
+
+
+      } catch (
+        mediaError
+      ) {
+
+        /*
+         * Media cleanup failure should NOT
+         * stop the existing account cleanup.
+         */
+
+        console.error(
+          "❌ Media cleanup failed:",
+          mediaError
+        );
+
+      }
+
+
+      // =====================================
+      // FIND EXPIRED ACCOUNTS
+      // =====================================
 
       const expired =
         await env.DB.prepare(`
@@ -163,8 +224,9 @@ export default {
 
         `).all();
 
+
       // =====================================
-      // NO EXPIRED
+      // NO EXPIRED ACCOUNTS
       // =====================================
 
       if (
@@ -175,15 +237,21 @@ export default {
           "✅ No expired accounts"
         );
 
+        console.log(
+          "✅ Cleanup completed"
+        );
+
         return;
 
       }
+
 
       console.log(
 
         `🔥 Found ${expired.results.length} expired accounts`
 
       );
+
 
       // =====================================
       // DELETE ATTEMPT
@@ -192,23 +260,27 @@ export default {
       const results =
         await Promise.allSettled(
 
-          expired.results.map(row => {
+          expired.results.map(
+            row => {
 
-            console.log(
+              console.log(
 
-              "🗑 Deleting location:",
-              row.id
+                "🗑 Deleting location:",
+                row.id
 
-            );
+              );
 
-            return deleteLocationData(
-              env,
-              row.id
-            );
 
-          })
+              return deleteLocationData(
+                env,
+                row.id
+              );
+
+            }
+          )
 
         );
+
 
       // =====================================
       // COLLECT FAILURES
@@ -216,34 +288,47 @@ export default {
 
       const failed = [];
 
-      results.forEach((res, i) => {
 
-        if (
-          res.status === "rejected"
-        ) {
+      results.forEach(
+        (res, i) => {
 
-          const id =
-            expired.results[i].id;
+          if (
+            res.status ===
+            "rejected"
+          ) {
 
-          console.error(
+            const id =
+              expired
+                .results[i]
+                .id;
 
-            "❌ Failed:",
-            id,
-            res.reason
 
-          );
+            console.error(
 
-          failed.push(id);
+              "❌ Failed:",
+              id,
+              res.reason
+
+            );
+
+
+            failed.push(
+              id
+            );
+
+          }
 
         }
+      );
 
-      });
 
       // =====================================
-      // RETRY
+      // RETRY FAILED DELETIONS
       // =====================================
 
-      if (failed.length) {
+      if (
+        failed.length
+      ) {
 
         console.log(
 
@@ -251,65 +336,86 @@ export default {
 
         );
 
-        await new Promise(r =>
-          setTimeout(r, 1000)
+
+        await new Promise(
+          resolve =>
+            setTimeout(
+              resolve,
+              1000
+            )
         );
+
 
         const retryResults =
           await Promise.allSettled(
 
-            failed.map(id => {
+            failed.map(
+              id => {
 
-              console.log(
+                console.log(
 
-                "🔁 Retry delete:",
-                id
+                  "🔁 Retry delete:",
+                  id
 
-              );
+                );
 
-              return deleteLocationData(
-                env,
-                id
-              );
 
-            })
+                return deleteLocationData(
+                  env,
+                  id
+                );
+
+              }
+            )
 
           );
 
-        retryResults.forEach((res, i) => {
 
-          if (
-            res.status === "rejected"
-          ) {
+        retryResults.forEach(
+          (res, i) => {
 
-            console.error(
+            if (
+              res.status ===
+              "rejected"
+            ) {
 
-              "❌ Retry failed:",
-              failed[i],
-              res.reason
+              console.error(
 
-            );
+                "❌ Retry failed:",
+                failed[i],
+                res.reason
 
-          } else {
+              );
 
-            console.log(
+            } else {
 
-              "✅ Retry success:",
-              failed[i]
+              console.log(
 
-            );
+                "✅ Retry success:",
+                failed[i]
+
+              );
+
+            }
 
           }
-
-        });
+        );
 
       }
+
+
+      // =====================================
+      // COMPLETE
+      // =====================================
 
       console.log(
         "✅ Cleanup completed"
       );
 
-    } catch (err) {
+
+    } catch (
+      err
+    ) {
 
       console.error(
         "❌ Cleanup error:",

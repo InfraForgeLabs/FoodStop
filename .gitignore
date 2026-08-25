@@ -1,5 +1,6 @@
 node_modules/
 worker/node_modules/
 worker/package-lock.json
+package-lock.json
 .env
 /worker/.wrangler/

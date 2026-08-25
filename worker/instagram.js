@@ -58,21 +58,70 @@ INSTAGRAM GRAPH REQUEST
 
 async function instagramGraph(
   path,
-  accessToken
+  accessToken,
+  options = {}
 ) {
   const separator =
     path.includes("?") ? "&" : "?";
 
-  const response = await fetch(
+  const url =
     `${INSTAGRAM_GRAPH_URL}${path}${separator}access_token=${encodeURIComponent(
       accessToken
-    )}`
-  );
+    )}`;
+
+  const method =
+    String(options?.method || "GET").toUpperCase();
+
+  const requestInit = {
+    method
+  };
+
+  if (options?.headers) {
+    requestInit.headers =
+      options.headers;
+  }
+
+  if (
+    options?.body &&
+    method !== "GET" &&
+    method !== "HEAD"
+  ) {
+    requestInit.headers = {
+      "Content-Type":
+        "application/x-www-form-urlencoded",
+      ...(requestInit.headers || {})
+    };
+
+    requestInit.body =
+      new URLSearchParams(
+        Object.entries(options.body).reduce(
+          (result, [key, value]) => {
+            if (
+              value !== undefined &&
+              value !== null
+            ) {
+              result[key] =
+                String(value);
+            }
+
+            return result;
+          },
+          {}
+        )
+      ).toString();
+  }
+
+  const response =
+    await fetch(
+      url,
+      requestInit
+    );
 
   let data = null;
 
   try {
-    data = await response.json();
+    data =
+      await response.json();
   } catch {
     data = null;
   }
@@ -1226,7 +1275,249 @@ app.get(
 
 /*
 =====================================================
-6. DISCONNECT
+6. INSTAGRAM PUBLISH
+=====================================================
+
+POST:
+ /api/admin/instagram/publish
+
+Body:
+ {
+   "image_url": "https://...",
+   "caption": "Your Instagram caption"
+ }
+
+Requires FoodStop JWT.
+
+Publishes an IMAGE post to the connected
+Instagram Professional account.
+=====================================================
+*/
+
+app.post(
+  "/admin/instagram/publish",
+  async (c) => {
+
+    const payload =
+      await authenticate(c);
+
+    if (!payload?.location_id) {
+      return jsonError(
+        "Unauthorized",
+        401
+      );
+    }
+
+    try {
+
+      const body =
+        await c.req.json();
+
+      const imageUrl =
+        clean(body?.image_url);
+
+      const caption =
+        clean(body?.caption);
+
+      if (!imageUrl) {
+        return jsonError(
+          "image_url is required",
+          400
+        );
+      }
+
+      /*
+      -----------------------------------------------
+      Validate image URL
+      -----------------------------------------------
+      */
+
+      try {
+
+        const url =
+          new URL(imageUrl);
+
+        if (
+          url.protocol !== "https:"
+        ) {
+          return jsonError(
+            "image_url must use HTTPS",
+            400
+          );
+        }
+
+      } catch {
+
+        return jsonError(
+          "Invalid image_url",
+          400
+        );
+
+      }
+
+      /*
+      -----------------------------------------------
+      Load Instagram connection
+      -----------------------------------------------
+      */
+
+      const connection =
+        await c.env.DB.prepare(`
+          SELECT
+            location_id,
+            instagram_user_id,
+            instagram_username,
+            access_token,
+            expires_at
+          FROM instagram_connections
+          WHERE location_id = ?
+          LIMIT 1
+        `)
+          .bind(
+            payload.location_id
+          )
+          .first();
+
+      if (!connection) {
+        return jsonError(
+          "Instagram is not connected",
+          404
+        );
+      }
+
+      if (!connection.access_token) {
+        return jsonError(
+          "Instagram access token is missing",
+          400
+        );
+      }
+
+      /*
+      -----------------------------------------------
+      STEP 1
+      Create Instagram media container
+      -----------------------------------------------
+      */
+
+      const container =
+        await instagramGraph(
+          "/me/media",
+          connection.access_token,
+          {
+            method: "POST",
+            body: {
+              image_url: imageUrl,
+              caption: caption || ""
+            }
+          }
+        );
+
+      if (
+        !container?.id
+      ) {
+
+        console.error(
+          "[INSTAGRAM] Container creation failed:",
+          container
+        );
+
+        return jsonError(
+          "Instagram media container could not be created",
+          400
+        );
+      }
+
+      const creationId =
+        String(container.id);
+
+      /*
+      -----------------------------------------------
+      STEP 2
+      Publish media container
+      -----------------------------------------------
+      */
+
+      const published =
+        await instagramGraph(
+          "/me/media_publish",
+          connection.access_token,
+          {
+            method: "POST",
+            body: {
+              creation_id:
+                creationId
+            }
+          }
+        );
+
+      if (
+        !published?.id
+      ) {
+
+        console.error(
+          "[INSTAGRAM] Media publish failed:",
+          published
+        );
+
+        return jsonError(
+          "Instagram media could not be published",
+          400
+        );
+      }
+
+      /*
+      -----------------------------------------------
+      SUCCESS
+      -----------------------------------------------
+      */
+
+      return c.json({
+
+        success: true,
+
+        instagram: {
+
+          id:
+            String(
+              published.id
+            ),
+
+          username:
+            connection.instagram_username
+
+        },
+
+        container_id:
+          creationId,
+
+        published_media_id:
+          String(
+            published.id
+          )
+
+      });
+
+    } catch (error) {
+
+      console.error(
+        "[INSTAGRAM] PUBLISH ERROR:",
+        error
+      );
+
+      return jsonError(
+        error?.message ||
+          "Failed to publish to Instagram",
+        500
+      );
+
+    }
+
+  }
+);
+
+/*
+=====================================================
+7. DISCONNECT
 =====================================================
 */
 
