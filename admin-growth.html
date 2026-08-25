@@ -4168,7 +4168,7 @@ function contentCard(
 
 
   /* =====================================================
-     CONTENT BODY
+     CONTENT
      ===================================================== */
 
   const body =
@@ -4182,10 +4182,6 @@ function contentCard(
     body ||
     "";
 
-
-  /* =====================================================
-     ORIGINAL CONTENT IMAGE
-     ===================================================== */
 
   const imageUrl =
     item.image_url ||
@@ -4207,7 +4203,7 @@ function contentCard(
 
 
   /* =====================================================
-     LATEST USER-UPLOADED DISH PHOTO
+     LATEST USER UPLOADED IMAGE
      ===================================================== */
 
   const sourceImage =
@@ -4256,7 +4252,7 @@ function contentCard(
 
 
   /* =====================================================
-     LATEST AI GENERATED MARKETING IMAGE
+     LATEST AI MARKETING IMAGE
      ===================================================== */
 
   const generatedImage =
@@ -4323,13 +4319,6 @@ function contentCard(
             ).toLowerCase();
 
 
-          const provider =
-            String(
-              media.provider ||
-              ""
-            ).toLowerCase();
-
-
           const status =
             String(
               media.status ||
@@ -4344,14 +4333,7 @@ function contentCard(
               type === "reel"
             ) &&
 
-            status === "completed" &&
-
-            (
-              provider === "cloudflare" ||
-              provider === "mediabunny" ||
-              provider === "local" ||
-              provider === "user"
-            )
+            status === "completed"
 
           );
 
@@ -4380,10 +4362,6 @@ function contentCard(
     generatedVideo?.url ||
     "";
 
-
-  /* =====================================================
-     FALLBACK CONTENT IMAGE
-     ===================================================== */
 
   const fallbackImageUrl =
     imageUrl ||
@@ -4482,7 +4460,7 @@ function contentCard(
 
 
       <!-- ==================================================
-           MEDIA STRIP
+           MEDIA
            ================================================== -->
 
       <div
@@ -4496,7 +4474,7 @@ function contentCard(
 
 
         <!-- ==================================================
-             1. UPLOADED DISH PHOTO
+             UPLOADED DISH PHOTO
              ================================================== -->
 
         ${
@@ -4513,14 +4491,11 @@ function contentCard(
                 "
               >
 
-                <!-- HEADER -->
-
                 <div
                   style="
                     display:flex;
                     align-items:center;
                     justify-content:space-between;
-                    gap:8px;
                     padding:7px 10px;
                     background:rgba(59,130,246,.08);
                     border-bottom:1px solid rgba(59,130,246,.16);
@@ -4556,8 +4531,6 @@ function contentCard(
 
                 </div>
 
-
-                <!-- THUMBNAIL -->
 
                 <div
                   class="growth-media-clickable"
@@ -4620,7 +4593,7 @@ function contentCard(
 
 
         <!-- ==================================================
-             2. AI GENERATED MARKETING PHOTO
+             AI MARKETING IMAGE
              ================================================== -->
 
         ${
@@ -4637,14 +4610,11 @@ function contentCard(
                 "
               >
 
-                <!-- HEADER -->
-
                 <div
                   style="
                     display:flex;
                     align-items:center;
                     justify-content:space-between;
-                    gap:8px;
                     padding:7px 10px;
                     background:rgba(168,85,247,.09);
                     border-bottom:1px solid rgba(168,85,247,.18);
@@ -4684,8 +4654,6 @@ function contentCard(
 
                 </div>
 
-
-                <!-- THUMBNAIL -->
 
                 <div
                   class="growth-media-clickable"
@@ -4748,7 +4716,7 @@ function contentCard(
 
 
         <!-- ==================================================
-             3. FALLBACK CONTENT IMAGE
+             FALLBACK CONTENT IMAGE
              ================================================== -->
 
         ${
@@ -4822,7 +4790,7 @@ function contentCard(
 
 
         <!-- ==================================================
-             4. GENERATED MARKETING REEL
+             MARKETING REEL
              ================================================== -->
 
         ${
@@ -4839,14 +4807,11 @@ function contentCard(
                 "
               >
 
-                <!-- HEADER -->
-
                 <div
                   style="
                     display:flex;
                     align-items:center;
                     justify-content:space-between;
-                    gap:8px;
                     padding:7px 10px;
                     background:rgba(34,197,94,.07);
                     border-bottom:1px solid rgba(34,197,94,.15);
@@ -4885,8 +4850,6 @@ function contentCard(
 
                 </div>
 
-
-                <!-- VIDEO THUMBNAIL -->
 
                 <div
                   class="growth-media-clickable"
@@ -5017,7 +4980,7 @@ function contentCard(
 
 
       <!-- ==================================================
-           MEDIA CONTROLS
+           MEDIA ACTIONS
            ================================================== -->
 
       <div
@@ -5034,7 +4997,7 @@ function contentCard(
 
 
         <!-- =================================================
-             UPLOAD / REPLACE SOURCE PHOTO
+             UPLOAD / REPLACE
              ================================================= -->
 
         <button
@@ -5060,7 +5023,7 @@ function contentCard(
 
 
         <!-- =================================================
-             GENERATE MARKETING IMAGE
+             ALWAYS GENERATE NEW IMAGE
              ================================================= -->
 
         <button
@@ -5076,13 +5039,17 @@ function contentCard(
           )}"
         >
 
-          ✨ Generate Marketing Image
+          ${
+            generatedImageUrl
+              ? "✨ Generate New Marketing Image"
+              : "✨ Generate Marketing Image"
+          }
 
         </button>
 
 
         <!-- =================================================
-             CREATE REEL
+             ALWAYS GENERATE NEW REEL
              ================================================= -->
 
         <button
@@ -5098,13 +5065,17 @@ function contentCard(
           )}"
         >
 
-          🎬 Create 15s Reel
+          ${
+            generatedVideoUrl
+              ? "🎬 Generate New 15s Reel"
+              : "🎬 Create 15s Reel"
+          }
 
         </button>
 
 
         <!-- =================================================
-             HIDDEN FILE INPUT
+             HIDDEN IMAGE INPUT
              ================================================= -->
 
         <input
@@ -5144,7 +5115,7 @@ function contentCard(
 
 
       <!-- ==================================================
-           NORMAL CONTENT ACTIONS
+           CONTENT ACTIONS
            ================================================== -->
 
       <div
@@ -5571,6 +5542,7 @@ function bindContentButtons(
           element.dataset.mediaLoaded =
             "true";
 
+
           /* =================================================
              IMAGE
              ================================================= */
@@ -5584,6 +5556,7 @@ function bindContentButtons(
               objectUrl;
 
           }
+
 
           /* =================================================
              VIDEO
@@ -5630,6 +5603,7 @@ function bindContentButtons(
             "[MEDIA] Failed to load protected media:",
             error
           );
+
 
           if (
             element.tagName ===
@@ -5795,7 +5769,7 @@ function bindContentButtons(
 
 
   /* =====================================================
-     UPLOAD SOURCE / DISH IMAGE
+     UPLOAD / REPLACE SOURCE DISH IMAGE
      ===================================================== */
 
   container
@@ -5835,10 +5809,13 @@ function bindContentButtons(
             input.dataset.channel =
               channel;
 
+
             /*
-             * Reset first so selecting
-             * the same file again still
-             * triggers change.
+             * Important:
+             *
+             * Reset the input so selecting
+             * the same image again still
+             * fires the change event.
              */
 
             input.value =
@@ -5854,7 +5831,7 @@ function bindContentButtons(
 
 
   /* =====================================================
-     SOURCE IMAGE FILE SELECTED
+     SOURCE IMAGE SELECTED
      ===================================================== */
 
   container
@@ -5884,7 +5861,7 @@ function bindContentButtons(
 
 
             /* =================================================
-               VALIDATE IMAGE
+               VALIDATE FILE
                ================================================= */
 
             if (
@@ -5907,7 +5884,7 @@ function bindContentButtons(
 
 
             /* =================================================
-               MAX SIZE
+               MAX FILE SIZE
                ================================================= */
 
             if (
@@ -5937,11 +5914,20 @@ function bindContentButtons(
 
 
               /*
-               * Uploading a new source image.
+               * IMPORTANT BACKEND BEHAVIOUR
                *
-               * Backend should create a new
-               * generation and make it the
-               * latest source image.
+               * uploadGrowthDishPhoto()
+               * must:
+               *
+               * 1. Upload new source image.
+               * 2. Confirm R2 upload succeeded.
+               * 3. Find previous USER source image.
+               * 4. Delete previous source image from R2.
+               * 5. Delete previous DB generation.
+               * 6. Save new source generation.
+               *
+               * This prevents old uploaded images
+               * accumulating in R2.
                */
 
               await uploadGrowthDishPhoto(
@@ -5952,25 +5938,13 @@ function bindContentButtons(
 
 
               showStatus(
-                "Dish photo uploaded successfully.",
+                "Dish photo replaced successfully.",
                 "success"
               );
 
 
-              /*
-               * Reload media immediately.
-               */
-
               await loadGrowthMedia();
 
-
-              /*
-               * Reload cards.
-               *
-               * This makes the newly uploaded
-               * photo replace the previous
-               * source image on the card.
-               */
 
               if (
                 typeof loadGrowth ===
@@ -6009,7 +5983,7 @@ function bindContentButtons(
 
 
   /* =====================================================
-     GENERATE MARKETING IMAGE
+     GENERATE / REGENERATE MARKETING IMAGE
      ===================================================== */
 
   container
@@ -6030,6 +6004,7 @@ function bindContentButtons(
               button.dataset.channel ||
               "instagram";
 
+
             if (!contentId) {
 
               showStatus(
@@ -6041,6 +6016,14 @@ function bindContentButtons(
 
             }
 
+
+            /*
+             * ONLY prevent multiple simultaneous
+             * requests.
+             *
+             * Existing generated media does NOT
+             * prevent another generation.
+             */
 
             if (
               button.dataset.generating ===
@@ -6061,19 +6044,32 @@ function bindContentButtons(
                 true;
 
               button.textContent =
-                "✨ Creating Marketing Photo...";
+                "✨ Creating New Marketing Photo...";
 
 
               showStatus(
-                "Creating a new marketing photo from the uploaded dish...",
+                "Creating a new marketing photo...",
                 "success"
               );
 
 
               /*
+               * IMPORTANT BACKEND BEHAVIOUR
+               *
                * generateGrowthImage()
-               * selects the latest USER
-               * uploaded source image.
+               * must:
+               *
+               * 1. Find latest USER source image.
+               * 2. Generate the new AI image.
+               * 3. Upload the new image to R2.
+               * 4. Confirm successful upload.
+               * 5. Find previous AI marketing image.
+               * 6. Delete previous AI image from R2.
+               * 7. Delete previous DB generation.
+               * 8. Save the new generation.
+               *
+               * Therefore clicking this button again
+               * ALWAYS produces a fresh image.
                */
 
               await generateGrowthImage(
@@ -6082,16 +6078,8 @@ function bindContentButtons(
               );
 
 
-              /*
-               * Reload media.
-               */
-
               await loadGrowthMedia();
 
-
-              /*
-               * Re-render content cards.
-               */
 
               if (
                 typeof loadGrowth ===
@@ -6108,6 +6096,7 @@ function bindContentButtons(
                 "success"
               );
 
+
             } catch (error) {
 
               console.error(
@@ -6115,11 +6104,13 @@ function bindContentButtons(
                 error
               );
 
+
               showStatus(
                 error?.message ||
                 "Marketing image generation failed.",
                 "error"
               );
+
 
             } finally {
 
@@ -6130,7 +6121,7 @@ function bindContentButtons(
                 false;
 
               button.textContent =
-                "✨ Generate Marketing Image";
+                "✨ Generate New Marketing Image";
 
             }
 
@@ -6142,7 +6133,7 @@ function bindContentButtons(
 
 
   /* =====================================================
-     CREATE 15 SECOND MARKETING REEL
+     CREATE / REGENERATE 15 SECOND MARKETING REEL
      ===================================================== */
 
   container
@@ -6163,6 +6154,7 @@ function bindContentButtons(
               button.dataset.channel ||
               "instagram";
 
+
             if (!contentId) {
 
               showStatus(
@@ -6174,6 +6166,13 @@ function bindContentButtons(
 
             }
 
+
+            /*
+             * Existing reel does NOT prevent
+             * another reel from being created.
+             *
+             * Only prevent concurrent rendering.
+             */
 
             if (
               button.dataset.rendering ===
@@ -6198,10 +6197,28 @@ function bindContentButtons(
 
 
               showStatus(
-                "Preparing your 15-second marketing reel...",
+                "Creating a new 15-second marketing reel...",
                 "success"
               );
 
+
+              /*
+               * IMPORTANT BACKEND BEHAVIOUR
+               *
+               * createGrowthReel()
+               * must:
+               *
+               * 1. Generate the new reel.
+               * 2. Upload new reel to R2.
+               * 3. Confirm successful upload.
+               * 4. Find previous completed reel.
+               * 5. Delete previous reel from R2.
+               * 6. Delete previous DB generation.
+               * 7. Save the new reel.
+               *
+               * Therefore clicking this button again
+               * always creates a fresh reel.
+               */
 
               await createGrowthReel(
                 contentId,
@@ -6217,11 +6234,12 @@ function bindContentButtons(
 
                   }
 
+
                   const percent =
                     Math.round(
-                      progress *
-                      100
+                      progress * 100
                     );
+
 
                   button.textContent =
                     `🎬 Rendering ${percent}%`;
@@ -6230,16 +6248,8 @@ function bindContentButtons(
               );
 
 
-              /*
-               * Reload generated media.
-               */
-
               await loadGrowthMedia();
 
-
-              /*
-               * Re-render card.
-               */
 
               if (
                 typeof loadGrowth ===
@@ -6252,9 +6262,10 @@ function bindContentButtons(
 
 
               showStatus(
-                "🎬 Marketing reel generated successfully.",
+                "🎬 New marketing reel generated successfully.",
                 "success"
               );
+
 
             } catch (error) {
 
@@ -6263,11 +6274,13 @@ function bindContentButtons(
                 error
               );
 
+
               showStatus(
                 error?.message ||
                 "Marketing reel generation failed.",
                 "error"
               );
+
 
             } finally {
 
@@ -6278,7 +6291,7 @@ function bindContentButtons(
                 false;
 
               button.textContent =
-                "🎬 Create 15s Reel";
+                "🎬 Generate New 15s Reel";
 
             }
 
@@ -6306,6 +6319,7 @@ function bindContentButtons(
 
             const contentId =
               button.dataset.id;
+
 
             if (!contentId) {
 
@@ -6413,11 +6427,13 @@ function bindContentButtons(
                           ""
                         ).toLowerCase();
 
+
                       const provider =
                         String(
                           media.provider ||
                           ""
                         ).toLowerCase();
+
 
                       const status =
                         String(
@@ -6425,13 +6441,19 @@ function bindContentButtons(
                           ""
                         ).toLowerCase();
 
+
                       return (
-                        type === "image" &&
-                        status === "completed" &&
+                        type ===
+                          "image" &&
+                        status ===
+                          "completed" &&
                         (
-                          provider === "cloudflare" ||
-                          provider === "ai" ||
-                          provider === "workers_ai"
+                          provider ===
+                            "cloudflare" ||
+                          provider ===
+                            "ai" ||
+                          provider ===
+                            "workers_ai"
                         )
                       );
 
@@ -6455,7 +6477,7 @@ function bindContentButtons(
 
 
               /* =================================================
-                 HTTPS
+                 HTTPS VALIDATION
                  ================================================= */
 
               try {
@@ -6464,6 +6486,7 @@ function bindContentButtons(
                   new URL(
                     imageUrl
                   );
+
 
                 if (
                   parsed.protocol !==
@@ -6486,6 +6509,7 @@ function bindContentButtons(
                   throw error;
 
                 }
+
 
                 throw new Error(
                   "Instagram image URL is invalid."
@@ -6512,16 +6536,15 @@ function bindContentButtons(
                       "POST",
 
                     body:
-                      JSON.stringify({
+                      JSON.stringify(
+                        {
+                          image_url:
+                            imageUrl,
 
-                        image_url:
-                          imageUrl,
-
-                        caption:
-                          caption
-
-                      })
-
+                          caption:
+                            caption
+                        }
+                      )
                   }
                 );
 
@@ -6572,12 +6595,14 @@ function bindContentButtons(
 
               }
 
+
             } catch (error) {
 
               console.error(
                 "[INSTAGRAM] Publish failed:",
                 error
               );
+
 
               button.disabled =
                 false;
@@ -6608,12 +6633,20 @@ function bindContentButtons(
      MEDIA VIEWER / LIGHTBOX
      ===================================================== */
 
+  /*
+   * Keeps generated images, uploaded images,
+   * and reels clickable.
+   *
+   * The actual authenticated media URL is loaded
+   * first by the code above and then passed to
+   * the existing viewer.
+   */
+
   bindGrowthMediaViewer(
     container
   );
 
 }
-
 
 /* ============================================================
    MEDIA VIEWER / LIGHTBOX
