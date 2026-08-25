@@ -5896,6 +5896,34 @@ async function generateGrowthImage(
   }
 
 
+  /* =====================================================
+     FIND CONTENT ITEM
+     ===================================================== */
+
+  const contentItem =
+    (growthData?.content || [])
+      .find(
+        item =>
+          String(
+            item.id
+          ) ===
+          String(
+            contentId
+          )
+      );
+
+
+  const dishName =
+    contentItem?.title ||
+    contentItem?.name ||
+    contentItem?.item_name ||
+    "restaurant dish";
+
+
+  /* =====================================================
+     FIND MEDIA
+     ===================================================== */
+
   const mediaItems =
     growthMedia[
       String(contentId)
@@ -5903,8 +5931,17 @@ async function generateGrowthImage(
 
 
   /*
-   * Find latest user-uploaded
-   * dish photo.
+   * Find the LATEST USER-UPLOADED
+   * restaurant/dish photograph.
+   *
+   * IMPORTANT:
+   *
+   * We intentionally ignore Cloudflare-generated
+   * images here.
+   *
+   * This means uploading a new photo automatically
+   * makes that new photo the source for the next
+   * marketing generation.
    */
 
   const sourceImage =
@@ -5920,17 +5957,20 @@ async function generateGrowthImage(
               ""
             ).toLowerCase();
 
+
           const provider =
             String(
               media.provider ||
               ""
             ).toLowerCase();
 
+
           const status =
             String(
               media.status ||
               ""
             ).toLowerCase();
+
 
           return (
 
@@ -5949,6 +5989,10 @@ async function generateGrowthImage(
       );
 
 
+  /* =====================================================
+     SOURCE REQUIRED
+     ===================================================== */
+
   if (!sourceImage) {
 
     throw new Error(
@@ -5958,18 +6002,21 @@ async function generateGrowthImage(
   }
 
 
+  /* =====================================================
+     SOURCE GENERATION ID
+     ===================================================== */
+
   /*
-   * IMPORTANT:
-   *
-   * Do NOT use media_url here.
+   * DO NOT use media_url.
    *
    * media_url points to:
    *
    * /api/admin/media/file/:id
    *
-   * which requires authentication.
+   * which is protected by JWT.
    *
-   * We only send the generation ID.
+   * The backend will load the actual image
+   * directly from R2 using this generation ID.
    */
 
   const sourceGenerationId =
@@ -5987,17 +6034,356 @@ async function generateGrowthImage(
   }
 
 
+  /* =====================================================
+     STATUS
+     ===================================================== */
+
   showStatus(
-    "Enhancing dish photo into a premium marketing image...",
+    `Creating a unique marketing campaign for ${dishName}...`,
     "success"
   );
 
+
+  /* =====================================================
+     MARKETING CREATIVE PROMPT
+     ===================================================== */
+
+  const marketingPrompt = `
+
+CREATE A COMPLETELY NEW RESTAURANT MARKETING CREATIVE.
+
+DISH:
+${dishName}
+
+The uploaded image is the source food photograph.
+
+The source image is ONLY a reference for the
+identity and appearance of the real food.
+
+This is NOT a simple photo enhancement.
+
+This is NOT an upscale.
+
+This is NOT a brightness adjustment.
+
+This is NOT a color correction.
+
+Create a substantially different professional
+commercial food advertisement.
+
+============================================================
+1. PRESERVE THE REAL FOOD
+============================================================
+
+The customer must still recognize the SAME dish.
+
+Preserve:
+
+- the exact dish identity
+- the primary food
+- important ingredients
+- recognizable garnish
+- realistic portion
+- realistic food texture
+- recognizable preparation
+- important visual characteristics of the dish
+
+Do NOT replace the dish with another food.
+
+Do NOT invent a different meal.
+
+Do NOT change the fundamental food identity.
+
+============================================================
+2. COMPLETELY CHANGE THE PHOTOGRAPH
+============================================================
+
+The output must look like a NEW professional
+restaurant advertising photoshoot.
+
+Change:
+
+- camera angle
+- perspective
+- crop
+- framing
+- background
+- environment
+- lighting
+- depth
+- composition
+- photographic atmosphere
+
+DO NOT reproduce the source photograph.
+
+DO NOT keep the original camera angle.
+
+DO NOT keep the original background.
+
+DO NOT simply make the source image prettier.
+
+The viewer should feel that the restaurant hired
+a professional commercial photographer to create
+a brand-new advertising campaign.
+
+============================================================
+3. DISH-AWARE CREATIVE DIRECTION
+============================================================
+
+Choose a creative concept that naturally suits
+the dish "${dishName}".
+
+Do NOT force every dish into the same visual style.
+
+Different dishes should receive different
+marketing concepts.
+
+Possible directions include:
+
+FAST FOOD:
+- bold commercial campaign
+- dramatic dark environment
+- energetic composition
+- strong warm highlights
+- crispy appetizing texture
+
+STREET FOOD:
+- contemporary street-food atmosphere
+- warm cinematic environment
+- textured surfaces
+- energetic composition
+- authentic restaurant character
+
+INDIAN FOOD:
+- rich warm lighting
+- elegant Indian restaurant environment
+- deep natural colors
+- subtle brass/copper details
+- rich appetizing texture
+
+PIZZA / ITALIAN:
+- sophisticated Italian restaurant atmosphere
+- dramatic warm lighting
+- premium table surface
+- cinematic food photography
+
+DESSERT:
+- luxurious editorial presentation
+- elegant lighting
+- rich chocolate/caramel/golden tones where appropriate
+- indulgent premium atmosphere
+
+BEVERAGE:
+- refreshing commercial beverage photography
+- condensation
+- bright or cinematic lighting
+- premium lifestyle environment
+
+HEALTHY / FRESH FOOD:
+- bright natural environment
+- clean modern styling
+- fresh colors
+- natural daylight
+- premium lifestyle photography
+
+PREMIUM SPECIALTY DISH:
+- luxury restaurant environment
+- editorial food photography
+- dramatic lighting
+- sophisticated composition
+- refined presentation
+
+Choose whichever direction best matches
+the actual food.
+
+============================================================
+4. PROFESSIONAL FOOD PHOTOGRAPHY
+============================================================
+
+Use:
+
+- professional commercial camera
+- realistic lens rendering
+- cinematic depth of field
+- crisp hero-food focus
+- realistic shadows
+- realistic reflections
+- controlled highlights
+- dimensional food texture
+- professional exposure
+- premium color grading
+- natural photographic detail
+
+The food must remain realistic.
+
+Do NOT make it CGI.
+
+Do NOT make it plastic.
+
+Do NOT make it overly artificial.
+
+============================================================
+5. RECOMPOSE THE FOOD
+============================================================
+
+Create a new hero composition.
+
+The food should be the dominant subject.
+
+Use:
+
+- intentional negative space
+- strong visual hierarchy
+- attractive perspective
+- premium restaurant styling
+- foreground/background separation
+- cinematic depth
+- professionally arranged presentation
+
+If appropriate, subtly improve the plating
+and arrangement while preserving the actual dish.
+
+============================================================
+6. NEW ENVIRONMENT
+============================================================
+
+Create a completely new environment appropriate
+for the selected campaign.
+
+Examples:
+
+- premium restaurant table
+- dark cinematic restaurant
+- modern street-food setting
+- elegant Indian restaurant
+- luxury dessert setting
+- modern cafe
+- premium lifestyle environment
+
+The source background should NOT be copied.
+
+============================================================
+7. CINEMATIC LIGHTING
+============================================================
+
+Use deliberate commercial lighting.
+
+Possible elements:
+
+- directional key light
+- warm highlights
+- controlled shadows
+- subtle rim light
+- realistic reflections
+- food texture highlights
+- atmospheric depth
+
+Lighting should clearly differ from the source image.
+
+============================================================
+8. INSTAGRAM COMPOSITION
+============================================================
+
+Create a premium vertical social-media composition.
+
+Target:
+
+4:5 portrait composition.
+
+The food should occupy the important visual area
+while leaving intentional breathing room around it.
+
+Make it immediately eye-catching when viewed
+inside an Instagram feed.
+
+============================================================
+9. GRAPHIC DESIGN
+============================================================
+
+Create a visually sophisticated advertising composition.
+
+However:
+
+DO NOT generate readable text.
+
+DO NOT generate:
+
+- fake headlines
+- fake prices
+- logos
+- fake restaurant names
+- watermarks
+- random letters
+- fake typography
+
+The clean generated artwork will be used by
+FoodStop's own marketing layout system for
+headlines, badges and branding.
+
+============================================================
+10. FINAL QUALITY
+============================================================
+
+The result should look like:
+
+A completely NEW professional restaurant advertising
+photograph created specifically for this dish.
+
+NOT:
+
+- the original uploaded photo
+- a lightly edited version
+- a simple enhancement
+- a phone photograph
+- a generic AI food image
+- CGI
+- plastic food
+- an illustration
+
+The transformation must be visually obvious.
+
+SAME REAL DISH.
+
+COMPLETELY NEW COMMERCIAL CAMPAIGN.
+
+============================================================
+STRICTLY FORBIDDEN
+============================================================
+
+- reproduce original composition
+- reproduce original camera angle
+- reproduce original background
+- reproduce original lighting
+- simple enhancement
+- simple sharpening
+- simple upscaling
+- unrelated food
+- different dish
+- people
+- hands
+- text
+- prices
+- logos
+- watermarks
+- fake branding
+- excessive saturation
+- plastic food
+- CGI appearance
+
+`.trim();
+
+
+  /* =====================================================
+     CALL BACKEND
+     ===================================================== */
 
   const response =
     await growthApi(
       "/api/admin/media/generate-image",
       {
-        method: "POST",
+
+        method:
+          "POST",
 
         body:
           JSON.stringify({
@@ -6005,7 +6391,12 @@ async function generateGrowthImage(
             channel,
 
             content_id:
-              String(contentId),
+              String(
+                contentId
+              ),
+
+            dish_name:
+              dishName,
 
             source_generation_id:
               String(
@@ -6013,146 +6404,7 @@ async function generateGrowthImage(
               ),
 
             prompt:
-              `
-Create a premium commercial restaurant advertisement
-from the uploaded dish photograph.
-
-IMAGE EDITING REQUIREMENT:
-This is an image-to-image marketing transformation.
-The dish itself must remain recognizable and authentic,
-but the PHOTOGRAPHY and PRESENTATION must be substantially
-upgraded.
-
-SUBJECT — MUST PRESERVE:
-- same dish
-- same food
-- same ingredients
-- same garnish
-- same plate or serving vessel
-- same recognizable food structure
-- realistic portion size
-- realistic food texture
-
-Do NOT redesign or replace the food.
-
-PHOTOGRAPHY — MAKE A MAJOR UPGRADE:
-Transform the ordinary source photograph into a
-professional high-end restaurant advertising photograph.
-
-Use:
-- premium commercial food photography
-- luxury restaurant advertising aesthetic
-- cinematic directional lighting
-- dramatic but natural highlights
-- soft controlled shadows
-- beautiful depth and dimensionality
-- shallow depth of field
-- realistic professional lens rendering
-- crisp focus on the hero food
-- subtle background blur
-- rich but natural color grading
-- realistic food texture
-- appetizing contrast
-- professional exposure
-- premium photographic detail
-
-COMPOSITION:
-Make the dish the obvious HERO SUBJECT.
-
-Improve the composition substantially:
-- professional food-photography framing
-- attractive camera angle
-- intentional negative space
-- strong visual hierarchy
-- balanced composition
-- premium restaurant presentation
-- visually clean scene
-- remove distracting clutter
-- make the food immediately appetizing
-- create a polished Instagram advertising image
-
-BACKGROUND / ENVIRONMENT:
-Replace or significantly improve the ordinary background
-with an elegant premium restaurant environment.
-
-Use a sophisticated:
-- dark or warm neutral surface
-- subtle restaurant ambience
-- tasteful table setting
-- realistic environmental depth
-- soft atmospheric background
-- natural premium materials
-
-The background must support the food,
-not compete with it.
-
-LIGHTING:
-Use cinematic restaurant lighting.
-
-Create:
-- directional key light
-- soft warm highlights
-- controlled shadows
-- subtle rim or edge light where appropriate
-- realistic reflections
-- dimensional food texture
-- appetizing highlights on sauces and grilled surfaces
-
-The lighting should look like a professional
-restaurant photographer deliberately lit the scene.
-
-COLOR:
-Use premium commercial food color grading.
-
-Colors should be:
-- rich
-- warm
-- appetizing
-- realistic
-- sophisticated
-
-Do NOT oversaturate the food.
-
-FINAL LOOK:
-The final image should look like a photograph
-commissioned by a premium restaurant for:
-- Instagram
-- Google Business
-- food delivery marketing
-- restaurant advertising
-- social media campaigns
-
-It must NOT look like:
-- an ordinary phone photograph
-- a raw uploaded dish photo
-- a simple brightness adjustment
-- a generic AI food image
-- CGI
-- plastic food
-- an illustration
-
-IMPORTANT:
-Preserve the SAME REAL DISH while substantially
-changing the photographic quality, lighting,
-composition and environment.
-
-DO NOT:
-- replace the dish
-- invent a different dish
-- change the ingredients
-- remove important ingredients
-- add unrelated food
-- add people
-- add hands
-- add text
-- add prices
-- add logos
-- add watermarks
-- create fake branding
-- make food plastic
-- make food CGI
-- excessively saturate colors
-              `.trim()
+              marketingPrompt
 
           })
 
@@ -6160,7 +6412,13 @@ DO NOT:
     );
 
 
-  if (!response?.success) {
+  /* =====================================================
+     ERROR
+     ===================================================== */
+
+  if (
+    !response?.success
+  ) {
 
     throw new Error(
       response?.error ||
@@ -6170,14 +6428,26 @@ DO NOT:
   }
 
 
+  /* =====================================================
+     SUCCESS
+     ===================================================== */
+
   showStatus(
-    "Premium marketing image generated successfully.",
+    `✨ Unique marketing creative generated for ${dishName}.`,
     "success"
   );
 
 
+  /* =====================================================
+     REFRESH MEDIA
+     ===================================================== */
+
   await loadGrowthMedia();
 
+
+  /* =====================================================
+     RETURN
+     ===================================================== */
 
   return response;
 
