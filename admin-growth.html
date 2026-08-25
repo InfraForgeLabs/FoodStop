@@ -5379,103 +5379,63 @@ async function uploadGrowthDishPhoto(
   channel,
   file
 ) {
-
   if (!contentId) {
-    throw new Error(
-      "Content ID is missing."
-    );
+    throw new Error("Content ID is missing.");
   }
 
   if (!file) {
-    throw new Error(
-      "No image was selected."
-    );
+    throw new Error("No image was selected.");
   }
 
-  if (!file.type.startsWith("image/")) {
-    throw new Error(
-      "Please select an image file."
-    );
-  }
+  const formData = new FormData();
+
+  formData.append("image", file);
+  formData.append(
+    "channel",
+    channel || "instagram"
+  );
+  formData.append(
+    "content_id",
+    String(contentId)
+  );
 
   showStatus(
     "Uploading dish photo...",
     "success"
   );
 
-  const formData =
-    new FormData();
-
-  formData.append(
-    "image",
-    file
+  const response = await fetch(
+    "https://foodstop-api.infraforgelabs.workers.dev/api/admin/media/upload-source-image",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`
+      },
+      body: formData
+    }
   );
-
-  formData.append(
-    "channel",
-    channel || "instagram"
-  );
-
-  /*
-   * IMPORTANT:
-   * growthApi() forces JSON headers,
-   * so do NOT use growthApi() for multipart upload.
-   */
-
-  const response =
-    await fetch(
-      "https://foodstop-api.infraforgelabs.workers.dev/api/admin/media/upload-source-image",
-      {
-        method: "POST",
-
-        headers: {
-          Authorization:
-            `Bearer ${token}`
-        },
-
-        body: formData
-      }
-    );
 
   let data = null;
 
   try {
-    data =
-      await response.json();
-  } catch (e) {
+    data = await response.json();
+  } catch {
     data = null;
   }
 
-  if (!response.ok) {
-
+  if (!response.ok || !data?.success) {
     throw new Error(
       data?.error ||
-      data?.message ||
       `Image upload failed (${response.status})`
     );
-
   }
 
-  if (!data?.success) {
-
-    throw new Error(
-      data?.error ||
-      "Image upload failed."
-    );
-
-  }
+  await loadGrowthMedia();
 
   showStatus(
     "Dish photo uploaded successfully.",
     "success"
   );
-
-  /*
-   * Reload media so the new source
-   * image appears immediately.
-   */
-
-  await loadGrowthMedia();
 
   return data;
 }
@@ -5485,9 +5445,9 @@ async function uploadGrowthDishPhoto(
    ===================================================== */
 
 async function generateGrowthImage(
-  contentId
+  contentId,
+  channel = "instagram"
 ) {
-
   if (!contentId) {
     throw new Error(
       "Content ID is missing."
@@ -5501,75 +5461,66 @@ async function generateGrowthImage(
 
   /*
    * Find the latest uploaded
-   * source/dish image.
+   * restaurant/dish photo.
    */
-
   const sourceImage =
     [...mediaItems]
       .reverse()
-      .find(
-        media => {
+      .find(media => {
+        const type =
+          String(
+            media.media_type ||
+            media.type ||
+            ""
+          ).toLowerCase();
 
-          const type =
-            String(
-              media.media_type ||
-              media.type ||
-              ""
-            ).toLowerCase();
+        const provider =
+          String(
+            media.provider ||
+            ""
+          ).toLowerCase();
 
-          const provider =
-            String(
-              media.provider ||
-              ""
-            ).toLowerCase();
+        const status =
+          String(
+            media.status ||
+            ""
+          ).toLowerCase();
 
-          const status =
-            String(
-              media.status ||
-              ""
-            ).toLowerCase();
-
-          return (
-            type === "image" &&
-            provider === "user" &&
-            (
-              status === "uploaded" ||
-              status === "completed"
-            )
-          );
-
-        }
-      );
+        return (
+          type === "image" &&
+          provider === "user" &&
+          (
+            status === "uploaded" ||
+            status === "completed"
+          )
+        );
+      });
 
   if (!sourceImage) {
-
     throw new Error(
       "Please upload a dish photo first."
     );
-
   }
 
-  const sourceGenerationId =
-    sourceImage.id ||
-    sourceImage.generation_id ||
-    sourceImage.generationId;
+  /*
+   * IMPORTANT:
+   * Use the actual uploaded image URL.
+   */
+  const sourceImageUrl =
+    sourceImage.media_url ||
+    sourceImage.url ||
+    "";
 
-  if (!sourceGenerationId) {
-
+  if (!sourceImageUrl) {
     throw new Error(
-      "Uploaded image generation ID is missing."
+      "Uploaded dish image URL is missing."
     );
-
   }
 
   showStatus(
-    "Generating premium marketing image...",
+    "Enhancing dish photo into a premium marketing image...",
     "success"
   );
-
-  /*
-   * Existing FoodStop image-generation endpoint.
-   */
 
   const response =
     await growthApi(
@@ -5579,30 +5530,94 @@ async function generateGrowthImage(
 
         body:
           JSON.stringify({
+            channel,
 
-            channel:
-              "instagram",
+            content_id:
+              String(contentId),
 
-            source_generation_id:
-              sourceGenerationId,
+            source_image_url:
+              sourceImageUrl,
 
             prompt:
-              "Create a premium cinematic restaurant marketing image from this dish photo. Preserve the exact dish, plate, garnish, ingredients and food identity. Improve presentation with professional restaurant lighting, appetizing composition, realistic texture and subtle depth. Do not change the actual dish."
+              `
+Transform the provided restaurant dish photograph
+into a premium professional restaurant marketing photograph.
+
+IMPORTANT:
+Preserve the exact dish from the source image.
+
+Preserve:
+- the exact food
+- dish identity
+- ingredients
+- plate or bowl
+- garnish
+- food shape
+- portion
+- recognizable details
+
+Enhance the existing photograph rather than
+inventing a different dish.
+
+MARKETING STYLE:
+- premium commercial food photography
+- cinematic restaurant lighting
+- appetizing presentation
+- realistic food texture
+- warm natural highlights
+- subtle depth
+- shallow depth of field
+- professional advertising photography
+- elegant restaurant atmosphere
+- clean premium background
+- realistic shadows and reflections
+- polished Instagram-ready composition
+
+Improve:
+- lighting
+- exposure
+- contrast
+- color balance
+- composition
+- depth
+- background
+- food presentation
+- overall photographic quality
+
+The final image should look like the
+same real dish professionally photographed
+for a high-end restaurant advertising campaign.
+
+DO NOT:
+- replace the dish
+- add different ingredients
+- add another plate
+- change the food identity
+- invent food
+- add people
+- add hands
+- add text
+- add prices
+- add logos
+- add watermarks
+- create fake branding
+- make the food look plastic
+- make it look like CGI
+- excessively saturate the image
+              `.trim()
           })
       }
     );
 
   if (!response?.success) {
-
     throw new Error(
       response?.error ||
       "Marketing image generation failed."
     );
-
   }
 
   showStatus(
-    "Marketing image generated successfully.",
+    "Premium marketing image generated successfully.",
     "success"
   );
 
