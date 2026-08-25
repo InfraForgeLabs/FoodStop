@@ -1685,6 +1685,202 @@
 
     }
 
+    /* ============================================================
+   MEDIA LIGHTBOX
+   ============================================================ */
+
+.growth-media-clickable {
+  cursor: zoom-in;
+  position: relative;
+}
+
+.growth-media-clickable::after {
+  content: "🔍 Click to view";
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, .72);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity .2s;
+  pointer-events: none;
+}
+
+.growth-media-clickable:hover::after {
+  opacity: 1;
+}
+
+
+/* ============================================================
+   MEDIA LIGHTBOX OVERLAY
+   ============================================================ */
+
+.growth-media-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+
+  display: none;
+
+  align-items: center;
+  justify-content: center;
+
+  padding: 30px;
+
+  background: rgba(0, 0, 0, .92);
+
+  backdrop-filter: blur(8px);
+}
+
+.growth-media-lightbox.show {
+  display: flex;
+}
+
+
+/* ============================================================
+   LIGHTBOX CONTENT
+   ============================================================ */
+
+.growth-media-lightbox-inner {
+  position: relative;
+
+  width: min(1200px, 96vw);
+  height: min(92vh, 900px);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #0b0b0b;
+
+  border: 1px solid rgba(255,255,255,.12);
+
+  border-radius: 14px;
+
+  overflow: hidden;
+
+  box-shadow:
+    0 30px 100px rgba(0,0,0,.7);
+}
+
+
+/* ============================================================
+   IMAGE
+   ============================================================ */
+
+.growth-media-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+
+  width: auto;
+  height: auto;
+
+  object-fit: contain;
+
+  display: block;
+}
+
+
+/* ============================================================
+   VIDEO
+   ============================================================ */
+
+.growth-media-lightbox video {
+  max-width: 100%;
+  max-height: 100%;
+
+  width: auto;
+  height: auto;
+
+  display: block;
+
+  background: #000;
+}
+
+
+/* ============================================================
+   CLOSE BUTTON
+   ============================================================ */
+
+.growth-media-lightbox-close {
+  position: absolute;
+
+  top: 12px;
+  right: 12px;
+
+  z-index: 10;
+
+  width: 40px;
+  height: 40px;
+
+  border: none;
+  border-radius: 50%;
+
+  background: rgba(0,0,0,.75);
+
+  color: white;
+
+  font-size: 25px;
+  line-height: 1;
+
+  cursor: pointer;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.growth-media-lightbox-close:hover {
+  background: rgba(229,9,20,.9);
+}
+
+
+/* ============================================================
+   LIGHTBOX TITLE
+   ============================================================ */
+
+.growth-media-lightbox-title {
+  position: absolute;
+
+  left: 15px;
+  top: 15px;
+
+  z-index: 10;
+
+  padding: 7px 11px;
+
+  border-radius: 7px;
+
+  background: rgba(0,0,0,.7);
+
+  color: white;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+
+/* ============================================================
+   MOBILE
+   ============================================================ */
+
+@media (max-width: 650px) {
+
+  .growth-media-lightbox {
+    padding: 10px;
+  }
+
+  .growth-media-lightbox-inner {
+    width: 100%;
+    height: 92vh;
+    border-radius: 10px;
+  }
+
+}
   </style>
 
 </head>
@@ -3060,12 +3256,8 @@
 
 
         bindEvents();
-
-
-        /*
-         * Load restaurant information first,
-         * then Growth information.
-         */
+        
+        bindGrowthMediaLightbox();
 
         await loadLocation();
 
@@ -3948,9 +4140,9 @@ function renderInstagramContent() {
 
     }
 
-/* =====================================================
+/* ============================================================
    CONTENT CARD
-   ===================================================== */
+   ============================================================ */
 
 function contentCard(
   item,
@@ -3961,9 +4153,9 @@ function contentCard(
     channel === "instagram";
 
 
-  /* =====================================================
+  /* ============================================================
      CONTENT ID
-     ===================================================== */
+     ============================================================ */
 
   const contentId =
     escapeHtml(
@@ -3971,9 +4163,9 @@ function contentCard(
     );
 
 
-  /* =====================================================
+  /* ============================================================
      CONTENT BODY
-     ===================================================== */
+     ============================================================ */
 
   const body =
     item.body ||
@@ -3987,9 +4179,9 @@ function contentCard(
     "";
 
 
-  /* =====================================================
+  /* ============================================================
      ORIGINAL CONTENT IMAGE
-     ===================================================== */
+     ============================================================ */
 
   const imageUrl =
     item.image_url ||
@@ -3998,9 +4190,9 @@ function contentCard(
     "";
 
 
-  /* =====================================================
+  /* ============================================================
      MEDIA ITEMS
-     ===================================================== */
+     ============================================================ */
 
   const mediaItems =
     growthMedia[
@@ -4010,11 +4202,9 @@ function contentCard(
     ] || [];
 
 
-  /* =====================================================
+  /* ============================================================
      LATEST USER-UPLOADED DISH PHOTO
-     
-     This is the SOURCE image for AI generation.
-     ===================================================== */
+     ============================================================ */
 
   const sourceImage =
     [...mediaItems]
@@ -4061,12 +4251,9 @@ function contentCard(
       );
 
 
-  /* =====================================================
-     LATEST AI-GENERATED MARKETING IMAGE
-     
-     IMPORTANT:
-     DO NOT select provider=user here.
-     ===================================================== */
+  /* ============================================================
+     LATEST AI GENERATED MARKETING IMAGE
+     ============================================================ */
 
   const generatedImage =
     [...mediaItems]
@@ -4114,9 +4301,9 @@ function contentCard(
       );
 
 
-  /* =====================================================
+  /* ============================================================
      LATEST GENERATED REEL
-     ===================================================== */
+     ============================================================ */
 
   const generatedVideo =
     [...mediaItems]
@@ -4168,9 +4355,9 @@ function contentCard(
       );
 
 
-  /* =====================================================
+  /* ============================================================
      MEDIA URLS
-     ===================================================== */
+     ============================================================ */
 
   const sourceImageUrl =
     sourceImage?.media_url ||
@@ -4190,48 +4377,18 @@ function contentCard(
     "";
 
 
-  /* =====================================================
-     DISPLAY IMAGE
-     
-     Priority:
-     
-     1. AI generated marketing image
-     2. User uploaded dish photo
-     3. Existing content image
-     ===================================================== */
+  /* ============================================================
+     FALLBACK CONTENT IMAGE
+     ============================================================ */
 
-  const displayImageUrl =
-    generatedImageUrl ||
-    sourceImageUrl ||
+  const fallbackImageUrl =
     imageUrl ||
     "";
 
 
-  /* =====================================================
-     DETERMINE DISPLAY TYPE
-     ===================================================== */
-
-  const hasMarketingImage =
-    Boolean(
-      generatedImageUrl
-    );
-
-
-  const hasUploadedImage =
-    Boolean(
-      sourceImageUrl
-    );
-
-
-  const hasVideo =
-    Boolean(
-      generatedVideoUrl
-    );
-
-
-  /* =====================================================
+  /* ============================================================
      RETURN CARD
-     ===================================================== */
+     ============================================================ */
 
   return `
 
@@ -4240,9 +4397,9 @@ function contentCard(
       data-content-card="${contentId}"
     >
 
-      <!-- =================================================
+      <!-- ======================================================
            HEADER
-           ================================================= -->
+           ====================================================== -->
 
       <div
         class="growth-content-top"
@@ -4294,12 +4451,12 @@ function contentCard(
       </div>
 
 
-      <!-- =================================================
-           MARKETING IMAGE / SOURCE IMAGE
-           ================================================= -->
+      <!-- ======================================================
+           UPLOADED DISH PHOTO
+           ====================================================== -->
 
       ${
-        displayImageUrl
+        sourceImageUrl
           ? `
 
             <div
@@ -4313,152 +4470,75 @@ function contentCard(
               "
             >
 
-              <!-- =========================================
-                   MEDIA HEADER
-                   ========================================= -->
-
               <div
                 style="
                   display:flex;
                   align-items:center;
                   justify-content:space-between;
-                  gap:10px;
                   padding:9px 12px;
                   background:rgba(255,255,255,.04);
                   border-bottom:1px solid rgba(255,255,255,.07);
                 "
               >
 
-                <div>
-
-                  ${
-                    hasMarketingImage
-                      ? `
-
-                        <span
-                          style="
-                            display:inline-flex;
-                            align-items:center;
-                            gap:6px;
-                            padding:5px 10px;
-                            border-radius:999px;
-                            background:rgba(168,85,247,.16);
-                            border:1px solid rgba(168,85,247,.35);
-                            color:#d8b4fe;
-                            font-size:12px;
-                            font-weight:600;
-                          "
-                        >
-                          ✨ AI Generated Marketing Photo
-                        </span>
-
-                      `
-                      : hasUploadedImage
-                        ? `
-
-                          <span
-                            style="
-                              display:inline-flex;
-                              align-items:center;
-                              gap:6px;
-                              padding:5px 10px;
-                              border-radius:999px;
-                              background:rgba(59,130,246,.14);
-                              border:1px solid rgba(59,130,246,.30);
-                              color:#93c5fd;
-                              font-size:12px;
-                              font-weight:600;
-                            "
-                          >
-                            📷 Uploaded Dish Photo
-                          </span>
-
-                        `
-                        : `
-
-                          <span
-                            style="
-                              display:inline-flex;
-                              align-items:center;
-                              gap:6px;
-                              padding:5px 10px;
-                              border-radius:999px;
-                              background:rgba(255,255,255,.07);
-                              border:1px solid rgba(255,255,255,.12);
-                              color:#ccc;
-                              font-size:12px;
-                              font-weight:600;
-                            "
-                          >
-                            🖼️ Content Image
-                          </span>
-
-                        `
-                  }
-
-                </div>
+                <span
+                  style="
+                    display:inline-flex;
+                    align-items:center;
+                    gap:6px;
+                    padding:5px 10px;
+                    border-radius:999px;
+                    background:rgba(59,130,246,.14);
+                    border:1px solid rgba(59,130,246,.30);
+                    color:#93c5fd;
+                    font-size:12px;
+                    font-weight:600;
+                  "
+                >
+                  📷 Uploaded Dish Photo
+                </span>
 
 
-                ${
-                  hasMarketingImage
-                    ? `
-
-                      <span
-                        style="
-                          color:#888;
-                          font-size:10px;
-                          white-space:nowrap;
-                        "
-                      >
-                        ${escapeHtml(
-                          generatedImage?.model ||
-                          generatedImage?.provider ||
-                          "Cloudflare AI"
-                        )}
-                      </span>
-
-                    `
-                    : ""
-                }
+                <span
+                  style="
+                    color:#777;
+                    font-size:10px;
+                  "
+                >
+                  Source
+                </span>
 
               </div>
 
 
-              <!-- =========================================
-                   AUTHENTICATED IMAGE
-                   
-                   IMPORTANT:
-                   Do NOT use:
-                   
-                   src="${displayImageUrl}"
-                   
-                   The URL requires Authorization.
-                   bindContentButtons() loads it using
-                   fetchAuthenticatedMedia().
-                   ========================================= -->
-
-              <img
-                data-authenticated-media
+              <div
+                class="growth-media-clickable"
+                data-open-media
+                data-media-type="image"
                 data-media-url="${escapeHtml(
-                  displayImageUrl
+                  sourceImageUrl
                 )}"
-                alt="${
-                  hasMarketingImage
-                    ? "AI generated restaurant marketing photo"
-                    : hasUploadedImage
-                      ? "Uploaded restaurant dish photo"
-                      : "Restaurant content image"
-                }"
-                style="
-                  display:block;
-                  width:100%;
-                  max-height:560px;
-                  min-height:280px;
-                  object-fit:cover;
-                  background:#0b0b0b;
-                "
-                loading="lazy"
-              />
+                data-media-title="Uploaded Dish Photo"
+              >
+
+                <img
+                  data-authenticated-media
+                  data-media-url="${escapeHtml(
+                    sourceImageUrl
+                  )}"
+                  alt="Uploaded restaurant dish photo"
+                  style="
+                    display:block;
+                    width:100%;
+                    max-height:560px;
+                    min-height:280px;
+                    object-fit:cover;
+                    background:#0b0b0b;
+                  "
+                  loading="lazy"
+                />
+
+              </div>
 
             </div>
 
@@ -4467,12 +4547,166 @@ function contentCard(
       }
 
 
-      <!-- =================================================
-           MARKETING REEL
-           ================================================= -->
+      <!-- ======================================================
+           AI GENERATED MARKETING PHOTO
+           ====================================================== -->
 
       ${
-        hasVideo
+        generatedImageUrl
+          ? `
+
+            <div
+              class="growth-media-preview"
+              style="
+                margin-top:12px;
+                border-radius:10px;
+                overflow:hidden;
+                background:#111;
+                border:1px solid rgba(168,85,247,.25);
+              "
+            >
+
+              <div
+                style="
+                  display:flex;
+                  align-items:center;
+                  justify-content:space-between;
+                  padding:9px 12px;
+                  background:rgba(168,85,247,.08);
+                  border-bottom:1px solid rgba(168,85,247,.15);
+                "
+              >
+
+                <span
+                  style="
+                    display:inline-flex;
+                    align-items:center;
+                    gap:6px;
+                    padding:5px 10px;
+                    border-radius:999px;
+                    background:rgba(168,85,247,.16);
+                    border:1px solid rgba(168,85,247,.35);
+                    color:#d8b4fe;
+                    font-size:12px;
+                    font-weight:600;
+                  "
+                >
+                  ✨ AI Generated Marketing Photo
+                </span>
+
+
+                <span
+                  style="
+                    color:#888;
+                    font-size:10px;
+                  "
+                >
+                  ${escapeHtml(
+                    generatedImage?.model ||
+                    generatedImage?.provider ||
+                    "Cloudflare AI"
+                  )}
+                </span>
+
+              </div>
+
+
+              <div
+                class="growth-media-clickable"
+                data-open-media
+                data-media-type="image"
+                data-media-url="${escapeHtml(
+                  generatedImageUrl
+                )}"
+                data-media-title="AI Generated Marketing Photo"
+              >
+
+                <img
+                  data-authenticated-media
+                  data-media-url="${escapeHtml(
+                    generatedImageUrl
+                  )}"
+                  alt="AI generated restaurant marketing photo"
+                  style="
+                    display:block;
+                    width:100%;
+                    max-height:560px;
+                    min-height:280px;
+                    object-fit:cover;
+                    background:#0b0b0b;
+                  "
+                  loading="lazy"
+                />
+
+              </div>
+
+            </div>
+
+          `
+          : ""
+      }
+
+
+      <!-- ======================================================
+           FALLBACK CONTENT IMAGE
+           ====================================================== -->
+
+      ${
+        !sourceImageUrl &&
+        !generatedImageUrl &&
+        fallbackImageUrl
+          ? `
+
+            <div
+              class="growth-media-preview"
+              style="
+                margin-top:12px;
+                border-radius:10px;
+                overflow:hidden;
+                background:#111;
+              "
+            >
+
+              <div
+                class="growth-media-clickable"
+                data-open-media
+                data-media-type="image"
+                data-media-url="${escapeHtml(
+                  fallbackImageUrl
+                )}"
+                data-media-title="Content Image"
+              >
+
+                <img
+                  data-authenticated-media
+                  data-media-url="${escapeHtml(
+                    fallbackImageUrl
+                  )}"
+                  alt="Restaurant content image"
+                  style="
+                    display:block;
+                    width:100%;
+                    max-height:560px;
+                    object-fit:cover;
+                  "
+                  loading="lazy"
+                />
+
+              </div>
+
+            </div>
+
+          `
+          : ""
+      }
+
+
+      <!-- ======================================================
+           MARKETING REEL
+           ====================================================== -->
+
+      ${
+        generatedVideoUrl
           ? `
 
             <div
@@ -4485,10 +4719,6 @@ function contentCard(
                 border:1px solid rgba(255,255,255,.08);
               "
             >
-
-              <!-- =========================================
-                   REEL HEADER
-                   ========================================= -->
 
               <div
                 style="
@@ -4530,30 +4760,36 @@ function contentCard(
               </div>
 
 
-              <!-- =========================================
-                   AUTHENTICATED VIDEO
-                   ========================================= -->
-
-              <video
-                data-authenticated-media
+              <div
+                class="growth-media-clickable"
+                data-open-media
+                data-media-type="video"
                 data-media-url="${escapeHtml(
                   generatedVideoUrl
                 )}"
-                controls
-                playsinline
-                preload="metadata"
-                style="
-                  display:block;
-                  width:100%;
-                  max-height:560px;
-                  background:#000;
-                "
+                data-media-title="15-second Marketing Reel"
               >
 
-                Your browser does not support
-                video playback.
+                <video
+                  data-authenticated-media
+                  data-media-url="${escapeHtml(
+                    generatedVideoUrl
+                  )}"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  style="
+                    display:block;
+                    width:100%;
+                    max-height:560px;
+                    background:#000;
+                  "
+                >
+                  Your browser does not support
+                  video playback.
+                </video>
 
-              </video>
+              </div>
 
             </div>
 
@@ -4562,24 +4798,22 @@ function contentCard(
       }
 
 
-      <!-- =================================================
+      <!-- ======================================================
            CONTENT BODY
-           ================================================= -->
+           ====================================================== -->
 
       <div
         class="growth-content-body"
       >
-
         ${escapeHtml(
           body
         )}
-
       </div>
 
 
-      <!-- =================================================
+      <!-- ======================================================
            INSTAGRAM CAPTION
-           ================================================= -->
+           ====================================================== -->
 
       ${
         isInstagram
@@ -4600,7 +4834,6 @@ function contentCard(
                 Instagram Caption
               </strong>
 
-
               <div
                 style="
                   margin-top:5px;
@@ -4618,9 +4851,9 @@ function contentCard(
       }
 
 
-      <!-- =================================================
+      <!-- ======================================================
            MEDIA CONTROLS
-           ================================================= -->
+           ====================================================== -->
 
       <div
         class="growth-media-actions"
@@ -4634,9 +4867,7 @@ function contentCard(
         "
       >
 
-        <!-- ===============================================
-             UPLOAD / REPLACE DISH PHOTO
-             =============================================== -->
+        <!-- UPLOAD / REPLACE -->
 
         <button
           type="button"
@@ -4651,16 +4882,14 @@ function contentCard(
           )}"
         >
           📷 ${
-            hasUploadedImage
+            sourceImageUrl
               ? "Replace Dish Photo"
-              : "Use Dish Photo"
+              : "Upload Dish Photo"
           }
         </button>
 
 
-        <!-- ===============================================
-             GENERATE MARKETING IMAGE
-             =============================================== -->
+        <!-- GENERATE MARKETING IMAGE -->
 
         <button
           type="button"
@@ -4678,9 +4907,7 @@ function contentCard(
         </button>
 
 
-        <!-- ===============================================
-             CREATE REEL
-             =============================================== -->
+        <!-- CREATE REEL -->
 
         <button
           type="button"
@@ -4697,10 +4924,8 @@ function contentCard(
           🎬 Create 15s Reel
         </button>
 
-
-        <!-- ===============================================
-             HIDDEN SOURCE IMAGE INPUT
-             =============================================== -->
+        
+        <!-- HIDDEN FILE INPUT -->
 
         <input
           type="file"
@@ -4722,9 +4947,7 @@ function contentCard(
       </div>
 
 
-      <!-- =================================================
-           MEDIA STATUS
-           ================================================= -->
+      <!-- MEDIA STATUS -->
 
       <div
         class="growth-media-status"
@@ -4738,15 +4961,13 @@ function contentCard(
       ></div>
 
 
-      <!-- =================================================
+      <!-- ======================================================
            NORMAL CONTENT ACTIONS
-           ================================================= -->
+           ====================================================== -->
 
       <div
         class="growth-content-actions"
       >
-
-        <!-- COPY -->
 
         <button
           type="button"
@@ -4759,8 +4980,6 @@ function contentCard(
           Copy
         </button>
 
-
-        <!-- EDIT -->
 
         <button
           type="button"
@@ -4775,8 +4994,6 @@ function contentCard(
         </button>
 
 
-        <!-- APPROVE -->
-
         <button
           type="button"
           class="
@@ -4789,10 +5006,6 @@ function contentCard(
           Approve
         </button>
 
-
-        <!-- ===============================================
-             INSTAGRAM PUBLISH
-             =============================================== -->
 
         ${
           isInstagram
@@ -5006,7 +5219,476 @@ function releaseAuthenticatedMedia(
 
 }
 
+/* ============================================================
+   OPEN MEDIA LIGHTBOX
+   ============================================================ */
 
+async function openGrowthMediaLightbox(
+  mediaUrl,
+  mediaType = "image",
+  title = "Media"
+) {
+
+  const overlay =
+    document.getElementById(
+      "growthMediaLightbox"
+    );
+
+
+  const content =
+    document.getElementById(
+      "growthMediaLightboxContent"
+    );
+
+
+  const titleElement =
+    document.getElementById(
+      "growthMediaLightboxTitle"
+    );
+
+
+  if (
+    !overlay ||
+    !content
+  ) {
+
+    throw new Error(
+      "Media viewer is not available."
+    );
+
+  }
+
+
+  /*
+   * Clear previous media.
+   */
+
+  content.innerHTML =
+    `
+      <div
+        style="
+          color:#aaa;
+          font-size:13px;
+        "
+      >
+        Loading media...
+      </div>
+    `;
+
+
+  titleElement.textContent =
+    title;
+
+
+  overlay.classList.add(
+    "show"
+  );
+
+
+  overlay.setAttribute(
+    "aria-hidden",
+    "false"
+  );
+
+
+  document.body.style.overflow =
+    "hidden";
+
+
+  try {
+
+    /*
+     * IMPORTANT:
+     *
+     * The media endpoint is protected.
+     *
+     * Fetch it using the existing
+     * authenticated media function.
+     */
+
+    const objectUrl =
+      await fetchAuthenticatedMedia(
+        mediaUrl
+      );
+
+
+    if (!objectUrl) {
+
+      throw new Error(
+        "Media returned no data."
+      );
+
+    }
+
+
+    /*
+     * IMAGE
+     */
+
+    if (
+      mediaType === "image"
+    ) {
+
+      const image =
+        document.createElement(
+          "img"
+        );
+
+
+      image.src =
+        objectUrl;
+
+
+      image.alt =
+        title;
+
+
+      image.style.maxWidth =
+        "100%";
+
+
+      image.style.maxHeight =
+        "100%";
+
+
+      image.style.objectFit =
+        "contain";
+
+
+      image.dataset.objectUrl =
+        objectUrl;
+
+
+      content.innerHTML =
+        "";
+
+
+      content.appendChild(
+        image
+      );
+
+
+      return;
+
+    }
+
+
+    /*
+     * VIDEO
+     */
+
+    if (
+      mediaType === "video"
+    ) {
+
+      const video =
+        document.createElement(
+          "video"
+        );
+
+
+      video.src =
+        objectUrl;
+
+
+      video.controls =
+        true;
+
+
+      video.autoplay =
+        true;
+
+
+      video.playsInline =
+        true;
+
+
+      video.preload =
+        "auto";
+
+
+      video.style.maxWidth =
+        "100%";
+
+
+      video.style.maxHeight =
+        "100%";
+
+
+      video.style.background =
+        "#000";
+
+
+      video.dataset.objectUrl =
+        objectUrl;
+
+
+      content.innerHTML =
+        "";
+
+
+      content.appendChild(
+        video
+      );
+
+
+      /*
+       * Try autoplay.
+       */
+
+      try {
+
+        await video.play();
+
+      } catch {
+
+        /*
+         * Browser may block autoplay.
+         * Controls remain available.
+         */
+
+      }
+
+
+      return;
+
+    }
+
+
+    throw new Error(
+      `Unsupported media type: ${mediaType}`
+    );
+
+  } catch (error) {
+
+    closeGrowthMediaLightbox();
+
+    throw error;
+
+  }
+
+}
+
+
+/* ============================================================
+   CLOSE MEDIA LIGHTBOX
+   ============================================================ */
+
+function closeGrowthMediaLightbox() {
+
+  const overlay =
+    document.getElementById(
+      "growthMediaLightbox"
+    );
+
+
+  const content =
+    document.getElementById(
+      "growthMediaLightboxContent"
+    );
+
+
+  if (!overlay) {
+    return;
+  }
+
+
+  /*
+   * Stop video.
+   */
+
+  const video =
+    content?.querySelector(
+      "video"
+    );
+
+
+  if (video) {
+
+    try {
+      video.pause();
+    } catch {}
+
+  }
+
+
+  /*
+   * Revoke object URL.
+   */
+
+  content
+    ?.querySelectorAll(
+      "[data-object-url]"
+    )
+    .forEach(
+      element => {
+
+        const objectUrl =
+          element.dataset.objectUrl;
+
+
+        if (
+          objectUrl &&
+          objectUrl.startsWith(
+            "blob:"
+          )
+        ) {
+
+          try {
+
+            URL.revokeObjectURL(
+              objectUrl
+            );
+
+          } catch {}
+
+        }
+
+      }
+    );
+
+
+  /*
+   * Clear content.
+   */
+
+  if (content) {
+
+    content.innerHTML =
+      "";
+
+  }
+
+
+  overlay.classList.remove(
+    "show"
+  );
+
+
+  overlay.setAttribute(
+    "aria-hidden",
+    "true"
+  );
+
+
+  document.body.style.overflow =
+    "";
+
+}
+
+
+/* ============================================================
+   LIGHTBOX EVENTS
+   ============================================================ */
+
+function bindGrowthMediaLightbox() {
+
+  const overlay =
+    document.getElementById(
+      "growthMediaLightbox"
+    );
+
+
+  const inner =
+    document.getElementById(
+      "growthMediaLightboxInner"
+    );
+
+
+  const closeButton =
+    document.getElementById(
+      "growthMediaLightboxClose"
+    );
+
+
+  if (!overlay) {
+    return;
+  }
+
+
+  /*
+   * Close button.
+   */
+
+  closeButton?.addEventListener(
+    "click",
+    event => {
+
+      event.stopPropagation();
+
+      closeGrowthMediaLightbox();
+
+    }
+  );
+
+
+  /*
+   * Click dark background to close.
+   */
+
+  overlay.addEventListener(
+    "click",
+    event => {
+
+      if (
+        event.target ===
+        overlay
+      ) {
+
+        closeGrowthMediaLightbox();
+
+      }
+
+    }
+  );
+
+
+  /*
+   * Do not close when clicking
+   * inside the media container.
+   */
+
+  inner?.addEventListener(
+    "click",
+    event => {
+
+      event.stopPropagation();
+
+    }
+  );
+
+
+  /*
+   * ESC closes viewer.
+   */
+
+  document.addEventListener(
+    "keydown",
+    event => {
+
+      if (
+        event.key === "Escape"
+      ) {
+
+        const isOpen =
+          overlay.classList.contains(
+            "show"
+          );
+
+
+        if (isOpen) {
+
+          closeGrowthMediaLightbox();
+
+        }
+
+      }
+
+    }
+  );
+
+}
+    
 /* =====================================================
    CONTENT BUTTONS
    ===================================================== */
@@ -5029,62 +5711,38 @@ function bindContentButtons(
         const mediaUrl =
           element.dataset.mediaUrl;
 
-
         if (!mediaUrl) {
-
           return;
-
         }
-
-
-        /*
-         * Prevent loading the same media
-         * twice if the card gets rebound.
-         */
 
         if (
           element.dataset.mediaLoaded ===
           "true"
         ) {
-
           return;
-
         }
-
 
         try {
 
           element.dataset.mediaLoading =
             "true";
 
-
           const objectUrl =
             await fetchAuthenticatedMedia(
               mediaUrl
             );
 
-
           if (!objectUrl) {
-
             throw new Error(
               "Protected media returned no object URL."
             );
-
           }
-
-
-          /*
-           * Store object URL so it can
-           * be revoked later if required.
-           */
 
           element.dataset.objectUrl =
             objectUrl;
 
-
           element.dataset.mediaLoaded =
             "true";
-
 
           /* =================================================
              IMAGE
@@ -5100,7 +5758,6 @@ function bindContentButtons(
 
           }
 
-
           /* =================================================
              VIDEO
              ================================================= */
@@ -5109,10 +5766,6 @@ function bindContentButtons(
             element.tagName ===
             "VIDEO"
           ) {
-
-            /*
-             * Remove any previous source.
-             */
 
             element
               .querySelectorAll(
@@ -5124,30 +5777,25 @@ function bindContentButtons(
                 }
               );
 
-
             const source =
               document.createElement(
                 "source"
               );
 
-
             source.src =
               objectUrl;
 
-
             source.type =
+              element.dataset.mimeType ||
               "video/mp4";
-
 
             element.appendChild(
               source
             );
 
-
             element.load();
 
           }
-
 
         } catch (error) {
 
@@ -5156,25 +5804,15 @@ function bindContentButtons(
             error
           );
 
-
-          /*
-           * IMAGE ERROR
-           */
-
           if (
             element.tagName ===
             "IMG"
           ) {
 
             element.alt =
-              "Unable to load marketing image.";
+              "Unable to load media.";
 
           }
-
-
-          /*
-           * VIDEO ERROR
-           */
 
           else if (
             element.tagName ===
@@ -5182,7 +5820,7 @@ function bindContentButtons(
           ) {
 
             element.innerHTML =
-              "Unable to load marketing reel.";
+              "Unable to load media.";
 
           }
 
@@ -5217,7 +5855,6 @@ function bindContentButtons(
                 ".growth-content-card"
               );
 
-
             const body =
               card
                 ?.querySelector(
@@ -5225,7 +5862,6 @@ function bindContentButtons(
                 )
                 ?.innerText ||
               "";
-
 
             try {
 
@@ -5235,10 +5871,8 @@ function bindContentButtons(
                   body
                 );
 
-
               button.textContent =
                 "Copied";
-
 
               setTimeout(
                 () => {
@@ -5250,14 +5884,12 @@ function bindContentButtons(
                 1200
               );
 
-
             } catch (error) {
 
               console.error(
                 "[CONTENT] Copy failed:",
                 error
               );
-
 
               alert(
                 "Could not copy content."
@@ -5353,17 +5985,14 @@ function bindContentButtons(
             const contentId =
               button.dataset.id;
 
-
             const channel =
               button.dataset.channel ||
               "instagram";
-
 
             const input =
               container.querySelector(
                 `[data-source-image-input][data-id="${contentId}"]`
               );
-
 
             if (!input) {
 
@@ -5372,15 +6001,12 @@ function bindContentButtons(
                 "error"
               );
 
-
               return;
 
             }
 
-
             input.dataset.channel =
               channel;
-
 
             /*
              * Reset first so selecting
@@ -5390,7 +6016,6 @@ function bindContentButtons(
 
             input.value =
               "";
-
 
             input.click();
 
@@ -5419,26 +6044,21 @@ function bindContentButtons(
             const file =
               input.files?.[0];
 
-
             if (!file) {
-
               return;
-
             }
-
 
             const contentId =
               input.dataset.id;
-
 
             const channel =
               input.dataset.channel ||
               "instagram";
 
 
-            /*
-             * Validate image.
-             */
+            /* =================================================
+               VALIDATE IMAGE
+               ================================================= */
 
             if (
               !file.type.startsWith(
@@ -5451,19 +6071,17 @@ function bindContentButtons(
                 "error"
               );
 
-
               input.value =
                 "";
-
 
               return;
 
             }
 
 
-            /*
-             * Protect against huge uploads.
-             */
+            /* =================================================
+               MAX SIZE
+               ================================================= */
 
             if (
               file.size >
@@ -5475,10 +6093,8 @@ function bindContentButtons(
                 "error"
               );
 
-
               input.value =
                 "";
-
 
               return;
 
@@ -5494,10 +6110,11 @@ function bindContentButtons(
 
 
               /*
-               * Upload the NEW source image.
+               * Uploading a new source image.
                *
-               * The backend should make this the
-               * latest source image for the content.
+               * Backend should create a new
+               * generation and make it the
+               * latest source image.
                */
 
               await uploadGrowthDishPhoto(
@@ -5514,23 +6131,18 @@ function bindContentButtons(
 
 
               /*
-               * IMPORTANT:
-               *
-               * Refresh media immediately.
-               *
-               * This makes the newly uploaded photo
-               * appear on the card without requiring
-               * a page refresh.
+               * Reload media immediately.
                */
 
               await loadGrowthMedia();
 
 
               /*
-               * Refresh the Growth content list.
+               * Reload cards.
                *
-               * This also causes the latest source image
-               * to be displayed.
+               * This makes the newly uploaded
+               * photo replace the previous
+               * source image on the card.
                */
 
               if (
@@ -5542,14 +6154,12 @@ function bindContentButtons(
 
               }
 
-
             } catch (error) {
 
               console.error(
                 "[MEDIA] Source image upload failed:",
                 error
               );
-
 
               showStatus(
                 error?.message ||
@@ -5558,11 +6168,6 @@ function bindContentButtons(
               );
 
             } finally {
-
-              /*
-               * Allow selecting the same image
-               * again later.
-               */
 
               input.value =
                 "";
@@ -5594,11 +6199,9 @@ function bindContentButtons(
             const contentId =
               button.dataset.id;
 
-
             const channel =
               button.dataset.channel ||
               "instagram";
-
 
             if (!contentId) {
 
@@ -5607,15 +6210,10 @@ function bindContentButtons(
                 "error"
               );
 
-
               return;
 
             }
 
-
-            /*
-             * Prevent double generation.
-             */
 
             if (
               button.dataset.generating ===
@@ -5632,10 +6230,8 @@ function bindContentButtons(
               button.dataset.generating =
                 "true";
 
-
               button.disabled =
                 true;
-
 
               button.textContent =
                 "✨ Creating Marketing Photo...";
@@ -5648,8 +6244,9 @@ function bindContentButtons(
 
 
               /*
-               * generateGrowthImage() itself finds
-               * the latest USER uploaded image.
+               * generateGrowthImage()
+               * selects the latest USER
+               * uploaded source image.
                */
 
               await generateGrowthImage(
@@ -5659,14 +6256,14 @@ function bindContentButtons(
 
 
               /*
-               * Refresh media.
+               * Reload media.
                */
 
               await loadGrowthMedia();
 
 
               /*
-               * Refresh Growth cards.
+               * Re-render content cards.
                */
 
               if (
@@ -5684,14 +6281,12 @@ function bindContentButtons(
                 "success"
               );
 
-
             } catch (error) {
 
               console.error(
                 "[MEDIA] Image generation failed:",
                 error
               );
-
 
               showStatus(
                 error?.message ||
@@ -5704,10 +6299,8 @@ function bindContentButtons(
               button.dataset.generating =
                 "false";
 
-
               button.disabled =
                 false;
-
 
               button.textContent =
                 "✨ Generate Marketing Image";
@@ -5739,11 +6332,9 @@ function bindContentButtons(
             const contentId =
               button.dataset.id;
 
-
             const channel =
               button.dataset.channel ||
               "instagram";
-
 
             if (!contentId) {
 
@@ -5752,15 +6343,10 @@ function bindContentButtons(
                 "error"
               );
 
-
               return;
 
             }
 
-
-            /*
-             * Prevent double rendering.
-             */
 
             if (
               button.dataset.rendering ===
@@ -5777,10 +6363,8 @@ function bindContentButtons(
               button.dataset.rendering =
                 "true";
 
-
               button.disabled =
                 true;
-
 
               button.textContent =
                 "🎬 Preparing...";
@@ -5806,13 +6390,11 @@ function bindContentButtons(
 
                   }
 
-
                   const percent =
                     Math.round(
                       progress *
                       100
                     );
-
 
                   button.textContent =
                     `🎬 Rendering ${percent}%`;
@@ -5829,8 +6411,7 @@ function bindContentButtons(
 
 
               /*
-               * Re-render cards so the
-               * new reel appears.
+               * Re-render card.
                */
 
               if (
@@ -5848,7 +6429,6 @@ function bindContentButtons(
                 "success"
               );
 
-
             } catch (error) {
 
               console.error(
@@ -5856,23 +6436,19 @@ function bindContentButtons(
                 error
               );
 
-
               showStatus(
                 error?.message ||
                 "Marketing reel generation failed.",
                 "error"
               );
 
-
             } finally {
 
               button.dataset.rendering =
                 "false";
 
-
               button.disabled =
                 false;
-
 
               button.textContent =
                 "🎬 Create 15s Reel";
@@ -5904,7 +6480,6 @@ function bindContentButtons(
             const contentId =
               button.dataset.id;
 
-
             if (!contentId) {
 
               showStatus(
@@ -5912,15 +6487,10 @@ function bindContentButtons(
                 "error"
               );
 
-
               return;
 
             }
 
-
-            /*
-             * Prevent double-click publishing.
-             */
 
             if (
               button.dataset.publishing ===
@@ -5937,18 +6507,12 @@ function bindContentButtons(
               button.dataset.publishing =
                 "true";
 
-
               button.disabled =
                 true;
-
 
               button.textContent =
                 "Publishing...";
 
-
-              /*
-               * Find content.
-               */
 
               const item =
                 (
@@ -5998,11 +6562,7 @@ function bindContentButtons(
 
 
               /* =================================================
-                 FIND LATEST AI MARKETING IMAGE
-
-                 IMPORTANT:
-                 Do NOT accidentally select the
-                 uploaded user image here.
+                 FIND LATEST AI IMAGE
                  ================================================= */
 
               const mediaItems =
@@ -6026,20 +6586,17 @@ function bindContentButtons(
                           ""
                         ).toLowerCase();
 
-
                       const provider =
                         String(
                           media.provider ||
                           ""
                         ).toLowerCase();
 
-
                       const status =
                         String(
                           media.status ||
                           ""
                         ).toLowerCase();
-
 
                       return (
                         type === "image" &&
@@ -6055,17 +6612,9 @@ function bindContentButtons(
                   );
 
 
-              /*
-               * Fallback to content image only
-               * if there is no generated image.
-               */
-
               const imageUrl =
                 generatedImage?.media_url ||
                 generatedImage?.url ||
-                item.image_url ||
-                item.imageUrl ||
-                item.media_url ||
                 "";
 
 
@@ -6079,7 +6628,7 @@ function bindContentButtons(
 
 
               /* =================================================
-                 VALIDATE HTTPS
+                 HTTPS
                  ================================================= */
 
               try {
@@ -6088,7 +6637,6 @@ function bindContentButtons(
                   new URL(
                     imageUrl
                   );
-
 
                 if (
                   parsed.protocol !==
@@ -6101,7 +6649,6 @@ function bindContentButtons(
 
                 }
 
-
               } catch (error) {
 
                 if (
@@ -6112,7 +6659,6 @@ function bindContentButtons(
                   throw error;
 
                 }
-
 
                 throw new Error(
                   "Instagram image URL is invalid."
@@ -6165,13 +6711,8 @@ function bindContentButtons(
               }
 
 
-              /* =================================================
-                 SUCCESS
-                 ================================================= */
-
               button.textContent =
                 "✓ Published";
-
 
               button.disabled =
                 true;
@@ -6185,10 +6726,6 @@ function bindContentButtons(
               );
 
 
-              /*
-               * Reload Instagram media.
-               */
-
               if (
                 typeof loadInstagramMedia ===
                 "function"
@@ -6199,10 +6736,6 @@ function bindContentButtons(
               }
 
 
-              /*
-               * Refresh Growth.
-               */
-
               if (
                 typeof loadGrowth ===
                 "function"
@@ -6212,7 +6745,6 @@ function bindContentButtons(
 
               }
 
-
             } catch (error) {
 
               console.error(
@@ -6220,14 +6752,11 @@ function bindContentButtons(
                 error
               );
 
-
               button.disabled =
                 false;
 
-
               button.dataset.publishing =
                 "false";
-
 
               button.textContent =
                 "📤 Publish to Instagram";
@@ -6246,6 +6775,1155 @@ function bindContentButtons(
 
       }
     );
+
+
+  /* =====================================================
+     MEDIA VIEWER / LIGHTBOX
+     ===================================================== */
+
+  bindGrowthMediaViewer(
+    container
+  );
+
+}
+
+
+/* ============================================================
+   MEDIA VIEWER / LIGHTBOX
+   ============================================================ */
+
+function ensureGrowthMediaLightbox() {
+
+  let overlay =
+    document.getElementById(
+      "growthMediaLightbox"
+    );
+
+
+  if (overlay) {
+    return overlay;
+  }
+
+
+  /* ==========================================================
+     STYLES
+     ========================================================== */
+
+  if (
+    !document.getElementById(
+      "growthMediaLightboxStyles"
+    )
+  ) {
+
+    const style =
+      document.createElement(
+        "style"
+      );
+
+
+    style.id =
+      "growthMediaLightboxStyles";
+
+
+    style.textContent = `
+      .growth-media-viewable {
+        cursor: zoom-in;
+      }
+
+      .growth-media-view-button {
+        position:absolute;
+        right:10px;
+        bottom:10px;
+        z-index:5;
+
+        display:inline-flex;
+        align-items:center;
+        gap:6px;
+
+        padding:7px 10px;
+
+        border:1px solid rgba(255,255,255,.18);
+        border-radius:8px;
+
+        background:rgba(0,0,0,.72);
+        color:#fff;
+
+        font-size:11px;
+        font-weight:700;
+
+        cursor:pointer;
+
+        backdrop-filter:blur(5px);
+      }
+
+      .growth-media-view-button:hover {
+        background:rgba(0,0,0,.9);
+      }
+
+      .growth-media-lightbox {
+        position:fixed;
+        inset:0;
+        z-index:999999;
+
+        display:none;
+
+        align-items:center;
+        justify-content:center;
+
+        padding:24px;
+
+        background:rgba(0,0,0,.94);
+
+        backdrop-filter:blur(10px);
+      }
+
+      .growth-media-lightbox.show {
+        display:flex;
+      }
+
+      .growth-media-lightbox-inner {
+        position:relative;
+
+        width:min(1280px, 96vw);
+        height:min(92vh, 920px);
+
+        display:flex;
+        align-items:center;
+        justify-content:center;
+
+        overflow:hidden;
+
+        border:1px solid rgba(255,255,255,.14);
+        border-radius:14px;
+
+        background:#080808;
+
+        box-shadow:
+          0 30px 120px rgba(0,0,0,.75);
+      }
+
+      .growth-media-lightbox-content {
+        width:100%;
+        height:100%;
+
+        display:flex;
+        align-items:center;
+        justify-content:center;
+
+        padding:24px 20px 20px;
+        box-sizing:border-box;
+      }
+
+      .growth-media-lightbox-content img {
+        display:block;
+
+        max-width:100%;
+        max-height:100%;
+
+        width:auto;
+        height:auto;
+
+        object-fit:contain;
+
+        cursor:default;
+      }
+
+      .growth-media-lightbox-content video {
+        display:block;
+
+        max-width:100%;
+        max-height:100%;
+
+        width:auto;
+        height:auto;
+
+        background:#000;
+      }
+
+      .growth-media-lightbox-close {
+        position:absolute;
+        top:10px;
+        right:10px;
+        z-index:20;
+
+        width:40px;
+        height:40px;
+
+        display:flex;
+        align-items:center;
+        justify-content:center;
+
+        padding:0;
+
+        border:0;
+        border-radius:50%;
+
+        background:rgba(0,0,0,.78);
+        color:#fff;
+
+        font-size:27px;
+        line-height:1;
+
+        cursor:pointer;
+      }
+
+      .growth-media-lightbox-close:hover {
+        background:rgba(220,38,38,.92);
+      }
+
+      .growth-media-lightbox-title {
+        position:absolute;
+        left:12px;
+        top:12px;
+        z-index:20;
+
+        max-width:calc(100% - 70px);
+
+        padding:7px 11px;
+
+        border:1px solid rgba(255,255,255,.12);
+        border-radius:7px;
+
+        background:rgba(0,0,0,.72);
+        color:#fff;
+
+        font-size:12px;
+        font-weight:700;
+
+        white-space:nowrap;
+        overflow:hidden;
+        text-overflow:ellipsis;
+      }
+
+      .growth-media-lightbox-loading {
+        color:#aaa;
+        font-size:13px;
+      }
+
+      .growth-media-lightbox-error {
+        max-width:520px;
+        padding:20px;
+
+        text-align:center;
+
+        color:#fca5a5;
+        font-size:13px;
+        line-height:1.5;
+      }
+
+      @media (max-width:650px) {
+
+        .growth-media-lightbox {
+          padding:8px;
+        }
+
+        .growth-media-lightbox-inner {
+          width:100%;
+          height:94vh;
+          border-radius:10px;
+        }
+
+        .growth-media-lightbox-content {
+          padding:22px 8px 8px;
+        }
+
+        .growth-media-lightbox-close {
+          width:36px;
+          height:36px;
+          font-size:24px;
+        }
+
+      }
+    `;
+
+
+    document.head.appendChild(
+      style
+    );
+
+  }
+
+
+  /* ==========================================================
+     OVERLAY
+     ========================================================== */
+
+  overlay =
+    document.createElement(
+      "div"
+    );
+
+
+  overlay.id =
+    "growthMediaLightbox";
+
+
+  overlay.className =
+    "growth-media-lightbox";
+
+
+  overlay.setAttribute(
+    "aria-hidden",
+    "true"
+  );
+
+
+  overlay.innerHTML = `
+    <div
+      class="growth-media-lightbox-inner"
+    >
+
+      <button
+        type="button"
+        class="growth-media-lightbox-close"
+        id="growthMediaLightboxClose"
+        aria-label="Close media viewer"
+      >
+        ×
+      </button>
+
+      <div
+        class="growth-media-lightbox-title"
+        id="growthMediaLightboxTitle"
+      >
+        Media
+      </div>
+
+      <div
+        class="growth-media-lightbox-content"
+        id="growthMediaLightboxContent"
+      ></div>
+
+    </div>
+  `;
+
+
+  document.body.appendChild(
+    overlay
+  );
+
+
+  /* ==========================================================
+     CLOSE
+     ========================================================== */
+
+  const closeButton =
+    overlay.querySelector(
+      "#growthMediaLightboxClose"
+    );
+
+
+  closeButton.addEventListener(
+    "click",
+    event => {
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      closeGrowthMediaLightbox();
+
+    }
+  );
+
+
+  /* ==========================================================
+     BACKDROP CLICK
+     ========================================================== */
+
+  overlay.addEventListener(
+    "click",
+    event => {
+
+      if (
+        event.target ===
+        overlay
+      ) {
+
+        closeGrowthMediaLightbox();
+
+      }
+
+    }
+  );
+
+
+  /* ==========================================================
+     ESC
+     ========================================================== */
+
+  if (
+    !window.__growthMediaLightboxEscBound
+  ) {
+
+    window.__growthMediaLightboxEscBound =
+      true;
+
+    document.addEventListener(
+      "keydown",
+      event => {
+
+        if (
+          event.key !==
+          "Escape"
+        ) {
+
+          return;
+
+        }
+
+        const currentOverlay =
+          document.getElementById(
+            "growthMediaLightbox"
+          );
+
+        if (
+          currentOverlay?.classList.contains(
+            "show"
+          )
+        ) {
+
+          closeGrowthMediaLightbox();
+
+        }
+
+      }
+    );
+
+  }
+
+
+  return overlay;
+}
+
+
+/* ============================================================
+   BIND MEDIA VIEWER
+   ============================================================ */
+
+function bindGrowthMediaViewer(
+  container
+) {
+
+  if (!container) {
+    return;
+  }
+
+
+  ensureGrowthMediaLightbox();
+
+
+  /* ==========================================================
+     EXPLICIT MEDIA OPENERS
+     ========================================================== */
+
+  container
+    .querySelectorAll(
+      "[data-open-media]"
+    )
+    .forEach(
+      element => {
+
+        if (
+          element.dataset.mediaViewerBound ===
+          "true"
+        ) {
+
+          return;
+
+        }
+
+
+        element.dataset.mediaViewerBound =
+          "true";
+
+
+        element.addEventListener(
+          "click",
+          async event => {
+
+            const mediaUrl =
+              element.dataset.mediaUrl ||
+              element
+                .querySelector(
+                  "[data-authenticated-media]"
+                )
+                ?.dataset
+                ?.mediaUrl ||
+              "";
+
+            const mediaType =
+              element.dataset.mediaType ||
+              "image";
+
+            const title =
+              element.dataset.mediaTitle ||
+              "Media";
+
+
+            if (!mediaUrl) {
+
+              showStatus(
+                "Media URL is missing.",
+                "error"
+              );
+
+              return;
+
+            }
+
+
+            event.preventDefault();
+
+
+            try {
+
+              await openGrowthMediaLightbox(
+                mediaUrl,
+                mediaType,
+                title
+              );
+
+            } catch (error) {
+
+              console.error(
+                "[MEDIA] Viewer failed:",
+                error
+              );
+
+            }
+
+          }
+        );
+
+      }
+    );
+
+
+  /* ==========================================================
+     CLICKABLE AUTHENTICATED IMAGES
+     ========================================================== */
+
+  container
+    .querySelectorAll(
+      'img[data-authenticated-media]'
+    )
+    .forEach(
+      image => {
+
+        if (
+          image.dataset.mediaViewerBound ===
+          "true"
+        ) {
+
+          return;
+
+        }
+
+
+        if (
+          image.closest(
+            "[data-open-media]"
+          )
+        ) {
+
+          return;
+
+        }
+
+
+        image.dataset.mediaViewerBound =
+          "true";
+
+
+        image.classList.add(
+          "growth-media-viewable"
+        );
+
+
+        image.title =
+          "Click to view full size";
+
+
+        image.addEventListener(
+          "click",
+          async event => {
+
+            event.preventDefault();
+
+
+            const mediaUrl =
+              image.dataset.mediaUrl;
+
+
+            if (!mediaUrl) {
+
+              showStatus(
+                "Media URL is missing.",
+                "error"
+              );
+
+              return;
+
+            }
+
+
+            try {
+
+              await openGrowthMediaLightbox(
+                mediaUrl,
+                "image",
+                image.alt ||
+                "Restaurant image"
+              );
+
+            } catch (error) {
+
+              console.error(
+                "[MEDIA] Image viewer failed:",
+                error
+              );
+
+            }
+
+          }
+        );
+
+      }
+    );
+
+
+  /* ==========================================================
+     CLICKABLE AUTHENTICATED VIDEOS
+     ========================================================== */
+
+  container
+    .querySelectorAll(
+      'video[data-authenticated-media]'
+    )
+    .forEach(
+      video => {
+
+        if (
+          video.dataset.mediaViewerBound ===
+          "true"
+        ) {
+
+          return;
+
+        }
+
+
+        if (
+          video.closest(
+            "[data-open-media]"
+          )
+        ) {
+
+          return;
+
+        }
+
+
+        video.dataset.mediaViewerBound =
+          "true";
+
+
+        let wrapper =
+          video.parentElement;
+
+
+        if (!wrapper) {
+          return;
+        }
+
+
+        const computed =
+          window.getComputedStyle(
+            wrapper
+          );
+
+
+        if (
+          computed.position ===
+          "static"
+        ) {
+
+          wrapper.style.position =
+            "relative";
+
+        }
+
+
+        if (
+          wrapper.querySelector(
+            "[data-open-video-lightbox]"
+          )
+        ) {
+
+          return;
+
+        }
+
+
+        const viewButton =
+          document.createElement(
+            "button"
+          );
+
+
+        viewButton.type =
+          "button";
+
+
+        viewButton.className =
+          "growth-media-view-button";
+
+
+        viewButton.dataset.openVideoLightbox =
+          "true";
+
+
+        viewButton.textContent =
+          "⛶ View Fullscreen";
+
+
+        viewButton.addEventListener(
+          "click",
+          async event => {
+
+            event.preventDefault();
+            event.stopPropagation();
+
+
+            const mediaUrl =
+              video.dataset.mediaUrl;
+
+
+            if (!mediaUrl) {
+
+              showStatus(
+                "Media URL is missing.",
+                "error"
+              );
+
+              return;
+
+            }
+
+
+            try {
+
+              await openGrowthMediaLightbox(
+                mediaUrl,
+                "video",
+                "Marketing Reel"
+              );
+
+            } catch (error) {
+
+              console.error(
+                "[MEDIA] Video viewer failed:",
+                error
+              );
+
+            }
+
+          }
+        );
+
+
+        wrapper.appendChild(
+          viewButton
+        );
+
+      }
+    );
+
+}
+
+
+/* ============================================================
+   OPEN MEDIA LIGHTBOX
+   ============================================================ */
+
+async function openGrowthMediaLightbox(
+  mediaUrl,
+  mediaType = "image",
+  title = "Media"
+) {
+
+  if (!mediaUrl) {
+
+    throw new Error(
+      "Media URL is missing."
+    );
+
+  }
+
+
+  const overlay =
+    ensureGrowthMediaLightbox();
+
+
+  const content =
+    overlay.querySelector(
+      "#growthMediaLightboxContent"
+    );
+
+
+  const titleElement =
+    overlay.querySelector(
+      "#growthMediaLightboxTitle"
+    );
+
+
+  if (!content) {
+
+    throw new Error(
+      "Media viewer content is unavailable."
+    );
+
+  }
+
+
+  /*
+   * Release previous blob URL.
+   */
+
+  releaseGrowthLightboxObjectUrls(
+    content
+  );
+
+
+  content.innerHTML = `
+    <div
+      class="growth-media-lightbox-loading"
+    >
+      Loading media...
+    </div>
+  `;
+
+
+  titleElement.textContent =
+    title || "Media";
+
+
+  overlay.classList.add(
+    "show"
+  );
+
+
+  overlay.setAttribute(
+    "aria-hidden",
+    "false"
+  );
+
+
+  document.body.style.overflow =
+    "hidden";
+
+
+  try {
+
+    /*
+     * IMPORTANT:
+     *
+     * The media endpoint is protected.
+     *
+     * Never directly put:
+     *
+     * /api/admin/media/file/:id
+     *
+     * into img.src.
+     *
+     * Use authenticated fetch and
+     * display the resulting Blob URL.
+     */
+
+    const objectUrl =
+      await fetchAuthenticatedMedia(
+        mediaUrl
+      );
+
+
+    if (!objectUrl) {
+
+      throw new Error(
+        "Media returned no object URL."
+      );
+
+    }
+
+
+    content.innerHTML =
+      "";
+
+
+    /* ========================================================
+       IMAGE
+       ======================================================== */
+
+    if (
+      mediaType ===
+      "image"
+    ) {
+
+      const image =
+        document.createElement(
+          "img"
+        );
+
+
+      image.src =
+        objectUrl;
+
+
+      image.alt =
+        title || "Restaurant image";
+
+
+      image.dataset.objectUrl =
+        objectUrl;
+
+
+      content.appendChild(
+        image
+      );
+
+
+      return;
+
+    }
+
+
+    /* ========================================================
+       VIDEO
+       ======================================================== */
+
+    if (
+      mediaType ===
+      "video"
+    ) {
+
+      const video =
+        document.createElement(
+          "video"
+        );
+
+
+      video.src =
+        objectUrl;
+
+
+      video.controls =
+        true;
+
+
+      video.autoplay =
+        true;
+
+
+      video.playsInline =
+        true;
+
+
+      video.preload =
+        "auto";
+
+
+      video.dataset.objectUrl =
+        objectUrl;
+
+
+      video.setAttribute(
+        "aria-label",
+        title || "Marketing reel"
+      );
+
+
+      content.appendChild(
+        video
+      );
+
+
+      try {
+
+        await video.play();
+
+      } catch {
+
+        /*
+         * Browser autoplay policy may
+         * block playback.
+         *
+         * Controls are still available.
+         */
+
+      }
+
+
+      return;
+
+    }
+
+
+    throw new Error(
+      `Unsupported media type: ${mediaType}`
+    );
+
+  } catch (error) {
+
+    content.innerHTML = `
+      <div
+        class="growth-media-lightbox-error"
+      >
+        ${escapeHtml(
+          error?.message ||
+          "Unable to load media."
+        )}
+      </div>
+    `;
+
+
+    throw error;
+
+  }
+
+}
+
+
+/* ============================================================
+   RELEASE LIGHTBOX OBJECT URLS
+   ============================================================ */
+
+function releaseGrowthLightboxObjectUrls(
+  container
+) {
+
+  if (!container) {
+    return;
+  }
+
+
+  container
+    .querySelectorAll(
+      "[data-object-url]"
+    )
+    .forEach(
+      element => {
+
+        const objectUrl =
+          element.dataset.objectUrl;
+
+
+        if (
+          objectUrl &&
+          objectUrl.startsWith(
+            "blob:"
+          )
+        ) {
+
+          try {
+
+            URL.revokeObjectURL(
+              objectUrl
+            );
+
+          } catch (error) {
+
+            console.warn(
+              "[MEDIA] Could not release object URL:",
+              error
+            );
+
+          }
+
+        }
+
+      }
+    );
+
+}
+
+
+/* ============================================================
+   CLOSE MEDIA LIGHTBOX
+   ============================================================ */
+
+function closeGrowthMediaLightbox() {
+
+  const overlay =
+    document.getElementById(
+      "growthMediaLightbox"
+    );
+
+
+  if (!overlay) {
+    return;
+  }
+
+
+  const content =
+    overlay.querySelector(
+      "#growthMediaLightboxContent"
+    );
+
+
+  /* ==========================================================
+     STOP VIDEO
+     ========================================================== */
+
+  const video =
+    content?.querySelector(
+      "video"
+    );
+
+
+  if (video) {
+
+    try {
+
+      video.pause();
+
+    } catch {}
+
+  }
+
+
+  /* ==========================================================
+     RELEASE BLOB URL
+     ========================================================== */
+
+  releaseGrowthLightboxObjectUrls(
+    content
+  );
+
+
+  /* ==========================================================
+     CLEAR
+     ========================================================== */
+
+  if (content) {
+
+    content.innerHTML =
+      "";
+
+  }
+
+
+  overlay.classList.remove(
+    "show"
+  );
+
+
+  overlay.setAttribute(
+    "aria-hidden",
+    "true"
+  );
+
+
+  document.body.style.overflow =
+    "";
 
 }
     
@@ -10647,7 +12325,51 @@ function bindEvents() {
 
   </script>
 
+<!-- ============================================================
+     MEDIA VIEWER / LIGHTBOX
+     ============================================================ -->
 
+<div
+  id="growthMediaLightbox"
+  class="growth-media-lightbox"
+  aria-hidden="true"
+>
+
+  <div
+    class="growth-media-lightbox-inner"
+    id="growthMediaLightboxInner"
+  >
+
+    <button
+      type="button"
+      class="growth-media-lightbox-close"
+      id="growthMediaLightboxClose"
+      aria-label="Close media viewer"
+    >
+      ×
+    </button>
+
+    <div
+      class="growth-media-lightbox-title"
+      id="growthMediaLightboxTitle"
+    >
+      Media
+    </div>
+
+    <div
+      id="growthMediaLightboxContent"
+      style="
+        width:100%;
+        height:100%;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+      "
+    ></div>
+
+  </div>
+
+</div>
 </body>
 
 </html>
