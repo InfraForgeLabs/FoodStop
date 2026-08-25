@@ -2338,49 +2338,70 @@
   </div>
 
 
-  <!-- FOODSTOP GENERATED CONTENT -->
+<!-- FOODSTOP GENERATED CONTENT -->
+
+<div
+  class="growth-card"
+  style="margin-top:15px;"
+>
+
+  <div class="growth-section-header">
+
+    <div>
+
+      <h2>
+        FoodStop Instagram Content
+
+        <span
+          style="
+            display:inline-block;
+            margin-left:8px;
+            padding:4px 8px;
+            border-radius:6px;
+            background:#ffaa00;
+            color:#000;
+            font-size:10px;
+            font-weight:800;
+            text-transform:uppercase;
+            vertical-align:middle;
+          "
+        >
+          Early Access
+        </span>
+
+      </h2>
+
+      <p>
+        Generate Instagram-ready posts from the
+        restaurant's actual menu. Review and approve
+        content before publishing.
+      </p>
+
+    </div>
+
+
+    <button
+      id="growthGenerateInstagramBtn"
+      class="growth-btn growth-btn-primary"
+    >
+      ✨ Generate Instagram Content
+    </button>
+
+  </div>
+
 
   <div
-    class="growth-card"
-    style="margin-top:15px;"
+    id="growthInstagramContent"
+    class="growth-content-list"
   >
 
-    <div class="growth-section-header">
-
-      <div>
-
-        <h2>
-          FoodStop Instagram Content
-        </h2>
-
-        <p>
-          Generate posts, captions, stories and reel ideas
-          from the restaurant's actual menu.
-        </p>
-
-      </div>
-
-      <button
-        id="growthGenerateInstagramBtn"
-        class="growth-btn growth-btn-primary"
-      >
-        ✨ Generate Instagram Content
-      </button>
-
+    <div class="growth-empty">
+      No Instagram content generated yet.
     </div>
 
+  </div>
 
-    <div
-      id="growthInstagramContent"
-      class="growth-content-list"
-    >
-
-      <div class="growth-empty">
-        No Instagram content generated yet.
-      </div>
-
-    </div>
-
+</div>
   </div>
 
 </section>
@@ -3809,38 +3830,34 @@ async function loadLocation() {
     }
 
 
-    /* =====================================================
-       INSTAGRAM CONTENT
-       ===================================================== */
+ /* =====================================================
+   INSTAGRAM CONTENT
+   ===================================================== */
 
-    function renderInstagramContent() {
+function renderInstagramContent() {
 
-      const container =
-        document.getElementById(
-          "growthInstagramContent"
-        );
+  const container =
+    document.getElementById(
+      "growthInstagramContent"
+    );
 
-
-      const content =
-        (growthData?.content || [])
-          .filter(
-            item =>
-              String(
-                item.channel ||
-                ""
-              ).toLowerCase() ===
-              "instagram"
-          );
-
-
-      renderContentList(
-        container,
-        content,
-        "instagram"
+  const content =
+    (growthData?.content || [])
+      .filter(
+        item =>
+          String(
+            item.channel ||
+            ""
+          ).toLowerCase() ===
+          "instagram"
       );
 
-    }
-
+  renderContentList(
+    container,
+    content,
+    "instagram"
+  );
+}
 
     /* =====================================================
        CONTENT LIST
@@ -3886,248 +3903,741 @@ async function loadLocation() {
     }
 
 
-    /* =====================================================
-       CONTENT CARD
-       ===================================================== */
+/* =====================================================
+   CONTENT CARD
+   ===================================================== */
 
-    function contentCard(
-      item,
-      channel
-    ) {
+function contentCard(
+  item,
+  channel
+) {
 
-      return `
+  const isInstagram =
+    channel === "instagram";
 
-        <article
-          class="growth-content-card"
-          data-content-card="${escapeHtml(
-            item.id || ""
-          )}"
+  const contentId =
+    escapeHtml(
+      item.id || ""
+    );
+
+  const body =
+    item.body ||
+    item.content ||
+    "";
+
+  const caption =
+    item.caption ||
+    body ||
+    "";
+
+  const imageUrl =
+    item.image_url ||
+    item.imageUrl ||
+    item.media_url ||
+    "";
+
+
+  return `
+
+    <article
+      class="growth-content-card"
+      data-content-card="${contentId}"
+    >
+
+      <div class="growth-content-top">
+
+        <div>
+
+          <span
+            class="
+              channel-badge
+              ${
+                channel === "google"
+                  ? "channel-google"
+                  : "channel-instagram"
+              }
+            "
+          >
+            ${escapeHtml(
+              item.content_type ||
+              channel
+            )}
+          </span>
+
+          <div
+            class="growth-content-title"
+            style="margin-top:7px;"
+          >
+            ${escapeHtml(
+              item.title ||
+              "Untitled content"
+            )}
+          </div>
+
+        </div>
+
+        <span
+          class="growth-content-status"
         >
+          ${escapeHtml(
+            item.status ||
+            "draft"
+          )}
+        </span>
 
-          <div class="growth-content-top">
+      </div>
 
-            <div>
 
-              <span
-                class="
-                  channel-badge
-                  ${
-                    channel === "google"
-                      ? "channel-google"
-                      : "channel-instagram"
-                  }
+      ${
+        isInstagram && imageUrl
+          ? `
+            <div
+              style="
+                margin-top:12px;
+                border-radius:10px;
+                overflow:hidden;
+                background:#111;
+              "
+            >
+              <img
+                src="${escapeHtml(imageUrl)}"
+                alt="Instagram content image"
+                style="
+                  display:block;
+                  width:100%;
+                  max-height:420px;
+                  object-fit:cover;
                 "
-              >
-                ${escapeHtml(
-                  item.content_type ||
-                  channel
-                )}
-              </span>
+                loading="lazy"
+              />
+            </div>
+          `
+          : ""
+      }
+
+
+      <div class="growth-content-body">
+
+        ${escapeHtml(
+          body
+        )}
+
+      </div>
+
+
+      ${
+        isInstagram
+          ? `
+            <div
+              style="
+                margin-top:10px;
+                padding:10px;
+                border-radius:8px;
+                background:rgba(255,255,255,.04);
+                font-size:12px;
+                line-height:1.5;
+              "
+            >
+              <strong>
+                Instagram Caption
+              </strong>
 
               <div
-                class="growth-content-title"
-                style="margin-top:7px;"
+                style="margin-top:5px;"
               >
                 ${escapeHtml(
-                  item.title ||
-                  "Untitled content"
+                  caption
                 )}
               </div>
-
             </div>
-
-            <span
-              class="growth-content-status"
-            >
-              ${escapeHtml(
-                item.status ||
-                "draft"
-              )}
-            </span>
-
-          </div>
+          `
+          : ""
+      }
 
 
-          <div class="growth-content-body">
+      <div class="growth-content-actions">
 
-            ${escapeHtml(
-              item.body ||
-              item.content ||
-              ""
-            )}
-
-          </div>
-
-
-          <div class="growth-content-actions">
-
-            <button
-              class="
-                growth-btn
-                growth-btn-secondary
-              "
-              data-copy-content
-            >
-              Copy
-            </button>
+        <button
+          class="
+            growth-btn
+            growth-btn-secondary
+          "
+          data-copy-content
+        >
+          Copy
+        </button>
 
 
-            <button
-              class="
-                growth-btn
-                growth-btn-secondary
-              "
-              data-edit-content
-              data-id="${escapeHtml(
-                item.id || ""
-              )}"
-            >
-              Edit
-            </button>
+        <button
+          class="
+            growth-btn
+            growth-btn-secondary
+          "
+          data-edit-content
+          data-id="${contentId}"
+        >
+          Edit
+        </button>
 
 
-            <button
-              class="
-                growth-btn
-                growth-btn-green
-              "
-              data-approve-content
-              data-id="${escapeHtml(
-                item.id || ""
-              )}"
-            >
-              Approve
-            </button>
-
-          </div>
-
-        </article>
-
-      `;
-
-    }
+        <button
+          class="
+            growth-btn
+            growth-btn-green
+          "
+          data-approve-content
+          data-id="${contentId}"
+        >
+          Approve
+        </button>
 
 
-    /* =====================================================
-       CONTENT BUTTONS
-       ===================================================== */
+        ${
+          isInstagram
+            ? `
+              <button
+                class="
+                  growth-btn
+                  growth-btn-primary
+                "
+                data-publish-instagram
+                data-id="${contentId}"
+              >
+                📤 Publish to Instagram
+              </button>
+            `
+            : ""
+        }
 
-    function bindContentButtons(
-      container
-    ) {
+      </div>
 
-      container
-        .querySelectorAll(
-          "[data-copy-content]"
-        )
-        .forEach(
-          button => {
+    </article>
 
-            button.addEventListener(
-              "click",
-              async () => {
+  `;
 
-                const card =
-                  button.closest(
-                    ".growth-content-card"
-                  );
+}
 
+/* =====================================================
+   CONTENT BUTTONS
+   ===================================================== */
 
-                const body =
-                  card
-                    ?.querySelector(
-                      ".growth-content-body"
-                    )
-                    ?.innerText ||
-                  "";
+function bindContentButtons(
+  container
+) {
 
+  /* =====================================================
+     COPY
+     ===================================================== */
 
-                try {
+  container
+    .querySelectorAll(
+      "[data-copy-content]"
+    )
+    .forEach(
+      button => {
 
-                  await navigator
-                    .clipboard
-                    .writeText(
-                      body
-                    );
+        button.addEventListener(
+          "click",
+          async () => {
 
+            const card =
+              button.closest(
+                ".growth-content-card"
+              );
+
+            const body =
+              card
+                ?.querySelector(
+                  ".growth-content-body"
+                )
+                ?.innerText ||
+              "";
+
+            try {
+
+              await navigator
+                .clipboard
+                .writeText(
+                  body
+                );
+
+              button.textContent =
+                "Copied";
+
+              setTimeout(
+                () => {
 
                   button.textContent =
-                    "Copied";
+                    "Copy";
+
+                },
+                1200
+              );
+
+            } catch (e) {
+
+              alert(
+                "Could not copy content."
+              );
+
+            }
+
+          }
+        );
+
+      }
+    );
 
 
-                  setTimeout(
-                    () => {
+  /* =====================================================
+     EDIT
+     ===================================================== */
 
-                      button.textContent =
-                        "Copy";
+  container
+    .querySelectorAll(
+      "[data-edit-content]"
+    )
+    .forEach(
+      button => {
 
-                    },
-                    1200
+        button.addEventListener(
+          "click",
+          () => {
+
+            openEditModal(
+              button.dataset.id
+            );
+
+          }
+        );
+
+      }
+    );
+
+
+  /* =====================================================
+     APPROVE
+     ===================================================== */
+
+  container
+    .querySelectorAll(
+      "[data-approve-content]"
+    )
+    .forEach(
+      button => {
+
+        button.addEventListener(
+          "click",
+          async () => {
+
+            await approveContent(
+              button.dataset.id
+            );
+
+          }
+        );
+
+      }
+    );
+
+
+  /* =====================================================
+     PUBLISH TO INSTAGRAM
+     ===================================================== */
+
+  container
+    .querySelectorAll(
+      "[data-publish-instagram]"
+    )
+    .forEach(
+      button => {
+
+        button.addEventListener(
+          "click",
+          async () => {
+
+            const contentId =
+              button.dataset.id;
+
+            if (!contentId) {
+
+              showStatus(
+                "Instagram content ID is missing.",
+                "error"
+              );
+
+              return;
+
+            }
+
+
+            /*
+             * Prevent double-click publishing.
+             */
+
+            if (
+              button.dataset.publishing ===
+              "true"
+            ) {
+
+              return;
+
+            }
+
+
+            try {
+
+              button.dataset.publishing =
+                "true";
+
+              button.disabled =
+                true;
+
+              button.textContent =
+                "Publishing...";
+
+
+              /*
+               * Find the content from
+               * current Growth data.
+               */
+
+              const item =
+                (growthData?.content || [])
+                  .find(
+                    content =>
+                      String(
+                        content.id
+                      ) ===
+                      String(
+                        contentId
+                      )
                   );
 
 
-                } catch (e) {
+              if (!item) {
 
-                  alert(
-                    "Could not copy content."
+                throw new Error(
+                  "Instagram content could not be found."
+                );
+
+              }
+
+
+              /*
+               * Caption.
+               */
+
+              const caption =
+                item.caption ||
+                item.body ||
+                item.content ||
+                "";
+
+
+              if (
+                !caption.trim()
+              ) {
+
+                throw new Error(
+                  "Instagram caption is empty."
+                );
+
+              }
+
+
+              /*
+               * Image URL.
+               *
+               * The backend requires an HTTPS
+               * image URL for Instagram publishing.
+               */
+
+              const imageUrl =
+                item.image_url ||
+                item.imageUrl ||
+                item.media_url ||
+                "";
+
+
+              if (!imageUrl) {
+
+                throw new Error(
+                  "This Instagram post does not have an image yet."
+                );
+
+              }
+
+
+              /*
+               * Validate HTTPS.
+               */
+
+              try {
+
+                const parsed =
+                  new URL(
+                    imageUrl
+                  );
+
+                if (
+                  parsed.protocol !==
+                  "https:"
+                ) {
+
+                  throw new Error(
+                    "Instagram image must use HTTPS."
                   );
 
                 }
 
-              }
-            );
+              } catch (error) {
 
-          }
-        );
+                if (
+                  error?.message ===
+                  "Instagram image must use HTTPS."
+                ) {
 
+                  throw error;
 
-      container
-        .querySelectorAll(
-          "[data-edit-content]"
-        )
-        .forEach(
-          button => {
+                }
 
-            button.addEventListener(
-              "click",
-              () => {
-
-                openEditModal(
-                  button.dataset.id
+                throw new Error(
+                  "Instagram image URL is invalid."
                 );
 
               }
-            );
-
-          }
-        );
 
 
-      container
-        .querySelectorAll(
-          "[data-approve-content]"
-        )
-        .forEach(
-          button => {
+              showStatus(
+                "Publishing to Instagram...",
+                "success"
+              );
 
-            button.addEventListener(
-              "click",
-              async () => {
 
-                await approveContent(
-                  button.dataset.id
+              /*
+               * Call FoodStop Worker.
+               */
+
+              const response =
+                await growthApi(
+                  "/api/admin/instagram/publish",
+                  {
+                    method: "POST",
+
+                    body:
+                      JSON.stringify({
+                        image_url:
+                          imageUrl,
+
+                        caption:
+                          caption
+                      })
+                  }
+                );
+
+
+              if (
+                !response?.success
+              ) {
+
+                throw new Error(
+                  response?.error ||
+                  "Instagram publishing failed."
                 );
 
               }
-            );
+
+
+              /*
+               * Success.
+               */
+
+              button.textContent =
+                "✓ Published";
+
+              button.disabled =
+                true;
+
+
+              showStatus(
+                response?.instagram?.username
+                  ? `Published to @${response.instagram.username}.`
+                  : "Published to Instagram successfully.",
+                "success"
+              );
+
+
+              /*
+               * Reload Instagram posts
+               * so the newly published post
+               * appears immediately.
+               */
+
+              if (
+                typeof loadInstagramMedia ===
+                "function"
+              ) {
+
+                await loadInstagramMedia();
+
+              }
+
+
+              /*
+               * Refresh Growth content/status.
+               */
+
+              await loadGrowth();
+
+
+            } catch (error) {
+
+              console.error(
+                "[INSTAGRAM] Publish failed:",
+                error
+              );
+
+
+              button.disabled =
+                false;
+
+              button.dataset.publishing =
+                "false";
+
+              button.textContent =
+                "📤 Publish to Instagram";
+
+
+              showStatus(
+                error?.message ||
+                  "Failed to publish to Instagram.",
+                "error"
+              );
+
+            }
 
           }
         );
 
+      }
+    );
+
+}
+
+
+ async function publishToInstagram(item, button) {
+  if (button.dataset.publishing === "true") {
+    return;
+  }
+
+  button.dataset.publishing = "true";
+  button.disabled = true;
+
+  try {
+    const caption =
+      item.caption ||
+      item.body ||
+      item.content ||
+      "";
+
+    const imageUrl =
+      item.image_url ||
+      item.imageUrl ||
+      item.media_url ||
+      "";
+
+    if (!imageUrl) {
+      throw new Error(
+        "This Instagram post does not have an image yet."
+      );
     }
 
+    // Instagram requires HTTPS image URL
+    try {
+      const parsed = new URL(imageUrl);
 
-  // =====================================================
+      if (parsed.protocol !== "https:") {
+        throw new Error(
+          "Instagram image must use HTTPS."
+        );
+      }
+    } catch (error) {
+      if (
+        error?.message ===
+        "Instagram image must use HTTPS."
+      ) {
+        throw error;
+      }
+
+      throw new Error(
+        "Instagram image URL is invalid."
+      );
+    }
+
+    showStatus(
+      "Publishing to Instagram...",
+      "success"
+    );
+
+    const response = await growthApi(
+      "/api/admin/instagram/publish",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          image_url: imageUrl,
+          caption: caption
+        })
+      }
+    );
+
+    if (!response?.success) {
+      throw new Error(
+        response?.error ||
+        "Instagram publishing failed."
+      );
+    }
+
+    button.textContent = "✓ Published";
+    button.disabled = true;
+
+    showStatus(
+      response?.instagram?.username
+        ? `Published to @${response.instagram.username}.`
+        : "Published to Instagram successfully.",
+      "success"
+    );
+
+    // Refresh Instagram posts
+    if (
+      typeof loadInstagramMedia === "function"
+    ) {
+      await loadInstagramMedia();
+    }
+
+    // Refresh Growth content/status
+    await loadGrowth();
+
+  } catch (error) {
+    console.error(
+      "[INSTAGRAM] Publish failed:",
+      error
+    );
+
+    button.disabled = false;
+    button.dataset.publishing = "false";
+    button.textContent =
+      "📤 Publish to Instagram";
+
+    showStatus(
+      error?.message ||
+        "Failed to publish to Instagram.",
+      "error"
+    );
+  }
+}
+    
+// =====================================================
 // MENU INTELLIGENCE
 // =====================================================
 
