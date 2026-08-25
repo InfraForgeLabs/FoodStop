@@ -5448,79 +5448,112 @@ async function generateGrowthImage(
   contentId,
   channel = "instagram"
 ) {
+
   if (!contentId) {
+
     throw new Error(
       "Content ID is missing."
     );
+
   }
+
 
   const mediaItems =
     growthMedia[
       String(contentId)
     ] || [];
 
+
   /*
-   * Find the latest uploaded
-   * restaurant/dish photo.
+   * Find latest user-uploaded
+   * dish photo.
    */
+
   const sourceImage =
     [...mediaItems]
       .reverse()
-      .find(media => {
-        const type =
-          String(
-            media.media_type ||
-            media.type ||
-            ""
-          ).toLowerCase();
+      .find(
+        media => {
 
-        const provider =
-          String(
-            media.provider ||
-            ""
-          ).toLowerCase();
+          const type =
+            String(
+              media.media_type ||
+              media.type ||
+              ""
+            ).toLowerCase();
 
-        const status =
-          String(
-            media.status ||
-            ""
-          ).toLowerCase();
+          const provider =
+            String(
+              media.provider ||
+              ""
+            ).toLowerCase();
 
-        return (
-          type === "image" &&
-          provider === "user" &&
-          (
-            status === "uploaded" ||
-            status === "completed"
-          )
-        );
-      });
+          const status =
+            String(
+              media.status ||
+              ""
+            ).toLowerCase();
+
+          return (
+
+            type === "image" &&
+
+            provider === "user" &&
+
+            (
+              status === "uploaded" ||
+              status === "completed"
+            )
+
+          );
+
+        }
+      );
+
 
   if (!sourceImage) {
+
     throw new Error(
       "Please upload a dish photo first."
     );
+
   }
+
 
   /*
    * IMPORTANT:
-   * Use the actual uploaded image URL.
+   *
+   * Do NOT use media_url here.
+   *
+   * media_url points to:
+   *
+   * /api/admin/media/file/:id
+   *
+   * which requires authentication.
+   *
+   * We only send the generation ID.
    */
-  const sourceImageUrl =
-    sourceImage.media_url ||
-    sourceImage.url ||
-    "";
 
-  if (!sourceImageUrl) {
+  const sourceGenerationId =
+    sourceImage.id ||
+    sourceImage.generation_id ||
+    sourceImage.generationId;
+
+
+  if (!sourceGenerationId) {
+
     throw new Error(
-      "Uploaded dish image URL is missing."
+      "Uploaded image generation ID is missing."
     );
+
   }
+
 
   showStatus(
     "Enhancing dish photo into a premium marketing image...",
     "success"
   );
+
 
   const response =
     await growthApi(
@@ -5530,70 +5563,82 @@ async function generateGrowthImage(
 
         body:
           JSON.stringify({
+
             channel,
 
             content_id:
               String(contentId),
 
-            source_image_url:
-              sourceImageUrl,
+            source_generation_id:
+              String(
+                sourceGenerationId
+              ),
 
             prompt:
               `
-Transform the provided restaurant dish photograph
-into a premium professional restaurant marketing photograph.
+Transform the uploaded restaurant dish
+photograph into a premium professional
+restaurant marketing photograph.
 
 IMPORTANT:
-Preserve the exact dish from the source image.
+This is IMAGE EDITING, not a new dish.
+
+Preserve the exact original dish.
 
 Preserve:
-- the exact food
+- exact food
 - dish identity
 - ingredients
 - plate or bowl
 - garnish
 - food shape
-- portion
+- portion size
 - recognizable details
 
-Enhance the existing photograph rather than
-inventing a different dish.
+Improve the existing photograph.
 
 MARKETING STYLE:
+
 - premium commercial food photography
+- high-end restaurant advertising
 - cinematic restaurant lighting
 - appetizing presentation
 - realistic food texture
 - warm natural highlights
+- controlled shadows
 - subtle depth
 - shallow depth of field
-- professional advertising photography
 - elegant restaurant atmosphere
-- clean premium background
-- realistic shadows and reflections
-- polished Instagram-ready composition
+- premium clean background
+- realistic reflections
+- professional composition
+- Instagram-ready marketing photography
 
-Improve:
+Enhance:
+
 - lighting
 - exposure
 - contrast
 - color balance
-- composition
+- sharpness
 - depth
 - background
 - food presentation
-- overall photographic quality
+- photographic quality
 
-The final image should look like the
-same real dish professionally photographed
-for a high-end restaurant advertising campaign.
+The result must look like the
+SAME REAL DISH photographed by a
+professional restaurant photographer.
 
 DO NOT:
+
 - replace the dish
-- add different ingredients
+- invent a different dish
+- change ingredients
+- add ingredients
+- remove important ingredients
+- change the plate
 - add another plate
-- change the food identity
-- invent food
 - add people
 - add hands
 - add text
@@ -5601,29 +5646,38 @@ DO NOT:
 - add logos
 - add watermarks
 - create fake branding
-- make the food look plastic
-- make it look like CGI
-- excessively saturate the image
+- make food look plastic
+- make food look CGI
+- excessively saturate colors
               `.trim()
+
           })
+
       }
     );
 
+
   if (!response?.success) {
+
     throw new Error(
       response?.error ||
       "Marketing image generation failed."
     );
+
   }
+
 
   showStatus(
     "Premium marketing image generated successfully.",
     "success"
   );
 
+
   await loadGrowthMedia();
 
+
   return response;
+
 }
 
 /* =====================================================
