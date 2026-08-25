@@ -1132,13 +1132,374 @@ async function prepareSourceImageForFlux(
 }
 
 /* ============================================================
+   DYNAMIC RESTAURANT MARKETING CREATIVE
+   ============================================================ */
+
+const MARKETING_CREATIVES = [
+
+  {
+    id: "bold-fast-food",
+    name: "Bold Fast Food Campaign",
+
+    keywords: [
+      "fries",
+      "burger",
+      "wrap",
+      "shawarma",
+      "nugget",
+      "fried",
+      "wings",
+      "sandwich"
+    ],
+
+    prompt: `
+Create a bold, high-impact fast-food advertising campaign.
+
+VISUAL DIRECTION:
+- dramatic dark restaurant environment
+- strong warm orange/red highlights
+- deep blacks and rich contrast
+- hero-product composition
+- food filling most of the frame
+- dramatic directional lighting
+- appetizing crispy texture
+- subtle atmospheric depth
+- premium commercial advertising photography
+- energetic social-media composition
+
+The result should feel like a professionally designed
+fast-food campaign rather than a normal food photograph.
+`
+  },
+
+  {
+    id: "street-food",
+    name: "Street Food Campaign",
+
+    keywords: [
+      "quesadilla",
+      "taco",
+      "roll",
+      "momo",
+      "chaat",
+      "kebab",
+      "street",
+      "tikka"
+    ],
+
+    prompt: `
+Create a premium modern street-food advertising campaign.
+
+VISUAL DIRECTION:
+- contemporary street-food atmosphere
+- warm cinematic lighting
+- textured restaurant environment
+- subtle urban character
+- rich natural food colors
+- close hero-food perspective
+- dynamic composition
+- shallow depth of field
+- realistic steam where appropriate
+- appetizing texture
+- premium but energetic presentation
+
+Make the food feel freshly prepared at a popular
+premium street-food restaurant.
+`
+  },
+
+  {
+    id: "premium-dark",
+    name: "Premium Restaurant",
+
+    keywords: [
+      "steak",
+      "pasta",
+      "pizza",
+      "platter",
+      "premium",
+      "special",
+      "combo"
+    ],
+
+    prompt: `
+Create a sophisticated premium restaurant advertising campaign.
+
+VISUAL DIRECTION:
+- elegant dark restaurant environment
+- cinematic directional lighting
+- refined table surface
+- warm highlights
+- controlled shadows
+- shallow depth of field
+- sophisticated composition
+- premium plating
+- realistic reflections
+- luxurious restaurant atmosphere
+- editorial food photography
+
+The result should feel like a professional restaurant
+campaign photographed by a high-end commercial food photographer.
+`
+  },
+
+  {
+    id: "indian-rich",
+    name: "Rich Indian Food Campaign",
+
+    keywords: [
+      "biryani",
+      "butter chicken",
+      "paneer",
+      "dal",
+      "curry",
+      "naan",
+      "thali",
+      "masala",
+      "tandoori"
+    ],
+
+    prompt: `
+Create a premium Indian restaurant advertising campaign.
+
+VISUAL DIRECTION:
+- rich warm golden lighting
+- deep natural reds and earthy tones
+- elegant Indian restaurant atmosphere
+- subtle brass/copper table elements
+- cinematic shadows
+- rich food texture
+- appetizing steam where appropriate
+- premium presentation
+- authentic restaurant environment
+- sophisticated Indian food photography
+
+Make the food look rich, authentic, freshly prepared
+and professionally styled for restaurant advertising.
+`
+  },
+
+  {
+    id: "fresh-natural",
+    name: "Fresh Natural Campaign",
+
+    keywords: [
+      "salad",
+      "healthy",
+      "fruit",
+      "vegetable",
+      "bowl",
+      "fresh",
+      "smoothie"
+    ],
+
+    prompt: `
+Create a fresh premium lifestyle food campaign.
+
+VISUAL DIRECTION:
+- bright natural daylight
+- clean premium environment
+- fresh natural colors
+- subtle greenery
+- elegant modern table surface
+- soft shadows
+- realistic ingredients
+- appetizing freshness
+- shallow depth of field
+- premium lifestyle photography
+
+The result should feel fresh, healthy, natural and modern.
+`
+  },
+
+  {
+    id: "dessert-luxury",
+    name: "Luxury Dessert Campaign",
+
+    keywords: [
+      "cake",
+      "brownie",
+      "dessert",
+      "ice cream",
+      "waffle",
+      "pancake",
+      "chocolate",
+      "cookie",
+      "pastry"
+    ],
+
+    prompt: `
+Create a luxurious dessert advertising campaign.
+
+VISUAL DIRECTION:
+- elegant premium setting
+- dramatic but soft lighting
+- rich chocolate/caramel/golden tones where appropriate
+- beautiful dessert styling
+- shallow depth of field
+- sophisticated composition
+- appetizing texture
+- subtle highlights
+- premium editorial food photography
+
+Make the dessert look indulgent, luxurious and irresistible.
+`
+  },
+
+  {
+    id: "cafe-lifestyle",
+    name: "Cafe Lifestyle Campaign",
+
+    keywords: [
+      "coffee",
+      "cafe",
+      "tea",
+      "latte",
+      "cappuccino",
+      "shake"
+    ],
+
+    prompt: `
+Create a premium modern cafe lifestyle campaign.
+
+VISUAL DIRECTION:
+- warm natural cafe lighting
+- wooden or textured cafe surface
+- soft morning atmosphere
+- gentle background blur
+- realistic steam where appropriate
+- cozy premium environment
+- natural shadows
+- lifestyle photography
+- sophisticated composition
+
+The image should feel like a premium modern cafe advertisement.
+`
+  },
+
+  {
+    id: "summer-refreshing",
+    name: "Summer Refreshing Campaign",
+
+    keywords: [
+      "juice",
+      "lemonade",
+      "mocktail",
+      "drink",
+      "smoothie",
+      "milkshake",
+      "cold"
+    ],
+
+    prompt: `
+Create a premium refreshing summer beverage campaign.
+
+VISUAL DIRECTION:
+- bright energetic environment
+- fresh vibrant lighting
+- realistic condensation
+- refreshing atmosphere
+- clean premium surface
+- subtle splash or freshness cues where appropriate
+- shallow depth of field
+- modern commercial beverage photography
+
+Make the beverage look extremely refreshing and desirable.
+`
+  }
+
+];
+
+/* ============================================================
+   SELECT CREATIVE DIRECTION
+   ============================================================ */
+
+function selectMarketingCreative(
+  dishName = "",
+  prompt = "",
+  generationId = null
+) {
+
+  const text =
+    `${dishName} ${prompt}`
+      .toLowerCase();
+
+  const matched =
+    MARKETING_CREATIVES.filter(
+      creative =>
+        creative.keywords.some(
+          keyword =>
+            text.includes(
+              keyword
+            )
+        )
+    );
+
+  /*
+   * If we know the dish category,
+   * use an appropriate creative.
+   */
+
+  if (matched.length) {
+
+    /*
+     * Rotate between matching styles
+     * so repeated generations don't
+     * always look identical.
+     */
+
+    const index =
+      generationId
+        ? Number(generationId) %
+          matched.length
+        : 0;
+
+    return matched[index];
+
+  }
+
+  /*
+   * Generic fallback.
+   */
+
+  return {
+
+    id:
+      "premium-editorial",
+
+    name:
+      "Premium Editorial Campaign",
+
+    prompt: `
+Create a premium professional restaurant
+advertising campaign.
+
+VISUAL DIRECTION:
+- cinematic commercial food photography
+- sophisticated environment
+- dramatic directional lighting
+- shallow depth of field
+- strong hero-food composition
+- premium restaurant atmosphere
+- realistic texture
+- natural colors
+- professional advertising photography
+
+Create a completely new photographic composition.
+`
+  };
+
+}
+
+/* ============================================================
    GENERATE / EDIT IMAGE
    ============================================================ */
 
 async function generateImageWithCloudflareAI(
   env,
   prompt,
-  sourceImage = null
+  sourceImage = null,
+  options = {}
 ) {
 
   if (
@@ -1219,116 +1580,114 @@ async function generateImageWithCloudflareAI(
        ======================================================== */
 
     const marketingPrompt = `
-Create a NEW high-end commercial restaurant food photograph
-using IMAGE 0 as the reference for the FOOD SUBJECT.
+CREATE A BRAND-NEW RESTAURANT MARKETING PHOTOGRAPH.
 
-IMAGE 0 IS A REFERENCE, NOT A PHOTO TO COPY.
+The uploaded image is IMAGE 0.
 
-The final result MUST visibly look like a completely new
-professional restaurant advertising photograph.
+IMAGE 0 is ONLY the food reference.
+
+Do NOT reproduce the original photograph.
 
 ============================================================
-FOOD IDENTITY
+FOOD IDENTITY — PRESERVE
 ============================================================
 
-Preserve the recognizable identity of the food.
+The customer must recognize the SAME REAL DISH.
 
-Keep:
-- the same dish
-- the same main food
-- the same important ingredients
-- the same recognizable garnish
-- the same food type
+Preserve:
+
+- same dish
+- same primary food
+- same important ingredients
+- same recognizable garnish
+- same food identity
 - realistic food texture
 - realistic portion
+- realistic food appearance
 
-The customer must still recognize this as the same dish.
-
-However, DO NOT preserve the original photograph's composition.
+Do NOT replace the food with another dish.
 
 ============================================================
-MAJOR VISUAL TRANSFORMATION — REQUIRED
+MAJOR CREATIVE TRANSFORMATION — REQUIRED
 ============================================================
 
-The final image MUST be substantially different
-from the source photograph.
+The output MUST look like a newly photographed
+professional restaurant advertisement.
 
-Do NOT simply:
-- copy the source image
-- upscale the source image
-- sharpen the source image
-- brighten the source image
-- apply a color filter
-- reproduce the same framing
-- reproduce the same camera angle
-- reproduce the same background
-- reproduce the same crop
-- reproduce the same lighting
+The result MUST NOT look like the uploaded photo.
 
-Instead, RE-COMPOSE the scene as a professional
-commercial food advertisement.
+Do NOT:
+
+- copy the original composition
+- copy the original camera angle
+- copy the original crop
+- copy the original background
+- copy the original lighting
+- simply sharpen the source
+- simply brighten the source
+- simply recolor the source
+- upscale the source
+- reproduce the source photograph
+
+Instead:
+
+RE-DESIGN THE ENTIRE PHOTOGRAPHIC SCENE.
+
+============================================================
+SELECTED CREATIVE CAMPAIGN
+============================================================
+
+${creative.name}
+
+${creative.prompt}
 
 ============================================================
 CAMERA
 ============================================================
 
-Create a professional food-photography camera setup.
-
 Use:
-- a new camera angle
-- a new perspective
-- a new crop
-- a new composition
-- realistic 50mm commercial photography look
-- slightly low hero-food perspective
+
+- new camera angle
+- new perspective
+- new crop
+- professional commercial lens
+- hero-food perspective
 - strong subject separation
 - shallow depth of field
-- crisp focus on the food
-- soft background bokeh
+- cinematic depth
+- professional food photography
 
-The source camera position must NOT be reproduced.
+The original camera position must NOT be reproduced.
 
 ============================================================
 FOOD STYLING
 ============================================================
 
-Make the food look freshly prepared and professionally styled.
+Professionally restyle the food.
 
 Improve:
-- food arrangement
+
+- arrangement
+- presentation
 - sauce appearance
 - texture
 - highlights
-- natural shadows
-- appetizing surface detail
 - dimensionality
-- presentation
+- natural shadows
+- appetizing details
 
-The food should look like it was professionally prepared
-for a restaurant advertising campaign.
-
-Do not make the food plastic or artificial.
+The food must remain believable and authentic.
 
 ============================================================
 ENVIRONMENT
 ============================================================
 
-CREATE A NEW PREMIUM RESTAURANT ENVIRONMENT.
+Create a COMPLETELY NEW environment.
 
-Replace the ordinary source background.
+The source background must NOT be reproduced.
 
-Use:
-
-- elegant dark or warm restaurant table
-- premium natural surface
-- subtle restaurant atmosphere
-- tasteful environmental elements
-- soft background bokeh
-- realistic depth
-- cinematic ambience
-- controlled visual clutter
-
-The original background should NOT be reproduced.
+Build a professional restaurant advertising environment
+appropriate to the selected creative campaign.
 
 ============================================================
 LIGHTING
@@ -1336,113 +1695,91 @@ LIGHTING
 
 Completely relight the scene.
 
-Use professional commercial food lighting:
+Use:
 
-- strong directional key light
-- warm highlights on the food
-- controlled soft shadows
+- directional key light
+- cinematic highlights
+- controlled shadows
 - subtle rim light
 - realistic reflections
 - dimensional texture
-- cinematic contrast
-- premium restaurant atmosphere
-
-Lighting should clearly differ from the source photograph.
+- professional commercial lighting
 
 ============================================================
 COMPOSITION
 ============================================================
 
-Create a new advertising composition.
+Create a NEW advertising composition.
 
-The food must be the HERO SUBJECT.
+The food is the HERO.
 
 Use:
 
 - intentional negative space
 - strong visual hierarchy
-- attractive food placement
-- premium restaurant styling
+- premium styling
 - foreground/background separation
 - cinematic depth
-- visually balanced composition
-
-DO NOT reproduce the original composition.
-
-DO NOT reproduce the original crop.
-
-DO NOT reproduce the original camera angle.
+- balanced composition
 
 ============================================================
-COLOR
+TEXT
 ============================================================
 
-Use sophisticated commercial food color grading.
+DO NOT generate text.
 
-Colors should be:
+DO NOT generate:
 
-- warm
-- rich
-- natural
-- appetizing
-- premium
-- realistic
+- headlines
+- prices
+- logos
+- captions
+- watermarks
+- fake branding
+- typography
 
-Avoid excessive saturation.
+The final output should be clean advertising photography.
 
 ============================================================
-FINAL RESULT
+FINAL QUALITY
 ============================================================
 
 The final image should look like:
 
-A professional food photographer was hired by
-a premium restaurant to create a brand-new
-Instagram advertising photograph of this dish.
+A professional commercial food photographer
+was hired to create a completely NEW advertising
+campaign for this restaurant.
 
-It should look substantially different from IMAGE 0.
+The viewer should immediately understand:
 
-IMAGE 0 provides the food reference.
-
-The final image provides the NEW PHOTOGRAPH.
-
-The viewer should immediately see:
-"SAME DISH — COMPLETELY NEW PROFESSIONAL PHOTO."
+SAME DISH
++
+COMPLETELY NEW PROFESSIONAL CAMPAIGN
 
 ============================================================
 STRICTLY FORBIDDEN
 ============================================================
 
-Do NOT:
+- identical source photograph
+- original composition
+- original camera angle
+- original background
+- original crop
+- simple enhancement
+- CGI food
+- plastic food
+- distorted food
+- unrelated food
+- people
+- hands
+- text
+- prices
+- logos
+- watermarks
 
-- copy the original photograph
-- preserve the original composition
-- preserve the original camera angle
-- preserve the original background
-- preserve the original crop
-- simply enhance the original pixels
-- make a simple color correction
-- make a simple brightness adjustment
-- create an identical image
-- replace the dish
-- invent a completely different dish
-- remove the main food
-- add unrelated food
-- add people
-- add hands
-- add text
-- add prices
-- add logos
-- add watermarks
-- add fake branding
-- create CGI food
-- create plastic food
-- distort the food
-- excessively saturate
+${clean(prompt)}
 
-${clean(prompt) || ""}
 `.trim();
-
 
     /* ========================================================
        BUILD MULTIPART FORM
@@ -2169,6 +2506,44 @@ async function updateGeneration(
 
 }
 
+/* ============================================================
+   REPLACE PREVIOUS MEDIA FOR CONTENT
+   ============================================================ */
+
+async function replacePreviousContentMedia(
+  db,
+  {
+    locationId,
+    contentId,
+    channel
+  }
+) {
+  if (!contentId) {
+    return;
+  }
+
+  await db.prepare(`
+    UPDATE media_generations
+    SET
+      status = 'replaced',
+      updated_at = ?
+    WHERE location_id = ?
+      AND content_id = ?
+      AND channel = ?
+      AND status IN (
+        'uploaded',
+        'processing',
+        'completed'
+      )
+  `)
+  .bind(
+    nowIso(),
+    locationId,
+    String(contentId),
+    channel
+  )
+  .run();
+}
 
 /* ============================================================
    FIND GENERATION
@@ -2364,6 +2739,20 @@ export async function uploadSourceImageRoute(
     const expiresAt =
       expirationIso();
 
+
+    await replacePreviousContentMedia(
+      c.env.DB,
+      {
+        locationId:
+          payload.location_id,
+
+        contentId,
+
+        channel:
+          channel ||
+          "instagram"
+      }
+    );
 
     const generationId =
       await createGeneration(
@@ -2677,30 +3066,45 @@ export async function generateImageRoute(
       null;
 
 
+    /*
+     * Optional dish name.
+     *
+     * This is passed into the image generation layer so
+     * the creative can be adapted to the actual dish.
+     */
+
+    const dishName =
+      clean(
+        body?.dish_name ||
+        body?.dishName ||
+        ""
+      );
+
+
     /* ========================================================
        SOURCE GENERATION
        ======================================================== */
 
     /*
-     * The frontend should send:
+     * The frontend sends:
      *
      * source_generation_id
      *
      * Example:
      *
      * {
-     *   "source_generation_id": 5
+     *   "source_generation_id": 15,
+     *   "dish_name": "Cheese Fries"
      * }
+     *
      *
      * We retrieve the original image directly from R2.
      *
-     * IMPORTANT:
-     *
      * We DO NOT fetch:
      *
-     * /api/admin/media/file/5
+     * /api/admin/media/file/15
      *
-     * because that endpoint is protected by JWT.
+     * because that endpoint requires Authorization.
      */
 
     const sourceGenerationId =
@@ -2816,7 +3220,7 @@ export async function generateImageRoute(
 
 
     /* ========================================================
-       SOURCE MUST BE USABLE
+       SOURCE R2 KEY REQUIRED
        ======================================================== */
 
     if (
@@ -2831,16 +3235,23 @@ export async function generateImageRoute(
     }
 
 
+    /* ========================================================
+       SOURCE MUST BE READY
+       ======================================================== */
+
     /*
-     * We intentionally allow:
+     * We allow:
      *
      * uploaded
      * completed
      *
-     * because the user can use either:
+     * This allows the system to use either:
      *
-     * - original uploaded dish image
-     * - previously generated marketing image
+     * 1. Original uploaded dish photo
+     * 2. Previously completed generated image
+     *
+     * However, the frontend marketing flow should normally
+     * pass the original user-uploaded image.
      */
 
     const sourceStatus =
@@ -2864,7 +3275,7 @@ export async function generateImageRoute(
 
 
     /* ========================================================
-       GET SOURCE IMAGE DIRECTLY FROM R2
+       LOAD SOURCE IMAGE DIRECTLY FROM R2
        ======================================================== */
 
     console.log(
@@ -2877,19 +3288,22 @@ export async function generateImageRoute(
           sourceRow.r2_key,
 
         locationId:
-          payload.location_id
+          payload.location_id,
+
+        dishName:
+          dishName || null
       }
     );
 
 
-    sourceImage =
+    const r2Source =
       await c.env.R2_BUCKET.get(
         sourceRow.r2_key
       );
 
 
     if (
-      !sourceImage
+      !r2Source
     ) {
 
       return jsonError(
@@ -2901,21 +3315,23 @@ export async function generateImageRoute(
 
 
     /* ========================================================
-       VALIDATE SOURCE CONTENT TYPE
+       SOURCE MIME TYPE
        ======================================================== */
 
     const sourceMimeType =
       sourceRow.mime_type ||
-      sourceImage.httpMetadata?.contentType ||
+      r2Source.httpMetadata?.contentType ||
       "image/jpeg";
 
 
     if (
       !String(
         sourceMimeType
-      ).toLowerCase().startsWith(
-        "image/"
       )
+        .toLowerCase()
+        .startsWith(
+          "image/"
+        )
     ) {
 
       return jsonError(
@@ -2926,24 +3342,19 @@ export async function generateImageRoute(
     }
 
 
+    /* ========================================================
+       CONVERT R2 OBJECT TO BLOB
+       ======================================================== */
+
     /*
-     * IMPORTANT:
+     * R2ObjectBody itself is not one of the input types
+     * accepted by generateImageWithCloudflareAI().
      *
-     * generateImageWithCloudflareAI() accepts:
-     *
-     * Blob
-     * ArrayBuffer
-     * Uint8Array
-     * data:image/... URI
-     * HTTP URL
-     *
-     * R2ObjectBody is not one of those types.
-     *
-     * Therefore convert the R2 object to a Blob.
+     * Convert it to ArrayBuffer -> Blob.
      */
 
     const sourceArrayBuffer =
-      await sourceImage.arrayBuffer();
+      await r2Source.arrayBuffer();
 
 
     sourceImage =
@@ -2973,10 +3384,14 @@ export async function generateImageRoute(
     );
 
 
+    /* ========================================================
+       SOURCE MEDIA URL
+       ======================================================== */
+
     /*
-     * Keep the protected media URL only as metadata.
+     * Keep this URL only as metadata.
      *
-     * It is NOT used to download the source.
+     * It is NOT used to download the source image.
      */
 
     sourceImageUrl =
@@ -3029,7 +3444,7 @@ export async function generateImageRoute(
 
 
     /* ========================================================
-       GENERATE IMAGE
+       GENERATE MARKETING IMAGE
        ======================================================== */
 
     try {
@@ -3038,10 +3453,21 @@ export async function generateImageRoute(
         "[MEDIA] Starting marketing image edit:",
         {
           sourceGenerationId,
-          generationId
+          generationId,
+          dishName:
+            dishName || null
         }
       );
 
+
+      /*
+       * IMPORTANT:
+       *
+       * Pass the actual R2 Blob.
+       *
+       * Also pass the dish information so the AI layer
+       * can create a stronger marketing composition.
+       */
 
       const generated =
         await generateImageWithCloudflareAI(
@@ -3049,7 +3475,18 @@ export async function generateImageRoute(
 
           prompt,
 
-          sourceImage
+          sourceImage,
+
+          {
+            dishName,
+
+            generationId:
+              sourceGenerationId,
+
+            contentId,
+
+            channel
+          }
         );
 
 
@@ -3103,13 +3540,17 @@ export async function generateImageRoute(
       }
 
 
+      /* ======================================================
+         MIME TYPE
+         ====================================================== */
+
       const mimeType =
         generated.mimeType ||
         "image/jpeg";
 
 
       /* ======================================================
-         DETERMINE EXTENSION
+         EXTENSION
          ====================================================== */
 
       const extension =
@@ -3175,6 +3616,103 @@ export async function generateImageRoute(
         `${MEDIA_BASE_URL}` +
         `/api/admin/media/file/` +
         `${generationId}`;
+
+
+      /* ======================================================
+         VERIFY SOURCE IS STILL CURRENT
+         ====================================================== */
+
+      /*
+       * This prevents an old generation from overwriting
+       * a newer uploaded dish photo.
+       *
+       * Example:
+       *
+       * Photo A
+       *   ↓
+       * generation starts
+       *
+       * User uploads Photo B
+       *   ↓
+       * generation finishes
+       *
+       * Photo A result is discarded.
+       */
+
+      const currentSource =
+        await c.env.DB.prepare(`
+          SELECT
+            id,
+            status,
+            provider,
+            content_id,
+            channel
+          FROM media_generations
+          WHERE id = ?
+            AND location_id = ?
+          LIMIT 1
+        `)
+        .bind(
+          sourceGenerationId,
+          payload.location_id
+        )
+        .first();
+
+
+      if (
+        !currentSource ||
+        currentSource.provider !== "user" ||
+        currentSource.status !== "uploaded"
+      ) {
+
+        console.log(
+          "[MEDIA] Source was replaced while generation was running:",
+          {
+            sourceGenerationId,
+            generationId
+          }
+        );
+
+
+        /*
+         * Delete generated R2 object because it no longer
+         * belongs to the current uploaded source.
+         */
+
+        if (
+          r2Key
+        ) {
+
+          await c.env.R2_BUCKET.delete(
+            r2Key
+          );
+
+        }
+
+
+        await updateGeneration(
+          c.env.DB,
+
+          generationId,
+
+          {
+
+            status:
+              "replaced",
+
+            errorMessage:
+              "Source image was replaced before generation completed."
+
+          }
+        );
+
+
+        return jsonError(
+          "The dish photo was replaced while the marketing image was being generated.",
+          409
+        );
+
+      }
 
 
       /* ======================================================
@@ -3258,6 +3796,9 @@ export async function generateImageRoute(
           source_media_url:
             sourceImageUrl,
 
+          dish_name:
+            dishName || null,
+
           expires_at:
             expiresAt
 
@@ -3295,7 +3836,6 @@ export async function generateImageRoute(
             "Image generation failed."
 
         }
-
       );
 
 
