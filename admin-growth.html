@@ -3257,6 +3257,75 @@
 }
 
 
+/* ============================================================
+   LOAD AUTHENTICATED MEDIA IMAGE
+   ============================================================ */
+
+async function loadAuthenticatedMediaImage(
+  mediaUrl
+) {
+
+  if (!mediaUrl) {
+
+    throw new Error(
+      "Media URL is missing."
+    );
+
+  }
+
+
+  const response =
+    await growthApi(
+      mediaUrl,
+      {
+        method:
+          "GET"
+      }
+    );
+
+
+  if (
+    !response
+  ) {
+
+    throw new Error(
+      "Media request returned no response."
+    );
+
+  }
+
+
+  /*
+   * growthApi() may return JSON for normal
+   * API calls, but media is binary.
+   *
+   * If your growthApi currently automatically
+   * parses JSON, use fetchWithAuth below instead.
+   */
+
+
+  const blob =
+    await response.blob();
+
+
+  if (
+    !blob ||
+    !blob.size
+  ) {
+
+    throw new Error(
+      "Media file is empty."
+    );
+
+  }
+
+
+  return URL.createObjectURL(
+    blob
+  );
+
+}
+    
     /* =====================================================
        LOCATION
        ===================================================== */
