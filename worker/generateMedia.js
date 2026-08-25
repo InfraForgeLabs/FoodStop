@@ -761,12 +761,185 @@ ${
 
 
 /* ============================================================
-   CLOUDFLARE IMAGE GENERATION
+   CLOUDFLARE IMAGE GENERATION / IMAGE EDITING
+   ============================================================ */
+
+const IMAGE_EDIT_MODEL =
+  "@cf/black-forest-labs/flux-2-klein-4b";
+
+
+/* ============================================================
+   PREPARE SOURCE IMAGE FOR FLUX.2 KLEIN
+   ============================================================ */
+
+/*
+ * FLUX.2 Klein reference images must be smaller than
+ * 512x512.
+ *
+ * We resize the user's original image to a maximum of
+ * 510x510 before sending it to the AI model.
+ *
+ * IMPORTANT:
+ *
+ * Original image stays untouched in R2.
+ *
+ * This resized image exists only in memory for AI input.
+ */
+
+async function prepareSourceImageForFlux(
+  env,
+  sourceImage
+) {
+
+  if (
+    !sourceImage
+  ) {
+
+    throw new Error(
+      "Source image is required."
+    );
+
+  }
+
+
+  if (
+    !(sourceImage instanceof Blob)
+  ) {
+
+    throw new Error(
+      "Source image must be a Blob."
+    );
+
+  }
+
+
+  if (
+    !env?.IMAGES
+  ) {
+
+    throw new Error(
+      "Cloudflare Images binding (IMAGES) is not configured."
+    );
+
+  }
+
+
+  console.log(
+    "[MEDIA] Preparing source image for FLUX.2 Klein:",
+    {
+      size:
+        sourceImage.size,
+
+      type:
+        sourceImage.type
+    }
+  );
+
+
+  /*
+   * ==========================================================
+   * RESIZE
+   * ==========================================================
+   *
+   * 510x510 is intentional.
+   *
+   * Cloudflare requires reference images to be smaller
+   * than 512x512.
+   *
+   * scale-down preserves the original aspect ratio.
+   */
+
+  const transformedResponse =
+    await env.IMAGES
+      .input(
+        sourceImage
+      )
+      .transform({
+        width:
+          510,
+
+        height:
+          510,
+
+        fit:
+          "scale-down"
+      })
+      .output({
+        format:
+          "image/jpeg",
+
+        quality:
+          82
+      })
+      .response();
+
+
+  if (
+    !transformedResponse?.ok
+  ) {
+
+    throw new Error(
+      `Source image resize failed: HTTP ${transformedResponse?.status || 500}`
+    );
+
+  }
+
+
+  const resizedBytes =
+    await transformedResponse.arrayBuffer();
+
+
+  if (
+    !resizedBytes ||
+    resizedBytes.byteLength === 0
+  ) {
+
+    throw new Error(
+      "Source image resize returned empty data."
+    );
+
+  }
+
+
+  const resizedBlob =
+    new Blob(
+      [
+        resizedBytes
+      ],
+      {
+        type:
+          "image/jpeg"
+      }
+    );
+
+
+  console.log(
+    "[MEDIA] SOURCE IMAGE RESIZED FOR FLUX.2 KLEIN:",
+    {
+      originalBytes:
+        sourceImage.size,
+
+      resizedBytes:
+        resizedBlob.size,
+
+      type:
+        resizedBlob.type
+    }
+  );
+
+
+  return resizedBlob;
+
+}
+
+/* ============================================================
+   GENERATE / EDIT IMAGE
    ============================================================ */
 
 async function generateImageWithCloudflareAI(
   env,
-  prompt
+  prompt,
+  sourceImage = null
 ) {
 
   if (
@@ -774,9 +947,383 @@ async function generateImageWithCloudflareAI(
   ) {
 
     throw new Error(
-
       "Cloudflare Workers AI binding (AI) is not configured."
+    );
 
+  }
+
+
+  /* ==========================================================
+     IMAGE EDITING
+     ========================================================== */
+
+  if (sourceImage) {
+
+    /*
+     * --------------------------------------------------------
+     * Prepare source
+     * --------------------------------------------------------
+     */
+
+    let imageBlob =
+      await prepareSourceImageForFlux(
+        sourceImage
+      );
+
+
+    /*
+     * --------------------------------------------------------
+     * Validate size
+     * --------------------------------------------------------
+     */
+
+    if (
+      imageBlob.size >
+      10 * 1024 * 1024
+    ) {
+
+      throw new Error(
+        "Source image is too large. Maximum size is 10 MB."
+      );
+
+    }
+
+
+    console.log(
+      "[MEDIA] IMAGE EDIT SOURCE:",
+      {
+        size:
+          imageBlob.size,
+
+        type:
+          imageBlob.type
+      }
+    );
+
+
+    /* ========================================================
+       BUILD MARKETING PROMPT
+       ======================================================== */
+
+    const marketingPrompt = `
+Create a NEW premium commercial restaurant advertising
+photograph using the uploaded food photograph as the
+source/reference.
+
+The uploaded image contains the REAL DISH that must remain
+the subject of the advertisement.
+
+IMPORTANT:
+Keep the same recognizable food and dish identity,
+but DO NOT simply reproduce the original photograph.
+
+PRESERVE THE FOOD:
+- same dish
+- same main ingredients
+- same recognizable food identity
+- realistic food texture
+- realistic portion
+- recognizable garnish where appropriate
+
+TRANSFORM THE PHOTOGRAPHY:
+
+Create a noticeably different professional food-commercial
+presentation.
+
+Change and improve:
+- camera composition
+- framing
+- photographic perspective
+- depth of field
+- lighting direction
+- background
+- restaurant atmosphere
+- food styling
+- visual hierarchy
+- shadows
+- highlights
+- contrast
+- color grading
+
+MARKETING LOOK:
+
+High-end restaurant advertising campaign.
+
+Use:
+- cinematic warm restaurant lighting
+- professional studio-quality food lighting
+- appetizing highlights on the food
+- realistic natural shadows
+- shallow depth of field
+- premium bokeh
+- elegant restaurant environment
+- sophisticated table setting
+- realistic reflections
+- polished commercial photography
+- strong visual focus on the food
+- premium Instagram advertising aesthetic
+
+COMPOSITION:
+
+Recompose the scene rather than copying the source
+composition.
+
+Place the dish as the hero subject.
+
+Use an attractive professional restaurant camera
+composition with the food occupying the visual focus.
+
+Create natural foreground and background depth.
+
+The background should be softly blurred and elegant.
+
+The result should look like a professional food photographer
+was hired to photograph this dish for a restaurant campaign.
+
+VERY IMPORTANT:
+
+This must look like a NEW MARKETING PHOTOGRAPH,
+not an enhanced copy of the uploaded photograph.
+
+Keep the food recognizable while substantially improving
+the photographic presentation.
+
+DO NOT:
+- create a different dish
+- replace the main food
+- add unrelated food
+- add people
+- add hands
+- add text
+- add prices
+- add logos
+- add watermarks
+- create CGI-looking food
+- create plastic-looking food
+- excessively oversaturate
+- distort the food
+- make the result look artificial
+
+${clean(prompt) || ""}
+`.trim();
+
+
+    /* ========================================================
+       MULTIPART REQUEST
+       ======================================================== */
+
+    const form =
+      new FormData();
+
+
+    /*
+     * CRITICAL:
+     *
+     * FLUX.2 Klein expects:
+     *
+     * input_image_0
+     */
+
+    form.append(
+      "input_image_0",
+      imageBlob,
+      "source.jpg"
+    );
+
+
+    /*
+     * Marketing prompt.
+     */
+
+    form.append(
+      "prompt",
+      marketingPrompt
+    );
+
+
+    /*
+     * Instagram portrait format.
+     */
+
+    form.append(
+      "width",
+      "1024"
+    );
+
+
+    form.append(
+      "height",
+      "1280"
+    );
+
+
+    /*
+     * Guidance makes the model follow the
+     * marketing instruction more strongly.
+     *
+     * Keep moderate to avoid excessive distortion.
+     */
+
+    form.append(
+      "guidance",
+      "4"
+    );
+
+
+    /*
+     * DO NOT send:
+     *
+     * seed
+     * steps
+     *
+     * Klein 4B uses fixed 4-step inference.
+     */
+
+
+    /* ========================================================
+       SERIALIZE MULTIPART
+       ======================================================== */
+
+    const formResponse =
+      new Response(
+        form
+      );
+
+
+    const formStream =
+      formResponse.body;
+
+
+    const formContentType =
+      formResponse.headers.get(
+        "content-type"
+      );
+
+
+    if (
+      !formStream ||
+      !formContentType
+    ) {
+
+      throw new Error(
+        "Could not construct multipart image request."
+      );
+
+    }
+
+
+    console.log(
+      "[MEDIA] RUNNING FLUX.2 KLEIN IMAGE EDIT"
+    );
+
+
+    /* ========================================================
+       RUN CLOUDFLARE AI
+       ======================================================== */
+
+    const result =
+      await env.AI.run(
+        IMAGE_EDIT_MODEL,
+        {
+          multipart: {
+
+            body:
+              formStream,
+
+            contentType:
+              formContentType
+
+          }
+        }
+      );
+
+
+    if (
+      !result?.image
+    ) {
+
+      throw new Error(
+        "Cloudflare AI returned no edited image."
+      );
+
+    }
+
+
+    console.log(
+      "[MEDIA] FLUX.2 KLEIN EDIT COMPLETED"
+    );
+
+
+    return {
+
+      base64:
+        result.image,
+
+      mimeType:
+        "image/jpeg",
+
+      provider:
+        "cloudflare",
+
+      model:
+        IMAGE_EDIT_MODEL
+
+    };
+
+  }
+
+
+  /* ==========================================================
+     TEXT-TO-IMAGE FALLBACK
+     ========================================================== */
+
+  const form =
+    new FormData();
+
+
+  form.append(
+    "prompt",
+    buildImagePrompt(
+      prompt
+    )
+  );
+
+
+  form.append(
+    "width",
+    "1024"
+  );
+
+
+  form.append(
+    "height",
+    "1280"
+  );
+
+
+  const formResponse =
+    new Response(
+      form
+    );
+
+
+  const formStream =
+    formResponse.body;
+
+
+  const formContentType =
+    formResponse.headers.get(
+      "content-type"
+    );
+
+
+  if (
+    !formStream ||
+    !formContentType
+  ) {
+
+    throw new Error(
+      "Could not construct multipart image request."
     );
 
   }
@@ -784,28 +1331,18 @@ async function generateImageWithCloudflareAI(
 
   const result =
     await env.AI.run(
-
-      IMAGE_MODEL,
-
+      IMAGE_EDIT_MODEL,
       {
+        multipart: {
 
-        prompt:
+          body:
+            formStream,
 
-          buildImagePrompt(
-            prompt
-          ),
+          contentType:
+            formContentType
 
-        /*
-         * Keep image generation inexpensive.
-         *
-         * No seed because the deployed schema previously
-         * rejected it.
-         */
-        steps:
-          4
-
+        }
       }
-
     );
 
 
@@ -814,9 +1351,7 @@ async function generateImageWithCloudflareAI(
   ) {
 
     throw new Error(
-
       "Cloudflare AI returned no image."
-
     );
 
   }
@@ -834,12 +1369,40 @@ async function generateImageWithCloudflareAI(
       "cloudflare",
 
     model:
-      IMAGE_MODEL
+      IMAGE_EDIT_MODEL
 
   };
 
 }
 
+/* ============================================================
+   IMAGE MIME TYPE → EXTENSION
+   ============================================================ */
+
+function getImageExtension(
+  mimeType
+) {
+
+  switch (
+    String(
+      mimeType
+    ).toLowerCase()
+  ) {
+
+    case "image/png":
+      return "png";
+
+    case "image/webp":
+      return "webp";
+
+    case "image/jpeg":
+    case "image/jpg":
+    default:
+      return "jpg";
+
+  }
+
+}
 
 /* ============================================================
    CLOUDFLARE VIDEO GENERATION
@@ -1787,7 +2350,6 @@ export async function uploadSourceImageRoute(
 
 }
 
-
 /* ============================================================
    GENERATE IMAGE
    ============================================================ */
@@ -1797,11 +2359,8 @@ export async function generateImageRoute(
 ) {
 
   const {
-
     payload,
-
     error
-
   } = await requireLocation(
     c
   );
@@ -1822,11 +2381,13 @@ export async function generateImageRoute(
       await c.req.json();
 
 
+    /* ========================================================
+       CHANNEL
+       ======================================================== */
+
     const channel =
       normalizeChannel(
-
         body?.channel
-
       );
 
 
@@ -1835,15 +2396,16 @@ export async function generateImageRoute(
     ) {
 
       return jsonError(
-
         "channel must be instagram or google",
-
         400
-
       );
 
     }
 
+
+    /* ========================================================
+       PROMPT
+       ======================================================== */
 
     const prompt =
       clean(
@@ -1856,38 +2418,345 @@ export async function generateImageRoute(
     ) {
 
       return jsonError(
-
         "prompt is required",
-
         400
-
       );
 
     }
 
+
+    /* ========================================================
+       CONTENT
+       ======================================================== */
 
     const contentId =
       body?.content_id ||
       null;
 
 
-    const sourceImageUrl =
-      clean(
+    /* ========================================================
+       SOURCE GENERATION
+       ======================================================== */
 
-        body?.source_image_url
+    /*
+     * The frontend should send:
+     *
+     * source_generation_id
+     *
+     * Example:
+     *
+     * {
+     *   "source_generation_id": 5
+     * }
+     *
+     * We retrieve the original image directly from R2.
+     *
+     * IMPORTANT:
+     *
+     * We DO NOT fetch:
+     *
+     * /api/admin/media/file/5
+     *
+     * because that endpoint is protected by JWT.
+     */
 
+    const sourceGenerationId =
+      body?.source_generation_id ||
+      body?.image_generation_id ||
+      null;
+
+
+    if (
+      !sourceGenerationId
+    ) {
+
+      return jsonError(
+        "source_generation_id is required.",
+        400
       );
 
+    }
+
+
+    let sourceImage =
+      null;
+
+
+    let sourceImageUrl =
+      null;
+
+
+    /* ========================================================
+       FIND SOURCE GENERATION
+       ======================================================== */
+
+    const sourceRow =
+      await c.env.DB.prepare(`
+        SELECT
+          id,
+          location_id,
+          content_id,
+          channel,
+          media_type,
+          status,
+          provider,
+          r2_key,
+          file_name,
+          mime_type,
+          media_url,
+          expires_at
+        FROM media_generations
+        WHERE id = ?
+        LIMIT 1
+      `)
+      .bind(
+        sourceGenerationId
+      )
+      .first();
+
+
+    /* ========================================================
+       SOURCE NOT FOUND
+       ======================================================== */
+
+    if (
+      !sourceRow
+    ) {
+
+      return jsonError(
+        "Source image generation was not found.",
+        404
+      );
+
+    }
+
+
+    /* ========================================================
+       LOCATION SECURITY
+       ======================================================== */
+
+    if (
+      Number(
+        sourceRow.location_id
+      ) !==
+      Number(
+        payload.location_id
+      )
+    ) {
+
+      return jsonError(
+        "Source image does not belong to this location.",
+        403
+      );
+
+    }
+
+
+    /* ========================================================
+       SOURCE MUST BE IMAGE
+       ======================================================== */
+
+    if (
+      String(
+        sourceRow.media_type ||
+        ""
+      ).toLowerCase() !==
+      "image"
+    ) {
+
+      return jsonError(
+        "Selected source generation is not an image.",
+        400
+      );
+
+    }
+
+
+    /* ========================================================
+       SOURCE MUST BE USABLE
+       ======================================================== */
+
+    if (
+      !sourceRow.r2_key
+    ) {
+
+      return jsonError(
+        "Source image has no R2 object.",
+        400
+      );
+
+    }
+
+
+    /*
+     * We intentionally allow:
+     *
+     * uploaded
+     * completed
+     *
+     * because the user can use either:
+     *
+     * - original uploaded dish image
+     * - previously generated marketing image
+     */
+
+    const sourceStatus =
+      String(
+        sourceRow.status ||
+        ""
+      ).toLowerCase();
+
+
+    if (
+      sourceStatus !== "uploaded" &&
+      sourceStatus !== "completed"
+    ) {
+
+      return jsonError(
+        "Selected source image is not ready.",
+        400
+      );
+
+    }
+
+
+    /* ========================================================
+       GET SOURCE IMAGE DIRECTLY FROM R2
+       ======================================================== */
+
+    console.log(
+      "[MEDIA] Loading source image from R2:",
+      {
+        generationId:
+          sourceGenerationId,
+
+        r2Key:
+          sourceRow.r2_key,
+
+        locationId:
+          payload.location_id
+      }
+    );
+
+
+    sourceImage =
+      await c.env.R2_BUCKET.get(
+        sourceRow.r2_key
+      );
+
+
+    if (
+      !sourceImage
+    ) {
+
+      return jsonError(
+        "Source image was not found in R2.",
+        404
+      );
+
+    }
+
+
+    /* ========================================================
+       VALIDATE SOURCE CONTENT TYPE
+       ======================================================== */
+
+    const sourceMimeType =
+      sourceRow.mime_type ||
+      sourceImage.httpMetadata?.contentType ||
+      "image/jpeg";
+
+
+    if (
+      !String(
+        sourceMimeType
+      ).toLowerCase().startsWith(
+        "image/"
+      )
+    ) {
+
+      return jsonError(
+        "Source R2 object is not an image.",
+        400
+      );
+
+    }
+
+
+    /*
+     * IMPORTANT:
+     *
+     * generateImageWithCloudflareAI() accepts:
+     *
+     * Blob
+     * ArrayBuffer
+     * Uint8Array
+     * data:image/... URI
+     * HTTP URL
+     *
+     * R2ObjectBody is not one of those types.
+     *
+     * Therefore convert the R2 object to a Blob.
+     */
+
+    const sourceArrayBuffer =
+      await sourceImage.arrayBuffer();
+
+
+    sourceImage =
+      new Blob(
+        [
+          sourceArrayBuffer
+        ],
+        {
+          type:
+            sourceMimeType
+        }
+      );
+
+
+    console.log(
+      "[MEDIA] SOURCE IMAGE READY FOR FLUX.2 KLEIN:",
+      {
+        generationId:
+          sourceGenerationId,
+
+        size:
+          sourceImage.size,
+
+        type:
+          sourceImage.type
+      }
+    );
+
+
+    /*
+     * Keep the protected media URL only as metadata.
+     *
+     * It is NOT used to download the source.
+     */
+
+    sourceImageUrl =
+      `${MEDIA_BASE_URL}` +
+      `/api/admin/media/file/` +
+      `${sourceRow.id}`;
+
+
+    /* ========================================================
+       EXPIRATION
+       ======================================================== */
 
     const expiresAt =
       expirationIso();
 
 
+    /* ========================================================
+       CREATE GENERATION RECORD
+       ======================================================== */
+
     const generationId =
       await createGeneration(
-
         c.env.DB,
-
         {
 
           locationId:
@@ -1913,58 +2782,123 @@ export async function generateImageRoute(
           expiresAt
 
         }
-
       );
 
 
+    /* ========================================================
+       GENERATE IMAGE
+       ======================================================== */
+
     try {
 
+      console.log(
+        "[MEDIA] Starting marketing image edit:",
+        {
+          sourceGenerationId,
+          generationId
+        }
+      );
+
+
       const generated =
-
         await generateImageWithCloudflareAI(
-
           c.env,
 
-          prompt
+          prompt,
 
+          sourceImage
         );
 
+
+      /* ======================================================
+         VERIFY RESULT
+         ====================================================== */
+
+      if (
+        !generated ||
+        !generated.base64
+      ) {
+
+        throw new Error(
+          "Cloudflare AI returned an empty image."
+        );
+
+      }
+
+
+      console.log(
+        "[MEDIA] MARKETING IMAGE GENERATED:",
+        {
+          provider:
+            generated.provider,
+
+          model:
+            generated.model
+        }
+      );
+
+
+      /* ======================================================
+         CONVERT GENERATED IMAGE
+         ====================================================== */
 
       const bytes =
-
         base64ToUint8Array(
-
           generated.base64
-
         );
+
+
+      if (
+        !bytes ||
+        !bytes.length
+      ) {
+
+        throw new Error(
+          "Generated image contains no data."
+        );
+
+      }
 
 
       const mimeType =
-
         generated.mimeType ||
-
         "image/jpeg";
 
 
+      /* ======================================================
+         DETERMINE EXTENSION
+         ====================================================== */
+
+      const extension =
+        mimeType === "image/png"
+          ? "png"
+          : mimeType === "image/webp"
+            ? "webp"
+            : "jpg";
+
+
+      /* ======================================================
+         BUILD R2 KEY
+         ====================================================== */
+
       const r2Key =
-
         buildR2Key(
-
           payload.location_id,
 
           "image",
 
           generationId,
 
-          "jpg"
-
+          extension
         );
 
 
+      /* ======================================================
+         UPLOAD GENERATED IMAGE
+         ====================================================== */
+
       await uploadToR2(
-
         c.env,
-
         {
 
           key:
@@ -1977,9 +2911,12 @@ export async function generateImageRoute(
             mimeType
 
         }
-
       );
 
+
+      /* ======================================================
+         FILE NAME
+         ====================================================== */
 
       const fileName =
         r2Key
@@ -1987,17 +2924,21 @@ export async function generateImageRoute(
           .pop();
 
 
+      /* ======================================================
+         MEDIA URL
+         ====================================================== */
+
       const mediaUrl =
-
         `${MEDIA_BASE_URL}` +
-
         `/api/admin/media/file/` +
-
         `${generationId}`;
 
 
-      await updateGeneration(
+      /* ======================================================
+         UPDATE GENERATION
+         ====================================================== */
 
+      await updateGeneration(
         c.env.DB,
 
         generationId,
@@ -2019,9 +2960,12 @@ export async function generateImageRoute(
             generated.provider
 
         }
-
       );
 
+
+      /* ======================================================
+         SUCCESS
+         ====================================================== */
 
       return c.json({
 
@@ -2056,8 +3000,20 @@ export async function generateImageRoute(
           r2_key:
             r2Key,
 
+          file_name:
+            fileName,
+
+          mime_type:
+            mimeType,
+
           media_url:
             mediaUrl,
+
+          source_generation_id:
+            sourceGenerationId,
+
+          source_media_url:
+            sourceImageUrl,
 
           expires_at:
             expiresAt
@@ -2072,16 +3028,16 @@ export async function generateImageRoute(
     ) {
 
       console.error(
-
         "[MEDIA] IMAGE GENERATION ERROR:",
-
         generationError
-
       );
 
 
-      await updateGeneration(
+      /* ======================================================
+         MARK GENERATION FAILED
+         ====================================================== */
 
+      await updateGeneration(
         c.env.DB,
 
         generationId,
@@ -2092,9 +3048,7 @@ export async function generateImageRoute(
             "failed",
 
           errorMessage:
-
             generationError?.message ||
-
             "Image generation failed."
 
         }
@@ -2103,13 +3057,9 @@ export async function generateImageRoute(
 
 
       return jsonError(
-
         generationError?.message ||
-
         "Image generation failed.",
-
         500
-
       );
 
     }
@@ -2120,28 +3070,20 @@ export async function generateImageRoute(
   ) {
 
     console.error(
-
       "[MEDIA] IMAGE ROUTE ERROR:",
-
       error
-
     );
 
 
     return jsonError(
-
       error?.message ||
-
       "Image generation failed.",
-
       500
-
     );
 
   }
 
 }
-
 
 /* ============================================================
    GET SOURCE IMAGE DATA URI

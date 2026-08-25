@@ -11,6 +11,9 @@ database_id = "2245f564-b02e-4d1b-83d2-1ddac13ce51c"
 binding = "R2_BUCKET"
 bucket_name = "foodstop-logos"
 
+[images]
+binding = "IMAGES"
+
 [ai]
 binding = "AI"
 
