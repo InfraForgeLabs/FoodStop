@@ -772,20 +772,6 @@ const IMAGE_EDIT_MODEL =
    PREPARE SOURCE IMAGE FOR FLUX.2 KLEIN
    ============================================================ */
 
-/*
- * FLUX.2 Klein reference images must be smaller than
- * 512x512.
- *
- * We resize the user's original image to a maximum of
- * 510x510 before sending it to the AI model.
- *
- * IMPORTANT:
- *
- * Original image stays untouched in R2.
- *
- * This resized image exists only in memory for AI input.
- */
-
 async function prepareSourceImageForFlux(
   env,
   sourceImage
@@ -807,7 +793,11 @@ async function prepareSourceImageForFlux(
   ) {
 
     throw new Error(
-      "Source image must be a Blob."
+      `Source image must be a Blob. Received: ${
+        Object.prototype.toString.call(
+          sourceImage
+        )
+      }`
     );
 
   }
@@ -824,6 +814,44 @@ async function prepareSourceImageForFlux(
   }
 
 
+  /* ==========================================================
+     VALIDATE SOURCE MIME
+     ========================================================== */
+
+  const sourceMime =
+    String(
+      sourceImage.type ||
+      "image/jpeg"
+    ).toLowerCase();
+
+
+  const allowedMimeTypes = [
+
+    "image/jpeg",
+
+    "image/jpg",
+
+    "image/png",
+
+    "image/webp"
+
+  ];
+
+
+  if (
+    !allowedMimeTypes.includes(
+      sourceMime
+    )
+  ) {
+
+    throw new Error(
+      `Unsupported source image type: ${sourceMime}. ` +
+      `Only JPG, PNG and WEBP are supported.`
+    );
+
+  }
+
+
   console.log(
     "[MEDIA] Preparing source image for FLUX.2 Klein:",
     {
@@ -831,59 +859,160 @@ async function prepareSourceImageForFlux(
         sourceImage.size,
 
       type:
-        sourceImage.type
+        sourceMime
     }
   );
 
 
-  /*
-   * ==========================================================
-   * RESIZE
-   * ==========================================================
-   *
-   * 510x510 is intentional.
-   *
-   * Cloudflare requires reference images to be smaller
-   * than 512x512.
-   *
-   * scale-down preserves the original aspect ratio.
-   */
+  /* ==========================================================
+     SOURCE STREAM
+     ========================================================== */
 
-  const transformedResponse =
-    await env.IMAGES
-      .input(
-        sourceImage
-      )
-      .transform({
-        width:
-          510,
-
-        height:
-          510,
-
-        fit:
-          "scale-down"
-      })
-      .output({
-        format:
-          "image/jpeg",
-
-        quality:
-          82
-      })
-      .response();
+  const sourceStream =
+    sourceImage.stream();
 
 
   if (
-    !transformedResponse?.ok
+    !sourceStream
   ) {
 
     throw new Error(
-      `Source image resize failed: HTTP ${transformedResponse?.status || 500}`
+      "Could not create source image stream."
     );
 
   }
 
+
+  /* ==========================================================
+     CLOUDFLARE IMAGES TRANSFORM
+     ========================================================== */
+
+  let imagePipeline;
+
+
+  try {
+
+    imagePipeline =
+      env.IMAGES
+        .input(
+          sourceStream
+        )
+        .transform({
+
+          width:
+            510,
+
+          height:
+            510
+
+        })
+        .output({
+
+          format:
+            "image/jpeg",
+
+          quality:
+            85
+
+        });
+
+
+  } catch (
+    transformSetupError
+  ) {
+
+    console.error(
+      "[MEDIA] CLOUDFLARE IMAGE TRANSFORM SETUP ERROR:",
+      transformSetupError
+    );
+
+    throw new Error(
+      transformSetupError?.message ||
+      "Could not prepare source image for FLUX.2 Klein."
+    );
+
+  }
+
+
+  /* ==========================================================
+     GET TRANSFORMED RESPONSE
+     ========================================================== */
+
+  let transformedResponse;
+
+
+  try {
+
+    transformedResponse =
+      await imagePipeline.response();
+
+
+  } catch (
+    transformError
+  ) {
+
+    console.error(
+      "[MEDIA] CLOUDFLARE IMAGE TRANSFORM ERROR:",
+      transformError
+    );
+
+    throw new Error(
+      transformError?.message ||
+      "Cloudflare Images could not resize the source image."
+    );
+
+  }
+
+
+  if (
+    !transformedResponse
+  ) {
+
+    throw new Error(
+      "Cloudflare Images returned no response."
+    );
+
+  }
+
+
+  if (
+    !transformedResponse.ok
+  ) {
+
+    let errorText =
+      "";
+
+    try {
+
+      errorText =
+        await transformedResponse.text();
+
+    } catch (
+      _
+    ) {
+
+      errorText =
+        "";
+
+    }
+
+
+    throw new Error(
+      `Source image resize failed: HTTP ${
+        transformedResponse.status
+      }${
+        errorText
+          ? ` - ${errorText.substring(0, 300)}`
+          : ""
+      }`
+    );
+
+  }
+
+
+  /* ==========================================================
+     READ RESULT
+     ========================================================== */
 
   const resizedBytes =
     await transformedResponse.arrayBuffer();
@@ -901,6 +1030,10 @@ async function prepareSourceImageForFlux(
   }
 
 
+  /* ==========================================================
+     NORMALIZE TO JPEG
+     ========================================================== */
+
   const resizedBlob =
     new Blob(
       [
@@ -916,14 +1049,19 @@ async function prepareSourceImageForFlux(
   console.log(
     "[MEDIA] SOURCE IMAGE RESIZED FOR FLUX.2 KLEIN:",
     {
+
       originalBytes:
         sourceImage.size,
 
       resizedBytes:
         resizedBlob.size,
 
-      type:
+      originalType:
+        sourceMime,
+
+      outputType:
         resizedBlob.type
+
     }
   );
 
@@ -954,43 +1092,57 @@ async function generateImageWithCloudflareAI(
 
 
   /* ==========================================================
-     IMAGE EDITING
+     IMAGE EDITING MODE
      ========================================================== */
 
-  if (sourceImage) {
+  if (
+    sourceImage
+  ) {
 
-    /*
-     * --------------------------------------------------------
-     * Prepare source
-     * --------------------------------------------------------
-     */
+    console.log(
+      "[MEDIA] IMAGE EDIT MODE:",
+      {
+        sourceType:
+          Object.prototype.toString.call(
+            sourceImage
+          ),
 
-    let imageBlob =
+        sourceSize:
+          sourceImage?.size || null,
+
+        sourceMime:
+          sourceImage?.type || null
+      }
+    );
+
+
+    /* ========================================================
+       PREPARE SOURCE IMAGE
+
+       IMPORTANT:
+       Pass BOTH env and sourceImage.
+       ======================================================== */
+
+    const imageBlob =
       await prepareSourceImageForFlux(
+        env,
         sourceImage
       );
 
 
-    /*
-     * --------------------------------------------------------
-     * Validate size
-     * --------------------------------------------------------
-     */
-
     if (
-      imageBlob.size >
-      10 * 1024 * 1024
+      !imageBlob
     ) {
 
       throw new Error(
-        "Source image is too large. Maximum size is 10 MB."
+        "Prepared source image is empty."
       );
 
     }
 
 
     console.log(
-      "[MEDIA] IMAGE EDIT SOURCE:",
+      "[MEDIA] IMAGE EDIT SOURCE READY:",
       {
         size:
           imageBlob.size,
@@ -1002,95 +1154,113 @@ async function generateImageWithCloudflareAI(
 
 
     /* ========================================================
-       BUILD MARKETING PROMPT
+       MARKETING PROMPT
        ======================================================== */
 
     const marketingPrompt = `
-Create a NEW premium commercial restaurant advertising
-photograph using the uploaded food photograph as the
-source/reference.
+Create a NEW premium commercial restaurant
+marketing photograph from the provided reference image.
 
-The uploaded image contains the REAL DISH that must remain
-the subject of the advertisement.
+IMAGE 0 IS THE REAL DISH.
 
-IMPORTANT:
-Keep the same recognizable food and dish identity,
-but DO NOT simply reproduce the original photograph.
+Use the uploaded image as the visual reference
+for the food.
 
-PRESERVE THE FOOD:
-- same dish
-- same main ingredients
-- same recognizable food identity
+The goal is to photograph the SAME DISH again
+as if a professional commercial food photographer
+created a new restaurant advertising campaign.
+
+PRESERVE THE FOOD IDENTITY.
+
+Keep:
+- the same dish
+- the same main food
+- the same recognizable ingredients
+- the same food identity
 - realistic food texture
 - realistic portion
-- recognizable garnish where appropriate
+- recognizable garnish
+- recognizable preparation
 
-TRANSFORM THE PHOTOGRAPHY:
+DO NOT simply copy the original photograph.
 
-Create a noticeably different professional food-commercial
-presentation.
+CREATE A NEW PHOTOGRAPH.
 
-Change and improve:
+Change the photographic presentation substantially.
+
+CHANGE:
 - camera composition
+- camera perspective
 - framing
-- photographic perspective
-- depth of field
-- lighting direction
+- lighting
 - background
+- depth of field
 - restaurant atmosphere
 - food styling
-- visual hierarchy
 - shadows
 - highlights
 - contrast
 - color grading
+- visual hierarchy
 
-MARKETING LOOK:
+MARKETING PHOTOGRAPHY:
 
-High-end restaurant advertising campaign.
+Create a high-end restaurant advertising photograph.
 
 Use:
-- cinematic warm restaurant lighting
-- professional studio-quality food lighting
-- appetizing highlights on the food
-- realistic natural shadows
+- cinematic warm lighting
+- professional commercial food lighting
+- dramatic but realistic highlights
+- natural shadows
 - shallow depth of field
-- premium bokeh
+- premium background bokeh
 - elegant restaurant environment
-- sophisticated table setting
+- sophisticated table surface
 - realistic reflections
-- polished commercial photography
-- strong visual focus on the food
+- professional color grading
+- appetizing food texture
 - premium Instagram advertising aesthetic
 
 COMPOSITION:
 
-Recompose the scene rather than copying the source
-composition.
+Make the dish the hero subject.
 
-Place the dish as the hero subject.
+Use a new attractive camera composition.
 
-Use an attractive professional restaurant camera
-composition with the food occupying the visual focus.
+Do not reproduce the exact framing of the reference.
 
-Create natural foreground and background depth.
+Create clear separation between:
+foreground,
+hero dish,
+background.
 
-The background should be softly blurred and elegant.
+Use realistic depth.
 
-The result should look like a professional food photographer
-was hired to photograph this dish for a restaurant campaign.
+The background should be elegant,
+premium and softly blurred.
 
-VERY IMPORTANT:
+The final photograph should look like it was
+shot specifically for a professional restaurant
+advertising campaign.
 
-This must look like a NEW MARKETING PHOTOGRAPH,
-not an enhanced copy of the uploaded photograph.
+IMPORTANT:
 
-Keep the food recognizable while substantially improving
-the photographic presentation.
+This must be visibly different from the source
+photograph while still showing the same recognizable dish.
+
+The output should NOT look like:
+- a simple upscale
+- a brightness adjustment
+- a color correction
+- a copy of the source
+- the original image with a filter
+
+It should look like a NEW PROFESSIONAL FOOD PHOTOGRAPH.
 
 DO NOT:
-- create a different dish
-- replace the main food
+- replace the dish
+- invent a different dish
+- remove the main food
 - add unrelated food
 - add people
 - add hands
@@ -1098,18 +1268,19 @@ DO NOT:
 - add prices
 - add logos
 - add watermarks
-- create CGI-looking food
+- add fake branding
 - create plastic-looking food
-- excessively oversaturate
+- create CGI-looking food
 - distort the food
-- make the result look artificial
+- excessively saturate
+- make unrealistic ingredients
 
 ${clean(prompt) || ""}
 `.trim();
 
 
     /* ========================================================
-       MULTIPART REQUEST
+       BUILD MULTIPART FORM
        ======================================================== */
 
     const form =
@@ -1119,7 +1290,7 @@ ${clean(prompt) || ""}
     /*
      * CRITICAL:
      *
-     * FLUX.2 Klein expects:
+     * Cloudflare requires:
      *
      * input_image_0
      */
@@ -1127,13 +1298,9 @@ ${clean(prompt) || ""}
     form.append(
       "input_image_0",
       imageBlob,
-      "source.jpg"
+      "food-reference.jpg"
     );
 
-
-    /*
-     * Marketing prompt.
-     */
 
     form.append(
       "prompt",
@@ -1142,7 +1309,7 @@ ${clean(prompt) || ""}
 
 
     /*
-     * Instagram portrait format.
+     * Instagram portrait output.
      */
 
     form.append(
@@ -1158,10 +1325,10 @@ ${clean(prompt) || ""}
 
 
     /*
-     * Guidance makes the model follow the
-     * marketing instruction more strongly.
+     * Guidance is supported by FLUX.2 Klein.
      *
-     * Keep moderate to avoid excessive distortion.
+     * Higher guidance makes the marketing instruction
+     * stronger.
      */
 
     form.append(
@@ -1170,18 +1337,8 @@ ${clean(prompt) || ""}
     );
 
 
-    /*
-     * DO NOT send:
-     *
-     * seed
-     * steps
-     *
-     * Klein 4B uses fixed 4-step inference.
-     */
-
-
     /* ========================================================
-       SERIALIZE MULTIPART
+       SERIALIZE FOR WORKERS AI
        ======================================================== */
 
     const formResponse =
@@ -1213,7 +1370,20 @@ ${clean(prompt) || ""}
 
 
     console.log(
-      "[MEDIA] RUNNING FLUX.2 KLEIN IMAGE EDIT"
+      "[MEDIA] RUNNING FLUX.2 KLEIN IMAGE EDIT:",
+      {
+        model:
+          IMAGE_EDIT_MODEL,
+
+        inputBytes:
+          imageBlob.size,
+
+        output:
+          "1024x1280",
+
+        guidance:
+          4
+      }
     );
 
 
@@ -1250,7 +1420,7 @@ ${clean(prompt) || ""}
 
 
     console.log(
-      "[MEDIA] FLUX.2 KLEIN EDIT COMPLETED"
+      "[MEDIA] FLUX.2 KLEIN MARKETING IMAGE COMPLETED"
     );
 
 
@@ -1274,104 +1444,12 @@ ${clean(prompt) || ""}
 
 
   /* ==========================================================
-     TEXT-TO-IMAGE FALLBACK
+     NO SOURCE IMAGE
      ========================================================== */
 
-  const form =
-    new FormData();
-
-
-  form.append(
-    "prompt",
-    buildImagePrompt(
-      prompt
-    )
+  throw new Error(
+    "Source image is required for restaurant marketing image generation."
   );
-
-
-  form.append(
-    "width",
-    "1024"
-  );
-
-
-  form.append(
-    "height",
-    "1280"
-  );
-
-
-  const formResponse =
-    new Response(
-      form
-    );
-
-
-  const formStream =
-    formResponse.body;
-
-
-  const formContentType =
-    formResponse.headers.get(
-      "content-type"
-    );
-
-
-  if (
-    !formStream ||
-    !formContentType
-  ) {
-
-    throw new Error(
-      "Could not construct multipart image request."
-    );
-
-  }
-
-
-  const result =
-    await env.AI.run(
-      IMAGE_EDIT_MODEL,
-      {
-        multipart: {
-
-          body:
-            formStream,
-
-          contentType:
-            formContentType
-
-        }
-      }
-    );
-
-
-  if (
-    !result?.image
-  ) {
-
-    throw new Error(
-      "Cloudflare AI returned no image."
-    );
-
-  }
-
-
-  return {
-
-    base64:
-      result.image,
-
-    mimeType:
-      "image/jpeg",
-
-    provider:
-      "cloudflare",
-
-    model:
-      IMAGE_EDIT_MODEL
-
-  };
 
 }
 
