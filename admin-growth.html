@@ -3960,11 +3960,20 @@ function contentCard(
   const isInstagram =
     channel === "instagram";
 
+
+  /* =====================================================
+     CONTENT ID
+     ===================================================== */
+
   const contentId =
     escapeHtml(
       item.id || ""
     );
 
+
+  /* =====================================================
+     CONTENT BODY
+     ===================================================== */
 
   const body =
     item.body ||
@@ -3978,9 +3987,9 @@ function contentCard(
     "";
 
 
-  /*
-   * Existing content image
-   */
+  /* =====================================================
+     ORIGINAL CONTENT IMAGE
+     ===================================================== */
 
   const imageUrl =
     item.image_url ||
@@ -3989,10 +3998,9 @@ function contentCard(
     "";
 
 
-  /*
-   * Media generated/uploaded through
-   * generateMedia.js
-   */
+  /* =====================================================
+     MEDIA ITEMS
+     ===================================================== */
 
   const mediaItems =
     growthMedia[
@@ -4002,9 +4010,63 @@ function contentCard(
     ] || [];
 
 
-  /*
-   * Latest completed marketing image
-   */
+  /* =====================================================
+     LATEST USER-UPLOADED DISH PHOTO
+     
+     This is the SOURCE image for AI generation.
+     ===================================================== */
+
+  const sourceImage =
+    [...mediaItems]
+      .reverse()
+      .find(
+        media => {
+
+          const type =
+            String(
+              media.media_type ||
+              media.type ||
+              ""
+            ).toLowerCase();
+
+
+          const provider =
+            String(
+              media.provider ||
+              ""
+            ).toLowerCase();
+
+
+          const status =
+            String(
+              media.status ||
+              ""
+            ).toLowerCase();
+
+
+          return (
+
+            type === "image" &&
+
+            provider === "user" &&
+
+            (
+              status === "uploaded" ||
+              status === "completed"
+            )
+
+          );
+
+        }
+      );
+
+
+  /* =====================================================
+     LATEST AI-GENERATED MARKETING IMAGE
+     
+     IMPORTANT:
+     DO NOT select provider=user here.
+     ===================================================== */
 
   const generatedImage =
     [...mediaItems]
@@ -4019,58 +4081,42 @@ function contentCard(
               ""
             ).toLowerCase();
 
+
+          const provider =
+            String(
+              media.provider ||
+              ""
+            ).toLowerCase();
+
+
           const status =
             String(
               media.status ||
               ""
             ).toLowerCase();
 
+
           return (
+
             type === "image" &&
-            status === "completed"
+
+            status === "completed" &&
+
+            (
+              provider === "cloudflare" ||
+              provider === "ai" ||
+              provider === "workers_ai"
+            )
+
           );
 
         }
       );
 
 
-  /*
-   * Latest uploaded source image
-   *
-   * We keep this separate from the
-   * generated marketing image.
-   */
-
- const sourceImage =
-  [...mediaItems]
-    .reverse()
-    .find(media => {
-      const type = String(
-        media.media_type || media.type || ""
-      ).toLowerCase();
-
-      const provider = String(
-        media.provider || ""
-      ).toLowerCase();
-
-      const status = String(
-        media.status || ""
-      ).toLowerCase();
-
-      return (
-        type === "image" &&
-        provider === "user" &&
-        (
-          status === "uploaded" ||
-          status === "completed"
-        )
-      );
-    });
-
-
-  /*
-   * Latest completed video/reel
-   */
+  /* =====================================================
+     LATEST GENERATED REEL
+     ===================================================== */
 
   const generatedVideo =
     [...mediaItems]
@@ -4085,37 +4131,56 @@ function contentCard(
               ""
             ).toLowerCase();
 
+
+          const provider =
+            String(
+              media.provider ||
+              ""
+            ).toLowerCase();
+
+
           const status =
             String(
               media.status ||
               ""
             ).toLowerCase();
 
+
           return (
+
             (
               type === "video" ||
               type === "reel"
             ) &&
-            status === "completed"
+
+            status === "completed" &&
+
+            (
+              provider === "cloudflare" ||
+              provider === "mediabunny" ||
+              provider === "local" ||
+              provider === "user"
+            )
+
           );
 
         }
       );
 
 
-  /*
-   * URLs
-   */
-
-  const generatedImageUrl =
-    generatedImage?.media_url ||
-    generatedImage?.url ||
-    "";
-
+  /* =====================================================
+     MEDIA URLS
+     ===================================================== */
 
   const sourceImageUrl =
     sourceImage?.media_url ||
     sourceImage?.url ||
+    "";
+
+
+  const generatedImageUrl =
+    generatedImage?.media_url ||
+    generatedImage?.url ||
     "";
 
 
@@ -4125,13 +4190,15 @@ function contentCard(
     "";
 
 
-  /*
-   * Prefer generated marketing image.
-   *
-   * Otherwise show source image.
-   *
-   * Otherwise show content image.
-   */
+  /* =====================================================
+     DISPLAY IMAGE
+     
+     Priority:
+     
+     1. AI generated marketing image
+     2. User uploaded dish photo
+     3. Existing content image
+     ===================================================== */
 
   const displayImageUrl =
     generatedImageUrl ||
@@ -4140,6 +4207,32 @@ function contentCard(
     "";
 
 
+  /* =====================================================
+     DETERMINE DISPLAY TYPE
+     ===================================================== */
+
+  const hasMarketingImage =
+    Boolean(
+      generatedImageUrl
+    );
+
+
+  const hasUploadedImage =
+    Boolean(
+      sourceImageUrl
+    );
+
+
+  const hasVideo =
+    Boolean(
+      generatedVideoUrl
+    );
+
+
+  /* =====================================================
+     RETURN CARD
+     ===================================================== */
+
   return `
 
     <article
@@ -4147,11 +4240,13 @@ function contentCard(
       data-content-card="${contentId}"
     >
 
-      <!-- =========================================
-           CONTENT HEADER
-           ========================================= -->
+      <!-- =================================================
+           HEADER
+           ================================================= -->
 
-      <div class="growth-content-top">
+      <div
+        class="growth-content-top"
+      >
 
         <div>
 
@@ -4174,7 +4269,9 @@ function contentCard(
 
           <div
             class="growth-content-title"
-            style="margin-top:7px;"
+            style="
+              margin-top:7px;
+            "
           >
             ${escapeHtml(
               item.title ||
@@ -4197,176 +4294,12 @@ function contentCard(
       </div>
 
 
- <!-- =========================================
-     MEDIA PREVIEW
-     ========================================= -->
-
-${
-  displayImageUrl
-    ? `
-
-      <div
-        class="growth-media-preview"
-        style="
-          margin-top:12px;
-          border-radius:10px;
-          overflow:hidden;
-          background:#111;
-          border:1px solid rgba(255,255,255,.08);
-        "
-      >
-
-        <!-- =====================================
-             IMAGE SOURCE LABEL
-             ===================================== -->
-
-        <div
-          style="
-            display:flex;
-            align-items:center;
-            justify-content:space-between;
-            gap:10px;
-            padding:10px 12px;
-            font-size:12px;
-            background:rgba(255,255,255,.04);
-            border-bottom:1px solid rgba(255,255,255,.06);
-          "
-        >
-
-          <div
-            style="
-              display:flex;
-              align-items:center;
-              gap:8px;
-              font-weight:600;
-              color:#fff;
-            "
-          >
-
-            ${
-              generatedImageUrl
-                ? `
-                  <span
-                    style="
-                      display:inline-flex;
-                      align-items:center;
-                      gap:6px;
-                      padding:5px 9px;
-                      border-radius:999px;
-                      background:rgba(168,85,247,.16);
-                      color:#d8b4fe;
-                      border:1px solid rgba(168,85,247,.30);
-                    "
-                  >
-                    ✨ AI Generated Marketing Photo
-                  </span>
-                `
-                : sourceImageUrl
-                  ? `
-                    <span
-                      style="
-                        display:inline-flex;
-                        align-items:center;
-                        gap:6px;
-                        padding:5px 9px;
-                        border-radius:999px;
-                        background:rgba(59,130,246,.14);
-                        color:#93c5fd;
-                        border:1px solid rgba(59,130,246,.28);
-                      "
-                    >
-                      📷 Uploaded Dish Photo
-                    </span>
-                  `
-                  : `
-                    <span
-                      style="
-                        display:inline-flex;
-                        align-items:center;
-                        gap:6px;
-                        padding:5px 9px;
-                        border-radius:999px;
-                        background:rgba(255,255,255,.08);
-                        color:#ccc;
-                        border:1px solid rgba(255,255,255,.12);
-                      "
-                    >
-                      🖼️ Content Image
-                    </span>
-                  `
-            }
-
-          </div>
-
-
-          <!-- ===================================
-               MODEL INFORMATION
-               =================================== -->
-
-          ${
-            generatedImage
-              ? `
-                <div
-                  style="
-                    font-size:10px;
-                    color:#888;
-                    white-space:nowrap;
-                  "
-                >
-                  ${
-                    escapeHtml(
-                      generatedImage.model ||
-                      generatedImage.provider ||
-                      "Cloudflare AI"
-                    )
-                  }
-                </div>
-              `
-              : ""
-          }
-
-        </div>
-
-
-        <!-- =====================================
-             IMAGE
-             ===================================== -->
-
-        <img
-          src="${escapeHtml(
-            displayImageUrl
-          )}"
-          alt="${
-            generatedImageUrl
-              ? "AI generated restaurant marketing photo"
-              : sourceImageUrl
-                ? "Uploaded restaurant dish photo"
-                : "Restaurant content image"
-          }"
-          style="
-            display:block;
-            width:100%;
-            max-height:520px;
-            object-fit:cover;
-            background:#0b0b0b;
-          "
-          loading="lazy"
-        />
-
-
-      </div>
-
-    `
-    : ""
-}
-
-
-      <!-- =========================================
-           REEL PREVIE
-           ========================================= -->
+      <!-- =================================================
+           MARKETING IMAGE / SOURCE IMAGE
+           ================================================= -->
 
       ${
-        generatedVideoUrl
+        displayImageUrl
           ? `
 
             <div
@@ -4376,39 +4309,246 @@ ${
                 border-radius:10px;
                 overflow:hidden;
                 background:#111;
+                border:1px solid rgba(255,255,255,.08);
               "
             >
 
+              <!-- =========================================
+                   MEDIA HEADER
+                   ========================================= -->
+
               <div
                 style="
-                  padding:8px 10px;
-                  font-size:11px;
-                  color:#aaa;
+                  display:flex;
+                  align-items:center;
+                  justify-content:space-between;
+                  gap:10px;
+                  padding:9px 12px;
                   background:rgba(255,255,255,.04);
+                  border-bottom:1px solid rgba(255,255,255,.07);
                 "
               >
-                🎬 15-second Marketing Reel
+
+                <div>
+
+                  ${
+                    hasMarketingImage
+                      ? `
+
+                        <span
+                          style="
+                            display:inline-flex;
+                            align-items:center;
+                            gap:6px;
+                            padding:5px 10px;
+                            border-radius:999px;
+                            background:rgba(168,85,247,.16);
+                            border:1px solid rgba(168,85,247,.35);
+                            color:#d8b4fe;
+                            font-size:12px;
+                            font-weight:600;
+                          "
+                        >
+                          ✨ AI Generated Marketing Photo
+                        </span>
+
+                      `
+                      : hasUploadedImage
+                        ? `
+
+                          <span
+                            style="
+                              display:inline-flex;
+                              align-items:center;
+                              gap:6px;
+                              padding:5px 10px;
+                              border-radius:999px;
+                              background:rgba(59,130,246,.14);
+                              border:1px solid rgba(59,130,246,.30);
+                              color:#93c5fd;
+                              font-size:12px;
+                              font-weight:600;
+                            "
+                          >
+                            📷 Uploaded Dish Photo
+                          </span>
+
+                        `
+                        : `
+
+                          <span
+                            style="
+                              display:inline-flex;
+                              align-items:center;
+                              gap:6px;
+                              padding:5px 10px;
+                              border-radius:999px;
+                              background:rgba(255,255,255,.07);
+                              border:1px solid rgba(255,255,255,.12);
+                              color:#ccc;
+                              font-size:12px;
+                              font-weight:600;
+                            "
+                          >
+                            🖼️ Content Image
+                          </span>
+
+                        `
+                  }
+
+                </div>
+
+
+                ${
+                  hasMarketingImage
+                    ? `
+
+                      <span
+                        style="
+                          color:#888;
+                          font-size:10px;
+                          white-space:nowrap;
+                        "
+                      >
+                        ${escapeHtml(
+                          generatedImage?.model ||
+                          generatedImage?.provider ||
+                          "Cloudflare AI"
+                        )}
+                      </span>
+
+                    `
+                    : ""
+                }
+
               </div>
 
 
+              <!-- =========================================
+                   AUTHENTICATED IMAGE
+                   
+                   IMPORTANT:
+                   Do NOT use:
+                   
+                   src="${displayImageUrl}"
+                   
+                   The URL requires Authorization.
+                   bindContentButtons() loads it using
+                   fetchAuthenticatedMedia().
+                   ========================================= -->
+
+              <img
+                data-authenticated-media
+                data-media-url="${escapeHtml(
+                  displayImageUrl
+                )}"
+                alt="${
+                  hasMarketingImage
+                    ? "AI generated restaurant marketing photo"
+                    : hasUploadedImage
+                      ? "Uploaded restaurant dish photo"
+                      : "Restaurant content image"
+                }"
+                style="
+                  display:block;
+                  width:100%;
+                  max-height:560px;
+                  min-height:280px;
+                  object-fit:cover;
+                  background:#0b0b0b;
+                "
+                loading="lazy"
+              />
+
+            </div>
+
+          `
+          : ""
+      }
+
+
+      <!-- =================================================
+           MARKETING REEL
+           ================================================= -->
+
+      ${
+        hasVideo
+          ? `
+
+            <div
+              class="growth-media-preview"
+              style="
+                margin-top:12px;
+                border-radius:10px;
+                overflow:hidden;
+                background:#111;
+                border:1px solid rgba(255,255,255,.08);
+              "
+            >
+
+              <!-- =========================================
+                   REEL HEADER
+                   ========================================= -->
+
+              <div
+                style="
+                  display:flex;
+                  align-items:center;
+                  justify-content:space-between;
+                  padding:9px 12px;
+                  background:rgba(255,255,255,.04);
+                  border-bottom:1px solid rgba(255,255,255,.07);
+                "
+              >
+
+                <span
+                  style="
+                    display:inline-flex;
+                    align-items:center;
+                    gap:6px;
+                    color:#ddd;
+                    font-size:12px;
+                    font-weight:600;
+                  "
+                >
+                  🎬 15-second Marketing Reel
+                </span>
+
+
+                <span
+                  style="
+                    color:#888;
+                    font-size:10px;
+                  "
+                >
+                  ${escapeHtml(
+                    generatedVideo?.provider ||
+                    "MediaBunny"
+                  )}
+                </span>
+
+              </div>
+
+
+              <!-- =========================================
+                   AUTHENTICATED VIDEO
+                   ========================================= -->
+
               <video
+                data-authenticated-media
+                data-media-url="${escapeHtml(
+                  generatedVideoUrl
+                )}"
                 controls
                 playsinline
                 preload="metadata"
                 style="
                   display:block;
                   width:100%;
-                  max-height:520px;
+                  max-height:560px;
                   background:#000;
                 "
               >
-
-                <source
-                  src="${escapeHtml(
-                    generatedVideoUrl
-                  )}"
-                  type="video/mp4"
-                />
 
                 Your browser does not support
                 video playback.
@@ -4422,11 +4562,13 @@ ${
       }
 
 
-      <!-- =========================================
+      <!-- =================================================
            CONTENT BODY
-           ========================================= -->
+           ================================================= -->
 
-      <div class="growth-content-body">
+      <div
+        class="growth-content-body"
+      >
 
         ${escapeHtml(
           body
@@ -4435,9 +4577,9 @@ ${
       </div>
 
 
-      <!-- =========================================
+      <!-- =================================================
            INSTAGRAM CAPTION
-           ========================================= -->
+           ================================================= -->
 
       ${
         isInstagram
@@ -4460,7 +4602,9 @@ ${
 
 
               <div
-                style="margin-top:5px;"
+                style="
+                  margin-top:5px;
+                "
               >
                 ${escapeHtml(
                   caption
@@ -4474,9 +4618,9 @@ ${
       }
 
 
-      <!-- =========================================
-           MEDIA ACTIONS
-           ========================================= -->
+      <!-- =================================================
+           MEDIA CONTROLS
+           ================================================= -->
 
       <div
         class="growth-media-actions"
@@ -4490,7 +4634,9 @@ ${
         "
       >
 
-        <!-- SOURCE IMAGE -->
+        <!-- ===============================================
+             UPLOAD / REPLACE DISH PHOTO
+             =============================================== -->
 
         <button
           type="button"
@@ -4504,11 +4650,17 @@ ${
             channel
           )}"
         >
-          📷 Use Dish Photo
+          📷 ${
+            hasUploadedImage
+              ? "Replace Dish Photo"
+              : "Use Dish Photo"
+          }
         </button>
 
 
-        <!-- AI / CLOUDFLARE MARKETING IMAGE -->
+        <!-- ===============================================
+             GENERATE MARKETING IMAGE
+             =============================================== -->
 
         <button
           type="button"
@@ -4526,7 +4678,9 @@ ${
         </button>
 
 
-        <!-- 15 SECOND LOCAL REEL -->
+        <!-- ===============================================
+             CREATE REEL
+             =============================================== -->
 
         <button
           type="button"
@@ -4544,7 +4698,9 @@ ${
         </button>
 
 
-        <!-- HIDDEN FILE INPUT -->
+        <!-- ===============================================
+             HIDDEN SOURCE IMAGE INPUT
+             =============================================== -->
 
         <input
           type="file"
@@ -4558,15 +4714,17 @@ ${
           data-channel="${escapeHtml(
             channel
           )}"
-          style="display:none;"
+          style="
+            display:none;
+          "
         />
 
       </div>
 
 
-      <!-- =========================================
+      <!-- =================================================
            MEDIA STATUS
-           ========================================= -->
+           ================================================= -->
 
       <div
         class="growth-media-status"
@@ -4580,15 +4738,18 @@ ${
       ></div>
 
 
-      <!-- =========================================
+      <!-- =================================================
            NORMAL CONTENT ACTIONS
-           ========================================= -->
+           ================================================= -->
 
-      <div class="growth-content-actions">
+      <div
+        class="growth-content-actions"
+      >
 
         <!-- COPY -->
 
         <button
+          type="button"
           class="
             growth-btn
             growth-btn-secondary
@@ -4602,6 +4763,7 @@ ${
         <!-- EDIT -->
 
         <button
+          type="button"
           class="
             growth-btn
             growth-btn-secondary
@@ -4616,6 +4778,7 @@ ${
         <!-- APPROVE -->
 
         <button
+          type="button"
           class="
             growth-btn
             growth-btn-green
@@ -4627,13 +4790,16 @@ ${
         </button>
 
 
-        <!-- INSTAGRAM PUBLISH -->
+        <!-- ===============================================
+             INSTAGRAM PUBLISH
+             =============================================== -->
 
         ${
           isInstagram
             ? `
 
               <button
+                type="button"
                 class="
                   growth-btn
                   growth-btn-primary
@@ -4655,7 +4821,7 @@ ${
   `;
 
 }
-
+    
 /* ============================================================
    AUTHENTICATED MEDIA FETCH
    ============================================================ */
@@ -4849,7 +5015,6 @@ function bindContentButtons(
   container
 ) {
 
-
   /* =====================================================
      AUTHENTICATED MEDIA PREVIEWS
      ===================================================== */
@@ -4872,7 +5037,26 @@ function bindContentButtons(
         }
 
 
+        /*
+         * Prevent loading the same media
+         * twice if the card gets rebound.
+         */
+
+        if (
+          element.dataset.mediaLoaded ===
+          "true"
+        ) {
+
+          return;
+
+        }
+
+
         try {
+
+          element.dataset.mediaLoading =
+            "true";
+
 
           const objectUrl =
             await fetchAuthenticatedMedia(
@@ -4880,20 +5064,31 @@ function bindContentButtons(
             );
 
 
+          if (!objectUrl) {
+
+            throw new Error(
+              "Protected media returned no object URL."
+            );
+
+          }
+
+
           /*
-           * Store the object URL so it
-           * can be revoked later.
+           * Store object URL so it can
+           * be revoked later if required.
            */
 
           element.dataset.objectUrl =
             objectUrl;
 
 
-          /*
-           * =================================================
-           * IMAGE
-           * =================================================
-           */
+          element.dataset.mediaLoaded =
+            "true";
+
+
+          /* =================================================
+             IMAGE
+             ================================================= */
 
           if (
             element.tagName ===
@@ -4906,16 +5101,29 @@ function bindContentButtons(
           }
 
 
-          /*
-           * =================================================
-           * VIDEO
-           * =================================================
-           */
+          /* =================================================
+             VIDEO
+             ================================================= */
 
           else if (
             element.tagName ===
             "VIDEO"
           ) {
+
+            /*
+             * Remove any previous source.
+             */
+
+            element
+              .querySelectorAll(
+                "source"
+              )
+              .forEach(
+                source => {
+                  source.remove();
+                }
+              );
+
 
             const source =
               document.createElement(
@@ -4939,6 +5147,7 @@ function bindContentButtons(
             element.load();
 
           }
+
 
         } catch (error) {
 
@@ -4976,6 +5185,11 @@ function bindContentButtons(
               "Unable to load marketing reel.";
 
           }
+
+        } finally {
+
+          element.dataset.mediaLoading =
+            "false";
 
         }
 
@@ -5037,7 +5251,13 @@ function bindContentButtons(
               );
 
 
-            } catch (e) {
+            } catch (error) {
+
+              console.error(
+                "[CONTENT] Copy failed:",
+                error
+              );
+
 
               alert(
                 "Could not copy content."
@@ -5093,9 +5313,20 @@ function bindContentButtons(
           "click",
           async () => {
 
-            await approveContent(
-              button.dataset.id
-            );
+            try {
+
+              await approveContent(
+                button.dataset.id
+              );
+
+            } catch (error) {
+
+              console.error(
+                "[CONTENT] Approve failed:",
+                error
+              );
+
+            }
 
           }
         );
@@ -5147,13 +5378,18 @@ function bindContentButtons(
             }
 
 
-            /*
-             * Save channel in case the
-             * same card is rendered again.
-             */
-
             input.dataset.channel =
               channel;
+
+
+            /*
+             * Reset first so selecting
+             * the same file again still
+             * triggers change.
+             */
+
+            input.value =
+              "";
 
 
             input.click();
@@ -5200,13 +5436,111 @@ function bindContentButtons(
               "instagram";
 
 
+            /*
+             * Validate image.
+             */
+
+            if (
+              !file.type.startsWith(
+                "image/"
+              )
+            ) {
+
+              showStatus(
+                "Please select an image file.",
+                "error"
+              );
+
+
+              input.value =
+                "";
+
+
+              return;
+
+            }
+
+
+            /*
+             * Protect against huge uploads.
+             */
+
+            if (
+              file.size >
+              10 * 1024 * 1024
+            ) {
+
+              showStatus(
+                "Image must be smaller than 10 MB.",
+                "error"
+              );
+
+
+              input.value =
+                "";
+
+
+              return;
+
+            }
+
+
             try {
+
+              showStatus(
+                "Uploading new dish photo...",
+                "success"
+              );
+
+
+              /*
+               * Upload the NEW source image.
+               *
+               * The backend should make this the
+               * latest source image for the content.
+               */
 
               await uploadGrowthDishPhoto(
                 contentId,
                 channel,
                 file
               );
+
+
+              showStatus(
+                "Dish photo uploaded successfully.",
+                "success"
+              );
+
+
+              /*
+               * IMPORTANT:
+               *
+               * Refresh media immediately.
+               *
+               * This makes the newly uploaded photo
+               * appear on the card without requiring
+               * a page refresh.
+               */
+
+              await loadGrowthMedia();
+
+
+              /*
+               * Refresh the Growth content list.
+               *
+               * This also causes the latest source image
+               * to be displayed.
+               */
+
+              if (
+                typeof loadGrowth ===
+                "function"
+              ) {
+
+                await loadGrowth();
+
+              }
 
 
             } catch (error) {
@@ -5223,16 +5557,17 @@ function bindContentButtons(
                 "error"
               );
 
+            } finally {
+
+              /*
+               * Allow selecting the same image
+               * again later.
+               */
+
+              input.value =
+                "";
+
             }
-
-
-            /*
-             * Allow selecting the same
-             * image again later.
-             */
-
-            input.value =
-              "";
 
           }
         );
@@ -5258,6 +5593,11 @@ function bindContentButtons(
 
             const contentId =
               button.dataset.id;
+
+
+            const channel =
+              button.dataset.channel ||
+              "instagram";
 
 
             if (!contentId) {
@@ -5298,11 +5638,50 @@ function bindContentButtons(
 
 
               button.textContent =
-                "Generating...";
+                "✨ Creating Marketing Photo...";
 
+
+              showStatus(
+                "Creating a new marketing photo from the uploaded dish...",
+                "success"
+              );
+
+
+              /*
+               * generateGrowthImage() itself finds
+               * the latest USER uploaded image.
+               */
 
               await generateGrowthImage(
-                contentId
+                contentId,
+                channel
+              );
+
+
+              /*
+               * Refresh media.
+               */
+
+              await loadGrowthMedia();
+
+
+              /*
+               * Refresh Growth cards.
+               */
+
+              if (
+                typeof loadGrowth ===
+                "function"
+              ) {
+
+                await loadGrowth();
+
+              }
+
+
+              showStatus(
+                "✨ New marketing photo generated successfully.",
+                "success"
               );
 
 
@@ -5319,7 +5698,6 @@ function bindContentButtons(
                 "Marketing image generation failed.",
                 "error"
               );
-
 
             } finally {
 
@@ -5405,7 +5783,13 @@ function bindContentButtons(
 
 
               button.textContent =
-                "Preparing...";
+                "🎬 Preparing...";
+
+
+              showStatus(
+                "Preparing your 15-second marketing reel...",
+                "success"
+              );
 
 
               await createGrowthReel(
@@ -5434,6 +5818,34 @@ function bindContentButtons(
                     `🎬 Rendering ${percent}%`;
 
                 }
+              );
+
+
+              /*
+               * Reload generated media.
+               */
+
+              await loadGrowthMedia();
+
+
+              /*
+               * Re-render cards so the
+               * new reel appears.
+               */
+
+              if (
+                typeof loadGrowth ===
+                "function"
+              ) {
+
+                await loadGrowth();
+
+              }
+
+
+              showStatus(
+                "🎬 Marketing reel generated successfully.",
+                "success"
               );
 
 
@@ -5535,12 +5947,14 @@ function bindContentButtons(
 
 
               /*
-               * Find the content from
-               * current Growth data.
+               * Find content.
                */
 
               const item =
-                (growthData?.content || [])
+                (
+                  growthData?.content ||
+                  []
+                )
                   .find(
                     content =>
                       String(
@@ -5561,9 +5975,9 @@ function bindContentButtons(
               }
 
 
-              /*
-               * Caption.
-               */
+              /* =================================================
+                 CAPTION
+                 ================================================= */
 
               const caption =
                 item.caption ||
@@ -5583,10 +5997,13 @@ function bindContentButtons(
               }
 
 
-              /*
-               * Prefer generated marketing
-               * image if one exists.
-               */
+              /* =================================================
+                 FIND LATEST AI MARKETING IMAGE
+
+                 IMPORTANT:
+                 Do NOT accidentally select the
+                 uploaded user image here.
+                 ================================================= */
 
               const mediaItems =
                 growthMedia[
@@ -5610,6 +6027,13 @@ function bindContentButtons(
                         ).toLowerCase();
 
 
+                      const provider =
+                        String(
+                          media.provider ||
+                          ""
+                        ).toLowerCase();
+
+
                       const status =
                         String(
                           media.status ||
@@ -5619,12 +6043,22 @@ function bindContentButtons(
 
                       return (
                         type === "image" &&
-                        status === "completed"
+                        status === "completed" &&
+                        (
+                          provider === "cloudflare" ||
+                          provider === "ai" ||
+                          provider === "workers_ai"
+                        )
                       );
 
                     }
                   );
 
+
+              /*
+               * Fallback to content image only
+               * if there is no generated image.
+               */
 
               const imageUrl =
                 generatedImage?.media_url ||
@@ -5644,9 +6078,9 @@ function bindContentButtons(
               }
 
 
-              /*
-               * Validate HTTPS.
-               */
+              /* =================================================
+                 VALIDATE HTTPS
+                 ================================================= */
 
               try {
 
@@ -5688,14 +6122,14 @@ function bindContentButtons(
 
 
               showStatus(
-                "Publishing to Instagram...",
+                "Publishing marketing image to Instagram...",
                 "success"
               );
 
 
-              /*
-               * Call FoodStop Worker.
-               */
+              /* =================================================
+                 PUBLISH
+                 ================================================= */
 
               const response =
                 await growthApi(
@@ -5706,6 +6140,7 @@ function bindContentButtons(
 
                     body:
                       JSON.stringify({
+
                         image_url:
                           imageUrl,
 
@@ -5730,9 +6165,9 @@ function bindContentButtons(
               }
 
 
-              /*
-               * Success.
-               */
+              /* =================================================
+                 SUCCESS
+                 ================================================= */
 
               button.textContent =
                 "✓ Published";
@@ -5751,9 +6186,7 @@ function bindContentButtons(
 
 
               /*
-               * Reload Instagram posts
-               * so the newly published post
-               * appears immediately.
+               * Reload Instagram media.
                */
 
               if (
@@ -5767,10 +6200,17 @@ function bindContentButtons(
 
 
               /*
-               * Refresh Growth content/status.
+               * Refresh Growth.
                */
 
-              await loadGrowth();
+              if (
+                typeof loadGrowth ===
+                "function"
+              ) {
+
+                await loadGrowth();
+
+              }
 
 
             } catch (error) {
@@ -5808,6 +6248,7 @@ function bindContentButtons(
     );
 
 }
+    
 /* =====================================================
    UPLOAD SOURCE / DISH PHOTO
    ===================================================== */
