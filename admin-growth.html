@@ -3256,75 +3256,6 @@
 
 }
 
-
-/* ============================================================
-   LOAD AUTHENTICATED MEDIA IMAGE
-   ============================================================ */
-
-async function loadAuthenticatedMediaImage(
-  mediaUrl
-) {
-
-  if (!mediaUrl) {
-
-    throw new Error(
-      "Media URL is missing."
-    );
-
-  }
-
-
-  const response =
-    await growthApi(
-      mediaUrl,
-      {
-        method:
-          "GET"
-      }
-    );
-
-
-  if (
-    !response
-  ) {
-
-    throw new Error(
-      "Media request returned no response."
-    );
-
-  }
-
-
-  /*
-   * growthApi() may return JSON for normal
-   * API calls, but media is binary.
-   *
-   * If your growthApi currently automatically
-   * parses JSON, use fetchWithAuth below instead.
-   */
-
-
-  const blob =
-    await response.blob();
-
-
-  if (
-    !blob ||
-    !blob.size
-  ) {
-
-    throw new Error(
-      "Media file is empty."
-    );
-
-  }
-
-
-  return URL.createObjectURL(
-    blob
-  );
-
-}
     
     /* =====================================================
        LOCATION
@@ -4314,7 +4245,8 @@ function contentCard(
 
 
               <img
-                src="${escapeHtml(
+                data-authenticated-media
+                data-media-url="${escapeHtml(
                   displayImageUrl
                 )}"
                 alt="Marketing content image"
@@ -4629,6 +4561,191 @@ function contentCard(
 
 }
 
+/* ============================================================
+   AUTHENTICATED MEDIA FETCH
+   ============================================================ */
+
+async function fetchAuthenticatedMedia(
+  mediaUrl
+) {
+
+  if (!mediaUrl) {
+
+    throw new Error(
+      "Media URL is missing."
+    );
+
+  }
+
+
+  /*
+   * FoodStop Worker API.
+   *
+   * Protected media endpoints return binary data,
+   * so this function intentionally does NOT use growthApi().
+   */
+
+  const API_BASE =
+    "https://foodstop-api.infraforgelabs.workers.dev/api";
+
+
+  /*
+   * Convert /api/... URLs to the absolute Worker URL.
+   */
+
+  const apiUrl =
+    mediaUrl.startsWith("/api/")
+      ? API_BASE +
+        mediaUrl.substring(4)
+
+      : mediaUrl.startsWith("/")
+        ? API_BASE +
+          mediaUrl
+
+        : mediaUrl;
+
+
+  const response =
+    await fetch(
+      apiUrl,
+      {
+        method:
+          "GET",
+
+        headers: {
+
+          Authorization:
+            `Bearer ${token}`
+
+        }
+      }
+    );
+
+
+  /*
+   * Token expired.
+   */
+
+  if (
+    response.status === 401
+  ) {
+
+    localStorage.removeItem(
+      "token"
+    );
+
+    window.location.href =
+      "/admin-login.html";
+
+    throw new Error(
+      "Authentication expired."
+    );
+
+  }
+
+
+  if (
+    !response.ok
+  ) {
+
+    throw new Error(
+      `Media request failed (${response.status})`
+    );
+
+  }
+
+
+  /*
+   * Media endpoint returns the
+   * actual binary file.
+   */
+
+  const blob =
+    await response.blob();
+
+
+  if (
+    !blob ||
+    !blob.size
+  ) {
+
+    throw new Error(
+      "Media file is empty."
+    );
+
+  }
+
+
+  /*
+   * Browser-local URL.
+   *
+   * This URL can safely be assigned
+   * to <img> and <video>.
+   */
+
+  return URL.createObjectURL(
+    blob
+  );
+
+}
+
+
+/* ============================================================
+   RELEASE MEDIA OBJECT URLS
+   ============================================================ */
+
+function releaseAuthenticatedMedia(
+  container
+) {
+
+  if (!container) {
+
+    return;
+
+  }
+
+
+  container
+    .querySelectorAll(
+      "[data-authenticated-media]"
+    )
+    .forEach(
+      element => {
+
+        const objectUrl =
+          element.dataset.objectUrl;
+
+
+        if (
+          objectUrl &&
+          objectUrl.startsWith(
+            "blob:"
+          )
+        ) {
+
+          try {
+
+            URL.revokeObjectURL(
+              objectUrl
+            );
+
+          } catch (error) {
+
+            console.warn(
+              "[MEDIA] Could not release object URL:",
+              error
+            );
+
+          }
+
+        }
+
+      }
+    );
+
+}
+
+
 /* =====================================================
    CONTENT BUTTONS
    ===================================================== */
@@ -4636,6 +4753,140 @@ function contentCard(
 function bindContentButtons(
   container
 ) {
+
+
+  /* =====================================================
+     AUTHENTICATED MEDIA PREVIEWS
+     ===================================================== */
+
+  container
+    .querySelectorAll(
+      "[data-authenticated-media]"
+    )
+    .forEach(
+      async element => {
+
+        const mediaUrl =
+          element.dataset.mediaUrl;
+
+
+        if (!mediaUrl) {
+
+          return;
+
+        }
+
+
+        try {
+
+          const objectUrl =
+            await fetchAuthenticatedMedia(
+              mediaUrl
+            );
+
+
+          /*
+           * Store the object URL so it
+           * can be revoked later.
+           */
+
+          element.dataset.objectUrl =
+            objectUrl;
+
+
+          /*
+           * =================================================
+           * IMAGE
+           * =================================================
+           */
+
+          if (
+            element.tagName ===
+            "IMG"
+          ) {
+
+            element.src =
+              objectUrl;
+
+          }
+
+
+          /*
+           * =================================================
+           * VIDEO
+           * =================================================
+           */
+
+          else if (
+            element.tagName ===
+            "VIDEO"
+          ) {
+
+            const source =
+              document.createElement(
+                "source"
+              );
+
+
+            source.src =
+              objectUrl;
+
+
+            source.type =
+              "video/mp4";
+
+
+            element.appendChild(
+              source
+            );
+
+
+            element.load();
+
+          }
+
+        } catch (error) {
+
+          console.error(
+            "[MEDIA] Failed to load protected media:",
+            error
+          );
+
+
+          /*
+           * IMAGE ERROR
+           */
+
+          if (
+            element.tagName ===
+            "IMG"
+          ) {
+
+            element.alt =
+              "Unable to load marketing image.";
+
+          }
+
+
+          /*
+           * VIDEO ERROR
+           */
+
+          else if (
+            element.tagName ===
+            "VIDEO"
+          ) {
+
+            element.innerHTML =
+              "Unable to load marketing reel.";
+
+          }
+
+        }
+
+      }
+    );
+
 
   /* =====================================================
      COPY
@@ -4776,6 +5027,7 @@ function bindContentButtons(
             const contentId =
               button.dataset.id;
 
+
             const channel =
               button.dataset.channel ||
               "instagram";
@@ -4793,6 +5045,7 @@ function bindContentButtons(
                 "Image selector could not be opened.",
                 "error"
               );
+
 
               return;
 
@@ -4919,6 +5172,7 @@ function bindContentButtons(
                 "error"
               );
 
+
               return;
 
             }
@@ -4943,8 +5197,10 @@ function bindContentButtons(
               button.dataset.generating =
                 "true";
 
+
               button.disabled =
                 true;
+
 
               button.textContent =
                 "Generating...";
@@ -4975,8 +5231,10 @@ function bindContentButtons(
               button.dataset.generating =
                 "false";
 
+
               button.disabled =
                 false;
+
 
               button.textContent =
                 "✨ Generate Marketing Image";
@@ -5021,6 +5279,7 @@ function bindContentButtons(
                 "error"
               );
 
+
               return;
 
             }
@@ -5045,8 +5304,10 @@ function bindContentButtons(
               button.dataset.rendering =
                 "true";
 
+
               button.disabled =
                 true;
+
 
               button.textContent =
                 "Preparing...";
@@ -5101,8 +5362,10 @@ function bindContentButtons(
               button.dataset.rendering =
                 "false";
 
+
               button.disabled =
                 false;
+
 
               button.textContent =
                 "🎬 Create 15s Reel";
@@ -5142,6 +5405,7 @@ function bindContentButtons(
                 "error"
               );
 
+
               return;
 
             }
@@ -5166,8 +5430,10 @@ function bindContentButtons(
               button.dataset.publishing =
                 "true";
 
+
               button.disabled =
                 true;
+
 
               button.textContent =
                 "Publishing...";
@@ -5306,6 +5572,7 @@ function bindContentButtons(
 
                 }
 
+
               } catch (error) {
 
                 if (
@@ -5339,7 +5606,8 @@ function bindContentButtons(
                 await growthApi(
                   "/api/admin/instagram/publish",
                   {
-                    method: "POST",
+                    method:
+                      "POST",
 
                     body:
                       JSON.stringify({
@@ -5348,7 +5616,9 @@ function bindContentButtons(
 
                         caption:
                           caption
+
                       })
+
                   }
                 );
 
@@ -5372,6 +5642,7 @@ function bindContentButtons(
               button.textContent =
                 "✓ Published";
 
+
               button.disabled =
                 true;
 
@@ -5385,7 +5656,9 @@ function bindContentButtons(
 
 
               /*
-               * Reload Instagram posts.
+               * Reload Instagram posts
+               * so the newly published post
+               * appears immediately.
                */
 
               if (
@@ -5399,7 +5672,7 @@ function bindContentButtons(
 
 
               /*
-               * Refresh Growth.
+               * Refresh Growth content/status.
                */
 
               await loadGrowth();
@@ -5416,8 +5689,10 @@ function bindContentButtons(
               button.disabled =
                 false;
 
+
               button.dataset.publishing =
                 "false";
+
 
               button.textContent =
                 "📤 Publish to Instagram";
@@ -5438,7 +5713,6 @@ function bindContentButtons(
     );
 
 }
-
 /* =====================================================
    UPLOAD SOURCE / DISH PHOTO
    ===================================================== */
