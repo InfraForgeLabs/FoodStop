@@ -765,7 +765,7 @@ ${
    ============================================================ */
 
 const IMAGE_EDIT_MODEL =
-  "@cf/black-forest-labs/flux-2-klein-4b";
+  "@cf/black-forest-labs/flux-2-klein-9b";
 
 
 /* ============================================================
@@ -815,14 +815,17 @@ async function prepareSourceImageForFlux(
 
 
   /* ==========================================================
-     VALIDATE SOURCE MIME
+     MIME TYPE
      ========================================================== */
 
   const sourceMime =
     String(
       sourceImage.type ||
       "image/jpeg"
-    ).toLowerCase();
+    )
+      .toLowerCase()
+      .split(";")[0]
+      .trim();
 
 
   const allowedMimeTypes = [
@@ -852,14 +855,43 @@ async function prepareSourceImageForFlux(
   }
 
 
+  /* ==========================================================
+     SIZE
+     ========================================================== */
+
+  if (
+    sourceImage.size <= 0
+  ) {
+
+    throw new Error(
+      "Source image is empty."
+    );
+
+  }
+
+
+  if (
+    sourceImage.size >
+    20 * 1024 * 1024
+  ) {
+
+    throw new Error(
+      "Source image is too large. Maximum size is 20 MB."
+    );
+
+  }
+
+
   console.log(
     "[MEDIA] Preparing source image for FLUX.2 Klein:",
     {
+
       size:
         sourceImage.size,
 
       type:
         sourceMime
+
     }
   );
 
@@ -884,16 +916,30 @@ async function prepareSourceImageForFlux(
 
 
   /* ==========================================================
-     CLOUDFLARE IMAGES TRANSFORM
+     CLOUDFLARE IMAGES
      ========================================================== */
 
-  let imagePipeline;
+  let output;
 
 
   try {
 
-    imagePipeline =
-      env.IMAGES
+    /*
+     * IMPORTANT:
+     *
+     * Cloudflare Images Binding API:
+     *
+     * env.IMAGES.input(stream)
+     *   .transform(...)
+     *   .output(...)
+     *
+     * output() is async.
+     *
+     * The returned object has response().
+     */
+
+    output =
+      await env.IMAGES
         .input(
           sourceStream
         )
@@ -918,36 +964,6 @@ async function prepareSourceImageForFlux(
 
 
   } catch (
-    transformSetupError
-  ) {
-
-    console.error(
-      "[MEDIA] CLOUDFLARE IMAGE TRANSFORM SETUP ERROR:",
-      transformSetupError
-    );
-
-    throw new Error(
-      transformSetupError?.message ||
-      "Could not prepare source image for FLUX.2 Klein."
-    );
-
-  }
-
-
-  /* ==========================================================
-     GET TRANSFORMED RESPONSE
-     ========================================================== */
-
-  let transformedResponse;
-
-
-  try {
-
-    transformedResponse =
-      await imagePipeline.response();
-
-
-  } catch (
     transformError
   ) {
 
@@ -958,7 +974,48 @@ async function prepareSourceImageForFlux(
 
     throw new Error(
       transformError?.message ||
-      "Cloudflare Images could not resize the source image."
+      "Cloudflare Images could not prepare the source image."
+    );
+
+  }
+
+
+  if (
+    !output
+  ) {
+
+    throw new Error(
+      "Cloudflare Images returned no transformation result."
+    );
+
+  }
+
+
+  /* ==========================================================
+     GET RESPONSE
+     ========================================================== */
+
+  let transformedResponse;
+
+
+  try {
+
+    transformedResponse =
+      output.response();
+
+
+  } catch (
+    responseError
+  ) {
+
+    console.error(
+      "[MEDIA] CLOUDFLARE IMAGE RESPONSE ERROR:",
+      responseError
+    );
+
+    throw new Error(
+      responseError?.message ||
+      "Could not read transformed source image."
     );
 
   }
@@ -974,6 +1031,10 @@ async function prepareSourceImageForFlux(
 
   }
 
+
+  /* ==========================================================
+     HTTP STATUS
+     ========================================================== */
 
   if (
     !transformedResponse.ok
@@ -998,7 +1059,7 @@ async function prepareSourceImageForFlux(
 
 
     throw new Error(
-      `Source image resize failed: HTTP ${
+      `Source image transformation failed: HTTP ${
         transformedResponse.status
       }${
         errorText
@@ -1011,7 +1072,7 @@ async function prepareSourceImageForFlux(
 
 
   /* ==========================================================
-     READ RESULT
+     READ JPEG
      ========================================================== */
 
   const resizedBytes =
@@ -1024,14 +1085,14 @@ async function prepareSourceImageForFlux(
   ) {
 
     throw new Error(
-      "Source image resize returned empty data."
+      "Source image transformation returned empty data."
     );
 
   }
 
 
   /* ==========================================================
-     NORMALIZE TO JPEG
+     CREATE NORMALIZED JPEG
      ========================================================== */
 
   const resizedBlob =
@@ -1158,108 +1219,213 @@ async function generateImageWithCloudflareAI(
        ======================================================== */
 
     const marketingPrompt = `
-Create a NEW premium commercial restaurant
-marketing photograph from the provided reference image.
+Create a NEW high-end commercial restaurant food photograph
+using IMAGE 0 as the reference for the FOOD SUBJECT.
 
-IMAGE 0 IS THE REAL DISH.
+IMAGE 0 IS A REFERENCE, NOT A PHOTO TO COPY.
 
-Use the uploaded image as the visual reference
-for the food.
+The final result MUST visibly look like a completely new
+professional restaurant advertising photograph.
 
-The goal is to photograph the SAME DISH again
-as if a professional commercial food photographer
-created a new restaurant advertising campaign.
+============================================================
+FOOD IDENTITY
+============================================================
 
-PRESERVE THE FOOD IDENTITY.
+Preserve the recognizable identity of the food.
 
 Keep:
 - the same dish
 - the same main food
-- the same recognizable ingredients
-- the same food identity
+- the same important ingredients
+- the same recognizable garnish
+- the same food type
 - realistic food texture
 - realistic portion
-- recognizable garnish
-- recognizable preparation
 
-DO NOT simply copy the original photograph.
+The customer must still recognize this as the same dish.
 
-CREATE A NEW PHOTOGRAPH.
+However, DO NOT preserve the original photograph's composition.
 
-Change the photographic presentation substantially.
+============================================================
+MAJOR VISUAL TRANSFORMATION — REQUIRED
+============================================================
 
-CHANGE:
-- camera composition
-- camera perspective
-- framing
-- lighting
-- background
-- depth of field
-- restaurant atmosphere
-- food styling
-- shadows
-- highlights
-- contrast
-- color grading
-- visual hierarchy
+The final image MUST be substantially different
+from the source photograph.
 
-MARKETING PHOTOGRAPHY:
+Do NOT simply:
+- copy the source image
+- upscale the source image
+- sharpen the source image
+- brighten the source image
+- apply a color filter
+- reproduce the same framing
+- reproduce the same camera angle
+- reproduce the same background
+- reproduce the same crop
+- reproduce the same lighting
 
-Create a high-end restaurant advertising photograph.
+Instead, RE-COMPOSE the scene as a professional
+commercial food advertisement.
+
+============================================================
+CAMERA
+============================================================
+
+Create a professional food-photography camera setup.
 
 Use:
-- cinematic warm lighting
-- professional commercial food lighting
-- dramatic but realistic highlights
-- natural shadows
+- a new camera angle
+- a new perspective
+- a new crop
+- a new composition
+- realistic 50mm commercial photography look
+- slightly low hero-food perspective
+- strong subject separation
 - shallow depth of field
-- premium background bokeh
-- elegant restaurant environment
-- sophisticated table surface
+- crisp focus on the food
+- soft background bokeh
+
+The source camera position must NOT be reproduced.
+
+============================================================
+FOOD STYLING
+============================================================
+
+Make the food look freshly prepared and professionally styled.
+
+Improve:
+- food arrangement
+- sauce appearance
+- texture
+- highlights
+- natural shadows
+- appetizing surface detail
+- dimensionality
+- presentation
+
+The food should look like it was professionally prepared
+for a restaurant advertising campaign.
+
+Do not make the food plastic or artificial.
+
+============================================================
+ENVIRONMENT
+============================================================
+
+CREATE A NEW PREMIUM RESTAURANT ENVIRONMENT.
+
+Replace the ordinary source background.
+
+Use:
+
+- elegant dark or warm restaurant table
+- premium natural surface
+- subtle restaurant atmosphere
+- tasteful environmental elements
+- soft background bokeh
+- realistic depth
+- cinematic ambience
+- controlled visual clutter
+
+The original background should NOT be reproduced.
+
+============================================================
+LIGHTING
+============================================================
+
+Completely relight the scene.
+
+Use professional commercial food lighting:
+
+- strong directional key light
+- warm highlights on the food
+- controlled soft shadows
+- subtle rim light
 - realistic reflections
-- professional color grading
-- appetizing food texture
-- premium Instagram advertising aesthetic
+- dimensional texture
+- cinematic contrast
+- premium restaurant atmosphere
 
-COMPOSITION:
+Lighting should clearly differ from the source photograph.
 
-Make the dish the hero subject.
+============================================================
+COMPOSITION
+============================================================
 
-Use a new attractive camera composition.
+Create a new advertising composition.
 
-Do not reproduce the exact framing of the reference.
+The food must be the HERO SUBJECT.
 
-Create clear separation between:
-foreground,
-hero dish,
-background.
+Use:
 
-Use realistic depth.
+- intentional negative space
+- strong visual hierarchy
+- attractive food placement
+- premium restaurant styling
+- foreground/background separation
+- cinematic depth
+- visually balanced composition
 
-The background should be elegant,
-premium and softly blurred.
+DO NOT reproduce the original composition.
 
-The final photograph should look like it was
-shot specifically for a professional restaurant
-advertising campaign.
+DO NOT reproduce the original crop.
 
-IMPORTANT:
+DO NOT reproduce the original camera angle.
 
-This must be visibly different from the source
-photograph while still showing the same recognizable dish.
+============================================================
+COLOR
+============================================================
 
-The output should NOT look like:
-- a simple upscale
-- a brightness adjustment
-- a color correction
-- a copy of the source
-- the original image with a filter
+Use sophisticated commercial food color grading.
 
-It should look like a NEW PROFESSIONAL FOOD PHOTOGRAPH.
+Colors should be:
 
-DO NOT:
+- warm
+- rich
+- natural
+- appetizing
+- premium
+- realistic
+
+Avoid excessive saturation.
+
+============================================================
+FINAL RESULT
+============================================================
+
+The final image should look like:
+
+A professional food photographer was hired by
+a premium restaurant to create a brand-new
+Instagram advertising photograph of this dish.
+
+It should look substantially different from IMAGE 0.
+
+IMAGE 0 provides the food reference.
+
+The final image provides the NEW PHOTOGRAPH.
+
+The viewer should immediately see:
+"SAME DISH — COMPLETELY NEW PROFESSIONAL PHOTO."
+
+============================================================
+STRICTLY FORBIDDEN
+============================================================
+
+Do NOT:
+
+- copy the original photograph
+- preserve the original composition
+- preserve the original camera angle
+- preserve the original background
+- preserve the original crop
+- simply enhance the original pixels
+- make a simple color correction
+- make a simple brightness adjustment
+- create an identical image
 - replace the dish
-- invent a different dish
+- invent a completely different dish
 - remove the main food
 - add unrelated food
 - add people
@@ -1269,11 +1435,10 @@ DO NOT:
 - add logos
 - add watermarks
 - add fake branding
-- create plastic-looking food
-- create CGI-looking food
+- create CGI food
+- create plastic food
 - distort the food
 - excessively saturate
-- make unrealistic ingredients
 
 ${clean(prompt) || ""}
 `.trim();
@@ -1333,7 +1498,7 @@ ${clean(prompt) || ""}
 
     form.append(
       "guidance",
-      "4"
+      "6"
     );
 
 
@@ -1382,7 +1547,7 @@ ${clean(prompt) || ""}
           "1024x1280",
 
         guidance:
-          4
+          6
       }
     );
 
