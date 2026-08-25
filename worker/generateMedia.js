@@ -761,6 +761,116 @@ ${
 
 
 /* ============================================================
+   DELETE MEDIA GENERATION
+   ============================================================ */
+
+async function deleteMediaGeneration(
+  env,
+  generation
+) {
+
+  if (!generation) {
+    return;
+  }
+
+
+  const generationId =
+    generation.id;
+
+
+  const r2Key =
+    generation.r2_key ||
+    generation.r2Key ||
+    null;
+
+
+  console.log(
+    "[MEDIA] DELETING OLD MEDIA:",
+    {
+      generationId,
+      r2Key,
+      mediaType:
+        generation.media_type,
+      provider:
+        generation.provider
+    }
+  );
+
+
+  /* ==========================================================
+     DELETE R2 OBJECT
+     ========================================================== */
+
+  if (
+    r2Key &&
+    env?.R2_BUCKET
+  ) {
+
+    try {
+
+      await env.R2_BUCKET.delete(
+        r2Key
+      );
+
+
+      console.log(
+        "[MEDIA] OLD R2 OBJECT DELETED:",
+        r2Key
+      );
+
+    } catch (error) {
+
+      console.error(
+        "[MEDIA] R2 DELETE FAILED:",
+        {
+          generationId,
+          r2Key,
+          error
+        }
+      );
+
+
+      throw new Error(
+        `Failed to delete old media from R2: ${
+          error?.message ||
+          "R2 delete failed"
+        }`
+      );
+
+    }
+
+  }
+
+
+  /* ==========================================================
+     DELETE DATABASE ROW
+     ========================================================== */
+
+  if (
+    generationId
+  ) {
+
+    await env.DB
+      .prepare(`
+        DELETE FROM media_generations
+        WHERE id = ?
+      `)
+      .bind(
+        generationId
+      )
+      .run();
+
+
+    console.log(
+      "[MEDIA] OLD MEDIA DB ROW DELETED:",
+      generationId
+    );
+
+  }
+
+}
+
+/* ============================================================
    CLOUDFLARE IMAGE GENERATION / IMAGE EDITING
    ============================================================ */
 
@@ -1502,9 +1612,7 @@ async function generateImageWithCloudflareAI(
   options = {}
 ) {
 
-  if (
-    !env?.AI
-  ) {
+  if (!env?.AI) {
 
     throw new Error(
       "Cloudflare Workers AI binding (AI) is not configured."
@@ -1514,132 +1622,785 @@ async function generateImageWithCloudflareAI(
 
 
   /* ==========================================================
-     IMAGE EDITING MODE
+     SOURCE IMAGE REQUIRED
      ========================================================== */
 
+  if (!sourceImage) {
+
+    throw new Error(
+      "Source image is required for restaurant marketing image generation."
+    );
+
+  }
+
+
+  /* ==========================================================
+     IMAGE EDIT MODE
+     ========================================================== */
+
+  console.log(
+    "[MEDIA] IMAGE EDIT MODE:",
+    {
+      sourceType:
+        Object.prototype.toString.call(
+          sourceImage
+        ),
+
+      sourceSize:
+        sourceImage?.size || null,
+
+      sourceMime:
+        sourceImage?.type || null,
+
+      dishName:
+        options?.dishName || null,
+
+      sourceGenerationId:
+        options?.generationId || null
+    }
+  );
+
+
+  /* ==========================================================
+     PREPARE SOURCE IMAGE
+     ========================================================== */
+
+  const imageBlob =
+    await prepareSourceImageForFlux(
+      env,
+      sourceImage
+    );
+
+
   if (
-    sourceImage
+    !imageBlob
   ) {
 
-    console.log(
-      "[MEDIA] IMAGE EDIT MODE:",
-      {
-        sourceType:
-          Object.prototype.toString.call(
-            sourceImage
-          ),
-
-        sourceSize:
-          sourceImage?.size || null,
-
-        sourceMime:
-          sourceImage?.type || null
-      }
+    throw new Error(
+      "Prepared source image is empty."
     );
 
-
-    /* ========================================================
-       PREPARE SOURCE IMAGE
-
-       IMPORTANT:
-       Pass BOTH env and sourceImage.
-       ======================================================== */
-
-    const imageBlob =
-      await prepareSourceImageForFlux(
-        env,
-        sourceImage
-      );
+  }
 
 
-    if (
-      !imageBlob
-    ) {
+  console.log(
+    "[MEDIA] IMAGE EDIT SOURCE READY:",
+    {
+      size:
+        imageBlob.size,
 
-      throw new Error(
-        "Prepared source image is empty."
-      );
+      type:
+        imageBlob.type
+    }
+  );
 
+
+  /* ==========================================================
+     DISH INFORMATION
+     ========================================================== */
+
+  const dishName =
+    clean(
+      options?.dishName ||
+      ""
+    ) ||
+    "restaurant dish";
+
+
+  const sourceGenerationId =
+    options?.generationId ||
+    null;
+
+
+  /* ==========================================================
+     DYNAMIC CREATIVE DIRECTIONS
+     ========================================================== */
+
+  const creativeDirections = [
+
+    /* --------------------------------------------------------
+       FAST FOOD
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "bold-fast-food",
+
+      keywords: [
+        "burger",
+        "fries",
+        "fry",
+        "wrap",
+        "shawarma",
+        "sandwich",
+        "nugget",
+        "wings",
+        "fried",
+        "hot dog",
+        "hotdog"
+      ],
+
+      name:
+        "Bold Fast-Food Campaign",
+
+      prompt: `
+Create a bold high-impact fast-food advertising campaign.
+
+VISUAL STYLE:
+- dramatic dark restaurant environment
+- rich black or deep neutral background
+- warm orange/red accent lighting
+- strong commercial contrast
+- hero-product composition
+- food filling the important visual area
+- dramatic directional lighting
+- appetizing crispy texture
+- subtle atmospheric depth
+- energetic premium social-media advertising
+
+The result should feel like a professionally photographed
+fast-food campaign rather than a normal restaurant photo.
+`
+    },
+
+
+    /* --------------------------------------------------------
+       STREET FOOD
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "street-food",
+
+      keywords: [
+        "quesadilla",
+        "taco",
+        "momo",
+        "momos",
+        "roll",
+        "kebab",
+        "tikka",
+        "chaat",
+        "street",
+        "frankie",
+        "chaap"
+      ],
+
+      name:
+        "Modern Street-Food Campaign",
+
+      prompt: `
+Create a premium modern street-food advertising campaign.
+
+VISUAL STYLE:
+- contemporary street-food atmosphere
+- warm cinematic lighting
+- textured urban environment
+- subtle restaurant character
+- rich natural colors
+- dynamic hero-food perspective
+- shallow depth of field
+- realistic food texture
+- premium but energetic presentation
+- modern social-media advertising aesthetic
+
+Create the feeling of a popular premium street-food
+restaurant campaign photographed professionally.
+`
+    },
+
+
+    /* --------------------------------------------------------
+       PIZZA / ITALIAN
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "italian-editorial",
+
+      keywords: [
+        "pizza",
+        "pasta",
+        "lasagna",
+        "spaghetti",
+        "penne",
+        "alfredo",
+        "carbonara",
+        "italian"
+      ],
+
+      name:
+        "Italian Editorial Campaign",
+
+      prompt: `
+Create a sophisticated Italian restaurant advertising campaign.
+
+VISUAL STYLE:
+- elegant Italian restaurant environment
+- warm cinematic side lighting
+- premium stone or dark wood table
+- subtle Italian dining atmosphere
+- beautiful depth of field
+- sophisticated editorial composition
+- appetizing texture
+- realistic sauce and cheese highlights
+- premium commercial food photography
+
+Create a completely new Italian restaurant campaign
+rather than reproducing the source photograph.
+`
+    },
+
+
+    /* --------------------------------------------------------
+       INDIAN FOOD
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "indian-premium",
+
+      keywords: [
+        "biryani",
+        "paneer",
+        "butter chicken",
+        "chicken curry",
+        "curry",
+        "dal",
+        "naan",
+        "roti",
+        "paratha",
+        "thali",
+        "tandoori",
+        "tikka",
+        "masala",
+        "korma",
+        "kofta",
+        "rajma",
+        "chole",
+        "chana",
+        "indian"
+      ],
+
+      name:
+        "Premium Indian Restaurant Campaign",
+
+      prompt: `
+Create a premium Indian restaurant advertising campaign.
+
+VISUAL STYLE:
+- rich warm golden lighting
+- deep natural reds and earthy tones
+- elegant Indian restaurant atmosphere
+- subtle brass or copper elements
+- cinematic shadows
+- rich food texture
+- appetizing highlights
+- authentic restaurant environment
+- sophisticated Indian food photography
+- premium commercial advertising composition
+
+Make the food look rich, authentic, freshly prepared
+and professionally styled for a premium restaurant campaign.
+`
+    },
+
+
+    /* --------------------------------------------------------
+       DESSERT
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "luxury-dessert",
+
+      keywords: [
+        "cake",
+        "brownie",
+        "dessert",
+        "ice cream",
+        "waffle",
+        "pancake",
+        "chocolate",
+        "cookie",
+        "pastry",
+        "donut",
+        "doughnut",
+        "sweet",
+        "gulab jamun",
+        "rasmalai",
+        "kheer"
+      ],
+
+      name:
+        "Luxury Dessert Campaign",
+
+      prompt: `
+Create a luxurious dessert advertising campaign.
+
+VISUAL STYLE:
+- elegant premium environment
+- dramatic but soft lighting
+- rich chocolate, caramel or golden tones where appropriate
+- beautiful dessert presentation
+- shallow depth of field
+- sophisticated editorial composition
+- indulgent food texture
+- subtle highlights
+- luxury commercial food photography
+
+Make the dessert look indulgent, luxurious and irresistible.
+`
+    },
+
+
+    /* --------------------------------------------------------
+       BEVERAGE
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "refreshing-beverage",
+
+      keywords: [
+        "juice",
+        "lemonade",
+        "mocktail",
+        "cocktail",
+        "drink",
+        "shake",
+        "milkshake",
+        "smoothie",
+        "coffee",
+        "latte",
+        "cappuccino",
+        "tea",
+        "mojito",
+        "beverage"
+      ],
+
+      name:
+        "Premium Beverage Campaign",
+
+      prompt: `
+Create a premium commercial beverage advertising campaign.
+
+VISUAL STYLE:
+- refreshing lifestyle environment
+- premium table surface
+- beautiful directional lighting
+- realistic condensation where appropriate
+- subtle droplets where appropriate
+- bright or cinematic atmosphere
+- clean modern composition
+- shallow depth of field
+- commercial beverage photography
+
+Make the beverage look extremely refreshing,
+premium and desirable.
+`
+    },
+
+
+    /* --------------------------------------------------------
+       HEALTHY / FRESH
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "fresh-natural",
+
+      keywords: [
+        "salad",
+        "healthy",
+        "fresh",
+        "fruit",
+        "vegetable",
+        "bowl",
+        "avocado",
+        "sprout"
+      ],
+
+      name:
+        "Fresh Lifestyle Campaign",
+
+      prompt: `
+Create a premium fresh-food lifestyle advertising campaign.
+
+VISUAL STYLE:
+- bright natural daylight
+- clean modern environment
+- fresh natural colors
+- subtle greenery
+- premium stone or wood surface
+- soft realistic shadows
+- fresh ingredient atmosphere
+- shallow depth of field
+- modern lifestyle photography
+
+The result should feel fresh, healthy, natural and premium.
+`
+    },
+
+
+    /* --------------------------------------------------------
+       PREMIUM / SPECIALTY
+       -------------------------------------------------------- */
+
+    {
+      id:
+        "luxury-restaurant",
+
+      keywords: [
+        "special",
+        "signature",
+        "premium",
+        "platter",
+        "combo",
+        "chef",
+        "gourmet",
+        "specialty"
+      ],
+
+      name:
+        "Luxury Restaurant Campaign",
+
+      prompt: `
+Create a luxury restaurant advertising campaign.
+
+VISUAL STYLE:
+- elegant dark restaurant environment
+- sophisticated table surface
+- cinematic directional lighting
+- refined highlights
+- controlled shadows
+- premium editorial composition
+- subtle atmospheric depth
+- high-end restaurant photography
+- sophisticated food styling
+
+The result should look like a luxury restaurant
+advertisement photographed for a premium campaign.
+`
     }
 
+  ];
 
-    console.log(
-      "[MEDIA] IMAGE EDIT SOURCE READY:",
-      {
-        size:
-          imageBlob.size,
 
-        type:
-          imageBlob.type
-      }
+  /* ==========================================================
+     FIND MATCHING CREATIVE DIRECTIONS
+     ========================================================== */
+
+  const searchableText =
+    `${dishName} ${prompt}`
+      .toLowerCase();
+
+
+  const matchingCreatives =
+    creativeDirections.filter(
+      creative =>
+        creative.keywords.some(
+          keyword =>
+            searchableText.includes(
+              keyword
+            )
+        )
     );
 
 
-    /* ========================================================
-       MARKETING PROMPT
-       ======================================================== */
+  /* ==========================================================
+     SELECT CREATIVE
+     ========================================================== */
 
-    const marketingPrompt = `
-CREATE A BRAND-NEW RESTAURANT MARKETING PHOTOGRAPH.
+  let creative;
 
-The uploaded image is IMAGE 0.
 
-IMAGE 0 is ONLY the food reference.
+  if (
+    matchingCreatives.length
+  ) {
 
-Do NOT reproduce the original photograph.
+    /*
+     * Rotate between matching concepts using
+     * the source generation ID.
+     *
+     * This means generating the same dish again
+     * can produce a different campaign.
+     */
+
+    const rotationNumber =
+      Number(
+        sourceGenerationId || 0
+      );
+
+
+    const creativeIndex =
+      Math.abs(
+        rotationNumber
+      ) %
+      matchingCreatives.length;
+
+
+    creative =
+      matchingCreatives[
+        creativeIndex
+      ];
+
+  }
+
+  else {
+
+    /*
+     * Generic fallback.
+     *
+     * Still intentionally creates a new
+     * premium advertising concept.
+     */
+
+    creative = {
+
+      id:
+        "premium-editorial",
+
+      name:
+        "Premium Editorial Campaign",
+
+      prompt: `
+Create a sophisticated premium restaurant
+advertising campaign.
+
+VISUAL STYLE:
+- cinematic commercial food photography
+- elegant restaurant environment
+- dramatic directional lighting
+- sophisticated table surface
+- shallow depth of field
+- strong hero-food composition
+- premium restaurant atmosphere
+- realistic food texture
+- natural rich colors
+- professional editorial photography
+- visually distinctive social-media campaign
+
+Create a completely new photographic concept
+appropriate to the actual food.
+`
+    };
+
+  }
+
+
+  console.log(
+    "[MEDIA] SELECTED MARKETING CREATIVE:",
+    {
+      creativeId:
+        creative.id,
+
+      creativeName:
+        creative.name,
+
+      dishName,
+
+      sourceGenerationId
+    }
+  );
+
+
+  /* ==========================================================
+     MARKETING PROMPT
+     ========================================================== */
+
+  const marketingPrompt = `
+
+CREATE A COMPLETELY NEW RESTAURANT MARKETING CAMPAIGN.
 
 ============================================================
-FOOD IDENTITY — PRESERVE
+DISH / PRODUCT
 ============================================================
 
-The customer must recognize the SAME REAL DISH.
+${dishName}
+
+The product may be:
+
+- a single dish
+- a meal
+- a combo
+- a platter
+- a meal box
+- a burger meal
+- a pizza combo
+- a sandwich combo
+- a fries + drink combination
+- multiple food items served together
+- any other restaurant menu item
+
+IMAGE 0 is the uploaded restaurant food photograph.
+
+IMAGE 0 is ONLY the reference for the identity,
+appearance and composition of the REAL FOOD PRODUCT.
+
+This is an IMAGE-TO-IMAGE CREATIVE TRANSFORMATION.
+
+The output must be a NEW restaurant advertising photograph.
+
+It is NOT:
+
+- simple enhancement
+- sharpening
+- brightness correction
+- color correction
+- upscaling
+- restoration
+- denoising
+- cropping
+- copying the original photograph
+- reproducing the original scene
+
+============================================================
+PRODUCT IDENTITY — ABSOLUTELY PRESERVE
+============================================================
+
+The viewer must recognize the SAME REAL FOOD PRODUCT.
+
+For a SINGLE DISH:
 
 Preserve:
 
-- same dish
-- same primary food
-- same important ingredients
-- same recognizable garnish
-- same food identity
-- realistic food texture
+- exact dish identity
+- primary food
+- important ingredients
+- recognizable garnish
+- plate or serving vessel where appropriate
 - realistic portion
-- realistic food appearance
+- realistic food texture
+- recognizable preparation
+- important visual characteristics
 
-Do NOT replace the food with another dish.
+For a COMBO / MEAL / PLATTER:
+
+TREAT THE ENTIRE COMBO AS ONE PRODUCT.
+
+Preserve ALL important components visible in IMAGE 0.
+
+For example, if the source contains:
+
+- burger + fries
+- sandwich + fries + drink
+- pizza + sides
+- chicken + fries + dip
+- quesadilla + fries + sauce
+- meal box containing multiple items
+- platter containing multiple dishes
+
+then ALL recognizable components must remain part of the final product.
+
+Do NOT turn a combo into a single dish.
+
+Do NOT remove major components.
+
+Do NOT replace one component with another.
+
+Do NOT invent unrelated food.
+
+Do NOT change the fundamental identity of the combo.
 
 ============================================================
-MAJOR CREATIVE TRANSFORMATION — REQUIRED
+COMBO / MULTI-ITEM FOOD RULES
 ============================================================
 
-The output MUST look like a newly photographed
-professional restaurant advertisement.
+When IMAGE 0 contains multiple food items:
 
-The result MUST NOT look like the uploaded photo.
+Preserve:
 
-Do NOT:
+- the main item
+- side dishes
+- fries or potatoes
+- sauces and dips
+- drinks when present
+- garnishes
+- important toppings
+- recognizable serving containers
+- the overall meal identity
 
-- copy the original composition
-- copy the original camera angle
-- copy the original crop
-- copy the original background
-- copy the original lighting
-- simply sharpen the source
-- simply brighten the source
-- simply recolor the source
-- upscale the source
-- reproduce the source photograph
+The components may be:
 
-Instead:
+- rearranged
+- restyled
+- repositioned
+- presented at a better angle
+- placed into a more premium composition
 
-RE-DESIGN THE ENTIRE PHOTOGRAPHIC SCENE.
+BUT they must remain recognizable as the SAME COMBO.
+
+The model may improve food styling,
+but must not redesign the menu product.
 
 ============================================================
-SELECTED CREATIVE CAMPAIGN
+CREATIVE CAMPAIGN
 ============================================================
+
+CAMPAIGN:
 
 ${creative.name}
 
 ${creative.prompt}
+
+The selected campaign controls:
+
+- environment
+- atmosphere
+- color mood
+- lighting style
+- camera style
+- composition
+- visual storytelling
+- advertising aesthetic
+
+The campaign must be visually appropriate
+for the specific food product.
+
+============================================================
+MAJOR PHOTOGRAPHIC TRANSFORMATION
+============================================================
+
+The output MUST look like a COMPLETELY NEW
+professional commercial food photoshoot.
+
+Change the photographic scene substantially.
+
+CHANGE:
+
+- camera angle
+- camera position
+- perspective
+- framing
+- crop
+- lighting
+- background
+- environment
+- depth
+- atmosphere
+- visual styling
+- food arrangement
+- composition
+
+The result must NOT look like the uploaded photograph.
+
+DO NOT:
+
+- reproduce the original composition
+- reproduce the original camera angle
+- reproduce the original crop
+- reproduce the original background
+- reproduce the original lighting
+- reproduce the original perspective
+- simply enhance the source image
+- simply sharpen the source image
+- simply increase saturation
+- simply upscale the source image
+
+The viewer should believe that a professional
+restaurant photographer created a completely NEW
+advertising campaign for this exact food product.
 
 ============================================================
 CAMERA
@@ -1647,47 +2408,75 @@ CAMERA
 
 Use:
 
-- new camera angle
-- new perspective
-- new crop
-- professional commercial lens
-- hero-food perspective
+- professional commercial camera
+- premium food photography lens
+- new camera perspective
+- attractive hero-food perspective
+- professional depth of field
+- realistic optical rendering
 - strong subject separation
-- shallow depth of field
 - cinematic depth
-- professional food photography
+- premium advertising photography
 
-The original camera position must NOT be reproduced.
+The camera position must be substantially
+different from IMAGE 0.
+
+Avoid copying the source camera angle.
 
 ============================================================
 FOOD STYLING
 ============================================================
 
-Professionally restyle the food.
+Professionally style the food.
 
 Improve:
 
 - arrangement
 - presentation
-- sauce appearance
-- texture
-- highlights
+- visual hierarchy
+- texture visibility
+- sauce highlights
 - dimensionality
-- natural shadows
 - appetizing details
+- ingredient visibility
+- professional plating
+- premium presentation
 
-The food must remain believable and authentic.
+For combos:
+
+Arrange the components into an intentional
+commercial food composition.
+
+The main food should remain the HERO.
+
+Supporting items should remain clearly visible
+and recognizable.
+
+Do not fundamentally alter the food.
 
 ============================================================
-ENVIRONMENT
+BACKGROUND
 ============================================================
 
-Create a COMPLETELY NEW environment.
+Create a COMPLETELY NEW background.
 
-The source background must NOT be reproduced.
+The original background must NOT be copied.
 
-Build a professional restaurant advertising environment
-appropriate to the selected creative campaign.
+Create an environment that naturally matches:
+
+${creative.name}
+
+The background should feel:
+
+- premium
+- photographic
+- realistic
+- atmospheric
+- sophisticated
+- appropriate for restaurant advertising
+
+The background must support the food
+without competing with the hero product.
 
 ============================================================
 LIGHTING
@@ -1695,32 +2484,71 @@ LIGHTING
 
 Completely relight the scene.
 
-Use:
+Use professional commercial food photography lighting:
 
 - directional key light
-- cinematic highlights
 - controlled shadows
-- subtle rim light
+- cinematic highlights
+- subtle rim light where appropriate
 - realistic reflections
-- dimensional texture
-- professional commercial lighting
+- dimensional food texture
+- appetizing highlights
+- natural-looking specular highlights
+- controlled contrast
+
+The lighting should clearly differ from IMAGE 0.
+
+The food should look freshly prepared,
+warm, appetizing and professionally photographed.
 
 ============================================================
 COMPOSITION
 ============================================================
 
-Create a NEW advertising composition.
+The food product is the HERO.
 
-The food is the HERO.
+Create:
 
-Use:
-
-- intentional negative space
 - strong visual hierarchy
-- premium styling
+- premium framing
+- intentional negative space
+- attractive perspective
 - foreground/background separation
 - cinematic depth
-- balanced composition
+- balanced advertising composition
+- clear focal point
+- professional food styling
+
+For a combo:
+
+The complete combo must be visible enough
+for the viewer to understand what the customer receives.
+
+Do not hide or crop out important combo components.
+
+Create a composition that makes the entire
+meal look abundant, premium and desirable.
+
+============================================================
+SOCIAL MEDIA FORMAT
+============================================================
+
+Create a vertical portrait composition suitable
+for restaurant social media advertising.
+
+Target:
+
+4:5 portrait.
+
+Recommended output:
+
+1024 × 1280
+
+Keep the main food product inside the important
+visual region.
+
+Leave intentional negative space where appropriate
+for later marketing typography.
 
 ============================================================
 TEXT
@@ -1728,232 +2556,332 @@ TEXT
 
 DO NOT generate text.
 
+FoodStop will add marketing typography separately.
+
 DO NOT generate:
 
 - headlines
 - prices
+- restaurant names
 - logos
 - captions
+- typography
 - watermarks
 - fake branding
-- typography
+- addresses
+- phone numbers
+- URLs
+- promotional paragraphs
+- random lettering
 
-The final output should be clean advertising photography.
+Leave clean negative space where marketing text
+could later be added by FoodStop.
 
 ============================================================
 FINAL QUALITY
 ============================================================
 
-The final image should look like:
+The final image must look like:
 
-A professional commercial food photographer
-was hired to create a completely NEW advertising
-campaign for this restaurant.
+A professional commercial restaurant photographer
+created a COMPLETELY NEW advertising campaign
+for:
+
+"${dishName}"
 
 The viewer should immediately understand:
 
-SAME DISH
+SAME REAL FOOD PRODUCT
+
 +
-COMPLETELY NEW PROFESSIONAL CAMPAIGN
+
+COMPLETELY NEW PROFESSIONAL PHOTOSHOOT
+
++
+
+NEW COMPOSITION
+
++
+
+NEW ENVIRONMENT
+
++
+
+NEW LIGHTING
+
++
+
+NEW MARKETING CAMPAIGN
+
+For combos, the viewer must also recognize
+the complete meal and its important components.
+
+The final result must look suitable for:
+
+- Instagram
+- Google Business
+- restaurant advertising
+- food delivery marketing
+- social media campaigns
+- menu promotion
 
 ============================================================
 STRICTLY FORBIDDEN
 ============================================================
 
 - identical source photograph
-- original composition
-- original camera angle
-- original background
-- original crop
+- source composition
+- source camera angle
+- source perspective
+- source crop
+- source background
+- source lighting
 - simple enhancement
+- simple upscaling
+- generic phone-photo appearance
 - CGI food
 - plastic food
 - distorted food
 - unrelated food
+- different dish
+- different combo
+- missing major combo components
+- invented ingredients
 - people
 - hands
 - text
 - prices
 - logos
 - watermarks
+- fake branding
+- excessive saturation
+- unrealistic food
+- duplicate food items
+- extra plates containing unrelated food
+- impossible food arrangements
+- floating food
+- malformed utensils
+- artificial-looking textures
+
+============================================================
+FINAL INSTRUCTION
+============================================================
+
+Create a NEW premium commercial restaurant
+advertising photograph.
+
+PRESERVE THE REAL FOOD PRODUCT.
+
+TRANSFORM THE PHOTOGRAPH.
+
+For a combo, PRESERVE THE COMPLETE COMBO.
+
+Do not merely enhance IMAGE 0.
+
+Create the feeling that the restaurant
+commissioned a professional advertising
+photoshoot specifically for this product.
 
 ${clean(prompt)}
-
 `.trim();
 
-    /* ========================================================
-       BUILD MULTIPART FORM
-       ======================================================== */
+  /* ==========================================================
+     BUILD MULTIPART FORM
+     ========================================================== */
 
-    const form =
-      new FormData();
+  const form =
+    new FormData();
 
 
-    /*
-     * CRITICAL:
-     *
-     * Cloudflare requires:
-     *
-     * input_image_0
-     */
+  /* ==========================================================
+     SOURCE IMAGE
+     ========================================================== */
 
-    form.append(
-      "input_image_0",
-      imageBlob,
-      "food-reference.jpg"
+  form.append(
+    "input_image_0",
+    imageBlob,
+    "food-reference.jpg"
+  );
+
+
+  /* ==========================================================
+     PROMPT
+     ========================================================== */
+
+  form.append(
+    "prompt",
+    marketingPrompt
+  );
+
+
+  /* ==========================================================
+     OUTPUT SIZE
+     ========================================================== */
+
+  form.append(
+    "width",
+    "1024"
+  );
+
+
+  form.append(
+    "height",
+    "1280"
+  );
+
+
+  /* ==========================================================
+     GUIDANCE
+     ========================================================== */
+
+  form.append(
+    "guidance",
+    "6"
+  );
+
+
+  /* ==========================================================
+     SERIALIZE MULTIPART
+     ========================================================== */
+
+  const formResponse =
+    new Response(
+      form
     );
 
 
-    form.append(
-      "prompt",
-      marketingPrompt
+  const formStream =
+    formResponse.body;
+
+
+  const formContentType =
+    formResponse.headers.get(
+      "content-type"
     );
 
 
-    /*
-     * Instagram portrait output.
-     */
+  if (
+    !formStream ||
+    !formContentType
+  ) {
 
-    form.append(
-      "width",
-      "1024"
+    throw new Error(
+      "Could not construct multipart image request."
     );
-
-
-    form.append(
-      "height",
-      "1280"
-    );
-
-
-    /*
-     * Guidance is supported by FLUX.2 Klein.
-     *
-     * Higher guidance makes the marketing instruction
-     * stronger.
-     */
-
-    form.append(
-      "guidance",
-      "6"
-    );
-
-
-    /* ========================================================
-       SERIALIZE FOR WORKERS AI
-       ======================================================== */
-
-    const formResponse =
-      new Response(
-        form
-      );
-
-
-    const formStream =
-      formResponse.body;
-
-
-    const formContentType =
-      formResponse.headers.get(
-        "content-type"
-      );
-
-
-    if (
-      !formStream ||
-      !formContentType
-    ) {
-
-      throw new Error(
-        "Could not construct multipart image request."
-      );
-
-    }
-
-
-    console.log(
-      "[MEDIA] RUNNING FLUX.2 KLEIN IMAGE EDIT:",
-      {
-        model:
-          IMAGE_EDIT_MODEL,
-
-        inputBytes:
-          imageBlob.size,
-
-        output:
-          "1024x1280",
-
-        guidance:
-          6
-      }
-    );
-
-
-    /* ========================================================
-       RUN CLOUDFLARE AI
-       ======================================================== */
-
-    const result =
-      await env.AI.run(
-        IMAGE_EDIT_MODEL,
-        {
-          multipart: {
-
-            body:
-              formStream,
-
-            contentType:
-              formContentType
-
-          }
-        }
-      );
-
-
-    if (
-      !result?.image
-    ) {
-
-      throw new Error(
-        "Cloudflare AI returned no edited image."
-      );
-
-    }
-
-
-    console.log(
-      "[MEDIA] FLUX.2 KLEIN MARKETING IMAGE COMPLETED"
-    );
-
-
-    return {
-
-      base64:
-        result.image,
-
-      mimeType:
-        "image/jpeg",
-
-      provider:
-        "cloudflare",
-
-      model:
-        IMAGE_EDIT_MODEL
-
-    };
 
   }
 
 
   /* ==========================================================
-     NO SOURCE IMAGE
+     LOG
      ========================================================== */
 
-  throw new Error(
-    "Source image is required for restaurant marketing image generation."
+  console.log(
+    "[MEDIA] RUNNING FLUX.2 KLEIN MARKETING IMAGE:",
+    {
+      model:
+        IMAGE_EDIT_MODEL,
+
+      creative:
+        creative.name,
+
+      creativeId:
+        creative.id,
+
+      dishName,
+
+      sourceGenerationId,
+
+      inputBytes:
+        imageBlob.size,
+
+      output:
+        "1024x1280",
+
+      guidance:
+        6
+    }
   );
 
+
+  /* ==========================================================
+     RUN CLOUDFLARE AI
+     ========================================================== */
+
+  const result =
+    await env.AI.run(
+      IMAGE_EDIT_MODEL,
+      {
+        multipart: {
+
+          body:
+            formStream,
+
+          contentType:
+            formContentType
+
+        }
+      }
+    );
+
+
+  /* ==========================================================
+     VALIDATE RESULT
+     ========================================================== */
+
+  if (
+    !result?.image
+  ) {
+
+    throw new Error(
+      "Cloudflare AI returned no edited image."
+    );
+
+  }
+
+
+  console.log(
+    "[MEDIA] FLUX.2 KLEIN MARKETING IMAGE COMPLETED:",
+    {
+      creative:
+        creative.name,
+
+      creativeId:
+        creative.id,
+
+      dishName
+    }
+  );
+
+
+  /* ==========================================================
+     RETURN
+     ========================================================== */
+
+  return {
+
+    base64:
+      result.image,
+
+    mimeType:
+      "image/jpeg",
+
+    provider:
+      "cloudflare",
+
+    model:
+      IMAGE_EDIT_MODEL,
+
+    creativeId:
+      creative.id,
+
+    creativeName:
+      creative.name
+
+  };
+
 }
+
 
 /* ============================================================
    IMAGE MIME TYPE → EXTENSION
@@ -1985,7 +2913,7 @@ function getImageExtension(
 }
 
 /* ============================================================
-   CLOUDFLARE VIDEO GENERATION
+   GENERATE / EDIT VIDEO
    ============================================================ */
 
 async function generateVideoWithCloudflareAI(
@@ -2670,34 +3598,31 @@ export async function uploadSourceImageRoute(
 
     const channel =
       normalizeChannel(
-
         form.get(
           "channel"
         )
-
       );
 
 
     const contentId =
       clean(
-
         form.get(
           "content_id"
         )
-
       ) || null;
 
+
+    /* ========================================================
+       VALIDATE FILE
+       ======================================================== */
 
     if (
       !(file instanceof File)
     ) {
 
       return jsonError(
-
         "image file is required.",
-
         400
-
       );
 
     }
@@ -2710,11 +3635,8 @@ export async function uploadSourceImageRoute(
     ) {
 
       return jsonError(
-
         "Only JPG, PNG and WEBP images are supported.",
-
         400
-
       );
 
     }
@@ -2726,39 +3648,57 @@ export async function uploadSourceImageRoute(
     ) {
 
       return jsonError(
-
         "Image is too large. Maximum size is 10 MB.",
-
         400
-
       );
 
     }
+
+
+    const finalChannel =
+      channel ||
+      "instagram";
+
+
+    /* ========================================================
+       READ FILE
+       ======================================================== */
+
+    const bytes =
+      await file.arrayBuffer();
+
+
+    const extension =
+      extensionFromMime(
+        file.type
+      );
 
 
     const expiresAt =
       expirationIso();
 
 
-    await replacePreviousContentMedia(
-      c.env.DB,
-      {
-        locationId:
-          payload.location_id,
+    /* ========================================================
+       CREATE NEW GENERATION FIRST
+       ======================================================== */
 
-        contentId,
-
-        channel:
-          channel ||
-          "instagram"
-      }
-    );
+    /*
+     * IMPORTANT:
+     *
+     * We intentionally DO NOT delete the old image yet.
+     *
+     * First:
+     *
+     * 1. Create new DB generation.
+     * 2. Upload new image to R2.
+     * 3. Confirm upload succeeded.
+     *
+     * Only then do we delete the previous source image.
+     */
 
     const generationId =
       await createGeneration(
-
         c.env.DB,
-
         {
 
           locationId:
@@ -2767,14 +3707,13 @@ export async function uploadSourceImageRoute(
           contentId,
 
           channel:
-            channel ||
-            "instagram",
+            finalChannel,
 
           mediaType:
             "image",
 
           status:
-            "uploaded",
+            "processing",
 
           sourceImageUrl:
             null,
@@ -2788,40 +3727,48 @@ export async function uploadSourceImageRoute(
           expiresAt
 
         }
-
       );
 
 
     try {
 
-      const bytes =
-        await file.arrayBuffer();
-
-
-      const extension =
-        extensionFromMime(
-          file.type
-        );
-
+      /* ======================================================
+         BUILD R2 KEY
+         ====================================================== */
 
       const r2Key =
         buildR2Key(
-
           payload.location_id,
-
           "image",
-
           generationId,
-
           extension
-
         );
 
 
+      console.log(
+        "[MEDIA] Uploading NEW source image:",
+        {
+          generationId,
+          r2Key,
+          contentId,
+          locationId:
+            payload.location_id,
+          channel:
+            finalChannel,
+          mimeType:
+            file.type,
+          size:
+            file.size
+        }
+      );
+
+
+      /* ======================================================
+         UPLOAD NEW IMAGE
+         ====================================================== */
+
       await uploadToR2(
-
         c.env,
-
         {
 
           key:
@@ -2834,9 +3781,42 @@ export async function uploadSourceImageRoute(
             file.type
 
         }
-
       );
 
+
+      console.log(
+        "[MEDIA] NEW SOURCE IMAGE UPLOADED:",
+        {
+          generationId,
+          r2Key
+        }
+      );
+
+
+      /* ======================================================
+         VERIFY NEW R2 OBJECT
+         ====================================================== */
+
+      const uploadedObject =
+        await c.env.R2_BUCKET.get(
+          r2Key
+        );
+
+
+      if (
+        !uploadedObject
+      ) {
+
+        throw new Error(
+          "Uploaded source image could not be verified in R2."
+        );
+
+      }
+
+
+      /* ======================================================
+         FILE NAME
+         ====================================================== */
 
       const fileName =
         r2Key
@@ -2844,21 +3824,99 @@ export async function uploadSourceImageRoute(
           .pop();
 
 
+      /* ======================================================
+         MEDIA URL
+         ====================================================== */
+
       const mediaUrl =
-
         `${MEDIA_BASE_URL}` +
-
         `/api/admin/media/file/` +
-
         `${generationId}`;
 
 
+      /* ======================================================
+         FIND PREVIOUS USER SOURCE IMAGE
+         ====================================================== */
+
+      const previousSourceImage =
+        await c.env.DB
+          .prepare(`
+            SELECT
+              id,
+              location_id,
+              content_id,
+              channel,
+              media_type,
+              status,
+              provider,
+              r2_key,
+              file_name,
+              mime_type
+            FROM media_generations
+            WHERE
+              location_id = ?
+              AND provider = 'user'
+              AND media_type = 'image'
+              AND id != ?
+              AND (
+                content_id = ?
+                OR (
+                  content_id IS NULL
+                  AND ? IS NULL
+                )
+              )
+            ORDER BY id DESC
+            LIMIT 1
+          `)
+          .bind(
+            payload.location_id,
+            generationId,
+            contentId,
+            contentId
+          )
+          .first();
+
+
+      /* ======================================================
+         DELETE PREVIOUS USER SOURCE IMAGE
+         ====================================================== */
+
+      if (
+        previousSourceImage
+      ) {
+
+        console.log(
+          "[MEDIA] Replacing previous source image:",
+          {
+            oldGenerationId:
+              previousSourceImage.id,
+
+            oldR2Key:
+              previousSourceImage.r2_key,
+
+            newGenerationId:
+              generationId,
+
+            contentId
+          }
+        );
+
+
+        await deleteMediaGeneration(
+          c.env,
+          previousSourceImage
+        );
+
+      }
+
+
+      /* ======================================================
+         MARK NEW GENERATION UPLOADED
+         ====================================================== */
+
       await updateGeneration(
-
         c.env.DB,
-
         generationId,
-
         {
 
           status:
@@ -2877,7 +3935,20 @@ export async function uploadSourceImageRoute(
             "user"
 
         }
+      );
 
+
+      /* ======================================================
+         SUCCESS
+         ====================================================== */
+
+      console.log(
+        "[MEDIA] SOURCE IMAGE REPLACED SUCCESSFULLY:",
+        {
+          generationId,
+          r2Key,
+          contentId
+        }
       );
 
 
@@ -2898,8 +3969,7 @@ export async function uploadSourceImageRoute(
             contentId,
 
           channel:
-            channel ||
-            "instagram",
+            finalChannel,
 
           media_type:
             "image",
@@ -2912,6 +3982,12 @@ export async function uploadSourceImageRoute(
 
           r2_key:
             r2Key,
+
+          file_name:
+            fileName,
+
+          mime_type:
+            file.type,
 
           media_url:
             mediaUrl,
@@ -2928,25 +4004,70 @@ export async function uploadSourceImageRoute(
       uploadError
     ) {
 
+      console.error(
+        "[MEDIA] SOURCE IMAGE UPLOAD ERROR:",
+        uploadError
+      );
+
+
+      /*
+       * If the new upload failed after the generation
+       * record was created, remove the new R2 object
+       * if one was created.
+       */
+
+      try {
+
+        const failedRow =
+          await c.env.DB
+            .prepare(`
+              SELECT
+                r2_key
+              FROM media_generations
+              WHERE id = ?
+              LIMIT 1
+            `)
+            .bind(
+              generationId
+            )
+            .first();
+
+
+        if (
+          failedRow?.r2_key
+        ) {
+
+          await c.env.R2_BUCKET.delete(
+            failedRow.r2_key
+          );
+
+        }
+
+      } catch (
+        cleanupError
+      ) {
+
+        console.error(
+          "[MEDIA] FAILED TO CLEAN UP NEW SOURCE IMAGE:",
+          cleanupError
+        );
+
+      }
+
+
       await updateGeneration(
-
         c.env.DB,
-
         generationId,
-
         {
 
           status:
             "failed",
 
           errorMessage:
-
             uploadError?.message ||
-
             "Source image upload failed."
 
         }
-
       );
 
 
@@ -2960,22 +4081,15 @@ export async function uploadSourceImageRoute(
   ) {
 
     console.error(
-
       "[MEDIA] SOURCE IMAGE UPLOAD ERROR:",
-
       error
-
     );
 
 
     return jsonError(
-
       error?.message ||
-
       "Could not upload source image.",
-
       500
-
     );
 
   }
@@ -2991,8 +4105,11 @@ export async function generateImageRoute(
 ) {
 
   const {
+
     payload,
+
     error
+
   } = await requireLocation(
     c
   );
@@ -3066,12 +4183,9 @@ export async function generateImageRoute(
       null;
 
 
-    /*
-     * Optional dish name.
-     *
-     * This is passed into the image generation layer so
-     * the creative can be adapted to the actual dish.
-     */
+    /* ========================================================
+       DISH NAME
+       ======================================================== */
 
     const dishName =
       clean(
@@ -3084,28 +4198,6 @@ export async function generateImageRoute(
     /* ========================================================
        SOURCE GENERATION
        ======================================================== */
-
-    /*
-     * The frontend sends:
-     *
-     * source_generation_id
-     *
-     * Example:
-     *
-     * {
-     *   "source_generation_id": 15,
-     *   "dish_name": "Cheese Fries"
-     * }
-     *
-     *
-     * We retrieve the original image directly from R2.
-     *
-     * We DO NOT fetch:
-     *
-     * /api/admin/media/file/15
-     *
-     * because that endpoint requires Authorization.
-     */
 
     const sourceGenerationId =
       body?.source_generation_id ||
@@ -3138,28 +4230,29 @@ export async function generateImageRoute(
        ======================================================== */
 
     const sourceRow =
-      await c.env.DB.prepare(`
-        SELECT
-          id,
-          location_id,
-          content_id,
-          channel,
-          media_type,
-          status,
-          provider,
-          r2_key,
-          file_name,
-          mime_type,
-          media_url,
-          expires_at
-        FROM media_generations
-        WHERE id = ?
-        LIMIT 1
-      `)
-      .bind(
-        sourceGenerationId
-      )
-      .first();
+      await c.env.DB
+        .prepare(`
+          SELECT
+            id,
+            location_id,
+            content_id,
+            channel,
+            media_type,
+            status,
+            provider,
+            r2_key,
+            file_name,
+            mime_type,
+            media_url,
+            expires_at
+          FROM media_generations
+          WHERE id = ?
+          LIMIT 1
+        `)
+        .bind(
+          sourceGenerationId
+        )
+        .first();
 
 
     /* ========================================================
@@ -3207,7 +4300,8 @@ export async function generateImageRoute(
       String(
         sourceRow.media_type ||
         ""
-      ).toLowerCase() !==
+      )
+        .toLowerCase() !==
       "image"
     ) {
 
@@ -3239,21 +4333,6 @@ export async function generateImageRoute(
        SOURCE MUST BE READY
        ======================================================== */
 
-    /*
-     * We allow:
-     *
-     * uploaded
-     * completed
-     *
-     * This allows the system to use either:
-     *
-     * 1. Original uploaded dish photo
-     * 2. Previously completed generated image
-     *
-     * However, the frontend marketing flow should normally
-     * pass the original user-uploaded image.
-     */
-
     const sourceStatus =
       String(
         sourceRow.status ||
@@ -3262,8 +4341,10 @@ export async function generateImageRoute(
 
 
     if (
-      sourceStatus !== "uploaded" &&
-      sourceStatus !== "completed"
+      sourceStatus !==
+        "uploaded" &&
+      sourceStatus !==
+        "completed"
     ) {
 
       return jsonError(
@@ -3275,7 +4356,7 @@ export async function generateImageRoute(
 
 
     /* ========================================================
-       LOAD SOURCE IMAGE DIRECTLY FROM R2
+       LOAD SOURCE IMAGE FROM R2
        ======================================================== */
 
     console.log(
@@ -3291,7 +4372,8 @@ export async function generateImageRoute(
           payload.location_id,
 
         dishName:
-          dishName || null
+          dishName ||
+          null
       }
     );
 
@@ -3320,7 +4402,9 @@ export async function generateImageRoute(
 
     const sourceMimeType =
       sourceRow.mime_type ||
-      r2Source.httpMetadata?.contentType ||
+      r2Source
+        .httpMetadata
+        ?.contentType ||
       "image/jpeg";
 
 
@@ -3345,13 +4429,6 @@ export async function generateImageRoute(
     /* ========================================================
        CONVERT R2 OBJECT TO BLOB
        ======================================================== */
-
-    /*
-     * R2ObjectBody itself is not one of the input types
-     * accepted by generateImageWithCloudflareAI().
-     *
-     * Convert it to ArrayBuffer -> Blob.
-     */
 
     const sourceArrayBuffer =
       await r2Source.arrayBuffer();
@@ -3388,12 +4465,6 @@ export async function generateImageRoute(
        SOURCE MEDIA URL
        ======================================================== */
 
-    /*
-     * Keep this URL only as metadata.
-     *
-     * It is NOT used to download the source image.
-     */
-
     sourceImageUrl =
       `${MEDIA_BASE_URL}` +
       `/api/admin/media/file/` +
@@ -3409,7 +4480,7 @@ export async function generateImageRoute(
 
 
     /* ========================================================
-       CREATE GENERATION RECORD
+       CREATE NEW GENERATION
        ======================================================== */
 
     const generationId =
@@ -3455,19 +4526,11 @@ export async function generateImageRoute(
           sourceGenerationId,
           generationId,
           dishName:
-            dishName || null
+            dishName ||
+            null
         }
       );
 
-
-      /*
-       * IMPORTANT:
-       *
-       * Pass the actual R2 Blob.
-       *
-       * Also pass the dish information so the AI layer
-       * can create a stronger marketing composition.
-       */
 
       const generated =
         await generateImageWithCloudflareAI(
@@ -3568,17 +4631,14 @@ export async function generateImageRoute(
       const r2Key =
         buildR2Key(
           payload.location_id,
-
           "image",
-
           generationId,
-
           extension
         );
 
 
       /* ======================================================
-         UPLOAD GENERATED IMAGE
+         UPLOAD NEW MARKETING IMAGE
          ====================================================== */
 
       await uploadToR2(
@@ -3596,6 +4656,36 @@ export async function generateImageRoute(
 
         }
       );
+
+
+      console.log(
+        "[MEDIA] NEW MARKETING IMAGE UPLOADED:",
+        {
+          generationId,
+          r2Key
+        }
+      );
+
+
+      /* ======================================================
+         VERIFY NEW R2 OBJECT
+         ====================================================== */
+
+      const uploadedObject =
+        await c.env.R2_BUCKET.get(
+          r2Key
+        );
+
+
+      if (
+        !uploadedObject
+      ) {
+
+        throw new Error(
+          "Generated marketing image could not be verified in R2."
+        );
+
+      }
 
 
       /* ======================================================
@@ -3622,47 +4712,33 @@ export async function generateImageRoute(
          VERIFY SOURCE IS STILL CURRENT
          ====================================================== */
 
-      /*
-       * This prevents an old generation from overwriting
-       * a newer uploaded dish photo.
-       *
-       * Example:
-       *
-       * Photo A
-       *   ↓
-       * generation starts
-       *
-       * User uploads Photo B
-       *   ↓
-       * generation finishes
-       *
-       * Photo A result is discarded.
-       */
-
       const currentSource =
-        await c.env.DB.prepare(`
-          SELECT
-            id,
-            status,
-            provider,
-            content_id,
-            channel
-          FROM media_generations
-          WHERE id = ?
-            AND location_id = ?
-          LIMIT 1
-        `)
-        .bind(
-          sourceGenerationId,
-          payload.location_id
-        )
-        .first();
+        await c.env.DB
+          .prepare(`
+            SELECT
+              id,
+              status,
+              provider,
+              content_id,
+              channel
+            FROM media_generations
+            WHERE id = ?
+              AND location_id = ?
+            LIMIT 1
+          `)
+          .bind(
+            sourceGenerationId,
+            payload.location_id
+          )
+          .first();
 
 
       if (
         !currentSource ||
-        currentSource.provider !== "user" ||
-        currentSource.status !== "uploaded"
+        currentSource.provider !==
+          "user" ||
+        currentSource.status !==
+          "uploaded"
       ) {
 
         console.log(
@@ -3674,17 +4750,23 @@ export async function generateImageRoute(
         );
 
 
-        /*
-         * Delete generated R2 object because it no longer
-         * belongs to the current uploaded source.
-         */
+        /* ====================================================
+           DELETE NEWLY GENERATED R2 OBJECT
+           ==================================================== */
 
-        if (
-          r2Key
-        ) {
+        try {
 
           await c.env.R2_BUCKET.delete(
             r2Key
+          );
+
+        } catch (
+          cleanupError
+        ) {
+
+          console.error(
+            "[MEDIA] Failed to delete stale generated image:",
+            cleanupError
           );
 
         }
@@ -3692,9 +4774,7 @@ export async function generateImageRoute(
 
         await updateGeneration(
           c.env.DB,
-
           generationId,
-
           {
 
             status:
@@ -3716,14 +4796,93 @@ export async function generateImageRoute(
 
 
       /* ======================================================
-         UPDATE GENERATION
+         FIND PREVIOUS AI MARKETING IMAGE
+         ====================================================== */
+
+      const previousMarketingImage =
+        await c.env.DB
+          .prepare(`
+            SELECT
+              id,
+              location_id,
+              content_id,
+              channel,
+              media_type,
+              status,
+              provider,
+              r2_key,
+              file_name,
+              mime_type
+            FROM media_generations
+            WHERE
+              location_id = ?
+              AND media_type = 'image'
+              AND provider = 'cloudflare'
+              AND status = 'completed'
+              AND id != ?
+              AND (
+                content_id = ?
+                OR (
+                  content_id IS NULL
+                  AND ? IS NULL
+                )
+              )
+              AND channel = ?
+            ORDER BY id DESC
+            LIMIT 1
+          `)
+          .bind(
+            payload.location_id,
+            generationId,
+            contentId,
+            contentId,
+            channel
+          )
+          .first();
+
+
+      /* ======================================================
+         DELETE PREVIOUS AI MARKETING IMAGE
+         ====================================================== */
+
+      if (
+        previousMarketingImage
+      ) {
+
+        console.log(
+          "[MEDIA] Replacing previous marketing image:",
+          {
+            oldGenerationId:
+              previousMarketingImage.id,
+
+            oldR2Key:
+              previousMarketingImage.r2_key,
+
+            newGenerationId:
+              generationId,
+
+            contentId,
+
+            channel
+          }
+        );
+
+
+        await deleteMediaGeneration(
+          c.env,
+          previousMarketingImage
+        );
+
+      }
+
+
+      /* ======================================================
+         UPDATE NEW GENERATION
          ====================================================== */
 
       await updateGeneration(
         c.env.DB,
-
         generationId,
-
         {
 
           status:
@@ -3747,6 +4906,20 @@ export async function generateImageRoute(
       /* ======================================================
          SUCCESS
          ====================================================== */
+
+      console.log(
+        "[MEDIA] MARKETING IMAGE REPLACED SUCCESSFULLY:",
+        {
+          generationId,
+          r2Key,
+          sourceGenerationId,
+          contentId,
+          dishName:
+            dishName ||
+            null
+        }
+      );
+
 
       return c.json({
 
@@ -3797,7 +4970,8 @@ export async function generateImageRoute(
             sourceImageUrl,
 
           dish_name:
-            dishName || null,
+            dishName ||
+            null,
 
           expires_at:
             expiresAt
@@ -3817,15 +4991,9 @@ export async function generateImageRoute(
       );
 
 
-      /* ======================================================
-         MARK GENERATION FAILED
-         ====================================================== */
-
       await updateGeneration(
         c.env.DB,
-
         generationId,
-
         {
 
           status:
@@ -4171,7 +5339,6 @@ async function getSourceImageDataUri(
 
 }
 
-
 /* ============================================================
    GENERATE VIDEO
    ============================================================ */
@@ -4206,11 +5373,13 @@ export async function generateVideoRoute(
       await c.req.json();
 
 
+    /* ========================================================
+       CHANNEL
+       ======================================================== */
+
     const channel =
       normalizeChannel(
-
         body?.channel
-
       );
 
 
@@ -4219,96 +5388,115 @@ export async function generateVideoRoute(
     ) {
 
       return jsonError(
-
         "channel must be instagram or google",
-
         400
-
       );
 
     }
 
 
+    /* ========================================================
+       PROMPT
+       ======================================================== */
+
     /*
-     * The restaurant can provide a custom marketing
-     * instruction, but FoodStop supplies the marketing
-     * framework automatically.
+     * Restaurant can provide a custom instruction.
+     *
+     * FoodStop still supplies the video-generation
+     * framework inside generateVideoWithCloudflareAI().
      */
 
     const prompt =
-
       clean(
         body?.prompt
       ) ||
-
       "Create a premium promotional advertisement for this restaurant dish.";
 
+
+    /* ========================================================
+       CONTENT
+       ======================================================== */
 
     const contentId =
       body?.content_id ||
       null;
 
 
+    /* ========================================================
+       DISH NAME
+       ======================================================== */
+
+    const dishName =
+      clean(
+        body?.dish_name ||
+        body?.dishName ||
+        ""
+      );
+
+
+    /* ========================================================
+       SOURCE GENERATION
+       ======================================================== */
+
     /*
-     * Preferred input:
+     * Preferred source:
      *
      * source_generation_id
      *
-     * This can be:
+     * This can point to:
      *
      * - uploaded restaurant image
-     * - generated FoodStop image
+     * - generated FoodStop marketing image
      */
 
     const sourceGenerationId =
-
       body?.source_generation_id ||
-
       body?.image_generation_id ||
-
       null;
 
 
-    const sourceImageUrl =
+    /* ========================================================
+       LEGACY SOURCE URL
+       ======================================================== */
 
+    const sourceImageUrl =
       clean(
         body?.source_image_url
       );
 
 
+    /* ========================================================
+       SOURCE REQUIRED
+       ======================================================== */
+
     if (
-
       !sourceGenerationId &&
-
       !sourceImageUrl
-
     ) {
 
       return jsonError(
-
         "source_generation_id or source_image_url is required for video generation.",
-
         400
-
       );
 
     }
 
 
+    /* ========================================================
+       EXPIRATION
+       ======================================================== */
+
     const expiresAt =
       expirationIso();
 
 
-    /*
-     * Create D1 record first.
-     */
+    /* ========================================================
+       CREATE D1 GENERATION
+       ======================================================== */
 
     const generationId =
-
       await createGeneration(
-
         c.env.DB,
-
         {
 
           locationId:
@@ -4329,13 +5517,9 @@ export async function generateVideoRoute(
             sourceImageUrl ||
 
             (
-
               sourceGenerationId
-
                 ? `generation:${sourceGenerationId}`
-
                 : null
-
             ),
 
           prompt,
@@ -4346,22 +5530,44 @@ export async function generateVideoRoute(
           expiresAt
 
         }
-
       );
 
 
+    /* ========================================================
+       GENERATE VIDEO
+       ======================================================== */
+
     try {
 
-      /*
-       * Load restaurant image.
-       */
+      console.log(
+        "[MEDIA] STARTING VIDEO GENERATION:",
+        {
+          generationId,
+
+          sourceGenerationId,
+
+          sourceImageUrl:
+            sourceImageUrl ||
+            null,
+
+          contentId,
+
+          channel,
+
+          dishName:
+            dishName ||
+            null
+        }
+      );
+
+
+      /* ======================================================
+         LOAD SOURCE IMAGE
+         ====================================================== */
 
       const imageDataUri =
-
         await getSourceImageDataUri(
-
           c.env,
-
           {
 
             sourceGenerationId,
@@ -4372,43 +5578,136 @@ export async function generateVideoRoute(
               payload.location_id
 
           }
-
         );
 
 
-      /*
-       * Generate 15-second marketing video.
-       */
+      if (
+        !imageDataUri
+      ) {
+
+        throw new Error(
+          "Source image could not be loaded for video generation."
+        );
+
+      }
+
+
+      console.log(
+        "[MEDIA] VIDEO SOURCE IMAGE READY:",
+        {
+          generationId,
+          sourceGenerationId,
+          contentId,
+          dishName:
+            dishName ||
+            null
+        }
+      );
+
+
+      /* ======================================================
+         GENERATE 15 SECOND VIDEO
+         ====================================================== */
 
       const generated =
-
         await generateVideoWithCloudflareAI(
-
           c.env,
-
           {
 
             imageDataUri,
 
-            prompt
+            prompt:
+
+              `
+Create a premium restaurant marketing video.
+
+DISH:
+${dishName || "restaurant dish"}
+
+The source image is the REAL food reference.
+
+Preserve the identity of the dish.
+
+Create a polished commercial restaurant
+advertisement with:
+
+- cinematic food photography
+- premium restaurant atmosphere
+- realistic food texture
+- appetizing lighting
+- subtle camera movement
+- elegant depth of field
+- professional commercial presentation
+- natural motion
+- realistic shadows
+- premium color grading
+- strong hero-food composition
+
+The food must remain recognizable.
+
+Do NOT:
+
+- replace the dish
+- invent another dish
+- add unrelated food
+- add people
+- add hands
+- add text
+- add prices
+- add logos
+- add watermarks
+- create fake branding
+- make the food CGI
+- make the food plastic
+- distort the food
+
+The final result should look like a
+professional restaurant advertising reel.
+
+${prompt}
+              `.trim()
 
           }
 
         );
 
 
-      /*
-       * P-Video gives us a temporary URL.
-       *
-       * Download immediately into FoodStop R2.
-       */
+      /* ======================================================
+         VERIFY PROVIDER RESPONSE
+         ====================================================== */
+
+      if (
+        !generated?.videoUrl
+      ) {
+
+        throw new Error(
+          "Cloudflare video generation returned no video URL."
+        );
+
+      }
+
+
+      console.log(
+        "[MEDIA] VIDEO GENERATION COMPLETED:",
+        {
+          generationId,
+
+          provider:
+            generated.provider,
+
+          model:
+            generated.model
+        }
+      );
+
+
+      /* ======================================================
+         DOWNLOAD TEMPORARY VIDEO
+         ====================================================== */
 
       const videoResponse =
-
         await fetch(
-
           generated.videoUrl
-
         );
 
 
@@ -4417,33 +5716,53 @@ export async function generateVideoRoute(
       ) {
 
         throw new Error(
-
           `Generated video download failed: HTTP ${videoResponse.status}`
-
         );
 
       }
 
 
+      if (
+        !videoResponse.body
+      ) {
+
+        throw new Error(
+          "Generated video response contains no body."
+        );
+
+      }
+
+
+      /* ======================================================
+         BUILD R2 KEY
+         ====================================================== */
+
       const r2Key =
-
         buildR2Key(
-
           payload.location_id,
-
           "video",
-
           generationId,
-
           "mp4"
-
         );
 
 
+      /* ======================================================
+         UPLOAD NEW VIDEO FIRST
+         ====================================================== */
+
+      console.log(
+        "[MEDIA] UPLOADING NEW MARKETING VIDEO:",
+        {
+          generationId,
+          r2Key,
+          contentId,
+          channel
+        }
+      );
+
+
       await uploadToR2(
-
         c.env,
-
         {
 
           key:
@@ -4456,9 +5775,42 @@ export async function generateVideoRoute(
             "video/mp4"
 
         }
-
       );
 
+
+      console.log(
+        "[MEDIA] NEW MARKETING VIDEO UPLOADED:",
+        {
+          generationId,
+          r2Key
+        }
+      );
+
+
+      /* ======================================================
+         VERIFY NEW R2 OBJECT
+         ====================================================== */
+
+      const uploadedObject =
+        await c.env.R2_BUCKET.get(
+          r2Key
+        );
+
+
+      if (
+        !uploadedObject
+      ) {
+
+        throw new Error(
+          "Generated video could not be verified in R2."
+        );
+
+      }
+
+
+      /* ======================================================
+         FILE NAME
+         ====================================================== */
 
       const fileName =
         r2Key
@@ -4466,21 +5818,245 @@ export async function generateVideoRoute(
           .pop();
 
 
+      /* ======================================================
+         MEDIA URL
+         ====================================================== */
+
       const mediaUrl =
-
         `${MEDIA_BASE_URL}` +
-
         `/api/admin/media/file/` +
-
         `${generationId}`;
 
 
+      /* ======================================================
+         SOURCE GENERATION SAFETY CHECK
+         ====================================================== */
+
+      if (
+        sourceGenerationId
+      ) {
+
+        const currentSource =
+          await c.env.DB
+            .prepare(`
+              SELECT
+                id,
+                location_id,
+                content_id,
+                media_type,
+                status,
+                provider,
+                r2_key
+              FROM media_generations
+              WHERE id = ?
+                AND location_id = ?
+              LIMIT 1
+            `)
+            .bind(
+              sourceGenerationId,
+              payload.location_id
+            )
+            .first();
+
+
+        /*
+         * If the source was deleted/replaced while the
+         * video was generating, do NOT keep this video.
+         */
+
+        if (
+          !currentSource
+        ) {
+
+          console.log(
+            "[MEDIA] VIDEO SOURCE WAS REMOVED DURING GENERATION:",
+            {
+              sourceGenerationId,
+              generationId
+            }
+          );
+
+
+          try {
+
+            await c.env.R2_BUCKET.delete(
+              r2Key
+            );
+
+          } catch (
+            cleanupError
+          ) {
+
+            console.error(
+              "[MEDIA] FAILED TO DELETE STALE VIDEO:",
+              cleanupError
+            );
+
+          }
+
+
+          await updateGeneration(
+            c.env.DB,
+            generationId,
+            {
+
+              status:
+                "replaced",
+
+              errorMessage:
+                "Source image was replaced while video was being generated."
+
+            }
+          );
+
+
+          return jsonError(
+            "The source image was replaced while the video was being generated.",
+            409
+          );
+
+        }
+
+      }
+
+
+      /* ======================================================
+         FIND PREVIOUS COMPLETED VIDEO
+         ====================================================== */
+
+      const previousVideo =
+        await c.env.DB
+          .prepare(`
+            SELECT
+              id,
+              location_id,
+              content_id,
+              channel,
+              media_type,
+              status,
+              provider,
+              r2_key,
+              file_name,
+              mime_type,
+              media_url
+            FROM media_generations
+            WHERE
+              location_id = ?
+              AND media_type = 'video'
+              AND status = 'completed'
+              AND id != ?
+              AND channel = ?
+              AND (
+                content_id = ?
+                OR (
+                  content_id IS NULL
+                  AND ? IS NULL
+                )
+              )
+            ORDER BY id DESC
+            LIMIT 1
+          `)
+          .bind(
+            payload.location_id,
+
+            generationId,
+
+            channel,
+
+            contentId,
+
+            contentId
+          )
+          .first();
+
+
+      /* ======================================================
+         DELETE PREVIOUS VIDEO
+         ====================================================== */
+
+      if (
+        previousVideo
+      ) {
+
+        console.log(
+          "[MEDIA] REPLACING PREVIOUS MARKETING VIDEO:",
+          {
+            oldGenerationId:
+              previousVideo.id,
+
+            oldR2Key:
+              previousVideo.r2_key,
+
+            newGenerationId:
+              generationId,
+
+            contentId,
+
+            channel
+          }
+        );
+
+
+        /*
+         * R2 first.
+         */
+
+        if (
+          previousVideo.r2_key
+        ) {
+
+          await c.env.R2_BUCKET.delete(
+            previousVideo.r2_key
+          );
+
+
+          console.log(
+            "[MEDIA] OLD VIDEO R2 OBJECT DELETED:",
+            {
+              oldGenerationId:
+                previousVideo.id,
+
+              oldR2Key:
+                previousVideo.r2_key
+            }
+          );
+
+        }
+
+
+        /*
+         * Then D1.
+         */
+
+        await c.env.DB
+          .prepare(`
+            DELETE FROM media_generations
+            WHERE id = ?
+          `)
+          .bind(
+            previousVideo.id
+          )
+          .run();
+
+
+        console.log(
+          "[MEDIA] OLD VIDEO DB RECORD DELETED:",
+          {
+            oldGenerationId:
+              previousVideo.id
+          }
+        );
+
+      }
+
+
+      /* ======================================================
+         UPDATE NEW VIDEO GENERATION
+         ====================================================== */
+
       await updateGeneration(
-
         c.env.DB,
-
         generationId,
-
         {
 
           status:
@@ -4502,7 +6078,30 @@ export async function generateVideoRoute(
             generated.videoUrl
 
         }
+      );
 
+
+      /* ======================================================
+         SUCCESS
+         ====================================================== */
+
+      console.log(
+        "[MEDIA] MARKETING VIDEO REPLACED SUCCESSFULLY:",
+        {
+          generationId,
+
+          r2Key,
+
+          sourceGenerationId,
+
+          contentId,
+
+          channel,
+
+          dishName:
+            dishName ||
+            null
+        }
       );
 
 
@@ -4539,6 +6138,14 @@ export async function generateVideoRoute(
           source_generation_id:
             sourceGenerationId,
 
+          source_image_url:
+            sourceImageUrl ||
+            null,
+
+          dish_name:
+            dishName ||
+            null,
+
           duration_seconds:
             VIDEO_DURATION_SECONDS,
 
@@ -4557,6 +6164,12 @@ export async function generateVideoRoute(
           r2_key:
             r2Key,
 
+          file_name:
+            fileName,
+
+          mime_type:
+            "video/mp4",
+
           media_url:
             mediaUrl,
 
@@ -4573,44 +6186,88 @@ export async function generateVideoRoute(
     ) {
 
       console.error(
-
         "[MEDIA] VIDEO GENERATION ERROR:",
-
         generationError
-
       );
 
 
+      /* ======================================================
+         CLEAN UP NEW R2 VIDEO IF IT WAS ALREADY UPLOADED
+         ====================================================== */
+
+      try {
+
+        const failedGeneration =
+          await c.env.DB
+            .prepare(`
+              SELECT
+                r2_key
+              FROM media_generations
+              WHERE id = ?
+              LIMIT 1
+            `)
+            .bind(
+              generationId
+            )
+            .first();
+
+
+        if (
+          failedGeneration?.r2_key
+        ) {
+
+          await c.env.R2_BUCKET.delete(
+            failedGeneration.r2_key
+          );
+
+
+          console.log(
+            "[MEDIA] CLEANED UP FAILED VIDEO R2 OBJECT:",
+            {
+              generationId,
+              r2Key:
+                failedGeneration.r2_key
+            }
+          );
+
+        }
+
+      } catch (
+        cleanupError
+      ) {
+
+        console.error(
+          "[MEDIA] FAILED VIDEO R2 CLEANUP ERROR:",
+          cleanupError
+        );
+
+      }
+
+
+      /* ======================================================
+         MARK GENERATION FAILED
+         ====================================================== */
+
       await updateGeneration(
-
         c.env.DB,
-
         generationId,
-
         {
 
           status:
             "failed",
 
           errorMessage:
-
             generationError?.message ||
-
             "Video generation failed."
 
         }
-
       );
 
 
       return jsonError(
-
         generationError?.message ||
-
         "Video generation failed.",
-
         500
-
       );
 
     }
@@ -4621,28 +6278,20 @@ export async function generateVideoRoute(
   ) {
 
     console.error(
-
       "[MEDIA] VIDEO ROUTE ERROR:",
-
       error
-
     );
 
 
     return jsonError(
-
       error?.message ||
-
       "Video generation failed.",
-
       500
-
     );
 
   }
 
 }
-
 
 /* ============================================================
    GET GENERATION
