@@ -4140,9 +4140,9 @@ function renderInstagramContent() {
 
     }
 
-/* ============================================================
+/* =====================================================
    CONTENT CARD
-   ============================================================ */
+   ===================================================== */
 
 function contentCard(
   item,
@@ -4153,19 +4153,23 @@ function contentCard(
     channel === "instagram";
 
 
-  /* ============================================================
+  /* =====================================================
      CONTENT ID
-     ============================================================ */
+     ===================================================== */
+
+  const rawContentId =
+    item.id ||
+    "";
 
   const contentId =
     escapeHtml(
-      item.id || ""
+      rawContentId
     );
 
 
-  /* ============================================================
+  /* =====================================================
      CONTENT BODY
-     ============================================================ */
+     ===================================================== */
 
   const body =
     item.body ||
@@ -4179,9 +4183,9 @@ function contentCard(
     "";
 
 
-  /* ============================================================
+  /* =====================================================
      ORIGINAL CONTENT IMAGE
-     ============================================================ */
+     ===================================================== */
 
   const imageUrl =
     item.image_url ||
@@ -4190,21 +4194,30 @@ function contentCard(
     "";
 
 
-  /* ============================================================
+  /* =====================================================
      MEDIA ITEMS
-     ============================================================ */
+     ===================================================== */
 
   const mediaItems =
     growthMedia[
       String(
-        item.id || ""
+        rawContentId
       )
     ] || [];
 
 
-  /* ============================================================
+  /*
+   * IMPORTANT:
+   *
+   * growthMedia may contain several generations.
+   *
+   * We always search from newest -> oldest.
+   */
+
+
+  /* =====================================================
      LATEST USER-UPLOADED DISH PHOTO
-     ============================================================ */
+     ===================================================== */
 
   const sourceImage =
     [...mediaItems]
@@ -4251,9 +4264,9 @@ function contentCard(
       );
 
 
-  /* ============================================================
+  /* =====================================================
      LATEST AI GENERATED MARKETING IMAGE
-     ============================================================ */
+     ===================================================== */
 
   const generatedImage =
     [...mediaItems]
@@ -4301,9 +4314,9 @@ function contentCard(
       );
 
 
-  /* ============================================================
+  /* =====================================================
      LATEST GENERATED REEL
-     ============================================================ */
+     ===================================================== */
 
   const generatedVideo =
     [...mediaItems]
@@ -4355,9 +4368,9 @@ function contentCard(
       );
 
 
-  /* ============================================================
+  /* =====================================================
      MEDIA URLS
-     ============================================================ */
+     ===================================================== */
 
   const sourceImageUrl =
     sourceImage?.media_url ||
@@ -4377,18 +4390,51 @@ function contentCard(
     "";
 
 
-  /* ============================================================
+  /* =====================================================
      FALLBACK CONTENT IMAGE
-     ============================================================ */
+     ===================================================== */
 
   const fallbackImageUrl =
     imageUrl ||
     "";
 
 
-  /* ============================================================
+  /* =====================================================
+     SOURCE GENERATION ID
+     ===================================================== */
+
+  const sourceGenerationId =
+    sourceImage?.id ||
+    sourceImage?.generation_id ||
+    sourceImage?.generationId ||
+    "";
+
+
+  /* =====================================================
+     GENERATED IMAGE ID
+     ===================================================== */
+
+  const generatedImageId =
+    generatedImage?.id ||
+    generatedImage?.generation_id ||
+    generatedImage?.generationId ||
+    "";
+
+
+  /* =====================================================
+     GENERATED VIDEO ID
+     ===================================================== */
+
+  const generatedVideoId =
+    generatedVideo?.id ||
+    generatedVideo?.generation_id ||
+    generatedVideo?.generationId ||
+    "";
+
+
+  /* =====================================================
      RETURN CARD
-     ============================================================ */
+     ===================================================== */
 
   return `
 
@@ -4397,9 +4443,10 @@ function contentCard(
       data-content-card="${contentId}"
     >
 
-      <!-- ======================================================
+
+      <!-- ==================================================
            HEADER
-           ====================================================== -->
+           ================================================== -->
 
       <div
         class="growth-content-top"
@@ -4451,9 +4498,9 @@ function contentCard(
       </div>
 
 
-      <!-- ======================================================
-           UPLOADED DISH PHOTO
-           ====================================================== -->
+      <!-- ==================================================
+           1. UPLOADED DISH PHOTO
+           ================================================== -->
 
       ${
         sourceImageUrl
@@ -4463,21 +4510,24 @@ function contentCard(
               class="growth-media-preview"
               style="
                 margin-top:12px;
-                border-radius:10px;
+                border-radius:12px;
                 overflow:hidden;
                 background:#111;
-                border:1px solid rgba(255,255,255,.08);
+                border:1px solid rgba(59,130,246,.22);
               "
             >
+
+              <!-- HEADER -->
 
               <div
                 style="
                   display:flex;
                   align-items:center;
                   justify-content:space-between;
-                  padding:9px 12px;
-                  background:rgba(255,255,255,.04);
-                  border-bottom:1px solid rgba(255,255,255,.07);
+                  gap:10px;
+                  padding:10px 12px;
+                  background:rgba(59,130,246,.08);
+                  border-bottom:1px solid rgba(59,130,246,.16);
                 "
               >
 
@@ -4488,11 +4538,11 @@ function contentCard(
                     gap:6px;
                     padding:5px 10px;
                     border-radius:999px;
-                    background:rgba(59,130,246,.14);
-                    border:1px solid rgba(59,130,246,.30);
+                    background:rgba(59,130,246,.15);
+                    border:1px solid rgba(59,130,246,.28);
                     color:#93c5fd;
                     font-size:12px;
-                    font-weight:600;
+                    font-weight:700;
                   "
                 >
                   📷 Uploaded Dish Photo
@@ -4511,6 +4561,8 @@ function contentCard(
               </div>
 
 
+              <!-- IMAGE -->
+
               <div
                 class="growth-media-clickable"
                 data-open-media
@@ -4519,12 +4571,19 @@ function contentCard(
                   sourceImageUrl
                 )}"
                 data-media-title="Uploaded Dish Photo"
+                style="
+                  position:relative;
+                  cursor:zoom-in;
+                "
               >
 
                 <img
                   data-authenticated-media
                   data-media-url="${escapeHtml(
                     sourceImageUrl
+                  )}"
+                  data-media-id="${escapeHtml(
+                    sourceGenerationId
                   )}"
                   alt="Uploaded restaurant dish photo"
                   style="
@@ -4538,6 +4597,26 @@ function contentCard(
                   loading="lazy"
                 />
 
+
+                <!-- VIEW LABEL -->
+
+                <div
+                  style="
+                    position:absolute;
+                    right:10px;
+                    bottom:10px;
+                    padding:7px 10px;
+                    border-radius:8px;
+                    background:rgba(0,0,0,.72);
+                    color:#fff;
+                    font-size:11px;
+                    font-weight:600;
+                    pointer-events:none;
+                  "
+                >
+                  🔍 Click to view
+                </div>
+
               </div>
 
             </div>
@@ -4547,9 +4626,9 @@ function contentCard(
       }
 
 
-      <!-- ======================================================
-           AI GENERATED MARKETING PHOTO
-           ====================================================== -->
+      <!-- ==================================================
+           2. AI GENERATED MARKETING PHOTO
+           ================================================== -->
 
       ${
         generatedImageUrl
@@ -4559,21 +4638,24 @@ function contentCard(
               class="growth-media-preview"
               style="
                 margin-top:12px;
-                border-radius:10px;
+                border-radius:12px;
                 overflow:hidden;
                 background:#111;
-                border:1px solid rgba(168,85,247,.25);
+                border:1px solid rgba(168,85,247,.30);
               "
             >
+
+              <!-- HEADER -->
 
               <div
                 style="
                   display:flex;
                   align-items:center;
                   justify-content:space-between;
-                  padding:9px 12px;
-                  background:rgba(168,85,247,.08);
-                  border-bottom:1px solid rgba(168,85,247,.15);
+                  gap:10px;
+                  padding:10px 12px;
+                  background:rgba(168,85,247,.09);
+                  border-bottom:1px solid rgba(168,85,247,.18);
                 "
               >
 
@@ -4584,20 +4666,20 @@ function contentCard(
                     gap:6px;
                     padding:5px 10px;
                     border-radius:999px;
-                    background:rgba(168,85,247,.16);
-                    border:1px solid rgba(168,85,247,.35);
+                    background:rgba(168,85,247,.17);
+                    border:1px solid rgba(168,85,247,.34);
                     color:#d8b4fe;
                     font-size:12px;
-                    font-weight:600;
+                    font-weight:700;
                   "
                 >
-                  ✨ AI Generated Marketing Photo
+                  ✨ AI Marketing Photo
                 </span>
 
 
                 <span
                   style="
-                    color:#888;
+                    color:#999;
                     font-size:10px;
                   "
                 >
@@ -4611,6 +4693,8 @@ function contentCard(
               </div>
 
 
+              <!-- IMAGE -->
+
               <div
                 class="growth-media-clickable"
                 data-open-media
@@ -4619,6 +4703,10 @@ function contentCard(
                   generatedImageUrl
                 )}"
                 data-media-title="AI Generated Marketing Photo"
+                style="
+                  position:relative;
+                  cursor:zoom-in;
+                "
               >
 
                 <img
@@ -4626,17 +4714,40 @@ function contentCard(
                   data-media-url="${escapeHtml(
                     generatedImageUrl
                   )}"
+                  data-media-id="${escapeHtml(
+                    generatedImageId
+                  )}"
                   alt="AI generated restaurant marketing photo"
                   style="
                     display:block;
                     width:100%;
-                    max-height:560px;
-                    min-height:280px;
+                    max-height:600px;
+                    min-height:300px;
                     object-fit:cover;
                     background:#0b0b0b;
                   "
                   loading="lazy"
                 />
+
+
+                <!-- VIEW LABEL -->
+
+                <div
+                  style="
+                    position:absolute;
+                    right:10px;
+                    bottom:10px;
+                    padding:7px 10px;
+                    border-radius:8px;
+                    background:rgba(0,0,0,.76);
+                    color:#fff;
+                    font-size:11px;
+                    font-weight:600;
+                    pointer-events:none;
+                  "
+                >
+                  🔍 Click to view full image
+                </div>
 
               </div>
 
@@ -4647,9 +4758,9 @@ function contentCard(
       }
 
 
-      <!-- ======================================================
-           FALLBACK CONTENT IMAGE
-           ====================================================== -->
+      <!-- ==================================================
+           3. FALLBACK CONTENT IMAGE
+           ================================================== -->
 
       ${
         !sourceImageUrl &&
@@ -4661,7 +4772,7 @@ function contentCard(
               class="growth-media-preview"
               style="
                 margin-top:12px;
-                border-radius:10px;
+                border-radius:12px;
                 overflow:hidden;
                 background:#111;
               "
@@ -4675,6 +4786,10 @@ function contentCard(
                   fallbackImageUrl
                 )}"
                 data-media-title="Content Image"
+                style="
+                  position:relative;
+                  cursor:zoom-in;
+                "
               >
 
                 <img
@@ -4692,6 +4807,23 @@ function contentCard(
                   loading="lazy"
                 />
 
+
+                <div
+                  style="
+                    position:absolute;
+                    right:10px;
+                    bottom:10px;
+                    padding:7px 10px;
+                    border-radius:8px;
+                    background:rgba(0,0,0,.72);
+                    color:#fff;
+                    font-size:11px;
+                    pointer-events:none;
+                  "
+                >
+                  🔍 Click to view
+                </div>
+
               </div>
 
             </div>
@@ -4701,9 +4833,9 @@ function contentCard(
       }
 
 
-      <!-- ======================================================
-           MARKETING REEL
-           ====================================================== -->
+      <!-- ==================================================
+           4. GENERATED MARKETING REEL
+           ================================================== -->
 
       ${
         generatedVideoUrl
@@ -4713,21 +4845,24 @@ function contentCard(
               class="growth-media-preview"
               style="
                 margin-top:12px;
-                border-radius:10px;
+                border-radius:12px;
                 overflow:hidden;
                 background:#111;
-                border:1px solid rgba(255,255,255,.08);
+                border:1px solid rgba(34,197,94,.24);
               "
             >
+
+              <!-- HEADER -->
 
               <div
                 style="
                   display:flex;
                   align-items:center;
                   justify-content:space-between;
-                  padding:9px 12px;
-                  background:rgba(255,255,255,.04);
-                  border-bottom:1px solid rgba(255,255,255,.07);
+                  gap:10px;
+                  padding:10px 12px;
+                  background:rgba(34,197,94,.07);
+                  border-bottom:1px solid rgba(34,197,94,.15);
                 "
               >
 
@@ -4736,12 +4871,16 @@ function contentCard(
                     display:inline-flex;
                     align-items:center;
                     gap:6px;
-                    color:#ddd;
+                    padding:5px 10px;
+                    border-radius:999px;
+                    background:rgba(34,197,94,.13);
+                    border:1px solid rgba(34,197,94,.28);
+                    color:#86efac;
                     font-size:12px;
-                    font-weight:600;
+                    font-weight:700;
                   "
                 >
-                  🎬 15-second Marketing Reel
+                  🎬 Marketing Reel
                 </span>
 
 
@@ -4753,12 +4892,14 @@ function contentCard(
                 >
                   ${escapeHtml(
                     generatedVideo?.provider ||
-                    "MediaBunny"
+                    "Video"
                   )}
                 </span>
 
               </div>
 
+
+              <!-- VIDEO -->
 
               <div
                 class="growth-media-clickable"
@@ -4767,7 +4908,11 @@ function contentCard(
                 data-media-url="${escapeHtml(
                   generatedVideoUrl
                 )}"
-                data-media-title="15-second Marketing Reel"
+                data-media-title="Marketing Reel"
+                style="
+                  position:relative;
+                  background:#000;
+                "
               >
 
                 <video
@@ -4775,19 +4920,46 @@ function contentCard(
                   data-media-url="${escapeHtml(
                     generatedVideoUrl
                   )}"
+                  data-media-id="${escapeHtml(
+                    generatedVideoId
+                  )}"
                   controls
                   playsinline
                   preload="metadata"
                   style="
                     display:block;
                     width:100%;
-                    max-height:560px;
+                    max-height:600px;
                     background:#000;
                   "
                 >
                   Your browser does not support
                   video playback.
                 </video>
+
+
+                <!-- VIEW BUTTON -->
+
+                <button
+                  type="button"
+                  data-open-video-lightbox
+                  style="
+                    position:absolute;
+                    right:10px;
+                    bottom:50px;
+                    z-index:5;
+                    padding:7px 11px;
+                    border:1px solid rgba(255,255,255,.20);
+                    border-radius:8px;
+                    background:rgba(0,0,0,.78);
+                    color:#fff;
+                    font-size:11px;
+                    font-weight:700;
+                    cursor:pointer;
+                  "
+                >
+                  ⛶ View Fullscreen
+                </button>
 
               </div>
 
@@ -4798,22 +4970,24 @@ function contentCard(
       }
 
 
-      <!-- ======================================================
+      <!-- ==================================================
            CONTENT BODY
-           ====================================================== -->
+           ================================================== -->
 
       <div
         class="growth-content-body"
       >
+
         ${escapeHtml(
           body
         )}
+
       </div>
 
 
-      <!-- ======================================================
+      <!-- ==================================================
            INSTAGRAM CAPTION
-           ====================================================== -->
+           ================================================== -->
 
       ${
         isInstagram
@@ -4834,14 +5008,17 @@ function contentCard(
                 Instagram Caption
               </strong>
 
+
               <div
                 style="
                   margin-top:5px;
                 "
               >
+
                 ${escapeHtml(
                   caption
                 )}
+
               </div>
 
             </div>
@@ -4851,9 +5028,9 @@ function contentCard(
       }
 
 
-      <!-- ======================================================
+      <!-- ==================================================
            MEDIA CONTROLS
-           ====================================================== -->
+           ================================================== -->
 
       <div
         class="growth-media-actions"
@@ -4867,7 +5044,10 @@ function contentCard(
         "
       >
 
-        <!-- UPLOAD / REPLACE -->
+
+        <!-- =================================================
+             UPLOAD / REPLACE SOURCE PHOTO
+             ================================================= -->
 
         <button
           type="button"
@@ -4881,15 +5061,19 @@ function contentCard(
             channel
           )}"
         >
+
           📷 ${
             sourceImageUrl
               ? "Replace Dish Photo"
               : "Upload Dish Photo"
           }
+
         </button>
 
 
-        <!-- GENERATE MARKETING IMAGE -->
+        <!-- =================================================
+             GENERATE MARKETING IMAGE
+             ================================================= -->
 
         <button
           type="button"
@@ -4903,11 +5087,15 @@ function contentCard(
             channel
           )}"
         >
+
           ✨ Generate Marketing Image
+
         </button>
 
 
-        <!-- CREATE REEL -->
+        <!-- =================================================
+             CREATE REEL
+             ================================================= -->
 
         <button
           type="button"
@@ -4921,11 +5109,15 @@ function contentCard(
             channel
           )}"
         >
+
           🎬 Create 15s Reel
+
         </button>
 
-        
-        <!-- HIDDEN FILE INPUT -->
+
+        <!-- =================================================
+             HIDDEN FILE INPUT
+             ================================================= -->
 
         <input
           type="file"
@@ -4947,7 +5139,9 @@ function contentCard(
       </div>
 
 
-      <!-- MEDIA STATUS -->
+      <!-- ==================================================
+           MEDIA STATUS
+           ================================================== -->
 
       <div
         class="growth-media-status"
@@ -4961,13 +5155,14 @@ function contentCard(
       ></div>
 
 
-      <!-- ======================================================
+      <!-- ==================================================
            NORMAL CONTENT ACTIONS
-           ====================================================== -->
+           ================================================== -->
 
       <div
         class="growth-content-actions"
       >
+
 
         <button
           type="button"
@@ -5028,6 +5223,7 @@ function contentCard(
         }
 
       </div>
+
 
     </article>
 
@@ -5219,112 +5415,6 @@ function releaseAuthenticatedMedia(
 
 }
 
-
-/* ============================================================
-   CLOSE MEDIA LIGHTBOX
-   ============================================================ */
-
-function closeGrowthMediaLightbox() {
-
-  const overlay =
-    document.getElementById(
-      "growthMediaLightbox"
-    );
-
-
-  const content =
-    document.getElementById(
-      "growthMediaLightboxContent"
-    );
-
-
-  if (!overlay) {
-    return;
-  }
-
-
-  /*
-   * Stop video.
-   */
-
-  const video =
-    content?.querySelector(
-      "video"
-    );
-
-
-  if (video) {
-
-    try {
-      video.pause();
-    } catch {}
-
-  }
-
-
-  /*
-   * Revoke object URL.
-   */
-
-  content
-    ?.querySelectorAll(
-      "[data-object-url]"
-    )
-    .forEach(
-      element => {
-
-        const objectUrl =
-          element.dataset.objectUrl;
-
-
-        if (
-          objectUrl &&
-          objectUrl.startsWith(
-            "blob:"
-          )
-        ) {
-
-          try {
-
-            URL.revokeObjectURL(
-              objectUrl
-            );
-
-          } catch {}
-
-        }
-
-      }
-    );
-
-
-  /*
-   * Clear content.
-   */
-
-  if (content) {
-
-    content.innerHTML =
-      "";
-
-  }
-
-
-  overlay.classList.remove(
-    "show"
-  );
-
-
-  overlay.setAttribute(
-    "aria-hidden",
-    "true"
-  );
-
-
-  document.body.style.overflow =
-    "";
-
-}
 
 
 /* ============================================================
