@@ -2946,6 +2946,9 @@
     let instagramPopup = null;
     let instagramPopupTimer = null;
 
+    let growthMedia = {};
+    let growthMediaBusy = {};
+
     /* =====================================================
        INIT
        ===================================================== */
@@ -3069,6 +3072,8 @@
         await loadGrowth();
 
         await loadInstagramConnection();
+
+        await loadGrowthMedia();
 
 
       } catch (error) {
@@ -3424,6 +3429,42 @@ async function loadLocation() {
 
     }
 
+
+    async function loadGrowthMedia() {
+  try {
+    const data = await growthApi(
+      "/api/admin/media/generations"
+    );
+
+    if (!data?.generations) {
+      return;
+    }
+
+    growthMedia = {};
+
+    for (const item of data.generations) {
+      const contentId =
+        item.content_id ||
+        item.contentId;
+
+      if (!contentId) {
+        continue;
+      }
+
+      growthMedia[contentId] =
+        growthMedia[contentId] || [];
+
+      growthMedia[contentId].push(item);
+    }
+
+    renderGrowth();
+  } catch (error) {
+    console.warn(
+      "Growth media load failed:",
+      error
+    );
+  }
+}
 
     /* =====================================================
        RENDER EVERYTHING
@@ -3907,7 +3948,6 @@ function renderInstagramContent() {
 
     }
 
-
 /* =====================================================
    CONTENT CARD
    ===================================================== */
@@ -3925,20 +3965,189 @@ function contentCard(
       item.id || ""
     );
 
+
   const body =
     item.body ||
     item.content ||
     "";
+
 
   const caption =
     item.caption ||
     body ||
     "";
 
+
+  /*
+   * Existing content image
+   */
+
   const imageUrl =
     item.image_url ||
     item.imageUrl ||
     item.media_url ||
+    "";
+
+
+  /*
+   * Media generated/uploaded through
+   * generateMedia.js
+   */
+
+  const mediaItems =
+    growthMedia[
+      String(
+        item.id || ""
+      )
+    ] || [];
+
+
+  /*
+   * Latest completed marketing image
+   */
+
+  const generatedImage =
+    [...mediaItems]
+      .reverse()
+      .find(
+        media => {
+
+          const type =
+            String(
+              media.media_type ||
+              media.type ||
+              ""
+            ).toLowerCase();
+
+          const status =
+            String(
+              media.status ||
+              ""
+            ).toLowerCase();
+
+          return (
+            type === "image" &&
+            status === "completed"
+          );
+
+        }
+      );
+
+
+  /*
+   * Latest uploaded source image
+   *
+   * We keep this separate from the
+   * generated marketing image.
+   */
+
+  const sourceImage =
+    [...mediaItems]
+      .reverse()
+      .find(
+        media => {
+
+          const type =
+            String(
+              media.media_type ||
+              media.type ||
+              ""
+            ).toLowerCase();
+
+          const provider =
+            String(
+              media.provider ||
+              ""
+            ).toLowerCase();
+
+          const status =
+            String(
+              media.status ||
+              ""
+            ).toLowerCase();
+
+          return (
+            type === "image" &&
+            provider === "user" &&
+            (
+              status === "uploaded" ||
+              status === "completed"
+            )
+          );
+
+        }
+      );
+
+
+  /*
+   * Latest completed video/reel
+   */
+
+  const generatedVideo =
+    [...mediaItems]
+      .reverse()
+      .find(
+        media => {
+
+          const type =
+            String(
+              media.media_type ||
+              media.type ||
+              ""
+            ).toLowerCase();
+
+          const status =
+            String(
+              media.status ||
+              ""
+            ).toLowerCase();
+
+          return (
+            (
+              type === "video" ||
+              type === "reel"
+            ) &&
+            status === "completed"
+          );
+
+        }
+      );
+
+
+  /*
+   * URLs
+   */
+
+  const generatedImageUrl =
+    generatedImage?.media_url ||
+    generatedImage?.url ||
+    "";
+
+
+  const sourceImageUrl =
+    sourceImage?.media_url ||
+    sourceImage?.url ||
+    "";
+
+
+  const generatedVideoUrl =
+    generatedVideo?.media_url ||
+    generatedVideo?.url ||
+    "";
+
+
+  /*
+   * Prefer generated marketing image.
+   *
+   * Otherwise show source image.
+   *
+   * Otherwise show content image.
+   */
+
+  const displayImageUrl =
+    generatedImageUrl ||
+    sourceImageUrl ||
+    imageUrl ||
     "";
 
 
@@ -3948,6 +4157,10 @@ function contentCard(
       class="growth-content-card"
       data-content-card="${contentId}"
     >
+
+      <!-- =========================================
+           CONTENT HEADER
+           ========================================= -->
 
       <div class="growth-content-top">
 
@@ -3969,6 +4182,7 @@ function contentCard(
             )}
           </span>
 
+
           <div
             class="growth-content-title"
             style="margin-top:7px;"
@@ -3980,6 +4194,7 @@ function contentCard(
           </div>
 
         </div>
+
 
         <span
           class="growth-content-status"
@@ -3993,10 +4208,16 @@ function contentCard(
       </div>
 
 
+      <!-- =========================================
+           MEDIA PREVIEW
+           ========================================= -->
+
       ${
-        isInstagram && imageUrl
+        displayImageUrl
           ? `
+
             <div
+              class="growth-media-preview"
               style="
                 margin-top:12px;
                 border-radius:10px;
@@ -4004,9 +4225,30 @@ function contentCard(
                 background:#111;
               "
             >
+
+              <div
+                style="
+                  padding:8px 10px;
+                  font-size:11px;
+                  color:#aaa;
+                  background:rgba(255,255,255,.04);
+                "
+              >
+                ${
+                  generatedImageUrl
+                    ? "✨ Marketing Image"
+                    : sourceImageUrl
+                      ? "📷 Dish Photo"
+                      : "Content Image"
+                }
+              </div>
+
+
               <img
-                src="${escapeHtml(imageUrl)}"
-                alt="Instagram content image"
+                src="${escapeHtml(
+                  displayImageUrl
+                )}"
+                alt="Marketing content image"
                 style="
                   display:block;
                   width:100%;
@@ -4015,11 +4257,78 @@ function contentCard(
                 "
                 loading="lazy"
               />
+
             </div>
+
           `
           : ""
       }
 
+
+      <!-- =========================================
+           REEL PREVIEW
+           ========================================= -->
+
+      ${
+        generatedVideoUrl
+          ? `
+
+            <div
+              class="growth-media-preview"
+              style="
+                margin-top:12px;
+                border-radius:10px;
+                overflow:hidden;
+                background:#111;
+              "
+            >
+
+              <div
+                style="
+                  padding:8px 10px;
+                  font-size:11px;
+                  color:#aaa;
+                  background:rgba(255,255,255,.04);
+                "
+              >
+                🎬 15-second Marketing Reel
+              </div>
+
+
+              <video
+                controls
+                playsinline
+                preload="metadata"
+                style="
+                  display:block;
+                  width:100%;
+                  max-height:520px;
+                  background:#000;
+                "
+              >
+
+                <source
+                  src="${escapeHtml(
+                    generatedVideoUrl
+                  )}"
+                  type="video/mp4"
+                />
+
+                Your browser does not support
+                video playback.
+
+              </video>
+
+            </div>
+
+          `
+          : ""
+      }
+
+
+      <!-- =========================================
+           CONTENT BODY
+           ========================================= -->
 
       <div class="growth-content-body">
 
@@ -4030,9 +4339,14 @@ function contentCard(
       </div>
 
 
+      <!-- =========================================
+           INSTAGRAM CAPTION
+           ========================================= -->
+
       ${
         isInstagram
           ? `
+
             <div
               style="
                 margin-top:10px;
@@ -4043,9 +4357,11 @@ function contentCard(
                 line-height:1.5;
               "
             >
+
               <strong>
                 Instagram Caption
               </strong>
+
 
               <div
                 style="margin-top:5px;"
@@ -4054,13 +4370,127 @@ function contentCard(
                   caption
                 )}
               </div>
+
             </div>
+
           `
           : ""
       }
 
 
+      <!-- =========================================
+           MEDIA ACTIONS
+           ========================================= -->
+
+      <div
+        class="growth-media-actions"
+        style="
+          display:flex;
+          flex-wrap:wrap;
+          gap:8px;
+          margin-top:12px;
+          padding-top:12px;
+          border-top:1px solid rgba(255,255,255,.08);
+        "
+      >
+
+        <!-- SOURCE IMAGE -->
+
+        <button
+          type="button"
+          class="
+            growth-btn
+            growth-btn-secondary
+          "
+          data-upload-source-image
+          data-id="${contentId}"
+          data-channel="${escapeHtml(
+            channel
+          )}"
+        >
+          📷 Use Dish Photo
+        </button>
+
+
+        <!-- AI / CLOUDFLARE MARKETING IMAGE -->
+
+        <button
+          type="button"
+          class="
+            growth-btn
+            growth-btn-primary
+          "
+          data-generate-marketing-image
+          data-id="${contentId}"
+          data-channel="${escapeHtml(
+            channel
+          )}"
+        >
+          ✨ Generate Marketing Image
+        </button>
+
+
+        <!-- 15 SECOND LOCAL REEL -->
+
+        <button
+          type="button"
+          class="
+            growth-btn
+            growth-btn-secondary
+          "
+          data-generate-marketing-video
+          data-id="${contentId}"
+          data-channel="${escapeHtml(
+            channel
+          )}"
+        >
+          🎬 Create 15s Reel
+        </button>
+
+
+        <!-- HIDDEN FILE INPUT -->
+
+        <input
+          type="file"
+          accept="
+            image/jpeg,
+            image/png,
+            image/webp
+          "
+          data-source-image-input
+          data-id="${contentId}"
+          data-channel="${escapeHtml(
+            channel
+          )}"
+          style="display:none;"
+        />
+
+      </div>
+
+
+      <!-- =========================================
+           MEDIA STATUS
+           ========================================= -->
+
+      <div
+        class="growth-media-status"
+        data-media-status="${contentId}"
+        style="
+          display:none;
+          margin-top:8px;
+          font-size:11px;
+          color:#999;
+        "
+      ></div>
+
+
+      <!-- =========================================
+           NORMAL CONTENT ACTIONS
+           ========================================= -->
+
       <div class="growth-content-actions">
+
+        <!-- COPY -->
 
         <button
           class="
@@ -4072,6 +4502,8 @@ function contentCard(
           Copy
         </button>
 
+
+        <!-- EDIT -->
 
         <button
           class="
@@ -4085,6 +4517,8 @@ function contentCard(
         </button>
 
 
+        <!-- APPROVE -->
+
         <button
           class="
             growth-btn
@@ -4097,9 +4531,12 @@ function contentCard(
         </button>
 
 
+        <!-- INSTAGRAM PUBLISH -->
+
         ${
           isInstagram
             ? `
+
               <button
                 class="
                   growth-btn
@@ -4110,6 +4547,7 @@ function contentCard(
               >
                 📤 Publish to Instagram
               </button>
+
             `
             : ""
         }
