@@ -4206,15 +4206,6 @@ function contentCard(
     ] || [];
 
 
-  /*
-   * IMPORTANT:
-   *
-   * growthMedia may contain several generations.
-   *
-   * We always search from newest -> oldest.
-   */
-
-
   /* =====================================================
      LATEST USER-UPLOADED DISH PHOTO
      ===================================================== */
@@ -4400,7 +4391,7 @@ function contentCard(
 
 
   /* =====================================================
-     SOURCE GENERATION ID
+     GENERATION IDS
      ===================================================== */
 
   const sourceGenerationId =
@@ -4410,20 +4401,12 @@ function contentCard(
     "";
 
 
-  /* =====================================================
-     GENERATED IMAGE ID
-     ===================================================== */
-
   const generatedImageId =
     generatedImage?.id ||
     generatedImage?.generation_id ||
     generatedImage?.generationId ||
     "";
 
-
-  /* =====================================================
-     GENERATED VIDEO ID
-     ===================================================== */
 
   const generatedVideoId =
     generatedVideo?.id ||
@@ -4499,474 +4482,480 @@ function contentCard(
 
 
       <!-- ==================================================
-           1. UPLOADED DISH PHOTO
+           MEDIA STRIP
            ================================================== -->
 
-      ${
-        sourceImageUrl
-          ? `
+      <div
+        style="
+          display:flex;
+          flex-direction:column;
+          gap:8px;
+          margin-top:10px;
+        "
+      >
 
-            <div
-              class="growth-media-preview"
-              style="
-                margin-top:12px;
-                border-radius:12px;
-                overflow:hidden;
-                background:#111;
-                border:1px solid rgba(59,130,246,.22);
-              "
-            >
 
-              <!-- HEADER -->
+        <!-- ==================================================
+             1. UPLOADED DISH PHOTO
+             ================================================== -->
+
+        ${
+          sourceImageUrl
+            ? `
 
               <div
+                class="growth-media-preview"
                 style="
-                  display:flex;
-                  align-items:center;
-                  justify-content:space-between;
-                  gap:10px;
-                  padding:10px 12px;
-                  background:rgba(59,130,246,.08);
-                  border-bottom:1px solid rgba(59,130,246,.16);
+                  border-radius:10px;
+                  overflow:hidden;
+                  background:#111;
+                  border:1px solid rgba(59,130,246,.22);
                 "
               >
 
-                <span
+                <!-- HEADER -->
+
+                <div
                   style="
-                    display:inline-flex;
+                    display:flex;
                     align-items:center;
-                    gap:6px;
-                    padding:5px 10px;
-                    border-radius:999px;
-                    background:rgba(59,130,246,.15);
-                    border:1px solid rgba(59,130,246,.28);
-                    color:#93c5fd;
-                    font-size:12px;
-                    font-weight:700;
+                    justify-content:space-between;
+                    gap:8px;
+                    padding:7px 10px;
+                    background:rgba(59,130,246,.08);
+                    border-bottom:1px solid rgba(59,130,246,.16);
                   "
                 >
-                  📷 Uploaded Dish Photo
-                </span>
+
+                  <span
+                    style="
+                      display:inline-flex;
+                      align-items:center;
+                      gap:5px;
+                      padding:4px 8px;
+                      border-radius:999px;
+                      background:rgba(59,130,246,.15);
+                      border:1px solid rgba(59,130,246,.28);
+                      color:#93c5fd;
+                      font-size:11px;
+                      font-weight:700;
+                    "
+                  >
+                    📷 Uploaded Dish Photo
+                  </span>
 
 
-                <span
-                  style="
-                    color:#777;
-                    font-size:10px;
-                  "
-                >
-                  Source
-                </span>
+                  <span
+                    style="
+                      color:#777;
+                      font-size:10px;
+                    "
+                  >
+                    Source
+                  </span>
 
-              </div>
+                </div>
 
 
-              <!-- IMAGE -->
+                <!-- THUMBNAIL -->
 
-              <div
-                class="growth-media-clickable"
-                data-open-media
-                data-media-type="image"
-                data-media-url="${escapeHtml(
-                  sourceImageUrl
-                )}"
-                data-media-title="Uploaded Dish Photo"
-                style="
-                  position:relative;
-                  cursor:zoom-in;
-                "
-              >
-
-                <img
-                  data-authenticated-media
+                <div
+                  class="growth-media-clickable"
+                  data-open-media
+                  data-media-type="image"
                   data-media-url="${escapeHtml(
                     sourceImageUrl
                   )}"
-                  data-media-id="${escapeHtml(
-                    sourceGenerationId
-                  )}"
-                  alt="Uploaded restaurant dish photo"
+                  data-media-title="Uploaded Dish Photo"
                   style="
-                    display:block;
-                    width:100%;
-                    height:160px;
-                    object-fit:cover;
-                    background:#0b0b0b;
-                  "
-                  loading="lazy"
-                />
-
-
-                <!-- VIEW LABEL -->
-
-                <div
-                  style="
-                    position:absolute;
-                    right:10px;
-                    bottom:10px;
-                    padding:7px 10px;
-                    border-radius:8px;
-                    background:rgba(0,0,0,.72);
-                    color:#fff;
-                    font-size:11px;
-                    font-weight:600;
-                    pointer-events:none;
+                    position:relative;
+                    cursor:zoom-in;
                   "
                 >
-                  🔍 Click to view
+
+                  <img
+                    data-authenticated-media
+                    data-media-url="${escapeHtml(
+                      sourceImageUrl
+                    )}"
+                    data-media-id="${escapeHtml(
+                      sourceGenerationId
+                    )}"
+                    alt="Uploaded restaurant dish photo"
+                    style="
+                      display:block;
+                      width:100%;
+                      height:150px;
+                      object-fit:cover;
+                      background:#0b0b0b;
+                    "
+                    loading="lazy"
+                  />
+
+
+                  <div
+                    style="
+                      position:absolute;
+                      right:8px;
+                      bottom:8px;
+                      padding:5px 8px;
+                      border-radius:7px;
+                      background:rgba(0,0,0,.72);
+                      color:#fff;
+                      font-size:10px;
+                      font-weight:600;
+                      pointer-events:none;
+                    "
+                  >
+                    🔍 View
+                  </div>
+
                 </div>
 
               </div>
 
-            </div>
-
-          `
-          : ""
-      }
+            `
+            : ""
+        }
 
 
-      <!-- ==================================================
-           2. AI GENERATED MARKETING PHOTO
-           ================================================== -->
+        <!-- ==================================================
+             2. AI GENERATED MARKETING PHOTO
+             ================================================== -->
 
-      ${
-        generatedImageUrl
-          ? `
-
-            <div
-              class="growth-media-preview"
-              style="
-                 display:block;
-                 width:100%;
-                 height:180px;
-                 object-fit:cover;
-                 background:#0b0b0b;
-                "
-            >
-
-              <!-- HEADER -->
+        ${
+          generatedImageUrl
+            ? `
 
               <div
+                class="growth-media-preview"
                 style="
-                  display:flex;
-                  align-items:center;
-                  justify-content:space-between;
-                  gap:10px;
-                  padding:10px 12px;
-                  background:rgba(168,85,247,.09);
-                  border-bottom:1px solid rgba(168,85,247,.18);
+                  border-radius:10px;
+                  overflow:hidden;
+                  background:#111;
+                  border:1px solid rgba(168,85,247,.30);
                 "
               >
 
-                <span
+                <!-- HEADER -->
+
+                <div
                   style="
-                    display:inline-flex;
+                    display:flex;
                     align-items:center;
-                    gap:6px;
-                    padding:5px 10px;
-                    border-radius:999px;
-                    background:rgba(168,85,247,.17);
-                    border:1px solid rgba(168,85,247,.34);
-                    color:#d8b4fe;
-                    font-size:12px;
-                    font-weight:700;
+                    justify-content:space-between;
+                    gap:8px;
+                    padding:7px 10px;
+                    background:rgba(168,85,247,.09);
+                    border-bottom:1px solid rgba(168,85,247,.18);
                   "
                 >
-                  ✨ AI Marketing Photo
-                </span>
+
+                  <span
+                    style="
+                      display:inline-flex;
+                      align-items:center;
+                      gap:5px;
+                      padding:4px 8px;
+                      border-radius:999px;
+                      background:rgba(168,85,247,.17);
+                      border:1px solid rgba(168,85,247,.34);
+                      color:#d8b4fe;
+                      font-size:11px;
+                      font-weight:700;
+                    "
+                  >
+                    ✨ AI Marketing Photo
+                  </span>
 
 
-                <span
-                  style="
-                    color:#999;
-                    font-size:10px;
-                  "
-                >
-                  ${escapeHtml(
-                    generatedImage?.model ||
-                    generatedImage?.provider ||
-                    "Cloudflare AI"
-                  )}
-                </span>
+                  <span
+                    style="
+                      color:#999;
+                      font-size:10px;
+                    "
+                  >
+                    ${escapeHtml(
+                      generatedImage?.model ||
+                      generatedImage?.provider ||
+                      "Cloudflare AI"
+                    )}
+                  </span>
 
-              </div>
+                </div>
 
 
-              <!-- IMAGE -->
+                <!-- THUMBNAIL -->
 
-              <div
-                class="growth-media-clickable"
-                data-open-media
-                data-media-type="image"
-                data-media-url="${escapeHtml(
-                  generatedImageUrl
-                )}"
-                data-media-title="AI Generated Marketing Photo"
-                style="
-                  position:relative;
-                  cursor:zoom-in;
-                "
-              >
-
-                <img
-                  data-authenticated-media
+                <div
+                  class="growth-media-clickable"
+                  data-open-media
+                  data-media-type="image"
                   data-media-url="${escapeHtml(
                     generatedImageUrl
                   )}"
-                  data-media-id="${escapeHtml(
-                    generatedImageId
-                  )}"
-                  alt="AI generated restaurant marketing photo"
+                  data-media-title="AI Generated Marketing Photo"
                   style="
-                    display:block;
-                    width:100%;
-                    max-height:600px;
-                    min-height:300px;
-                    object-fit:cover;
-                    background:#0b0b0b;
-                  "
-                  loading="lazy"
-                />
-
-
-                <!-- VIEW LABEL -->
-
-                <div
-                  style="
-                    position:absolute;
-                    right:10px;
-                    bottom:10px;
-                    padding:7px 10px;
-                    border-radius:8px;
-                    background:rgba(0,0,0,.76);
-                    color:#fff;
-                    font-size:11px;
-                    font-weight:600;
-                    pointer-events:none;
+                    position:relative;
+                    cursor:zoom-in;
                   "
                 >
-                  🔍 Click to view full image
+
+                  <img
+                    data-authenticated-media
+                    data-media-url="${escapeHtml(
+                      generatedImageUrl
+                    )}"
+                    data-media-id="${escapeHtml(
+                      generatedImageId
+                    )}"
+                    alt="AI generated restaurant marketing photo"
+                    style="
+                      display:block;
+                      width:100%;
+                      height:170px;
+                      object-fit:cover;
+                      background:#0b0b0b;
+                    "
+                    loading="lazy"
+                  />
+
+
+                  <div
+                    style="
+                      position:absolute;
+                      right:8px;
+                      bottom:8px;
+                      padding:5px 8px;
+                      border-radius:7px;
+                      background:rgba(0,0,0,.76);
+                      color:#fff;
+                      font-size:10px;
+                      font-weight:600;
+                      pointer-events:none;
+                    "
+                  >
+                    🔍 View Full Image
+                  </div>
+
                 </div>
 
               </div>
 
-            </div>
-
-          `
-          : ""
-      }
+            `
+            : ""
+        }
 
 
-      <!-- ==================================================
-           3. FALLBACK CONTENT IMAGE
-           ================================================== -->
+        <!-- ==================================================
+             3. FALLBACK CONTENT IMAGE
+             ================================================== -->
 
-      ${
-        !sourceImageUrl &&
-        !generatedImageUrl &&
-        fallbackImageUrl
-          ? `
-
-            <div
-              class="growth-media-preview"
-              style="
-                margin-top:12px;
-                border-radius:12px;
-                overflow:hidden;
-                background:#111;
-              "
-            >
+        ${
+          !sourceImageUrl &&
+          !generatedImageUrl &&
+          fallbackImageUrl
+            ? `
 
               <div
-                class="growth-media-clickable"
-                data-open-media
-                data-media-type="image"
-                data-media-url="${escapeHtml(
-                  fallbackImageUrl
-                )}"
-                data-media-title="Content Image"
+                class="growth-media-preview"
                 style="
-                  position:relative;
-                  cursor:zoom-in;
+                  border-radius:10px;
+                  overflow:hidden;
+                  background:#111;
                 "
               >
 
-                <img
-                  data-authenticated-media
+                <div
+                  class="growth-media-clickable"
+                  data-open-media
+                  data-media-type="image"
                   data-media-url="${escapeHtml(
                     fallbackImageUrl
                   )}"
-                  alt="Restaurant content image"
+                  data-media-title="Content Image"
                   style="
-                    display:block;
-                    width:100%;
-                    max-height:560px;
-                    object-fit:cover;
-                  "
-                  loading="lazy"
-                />
-
-
-                <div
-                  style="
-                    position:absolute;
-                    right:10px;
-                    bottom:10px;
-                    padding:7px 10px;
-                    border-radius:8px;
-                    background:rgba(0,0,0,.72);
-                    color:#fff;
-                    font-size:11px;
-                    pointer-events:none;
+                    position:relative;
+                    cursor:zoom-in;
                   "
                 >
-                  🔍 Click to view
+
+                  <img
+                    data-authenticated-media
+                    data-media-url="${escapeHtml(
+                      fallbackImageUrl
+                    )}"
+                    alt="Restaurant content image"
+                    style="
+                      display:block;
+                      width:100%;
+                      height:150px;
+                      object-fit:cover;
+                    "
+                    loading="lazy"
+                  />
+
+
+                  <div
+                    style="
+                      position:absolute;
+                      right:8px;
+                      bottom:8px;
+                      padding:5px 8px;
+                      border-radius:7px;
+                      background:rgba(0,0,0,.72);
+                      color:#fff;
+                      font-size:10px;
+                      pointer-events:none;
+                    "
+                  >
+                    🔍 View
+                  </div>
+
                 </div>
 
               </div>
 
-            </div>
-
-          `
-          : ""
-      }
+            `
+            : ""
+        }
 
 
-      <!-- ==================================================
-           4. GENERATED MARKETING REEL
-           ================================================== -->
+        <!-- ==================================================
+             4. GENERATED MARKETING REEL
+             ================================================== -->
 
-      ${
-        generatedVideoUrl
-          ? `
-
-            <div
-              class="growth-media-preview"
-              style="
-                margin-top:12px;
-                border-radius:12px;
-                overflow:hidden;
-                background:#111;
-                border:1px solid rgba(34,197,94,.24);
-              "
-            >
-
-              <!-- HEADER -->
+        ${
+          generatedVideoUrl
+            ? `
 
               <div
+                class="growth-media-preview"
                 style="
-                  display:flex;
-                  align-items:center;
-                  justify-content:space-between;
-                  gap:10px;
-                  padding:10px 12px;
-                  background:rgba(34,197,94,.07);
-                  border-bottom:1px solid rgba(34,197,94,.15);
+                  border-radius:10px;
+                  overflow:hidden;
+                  background:#111;
+                  border:1px solid rgba(34,197,94,.24);
                 "
               >
 
-                <span
+                <!-- HEADER -->
+
+                <div
                   style="
-                    display:inline-flex;
+                    display:flex;
                     align-items:center;
-                    gap:6px;
-                    padding:5px 10px;
-                    border-radius:999px;
-                    background:rgba(34,197,94,.13);
-                    border:1px solid rgba(34,197,94,.28);
-                    color:#86efac;
-                    font-size:12px;
-                    font-weight:700;
+                    justify-content:space-between;
+                    gap:8px;
+                    padding:7px 10px;
+                    background:rgba(34,197,94,.07);
+                    border-bottom:1px solid rgba(34,197,94,.15);
                   "
                 >
-                  🎬 Marketing Reel
-                </span>
+
+                  <span
+                    style="
+                      display:inline-flex;
+                      align-items:center;
+                      gap:5px;
+                      padding:4px 8px;
+                      border-radius:999px;
+                      background:rgba(34,197,94,.13);
+                      border:1px solid rgba(34,197,94,.28);
+                      color:#86efac;
+                      font-size:11px;
+                      font-weight:700;
+                    "
+                  >
+                    🎬 Marketing Reel
+                  </span>
 
 
-                <span
-                  style="
-                    color:#888;
-                    font-size:10px;
-                  "
-                >
-                  ${escapeHtml(
-                    generatedVideo?.provider ||
-                    "Video"
-                  )}
-                </span>
+                  <span
+                    style="
+                      color:#888;
+                      font-size:10px;
+                    "
+                  >
+                    ${escapeHtml(
+                      generatedVideo?.provider ||
+                      "Video"
+                    )}
+                  </span>
 
-              </div>
+                </div>
 
 
-              <!-- VIDEO -->
+                <!-- VIDEO THUMBNAIL -->
 
-              <div
-                class="growth-media-clickable"
-                data-open-media
-                data-media-type="video"
-                data-media-url="${escapeHtml(
-                  generatedVideoUrl
-                )}"
-                data-media-title="Marketing Reel"
-                style="
-                  position:relative;
-                  background:#000;
-                "
-              >
-
-                <video
-                  data-authenticated-media
+                <div
+                  class="growth-media-clickable"
+                  data-open-media
+                  data-media-type="video"
                   data-media-url="${escapeHtml(
                     generatedVideoUrl
                   )}"
-                  data-media-id="${escapeHtml(
-                    generatedVideoId
-                  )}"
-                  controls
-                  playsinline
-                  preload="metadata"
+                  data-media-title="Marketing Reel"
                   style="
-                    display:block;
-                    width:100%;
-                    max-height:600px;
+                    position:relative;
                     background:#000;
                   "
                 >
-                  Your browser does not support
-                  video playback.
-                </video>
+
+                  <video
+                    data-authenticated-media
+                    data-media-url="${escapeHtml(
+                      generatedVideoUrl
+                    )}"
+                    data-media-id="${escapeHtml(
+                      generatedVideoId
+                    )}"
+                    controls
+                    playsinline
+                    preload="metadata"
+                    style="
+                      display:block;
+                      width:100%;
+                      height:180px;
+                      object-fit:cover;
+                      background:#000;
+                    "
+                  >
+                    Your browser does not support
+                    video playback.
+                  </video>
 
 
-                <!-- VIEW BUTTON -->
+                  <button
+                    type="button"
+                    data-open-video-lightbox
+                    style="
+                      position:absolute;
+                      right:8px;
+                      bottom:42px;
+                      z-index:5;
+                      padding:5px 8px;
+                      border:1px solid rgba(255,255,255,.20);
+                      border-radius:7px;
+                      background:rgba(0,0,0,.78);
+                      color:#fff;
+                      font-size:10px;
+                      font-weight:700;
+                      cursor:pointer;
+                    "
+                  >
+                    ⛶ Fullscreen
+                  </button>
 
-                <button
-                  type="button"
-                  data-open-video-lightbox
-                  style="
-                    position:absolute;
-                    right:10px;
-                    bottom:50px;
-                    z-index:5;
-                    padding:7px 11px;
-                    border:1px solid rgba(255,255,255,.20);
-                    border-radius:8px;
-                    background:rgba(0,0,0,.78);
-                    color:#fff;
-                    font-size:11px;
-                    font-weight:700;
-                    cursor:pointer;
-                  "
-                >
-                  ⛶ View Fullscreen
-                </button>
+                </div>
 
               </div>
 
-            </div>
+            `
+            : ""
+        }
 
-          `
-          : ""
-      }
+      </div>
 
 
       <!-- ==================================================
@@ -5037,8 +5026,8 @@ function contentCard(
           display:flex;
           flex-wrap:wrap;
           gap:8px;
-          margin-top:12px;
-          padding-top:12px;
+          margin-top:10px;
+          padding-top:10px;
           border-top:1px solid rgba(255,255,255,.08);
         "
       >
@@ -5161,7 +5150,6 @@ function contentCard(
       <div
         class="growth-content-actions"
       >
-
 
         <button
           type="button"
