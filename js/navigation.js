@@ -136,9 +136,10 @@ document.addEventListener("headerReady", () => {
     if (!route) return;
 
     // ❌ HIDE CURRENT PAGE BUTTON
-    const currentPath = window.location.pathname;
+    const currentPath = window.location.pathname.replace(/\/$/, "");
+    const routePath = route.path.replace(".html", "").replace(/\/$/, "");
 
-    if (currentPath === route.path) return;
+    if (currentPath === routePath) return;
 
     buttonsHTML += `
       <button id="${route.id}">
