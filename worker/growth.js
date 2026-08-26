@@ -1379,7 +1379,7 @@ function getProfileAnalysis(
       configured:
         !!clean(
           location.google_review_url
-        ),
+      ),
 
       review_url:
         location.google_review_url ||
@@ -1412,6 +1412,120 @@ function getProfileAnalysis(
 
 }
 
+// =====================================================
+// GOOGLE BUSINESS CONNECTION
+// =====================================================
+
+async function getGoogleConnection(
+  c,
+  locationId
+) {
+
+  const connection =
+    await c.env.DB.prepare(`
+      SELECT
+        id,
+        location_id,
+        google_account_id,
+        google_location_id,
+        google_location_name,
+        status,
+        last_sync_at,
+        last_error
+      FROM google_business_connections
+      WHERE location_id = ?
+      LIMIT 1
+    `)
+    .bind(
+      locationId
+    )
+    .first();
+
+
+  if (!connection) {
+
+    return {
+
+      connected:
+        false,
+
+      api_connected:
+        false,
+
+      publishing_available:
+        false,
+
+      selected:
+        false,
+
+      google_account_id:
+        null,
+
+      google_location_id:
+        null,
+
+      google_location_name:
+        null,
+
+      status:
+        "disconnected",
+
+      last_sync_at:
+        null,
+
+      last_error:
+        null
+
+    };
+
+  }
+
+
+  const connected =
+    connection.status ===
+      "connected";
+
+
+  return {
+
+    connected,
+
+    api_connected:
+      connected,
+
+    publishing_available:
+      connected,
+
+    selected:
+      !!connection.google_location_id,
+
+    google_account_id:
+      connection.google_account_id ||
+      null,
+
+    google_location_id:
+      connection.google_location_id ||
+      null,
+
+    google_location_name:
+      connection.google_location_name ||
+      null,
+
+    status:
+      connection.status ||
+      "disconnected",
+
+    last_sync_at:
+      connection.last_sync_at ||
+      null,
+
+    last_error:
+      connection.last_error ||
+      null
+
+  };
+
+}
 
 // =====================================================
 // MENU INTELLIGENCE
@@ -1465,6 +1579,10 @@ function buildMenuIntelligence(
           "Content";
 
 
+        // -------------------------------------------------
+        // OPPORTUNITY TYPE
+        // -------------------------------------------------
+
         if (sale) {
 
           opportunity =
@@ -1486,6 +1604,13 @@ function buildMenuIntelligence(
 
         }
 
+
+        // -------------------------------------------------
+        // OPPORTUNITY SCORE
+        //
+        // Addons are NOT included in the score.
+        // They should not make an item more promotable.
+        // -------------------------------------------------
 
         const score = Math.min(
           100,
@@ -1509,12 +1634,6 @@ function buildMenuIntelligence(
           ) +
 
           (
-            item.has_addons
-              ? 10
-              : 0
-          ) +
-
-          (
             item.has_combo
               ? 10
               : 0
@@ -1522,6 +1641,10 @@ function buildMenuIntelligence(
 
         );
 
+
+        // -------------------------------------------------
+        // RETURN INTELLIGENCE
+        // -------------------------------------------------
 
         return {
 
@@ -1577,6 +1700,8 @@ function buildMenuIntelligence(
           has_recipe:
             item.has_recipe,
 
+          // Keep this field for UI/reference,
+          // but it does NOT affect the score.
           has_addons:
             item.has_addons,
 
@@ -1587,6 +1712,10 @@ function buildMenuIntelligence(
 
       }
     )
+
+    // ---------------------------------------------------
+    // SORT
+    // ---------------------------------------------------
 
     .sort(
       (a, b) =>
@@ -1604,7 +1733,6 @@ function buildMenuIntelligence(
     );
 
 }
-
 
 // =====================================================
 // GROWTH SCORE
@@ -3450,6 +3578,16 @@ app.get(
 
 
       // =================================================
+      // GOOGLE BUSINESS CONNECTION
+      // =================================================
+
+      const googleConnection =
+        await getGoogleConnection(
+          c,
+          location.location_id
+        );
+
+      // =================================================
       // SAVED CONTENT
       // =================================================
 
@@ -3626,11 +3764,35 @@ app.get(
             configured:
               profile.google.configured,
 
+            connected:
+              googleConnection.connected,
+
             api_connected:
-              false,
+              googleConnection.api_connected,
 
             publishing_available:
-              false,
+              googleConnection.publishing_available,
+
+            selected:
+              googleConnection.selected,
+
+            status:
+              googleConnection.status,
+
+            google_account_id:
+              googleConnection.google_account_id,
+
+            google_location_id:
+              googleConnection.google_location_id,
+
+            google_location_name:
+              googleConnection.google_location_name,
+
+            last_sync_at:
+              googleConnection.last_sync_at,
+
+            last_error:
+              googleConnection.last_error,
 
             review_url:
               profile.google.review_url,

@@ -17,6 +17,7 @@ import deliveryPartners from "./delivery-partners.js";
 import outletRoutes from "./outlets.js";
 import growthRoutes from "./growth.js";
 import instagramRoutes from "./instagram.js";
+import googleRoutes from "./google.js";
 import mediaRoutes from "./generateMedia.js";
 
 import { deleteLocationData } from "./cleanup.js";
@@ -121,6 +122,8 @@ app.route("/api", outletRoutes);
 app.route("/api", growthRoutes);
 
 app.route("/api", instagramRoutes);
+
+app.route("/api", googleRoutes);
 
 app.route("/api", mediaRoutes);
 
