@@ -4009,6 +4009,985 @@ async function loadLocation() {
     }
 
 
+
+/* =====================================================
+   GOOGLE DASHBOARD
+   ===================================================== */
+
+function renderGoogleDashboard() {
+
+  const google =
+    growthData?.integrations?.google ||
+    {};
+
+  const connection =
+    document.getElementById(
+      "googleConnection"
+    );
+
+  const health =
+    document.getElementById(
+      "googleHealth"
+    );
+
+  const opportunities =
+    document.getElementById(
+      "googleOpportunities"
+    );
+
+  const performance =
+    document.getElementById(
+      "googlePerformance"
+    );
+
+  const searchInsights =
+    document.getElementById(
+      "googleSearchInsights"
+    );
+
+  const reviews =
+    document.getElementById(
+      "googleReviews"
+    );
+
+  const profile =
+    document.getElementById(
+      "googleProfile"
+    );
+
+
+  /* =====================================================
+     CONNECTION
+     ===================================================== */
+
+  const connected =
+    google.connected === true ||
+    google.api_connected === true;
+
+
+  if (connection) {
+
+    if (connected) {
+
+      connection.innerHTML = `
+
+        <div class="growth-card">
+
+          <div class="growth-section-header">
+
+            <div>
+
+              <h2>
+                Google Business Profile
+              </h2>
+
+              <p>
+                Your Google Business Profile is connected
+                to FoodStop.
+              </p>
+
+            </div>
+
+            <span
+              class="channel-badge channel-google"
+            >
+              Connected
+            </span>
+
+          </div>
+
+
+          <div
+            style="
+              display:grid;
+              grid-template-columns:
+                repeat(
+                  auto-fit,
+                  minmax(150px, 1fr)
+                );
+              gap:10px;
+            "
+          >
+
+            <div class="growth-stat">
+
+              <div class="growth-stat-label">
+                Account
+              </div>
+
+              <div class="growth-stat-value">
+                ${escapeHtml(
+                  google.account_name ||
+                  google.accountName ||
+                  "Connected"
+                )}
+              </div>
+
+            </div>
+
+
+            <div class="growth-stat">
+
+              <div class="growth-stat-label">
+                Location
+              </div>
+
+              <div class="growth-stat-value">
+                ${escapeHtml(
+                  google.location_name ||
+                  google.locationName ||
+                  "Selected"
+                )}
+              </div>
+
+            </div>
+
+
+            <div class="growth-stat">
+
+              <div class="growth-stat-label">
+                Publishing
+              </div>
+
+              <div class="growth-stat-value">
+                ${
+                  google.publishing_available === true
+                    ? "Available"
+                    : "Analysis only"
+                }
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      `;
+
+    } else {
+
+      connection.innerHTML = `
+
+        <div class="growth-card">
+
+          <div class="growth-section-header">
+
+            <div>
+
+              <h2>
+                Connect Google Business Profile
+              </h2>
+
+              <p>
+                Connect your Google Business Profile
+                to analyze visibility, reviews,
+                performance and search opportunities.
+              </p>
+
+            </div>
+
+            <button
+              class="growth-btn growth-btn-primary"
+              onclick="window.location.href='/admin/growth/google/connect'"
+            >
+              Connect Google
+            </button>
+
+          </div>
+
+        </div>
+
+      `;
+
+    }
+
+  }
+
+
+  /* =====================================================
+     HEALTH
+     ===================================================== */
+
+  if (health) {
+
+    const score =
+      Number(
+        google.health_score ??
+        google.healthScore ??
+        0
+      );
+
+
+    const healthText =
+      score >= 80
+        ? "Strong Google presence. Keep improving consistently."
+        : score >= 60
+          ? "Good foundation, but several improvements can increase visibility."
+          : score > 0
+            ? "There are important Google profile improvements that should be addressed."
+            : "Google profile health will appear after data is synced.";
+
+
+    health.innerHTML = `
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Google Health
+            </h2>
+
+            <p>
+              How complete and search-ready
+              your Google Business Profile is.
+            </p>
+
+          </div>
+
+          <div
+            class="growth-metric"
+          >
+            ${
+              score
+                ? escapeHtml(score)
+                : "--"
+            }
+          </div>
+
+        </div>
+
+
+        <div
+          style="
+            color:#aaa;
+            line-height:1.5;
+            font-size:13px;
+          "
+        >
+          ${escapeHtml(
+            healthText
+          )}
+        </div>
+
+      </div>
+
+    `;
+
+  }
+
+
+  /* =====================================================
+     OPPORTUNITIES
+     ===================================================== */
+
+  if (opportunities) {
+
+    const items =
+      google.opportunities ||
+      google.actions ||
+      [];
+
+
+    if (
+      !Array.isArray(items) ||
+      !items.length
+    ) {
+
+      opportunities.innerHTML = `
+
+        <div class="growth-card">
+
+          <h2>
+            Google Growth Opportunities
+          </h2>
+
+          <p
+            style="
+              color:#888;
+              font-size:13px;
+            "
+          >
+            No Google-specific opportunities
+            are available yet.
+          </p>
+
+        </div>
+
+      `;
+
+    } else {
+
+      opportunities.innerHTML = `
+
+        <div class="growth-card">
+
+          <div class="growth-section-header">
+
+            <div>
+
+              <h2>
+                What should improve?
+              </h2>
+
+              <p>
+                FoodStop identifies Google opportunities
+                from your actual profile and performance.
+              </p>
+
+            </div>
+
+          </div>
+
+
+          <div>
+
+            ${items
+              .slice(0, 10)
+              .map(
+                item => `
+
+                  <div
+                    class="growth-opportunity"
+                  >
+
+                    <div
+                      class="growth-opportunity-content"
+                    >
+
+                      <div
+                        class="growth-opportunity-title"
+                      >
+                        ${escapeHtml(
+                          item.title ||
+                          item.name ||
+                          item.action ||
+                          "Google improvement"
+                        )}
+                      </div>
+
+                      <div
+                        class="growth-opportunity-description"
+                      >
+                        ${escapeHtml(
+                          item.description ||
+                          item.reason ||
+                          item.action ||
+                          ""
+                        )}
+                      </div>
+
+                    </div>
+
+
+                    <span
+                      class="
+                        growth-priority
+                        priority-${
+                          String(
+                            item.priority ||
+                            "medium"
+                          ).toLowerCase()
+                        }
+                      "
+                    >
+                      ${escapeHtml(
+                        item.priority ||
+                        "medium"
+                      )}
+                    </span>
+
+                  </div>
+
+                `
+              )
+              .join("")}
+
+          </div>
+
+        </div>
+
+      `;
+
+    }
+
+  }
+
+
+  /* =====================================================
+     PERFORMANCE
+     ===================================================== */
+
+  if (performance) {
+
+    const data =
+      google.performance ||
+      google.performance_daily ||
+      google.performanceDaily ||
+      {};
+
+
+    const searches =
+      Number(
+        data.searches ||
+        data.searches_total ||
+        0
+      );
+
+    const views =
+      Number(
+        data.views ||
+        data.profile_views ||
+        0
+      );
+
+    const actions =
+      Number(
+        data.actions ||
+        data.website_actions ||
+        0
+      );
+
+    const calls =
+      Number(
+        data.calls ||
+        data.phone_calls ||
+        0
+      );
+
+    const directions =
+      Number(
+        data.directions ||
+        data.direction_requests ||
+        0
+      );
+
+
+    performance.innerHTML = `
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Google Performance
+            </h2>
+
+            <p>
+              How customers are discovering
+              and interacting with the business.
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <div
+          style="
+            display:grid;
+            grid-template-columns:
+              repeat(
+                auto-fit,
+                minmax(120px, 1fr)
+              );
+            gap:10px;
+          "
+        >
+
+          <div class="growth-stat">
+            <div class="growth-stat-label">
+              Searches
+            </div>
+            <div class="growth-stat-value">
+              ${searches}
+            </div>
+          </div>
+
+
+          <div class="growth-stat">
+            <div class="growth-stat-label">
+              Views
+            </div>
+            <div class="growth-stat-value">
+              ${views}
+            </div>
+          </div>
+
+
+          <div class="growth-stat">
+            <div class="growth-stat-label">
+              Actions
+            </div>
+            <div class="growth-stat-value">
+              ${actions}
+            </div>
+          </div>
+
+
+          <div class="growth-stat">
+            <div class="growth-stat-label">
+              Calls
+            </div>
+            <div class="growth-stat-value">
+              ${calls}
+            </div>
+          </div>
+
+
+          <div class="growth-stat">
+            <div class="growth-stat-label">
+              Directions
+            </div>
+            <div class="growth-stat-value">
+              ${directions}
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    `;
+
+  }
+
+
+  /* =====================================================
+     SEARCH INSIGHTS
+     ===================================================== */
+
+  if (searchInsights) {
+
+    const keywords =
+      google.search_keywords ||
+      google.searchKeywords ||
+      google.keywords ||
+      [];
+
+
+    if (
+      !Array.isArray(keywords) ||
+      !keywords.length
+    ) {
+
+      searchInsights.innerHTML = `
+
+        <div class="growth-card">
+
+          <h2>
+            Search Insights
+          </h2>
+
+          <p
+            style="
+              color:#888;
+              font-size:13px;
+            "
+          >
+            Search keyword data will appear
+            after Google performance is synced.
+          </p>
+
+        </div>
+
+      `;
+
+    } else {
+
+      searchInsights.innerHTML = `
+
+        <div class="growth-card">
+
+          <div class="growth-section-header">
+
+            <div>
+
+              <h2>
+                What people search for
+              </h2>
+
+              <p>
+                Search terms helping customers
+                discover this business.
+              </p>
+
+            </div>
+
+          </div>
+
+
+          <div
+            class="growth-intelligence-grid"
+          >
+
+            ${keywords
+              .slice(0, 12)
+              .map(
+                keyword => {
+
+                  const name =
+                    keyword.keyword ||
+                    keyword.search_term ||
+                    keyword.term ||
+                    keyword.name ||
+                    "Search";
+
+                  const count =
+                    keyword.searches ||
+                    keyword.count ||
+                    keyword.value ||
+                    0;
+
+                  return `
+
+                    <div
+                      class="growth-stat"
+                    >
+
+                      <div
+                        class="growth-stat-label"
+                      >
+                        Search
+                      </div>
+
+                      <div
+                        class="growth-stat-value"
+                      >
+                        ${escapeHtml(name)}
+                      </div>
+
+                      <div
+                        style="
+                          color:#777;
+                          font-size:11px;
+                          margin-top:4px;
+                        "
+                      >
+                        ${escapeHtml(
+                          String(count)
+                        )}
+                      </div>
+
+                    </div>
+
+                  `;
+
+                }
+              )
+              .join("")}
+
+          </div>
+
+        </div>
+
+      `;
+
+    }
+
+  }
+
+
+  /* =====================================================
+     REVIEWS
+     ===================================================== */
+
+  if (reviews) {
+
+    const data =
+      google.reviews ||
+      {};
+
+    const reviewItems =
+      Array.isArray(data)
+        ? data
+        : (
+            data.items ||
+            data.reviews ||
+            []
+          );
+
+
+    const rating =
+      Number(
+        data.rating ||
+        data.average_rating ||
+        google.rating ||
+        0
+      );
+
+    const total =
+      Number(
+        data.total ||
+        data.total_reviews ||
+        reviewItems.length ||
+        0
+      );
+
+
+    reviews.innerHTML = `
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Google Reviews
+            </h2>
+
+            <p>
+              Monitor customer feedback and
+              identify reputation opportunities.
+            </p>
+
+          </div>
+
+
+          <div
+            class="growth-metric"
+          >
+            ${
+              rating
+                ? rating.toFixed(1)
+                : "--"
+            }
+          </div>
+
+        </div>
+
+
+        <div
+          style="
+            color:#888;
+            font-size:12px;
+            margin-bottom:12px;
+          "
+        >
+          ${total} review${total === 1 ? "" : "s"}
+        </div>
+
+
+        ${
+          reviewItems.length
+            ? reviewItems
+                .slice(0, 5)
+                .map(
+                  review => `
+
+                    <div
+                      class="growth-opportunity"
+                    >
+
+                      <div
+                        class="growth-opportunity-content"
+                      >
+
+                        <div
+                          class="growth-opportunity-title"
+                        >
+                          ${escapeHtml(
+                            review.reviewer_name ||
+                            review.reviewer ||
+                            review.author ||
+                            "Customer"
+                          )}
+                        </div>
+
+                        <div
+                          class="growth-opportunity-description"
+                        >
+                          ${escapeHtml(
+                            review.comment ||
+                            review.text ||
+                            review.review ||
+                            ""
+                          )}
+                        </div>
+
+                      </div>
+
+                      <strong>
+                        ${
+                          review.rating ||
+                          review.star_rating ||
+                          ""
+                        }★
+                      </strong>
+
+                    </div>
+
+                  `
+                )
+                .join("")
+            : `
+              <div class="growth-empty">
+                No reviews available yet.
+              </div>
+            `
+        }
+
+      </div>
+
+    `;
+
+  }
+
+
+  /* =====================================================
+     PROFILE
+     ===================================================== */
+
+  if (profile) {
+
+    const data =
+      google.profile ||
+      {};
+
+
+    const fields = [
+
+      [
+        "Business name",
+        data.business_name ||
+        data.businessName ||
+        data.name
+      ],
+
+      [
+        "Category",
+        data.category ||
+        data.primary_category
+      ],
+
+      [
+        "Address",
+        data.address ||
+        data.formatted_address
+      ],
+
+      [
+        "Phone",
+        data.phone ||
+        data.phone_number
+      ],
+
+      [
+        "Website",
+        data.website ||
+        data.website_url
+      ],
+
+      [
+        "Opening hours",
+        data.hours ||
+        data.opening_hours
+      ]
+
+    ];
+
+
+    const available =
+      fields.filter(
+        field =>
+          field[1] !== undefined &&
+          field[1] !== null &&
+          String(field[1]).trim()
+      );
+
+
+    profile.innerHTML = `
+
+      <div class="growth-card">
+
+        <div class="growth-section-header">
+
+          <div>
+
+            <h2>
+              Google Business Profile
+            </h2>
+
+            <p>
+              Profile information Google currently
+              has for this restaurant.
+            </p>
+
+          </div>
+
+        </div>
+
+
+        ${
+          available.length
+            ? `
+              <div
+                style="
+                  display:grid;
+                  grid-template-columns:
+                    repeat(
+                      auto-fit,
+                      minmax(220px, 1fr)
+                    );
+                  gap:10px;
+                "
+              >
+
+                ${available
+                  .map(
+                    field => `
+
+                      <div
+                        class="growth-stat"
+                      >
+
+                        <div
+                          class="growth-stat-label"
+                        >
+                          ${escapeHtml(
+                            field[0]
+                          )}
+                        </div>
+
+                        <div
+                          class="growth-stat-value"
+                        >
+                          ${escapeHtml(
+                            String(
+                              field[1]
+                            )
+                          )}
+                        </div>
+
+                      </div>
+
+                    `
+                  )
+                  .join("")}
+
+              </div>
+            `
+            : `
+              <div class="growth-empty">
+                Google profile data is not available yet.
+              </div>
+            `
+        }
+
+      </div>
+
+    `;
+
+  }
+
+}
+    
     /* =====================================================
        GOOGLE CONTENT
        ===================================================== */
