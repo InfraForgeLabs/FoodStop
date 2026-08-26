@@ -4009,7 +4009,155 @@ async function loadLocation() {
     }
 
 
+/* =====================================================
+   GOOGLE OAUTH CONNECT
+   ===================================================== */
 
+let googlePopup = null;
+let googlePopupTimer = null;
+
+async function connectGoogle() {
+
+  try {
+
+    showStatus(
+      "Opening Google connection...",
+      "success"
+    );
+
+    const data =
+      await growthApi(
+        "/api/admin/growth/google/connect"
+      );
+
+    if (
+      !data?.success ||
+      !data.authorization_url
+    ) {
+
+      throw new Error(
+        data?.error ||
+        "Google authorization URL was not returned."
+      );
+
+    }
+
+    /*
+     * Open OAuth in a separate window.
+     */
+
+    googlePopup =
+      window.open(
+        data.authorization_url,
+        "foodstopGoogleOAuth",
+        [
+          "width=600",
+          "height=750",
+          "left=200",
+          "top=100",
+          "resizable=yes",
+          "scrollbars=yes"
+        ].join(",")
+      );
+
+
+    /*
+     * Popup blocker fallback.
+     */
+
+    if (!googlePopup) {
+
+      window.location.href =
+        data.authorization_url;
+
+      return;
+
+    }
+
+
+    /*
+     * Check when OAuth popup closes.
+     *
+     * The callback will have already written
+     * the connection to the database.
+     */
+
+    if (googlePopupTimer) {
+
+      clearInterval(
+        googlePopupTimer
+      );
+
+    }
+
+
+    googlePopupTimer =
+      setInterval(
+        async () => {
+
+          try {
+
+            if (
+              !googlePopup ||
+              googlePopup.closed
+            ) {
+
+              clearInterval(
+                googlePopupTimer
+              );
+
+              googlePopupTimer =
+                null;
+
+
+              /*
+               * Give the backend callback a moment
+               * to finish persisting the connection.
+               */
+
+              setTimeout(
+                async () => {
+
+                  await loadGrowth();
+
+                },
+                1000
+              );
+
+            }
+
+          } catch (error) {
+
+            console.warn(
+              "[GOOGLE] Popup check failed:",
+              error
+            );
+
+          }
+
+        },
+        800
+      );
+
+
+  } catch (error) {
+
+    console.error(
+      "[GOOGLE] Connect failed:",
+      error
+    );
+
+    showStatus(
+      error.message ||
+        "Failed to connect Google.",
+      "error"
+    );
+
+  }
+
+}
+    
+    
 /* =====================================================
    GOOGLE DASHBOARD
    ===================================================== */
@@ -4116,11 +4264,13 @@ function renderGoogleDashboard() {
               </div>
 
               <div class="growth-stat-value">
+
                 ${escapeHtml(
                   google.account_name ||
                   google.accountName ||
                   "Connected"
                 )}
+
               </div>
 
             </div>
@@ -4133,11 +4283,13 @@ function renderGoogleDashboard() {
               </div>
 
               <div class="growth-stat-value">
+
                 ${escapeHtml(
                   google.location_name ||
                   google.locationName ||
                   "Selected"
                 )}
+
               </div>
 
             </div>
@@ -4150,11 +4302,13 @@ function renderGoogleDashboard() {
               </div>
 
               <div class="growth-stat-value">
+
                 ${
                   google.publishing_available === true
                     ? "Available"
                     : "Analysis only"
                 }
+
               </div>
 
             </div>
@@ -4189,7 +4343,7 @@ function renderGoogleDashboard() {
 
             <button
               class="growth-btn growth-btn-primary"
-              onclick="window.location.href='/admin/growth/google/connect'"
+              id="growthGoogleConnectBtn"
             >
               Connect Google
             </button>
@@ -4199,6 +4353,58 @@ function renderGoogleDashboard() {
         </div>
 
       `;
+
+
+      /* =====================================================
+         GOOGLE CONNECT BUTTON
+         ===================================================== */
+
+      const googleConnectBtn =
+        document.getElementById(
+          "growthGoogleConnectBtn"
+        );
+
+      if (googleConnectBtn) {
+
+        googleConnectBtn.addEventListener(
+          "click",
+          async () => {
+
+            try {
+
+              if (
+                typeof connectGoogle !==
+                "function"
+              ) {
+
+                throw new Error(
+                  "Google connection handler is not available."
+                );
+
+              }
+
+
+              await connectGoogle();
+
+            } catch (error) {
+
+              console.error(
+                "[GOOGLE] Connect failed:",
+                error
+              );
+
+              showStatus(
+                error.message ||
+                  "Failed to connect Google.",
+                "error"
+              );
+
+            }
+
+          }
+        );
+
+      }
 
     }
 
@@ -4251,11 +4457,13 @@ function renderGoogleDashboard() {
           <div
             class="growth-metric"
           >
+
             ${
               score
                 ? escapeHtml(score)
                 : "--"
             }
+
           </div>
 
         </div>
@@ -4268,9 +4476,11 @@ function renderGoogleDashboard() {
             font-size:13px;
           "
         >
+
           ${escapeHtml(
             healthText
           )}
+
         </div>
 
       </div>
@@ -4361,23 +4571,28 @@ function renderGoogleDashboard() {
                       <div
                         class="growth-opportunity-title"
                       >
+
                         ${escapeHtml(
                           item.title ||
                           item.name ||
                           item.action ||
                           "Google improvement"
                         )}
+
                       </div>
+
 
                       <div
                         class="growth-opportunity-description"
                       >
+
                         ${escapeHtml(
                           item.description ||
                           item.reason ||
                           item.action ||
                           ""
                         )}
+
                       </div>
 
                     </div>
@@ -4394,10 +4609,12 @@ function renderGoogleDashboard() {
                         }
                       "
                     >
+
                       ${escapeHtml(
                         item.priority ||
                         "medium"
                       )}
+
                     </span>
 
                   </div>
@@ -4501,52 +4718,67 @@ function renderGoogleDashboard() {
         >
 
           <div class="growth-stat">
+
             <div class="growth-stat-label">
               Searches
             </div>
+
             <div class="growth-stat-value">
               ${searches}
             </div>
+
           </div>
 
 
           <div class="growth-stat">
+
             <div class="growth-stat-label">
               Views
             </div>
+
             <div class="growth-stat-value">
               ${views}
             </div>
+
           </div>
 
 
           <div class="growth-stat">
+
             <div class="growth-stat-label">
               Actions
             </div>
+
             <div class="growth-stat-value">
               ${actions}
             </div>
+
           </div>
 
 
           <div class="growth-stat">
+
             <div class="growth-stat-label">
               Calls
             </div>
+
             <div class="growth-stat-value">
               ${calls}
             </div>
+
           </div>
 
 
           <div class="growth-stat">
+
             <div class="growth-stat-label">
               Directions
             </div>
+
             <div class="growth-stat-value">
               ${directions}
             </div>
+
           </div>
 
         </div>
@@ -4638,11 +4870,13 @@ function renderGoogleDashboard() {
                     keyword.name ||
                     "Search";
 
+
                   const count =
                     keyword.searches ||
                     keyword.count ||
                     keyword.value ||
                     0;
+
 
                   return `
 
@@ -4659,7 +4893,9 @@ function renderGoogleDashboard() {
                       <div
                         class="growth-stat-value"
                       >
+
                         ${escapeHtml(name)}
+
                       </div>
 
                       <div
@@ -4669,9 +4905,11 @@ function renderGoogleDashboard() {
                           margin-top:4px;
                         "
                       >
+
                         ${escapeHtml(
                           String(count)
                         )}
+
                       </div>
 
                     </div>
@@ -4703,6 +4941,7 @@ function renderGoogleDashboard() {
       google.reviews ||
       {};
 
+
     const reviewItems =
       Array.isArray(data)
         ? data
@@ -4720,6 +4959,7 @@ function renderGoogleDashboard() {
         google.rating ||
         0
       );
+
 
     const total =
       Number(
@@ -4753,11 +4993,13 @@ function renderGoogleDashboard() {
           <div
             class="growth-metric"
           >
+
             ${
               rating
                 ? rating.toFixed(1)
                 : "--"
             }
+
           </div>
 
         </div>
@@ -4770,7 +5012,10 @@ function renderGoogleDashboard() {
             margin-bottom:12px;
           "
         >
-          ${total} review${total === 1 ? "" : "s"}
+
+          ${total}
+          review${total === 1 ? "" : "s"}
+
         </div>
 
 
@@ -4792,33 +5037,41 @@ function renderGoogleDashboard() {
                         <div
                           class="growth-opportunity-title"
                         >
+
                           ${escapeHtml(
                             review.reviewer_name ||
                             review.reviewer ||
                             review.author ||
                             "Customer"
                           )}
+
                         </div>
+
 
                         <div
                           class="growth-opportunity-description"
                         >
+
                           ${escapeHtml(
                             review.comment ||
                             review.text ||
                             review.review ||
                             ""
                           )}
+
                         </div>
 
                       </div>
 
+
                       <strong>
+
                         ${
                           review.rating ||
                           review.star_rating ||
                           ""
                         }★
+
                       </strong>
 
                     </div>
@@ -4827,9 +5080,11 @@ function renderGoogleDashboard() {
                 )
                 .join("")
             : `
+
               <div class="growth-empty">
                 No reviews available yet.
               </div>
+
             `
         }
 
@@ -4927,6 +5182,7 @@ function renderGoogleDashboard() {
         ${
           available.length
             ? `
+
               <div
                 style="
                   display:grid;
@@ -4950,19 +5206,24 @@ function renderGoogleDashboard() {
                         <div
                           class="growth-stat-label"
                         >
+
                           ${escapeHtml(
                             field[0]
                           )}
+
                         </div>
+
 
                         <div
                           class="growth-stat-value"
                         >
+
                           ${escapeHtml(
                             String(
                               field[1]
                             )
                           )}
+
                         </div>
 
                       </div>
@@ -4972,11 +5233,14 @@ function renderGoogleDashboard() {
                   .join("")}
 
               </div>
+
             `
             : `
+
               <div class="growth-empty">
                 Google profile data is not available yet.
               </div>
+
             `
         }
 
