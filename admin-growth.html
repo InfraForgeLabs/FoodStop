@@ -5378,6 +5378,7 @@ function contentCard(
     item.id ||
     "";
 
+
   const contentId =
     escapeHtml(
       rawContentId
@@ -5408,6 +5409,30 @@ function contentCard(
 
 
   /* =====================================================
+     DISH NAME
+     ===================================================== */
+
+  const dishName =
+    item.title ||
+    item.name ||
+    item.item_name ||
+    "Restaurant Dish";
+
+
+  /* =====================================================
+     MARKETING PROMPT
+     
+     If already saved on the content object,
+     pre-fill it.
+     ===================================================== */
+
+  const existingMarketingPrompt =
+    item.marketing_prompt ||
+    item.marketingPrompt ||
+    "";
+
+
+  /* =====================================================
      MEDIA ITEMS
      ===================================================== */
 
@@ -5421,6 +5446,11 @@ function contentCard(
 
   /* =====================================================
      LATEST USER UPLOADED IMAGE
+     
+     IMPORTANT:
+     
+     Only provider=user is considered the original
+     source image.
      ===================================================== */
 
   const sourceImage =
@@ -5621,7 +5651,6 @@ function contentCard(
       data-content-card="${contentId}"
     >
 
-
       <!-- ==================================================
            HEADER
            ================================================== -->
@@ -5696,6 +5725,7 @@ function contentCard(
 
         ${
           sourceImageUrl
+
             ? `
 
               <div
@@ -5743,7 +5773,7 @@ function contentCard(
                       font-size:10px;
                     "
                   >
-                    Source
+                    Original
                   </span>
 
                 </div>
@@ -5797,7 +5827,7 @@ function contentCard(
                       pointer-events:none;
                     "
                   >
-                    🔍 View
+                    🔍 View Full Image
                   </div>
 
                 </div>
@@ -5805,7 +5835,24 @@ function contentCard(
               </div>
 
             `
-            : ""
+
+            : `
+
+              <div
+                style="
+                  padding:18px;
+                  border-radius:10px;
+                  border:1px dashed rgba(255,255,255,.12);
+                  background:rgba(255,255,255,.025);
+                  text-align:center;
+                  color:#777;
+                  font-size:11px;
+                "
+              >
+                📷 No dish photo uploaded yet.
+              </div>
+
+            `
         }
 
 
@@ -5815,6 +5862,7 @@ function contentCard(
 
         ${
           generatedImageUrl
+
             ? `
 
               <div
@@ -5928,7 +5976,9 @@ function contentCard(
               </div>
 
             `
+
             : ""
+
         }
 
 
@@ -5940,6 +5990,7 @@ function contentCard(
           !sourceImageUrl &&
           !generatedImageUrl &&
           fallbackImageUrl
+
             ? `
 
               <div
@@ -6002,7 +6053,9 @@ function contentCard(
               </div>
 
             `
+
             : ""
+
         }
 
 
@@ -6012,6 +6065,7 @@ function contentCard(
 
         ${
           generatedVideoUrl
+
             ? `
 
               <div
@@ -6132,8 +6186,123 @@ function contentCard(
               </div>
 
             `
+
             : ""
+
         }
+
+      </div>
+
+
+      <!-- ==================================================
+           MARKETING PROMPT
+           ================================================== -->
+
+      <div
+        style="
+          margin-top:10px;
+          padding:10px;
+          border-radius:10px;
+          background:rgba(255,255,255,.035);
+          border:1px solid rgba(255,255,255,.08);
+        "
+      >
+
+        <div
+          style="
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:8px;
+            margin-bottom:5px;
+          "
+        >
+
+          <div
+            style="
+              font-size:12px;
+              font-weight:700;
+              color:#e5e7eb;
+            "
+          >
+            🎨 Marketing Prompt
+          </div>
+
+
+          <div
+            style="
+              font-size:9px;
+              color:#666;
+            "
+          >
+            ${escapeHtml(
+              dishName
+            )}
+          </div>
+
+        </div>
+
+
+        <div
+          style="
+            font-size:10px;
+            color:#888;
+            line-height:1.45;
+            margin-bottom:7px;
+          "
+        >
+          Describe exactly how you want the marketing
+          photo to look. Your prompt controls the style,
+          lighting, environment, composition, mood and
+          overall creative direction.
+        </div>
+
+
+        <textarea
+          data-marketing-prompt="${contentId}"
+          data-content-id="${contentId}"
+          placeholder="Example: Create a bold late-night street-food advertisement with warm cinematic lighting, dark urban background, dramatic shadows and premium food photography..."
+          style="
+            width:100%;
+            min-height:100px;
+            resize:vertical;
+            box-sizing:border-box;
+            padding:10px;
+            border-radius:8px;
+            border:1px solid rgba(255,255,255,.12);
+            background:#0b0b0b;
+            color:#eee;
+            font-size:11px;
+            line-height:1.5;
+            outline:none;
+          "
+        >${escapeHtml(
+          existingMarketingPrompt
+        )}</textarea>
+
+
+        <div
+          style="
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:8px;
+            margin-top:5px;
+          "
+        >
+
+          <span
+            style="
+              font-size:9px;
+              color:#666;
+              line-height:1.4;
+            "
+          >
+            💡 The uploaded dish remains the food
+            reference. Your prompt controls the campaign style.
+          </span>
+
+        </div>
 
       </div>
 
@@ -6159,6 +6328,7 @@ function contentCard(
 
       ${
         isInstagram
+
           ? `
 
             <div
@@ -6192,7 +6362,9 @@ function contentCard(
             </div>
 
           `
+
           : ""
+
       }
 
 
@@ -6379,6 +6551,7 @@ function contentCard(
 
         ${
           isInstagram
+
             ? `
 
               <button
@@ -6394,7 +6567,9 @@ function contentCard(
               </button>
 
             `
+
             : ""
+
         }
 
       </div>
