@@ -648,9 +648,8 @@ async function getAccessToken(
 
 }
 
-
 // ============================================================
-// CONNECT
+// GOOGLE OAUTH — CONNECT
 // ============================================================
 
 app.get(
@@ -659,60 +658,141 @@ app.get(
 
     try {
 
+      // ========================================================
+      // AUTHENTICATION
+      // ========================================================
+
       const payload =
         await authenticate(c);
+
 
       if (
         !payload ||
         !payload.location_id
       ) {
-        return c.redirect(
-          "/login"
+
+        return c.json(
+          {
+            success:
+              false,
+
+            error:
+              "Unauthorized"
+          },
+          401
         );
+
       }
 
 
-      const clientId =
-        c.env.GOOGLE_CLIENT_ID;
+      // ========================================================
+      // GOOGLE CONFIG
+      // ========================================================
 
-      if (!clientId) {
+      const google =
+        config(c);
 
-        return c.text(
-          "GOOGLE_CLIENT_ID is not configured.",
+
+      if (!google.clientId) {
+
+        console.error(
+          "[GOOGLE] GOOGLE_CLIENT_ID missing"
+        );
+
+        return c.json(
+          {
+            success:
+              false,
+
+            error:
+              "GOOGLE_CLIENT_ID is not configured."
+          },
           500
         );
 
       }
 
 
+      if (!google.clientSecret) {
+
+        console.error(
+          "[GOOGLE] GOOGLE_CLIENT_SECRET missing"
+        );
+
+        return c.json(
+          {
+            success:
+              false,
+
+            error:
+              "GOOGLE_CLIENT_SECRET is not configured."
+          },
+          500
+        );
+
+      }
+
+
+      if (!google.stateSecret) {
+
+        console.error(
+          "[GOOGLE] GOOGLE_STATE_SECRET missing"
+        );
+
+        return c.json(
+          {
+            success:
+              false,
+
+            error:
+              "GOOGLE_STATE_SECRET is not configured."
+          },
+          500
+        );
+
+      }
+
+
+      // ========================================================
+      // REDIRECT URI
+      // ========================================================
+
       const redirectUri =
-        c.env.GOOGLE_REDIRECT_URI ||
+        google.redirectUri ||
         `${new URL(
           c.req.url
         ).origin}/admin/growth/google/callback`;
 
 
+      console.log(
+        "[GOOGLE] OAuth redirect URI",
+        {
+          redirect_uri:
+            redirectUri
+        }
+      );
+
+
+      // ========================================================
+      // SIGNED OAUTH STATE
+      // ========================================================
+
       const state =
-        btoa(
-          JSON.stringify({
-            location_id:
-              payload.location_id,
-
-            user_id:
-              payload.user_id ||
-              null,
-
-            created_at:
-              Date.now()
-          })
+        await createOAuthState(
+          payload.location_id,
+          google.stateSecret
         );
 
+
+      // ========================================================
+      // GOOGLE OAUTH PARAMETERS
+      // ========================================================
 
       const params =
         new URLSearchParams({
 
           client_id:
-            clientId,
+            google.clientId,
 
           redirect_uri:
             redirectUri,
@@ -726,12 +806,15 @@ app.get(
           prompt:
             "consent",
 
+          include_granted_scopes:
+            "true",
+
           scope:
             [
               "openid",
               "email",
               "profile",
-              "https://www.googleapis.com/auth/business.manage"
+              GOOGLE_SCOPE
             ].join(" "),
 
           state
@@ -739,19 +822,50 @@ app.get(
         });
 
 
-      const googleUrl =
-        "https://accounts.google.com/o/oauth2/v2/auth?" +
-        params.toString();
+      // ========================================================
+      // GOOGLE AUTHORIZATION URL
+      // ========================================================
+
+      const authorizationUrl =
+        `${GOOGLE_AUTH_URL}?${params.toString()}`;
 
 
-      return c.redirect(
-        googleUrl
+      console.log(
+        "[GOOGLE] Starting OAuth",
+        {
+          location_id:
+            payload.location_id
+        }
       );
+
+
+      // ========================================================
+      // IMPORTANT
+      //
+      // DO NOT REDIRECT HERE.
+      //
+      // The frontend expects JSON and opens Google OAuth
+      // in a popup.
+      // ========================================================
+
+      return c.json({
+
+        success:
+          true,
+
+        authorization_url:
+          authorizationUrl,
+
+        redirect_uri:
+          redirectUri
+
+      });
+
 
     } catch (err) {
 
-      error(
-        "Google connect failed",
+      console.error(
+        "[GOOGLE] CONNECT ERROR",
         {
           message:
             err?.message,
@@ -762,8 +876,15 @@ app.get(
       );
 
 
-      return c.text(
-        "Unable to start Google connection.",
+      return c.json(
+        {
+          success:
+            false,
+
+          error:
+            err?.message ||
+            "Unable to start Google connection."
+        },
         500
       );
 
@@ -788,7 +909,101 @@ app.get(
       const state =
         c.req.query("state");
 
-      if (!code) {
+      const oauthError =
+        c.req.query("error");
+
+      const oauthErrorDescription =
+        c.req.query(
+          "error_description"
+        );
+
+
+      /*
+       * Google cancelled / rejected OAuth
+       */
+
+      if (
+        oauthError
+      ) {
+
+        console.error(
+          "[GOOGLE] OAuth rejected:",
+          oauthError,
+          oauthErrorDescription
+        );
+
+        return new Response(
+          `
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Google Connection Cancelled</title>
+</head>
+
+<body style="
+  font-family:Arial,sans-serif;
+  padding:40px;
+  background:#111;
+  color:#fff;
+">
+
+  <h2>
+    Google connection cancelled
+  </h2>
+
+  <p>
+    ${oauthErrorDescription ||
+      oauthError}
+  </p>
+
+  <script>
+
+    if (
+      window.opener &&
+      !window.opener.closed
+    ) {
+
+      window.opener.postMessage(
+
+        {
+          type:
+            "FOODSTOP_GOOGLE_OAUTH_ERROR",
+
+          error:
+            ${JSON.stringify(
+              oauthErrorDescription ||
+              oauthError
+            )}
+
+        },
+
+        "https://foodstop.infraforgelabs.in"
+
+      );
+
+    }
+
+  </script>
+
+</body>
+</html>
+          `,
+          {
+            status: 400,
+            headers: {
+              "Content-Type":
+                "text/html; charset=utf-8"
+            }
+          }
+        );
+
+      }
+
+
+      if (
+        !code
+      ) {
 
         return c.text(
           "Google authorization code missing.",
@@ -798,7 +1013,9 @@ app.get(
       }
 
 
-      if (!state) {
+      if (
+        !state
+      ) {
 
         return c.text(
           "Google OAuth state missing.",
@@ -808,29 +1025,89 @@ app.get(
       }
 
 
-      // Validate state here
-      // and recover location_id
+      /*
+       * SECURITY:
+       *
+       * Verify the signed state and recover
+       * the FoodStop location_id.
+       */
+
+      const google =
+        config(c);
+
+
+      const oauthState =
+        await verifyOAuthState(
+          state,
+          google.stateSecret
+        );
+
+
+      if (
+        !oauthState
+      ) {
+
+        return c.text(
+          "Invalid or expired Google OAuth state.",
+          400
+        );
+
+      }
+
+
+      const locationId =
+        Number(
+          oauthState.location_id
+        );
+
+
+      if (
+        !locationId
+      ) {
+
+        return c.text(
+          "Invalid FoodStop location.",
+          400
+        );
+
+      }
+
+
+      /*
+       * Exchange authorization code
+       * for Google tokens.
+       */
+
+      const redirectUri =
+        google.redirectUri ||
+        `${new URL(
+          c.req.url
+        ).origin}/admin/growth/google/callback`;
 
 
       const tokenResponse =
         await fetch(
-          "https://oauth2.googleapis.com/token",
+          GOOGLE_TOKEN_URL,
           {
-            method: "POST",
+
+            method:
+              "POST",
 
             headers: {
+
               "Content-Type":
                 "application/x-www-form-urlencoded"
+
             },
 
             body:
               new URLSearchParams({
 
                 client_id:
-                  c.env.GOOGLE_CLIENT_ID,
+                  google.clientId,
 
                 client_secret:
-                  c.env.GOOGLE_CLIENT_SECRET,
+                  google.clientSecret,
 
                 code,
 
@@ -838,60 +1115,398 @@ app.get(
                   "authorization_code",
 
                 redirect_uri:
-                  c.env.GOOGLE_REDIRECT_URI ||
-                  `${new URL(
-                    c.req.url
-                  ).origin}/admin/growth/google/callback`
+                  redirectUri
 
               })
+
           }
         );
+
+
+      let tokens =
+        null;
+
+
+      try {
+
+        tokens =
+          await tokenResponse.json();
+
+      } catch {
+
+        tokens =
+          null;
+
+      }
 
 
       if (
         !tokenResponse.ok
       ) {
 
-        const text =
-          await tokenResponse.text();
+        console.error(
+          "[GOOGLE] Token exchange failed:",
+          tokens
+        );
 
         throw new Error(
-          `Google token exchange failed: ${text}`
+
+          tokens?.error_description ||
+          tokens?.error ||
+          `Google token exchange failed (${tokenResponse.status})`
+
         );
 
       }
 
 
-      const tokens =
-        await tokenResponse.json();
+      if (
+        !tokens?.access_token
+      ) {
+
+        throw new Error(
+          "Google did not return an access token."
+        );
+
+      }
 
 
       /*
-       * SAVE TOKENS INTO
-       * google_business_connections
+       * Google access tokens are normally
+       * short-lived.
        */
 
+      const expiresIn =
+        Number(
+          tokens.expires_in ||
+          3600
+        );
 
-      return c.redirect(
-        "/admin/growth"
-      );
 
-    } catch (err) {
+      const expiresAt =
+        new Date(
+          Date.now() +
+          expiresIn * 1000
+        ).toISOString();
 
-      error(
-        "Google OAuth callback failed",
+
+      const refreshToken =
+        tokens.refresh_token ||
+        null;
+
+
+      const scopes =
+        tokens.scope ||
+        GOOGLE_SCOPE;
+
+
+      /*
+       * Check for an existing connection.
+       *
+       * We preserve the existing refresh token
+       * if Google doesn't send a new one.
+       */
+
+      const existing =
+        await getConnection(
+          c.env.DB,
+          locationId
+        );
+
+
+      const storedRefreshToken =
+        refreshToken ||
+        existing?.refresh_token ||
+        null;
+
+
+      /*
+       * UPSERT CONNECTION
+       */
+
+      if (
+        existing
+      ) {
+
+        await c.env.DB.prepare(`
+          UPDATE google_business_connections
+
+          SET
+            access_token = ?,
+            refresh_token = ?,
+            token_expires_at = ?,
+            scopes = ?,
+            status = 'connected',
+            last_error = NULL,
+            updated_at = ?
+
+          WHERE location_id = ?
+        `)
+        .bind(
+
+          tokens.access_token,
+
+          storedRefreshToken,
+
+          expiresAt,
+
+          scopes,
+
+          nowIso(),
+
+          locationId
+
+        )
+        .run();
+
+
+      } else {
+
+        await c.env.DB.prepare(`
+          INSERT INTO google_business_connections (
+            location_id,
+            google_account_id,
+            google_location_id,
+            google_location_name,
+            access_token,
+            refresh_token,
+            token_expires_at,
+            scopes,
+            status,
+            last_sync_at,
+            last_error,
+            created_at,
+            updated_at
+          )
+
+          VALUES (
+            ?,
+            NULL,
+            NULL,
+            NULL,
+            ?,
+            ?,
+            ?,
+            ?,
+            'connected',
+            NULL,
+            NULL,
+            ?,
+            ?
+          )
+        `)
+        .bind(
+
+          locationId,
+
+          tokens.access_token,
+
+          storedRefreshToken,
+
+          expiresAt,
+
+          scopes,
+
+          nowIso(),
+
+          nowIso()
+
+        )
+        .run();
+
+      }
+
+
+      console.log(
+        "[GOOGLE] OAuth connection saved",
         {
-          message:
-            err?.message,
+          location_id:
+            locationId,
 
-          stack:
-            err?.stack
+          has_refresh_token:
+            Boolean(
+              storedRefreshToken
+            ),
+
+          expires_at:
+            expiresAt
         }
       );
 
 
-      return c.redirect(
-        "/admin/growth?google_error=1"
+      /*
+       * IMPORTANT:
+       *
+       * This is a popup callback.
+       *
+       * Tell the original FoodStop Growth
+       * window that OAuth succeeded.
+       */
+
+      const frontendUrl =
+        google.frontendUrl ||
+        "https://foodstop.infraforgelabs.in";
+
+
+      return new Response(
+        `
+<!doctype html>
+
+<html>
+
+<head>
+
+  <meta charset="utf-8">
+
+  <title>
+    Google Connected
+  </title>
+
+</head>
+
+<body style="
+  font-family:Arial,sans-serif;
+  padding:40px;
+  background:#111;
+  color:#fff;
+">
+
+  <h2>
+    Google Business Profile connected ✓
+  </h2>
+
+  <p>
+    You can close this window and return to FoodStop.
+  </p>
+
+  <script>
+
+    try {
+
+      if (
+        window.opener &&
+        !window.opener.closed
+      ) {
+
+        window.opener.postMessage(
+
+          {
+            type:
+              "FOODSTOP_GOOGLE_CONNECTED"
+          },
+
+          ${JSON.stringify(frontendUrl)}
+
+        );
+
+      }
+
+    } catch (error) {
+
+      console.error(
+        error
+      );
+
+    }
+
+  </script>
+
+</body>
+
+</html>
+        `,
+        {
+          status: 200,
+          headers: {
+            "Content-Type":
+              "text/html; charset=utf-8"
+          }
+        }
+      );
+
+
+    } catch (err) {
+
+      console.error(
+        "[GOOGLE] CALLBACK ERROR",
+        err
+      );
+
+
+      return new Response(
+        `
+<!doctype html>
+
+<html>
+
+<head>
+
+  <meta charset="utf-8">
+
+  <title>
+    Google Connection Failed
+  </title>
+
+</head>
+
+<body style="
+  font-family:Arial,sans-serif;
+  padding:40px;
+  background:#111;
+  color:#fff;
+">
+
+  <h2>
+    Google connection failed
+  </h2>
+
+  <p>
+    ${String(
+      err?.message ||
+      "Unable to connect Google."
+    )}
+  </p>
+
+  <script>
+
+    if (
+      window.opener &&
+      !window.opener.closed
+    ) {
+
+      window.opener.postMessage(
+
+        {
+          type:
+            "FOODSTOP_GOOGLE_OAUTH_ERROR",
+
+          error:
+            ${JSON.stringify(
+              err?.message ||
+              "Unable to connect Google."
+            )}
+
+        },
+
+        "https://foodstop.infraforgelabs.in"
+
+      );
+
+    }
+
+  </script>
+
+</body>
+
+</html>
+        `,
+        {
+          status: 500,
+          headers: {
+            "Content-Type":
+              "text/html; charset=utf-8"
+          }
+        }
       );
 
     }

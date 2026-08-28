@@ -260,7 +260,7 @@ app.get("/reports", async (c) => {
               COALESCE(
                 oi.food_cost,
                 0
-              ) * oi.quantity
+              )
             ),
             0
           ) AS total
@@ -640,7 +640,6 @@ app.get("/reports", async (c) => {
             ) AS addon_sales,
 
             SUM(
-              quantity *
               COALESCE(
                 food_cost,
                 0
@@ -689,7 +688,6 @@ app.get("/reports", async (c) => {
           ) AS total_sales,
 
           SUM(
-            p.quantity *
             COALESCE(
               p.food_cost,
               0

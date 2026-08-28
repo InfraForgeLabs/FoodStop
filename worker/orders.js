@@ -3775,7 +3775,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
       // -------------------------------------------------
 
       if (
-        ["cancelled", "wasted"]
+        ["ready", "cancelled", "wasted"]
           .includes(item.status)
       ) {
         continue;
