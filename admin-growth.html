@@ -9118,6 +9118,10 @@ async function generateGrowthImage(
 
   /* =====================================================
      FIND MEDIA
+     
+     ALWAYS use the latest uploaded USER image.
+     
+     NEVER use an old generated image as source.
      ===================================================== */
 
   const mediaItems =
@@ -9125,20 +9129,6 @@ async function generateGrowthImage(
       String(contentId)
     ] || [];
 
-
-  /*
-   * Find the LATEST USER-UPLOADED
-   * restaurant/dish photograph.
-   *
-   * IMPORTANT:
-   *
-   * We intentionally ignore Cloudflare-generated
-   * images here.
-   *
-   * This means uploading a new photo automatically
-   * makes that new photo the source for the next
-   * marketing generation.
-   */
 
   const sourceImage =
     [...mediaItems]
@@ -9189,7 +9179,9 @@ async function generateGrowthImage(
      SOURCE REQUIRED
      ===================================================== */
 
-  if (!sourceImage) {
+  if (
+    !sourceImage
+  ) {
 
     throw new Error(
       "Please upload a dish photo first."
@@ -9202,29 +9194,108 @@ async function generateGrowthImage(
      SOURCE GENERATION ID
      ===================================================== */
 
-  /*
-   * DO NOT use media_url.
-   *
-   * media_url points to:
-   *
-   * /api/admin/media/file/:id
-   *
-   * which is protected by JWT.
-   *
-   * The backend will load the actual image
-   * directly from R2 using this generation ID.
-   */
-
   const sourceGenerationId =
     sourceImage.id ||
     sourceImage.generation_id ||
     sourceImage.generationId;
 
 
-  if (!sourceGenerationId) {
+  if (
+    !sourceGenerationId
+  ) {
 
     throw new Error(
       "Uploaded image generation ID is missing."
+    );
+
+  }
+
+
+  /* =====================================================
+     GET USER MARKETING PROMPT
+     
+     IMPORTANT:
+     
+     The user prompt is the creative direction.
+     ===================================================== */
+
+  let marketingPrompt = "";
+
+
+  /*
+   * Try to find a marketing prompt field if your
+   * ContentCard has one.
+   */
+
+  const promptSelectors = [
+
+    `[data-marketing-prompt="${contentId}"]`,
+
+    `[data-prompt="${contentId}"]`,
+
+    `textarea[name="marketing_prompt"][data-content-id="${contentId}"]`,
+
+    `textarea[name="marketing_prompt"]`,
+
+    `textarea[data-content-id="${contentId}"]`
+
+  ];
+
+
+  for (
+    const selector of promptSelectors
+  ) {
+
+    const element =
+      document.querySelector(
+        selector
+      );
+
+
+    if (
+      element?.value?.trim()
+    ) {
+
+      marketingPrompt =
+        element.value.trim();
+
+      break;
+
+    }
+
+  }
+
+
+  /* =====================================================
+     FALLBACK
+     
+     If there is no prompt textbox yet, use the content
+     item's marketing prompt if available.
+     ===================================================== */
+
+  if (
+    !marketingPrompt
+  ) {
+
+    marketingPrompt =
+      contentItem?.marketing_prompt ||
+      contentItem?.marketingPrompt ||
+      contentItem?.prompt ||
+      "";
+
+  }
+
+
+  /* =====================================================
+     PROMPT REQUIRED
+     ===================================================== */
+
+  if (
+    !marketingPrompt
+  ) {
+
+    throw new Error(
+      "Please enter a marketing prompt describing how you want the image to look."
     );
 
   }
@@ -9235,342 +9306,44 @@ async function generateGrowthImage(
      ===================================================== */
 
   showStatus(
-    `Creating a unique marketing campaign for ${dishName}...`,
+    `Creating marketing image for ${dishName}...`,
     "success"
   );
 
 
   /* =====================================================
-     MARKETING CREATIVE PROMPT
+     LOG
      ===================================================== */
 
-  const marketingPrompt = `
+  console.log(
+    "[GROWTH] GENERATING MARKETING IMAGE:",
+    {
 
-CREATE A COMPLETELY NEW RESTAURANT MARKETING CREATIVE.
+      contentId,
 
-DISH:
-${dishName}
+      dishName,
 
-The uploaded image is the source food photograph.
+      channel,
 
-The source image is ONLY a reference for the
-identity and appearance of the real food.
+      sourceGenerationId,
 
-This is NOT a simple photo enhancement.
+      prompt:
+        marketingPrompt
 
-This is NOT an upscale.
-
-This is NOT a brightness adjustment.
-
-This is NOT a color correction.
-
-Create a substantially different professional
-commercial food advertisement.
-
-============================================================
-1. PRESERVE THE REAL FOOD
-============================================================
-
-The customer must still recognize the SAME dish.
-
-Preserve:
-
-- the exact dish identity
-- the primary food
-- important ingredients
-- recognizable garnish
-- realistic portion
-- realistic food texture
-- recognizable preparation
-- important visual characteristics of the dish
-
-Do NOT replace the dish with another food.
-
-Do NOT invent a different meal.
-
-Do NOT change the fundamental food identity.
-
-============================================================
-2. COMPLETELY CHANGE THE PHOTOGRAPH
-============================================================
-
-The output must look like a NEW professional
-restaurant advertising photoshoot.
-
-Change:
-
-- camera angle
-- perspective
-- crop
-- framing
-- background
-- environment
-- lighting
-- depth
-- composition
-- photographic atmosphere
-
-DO NOT reproduce the source photograph.
-
-DO NOT keep the original camera angle.
-
-DO NOT keep the original background.
-
-DO NOT simply make the source image prettier.
-
-The viewer should feel that the restaurant hired
-a professional commercial photographer to create
-a brand-new advertising campaign.
-
-============================================================
-3. DISH-AWARE CREATIVE DIRECTION
-============================================================
-
-Choose a creative concept that naturally suits
-the dish "${dishName}".
-
-Do NOT force every dish into the same visual style.
-
-Different dishes should receive different
-marketing concepts.
-
-Possible directions include:
-
-FAST FOOD:
-- bold commercial campaign
-- dramatic dark environment
-- energetic composition
-- strong warm highlights
-- crispy appetizing texture
-
-STREET FOOD:
-- contemporary street-food atmosphere
-- warm cinematic environment
-- textured surfaces
-- energetic composition
-- authentic restaurant character
-
-INDIAN FOOD:
-- rich warm lighting
-- elegant Indian restaurant environment
-- deep natural colors
-- subtle brass/copper details
-- rich appetizing texture
-
-PIZZA / ITALIAN:
-- sophisticated Italian restaurant atmosphere
-- dramatic warm lighting
-- premium table surface
-- cinematic food photography
-
-DESSERT:
-- luxurious editorial presentation
-- elegant lighting
-- rich chocolate/caramel/golden tones where appropriate
-- indulgent premium atmosphere
-
-BEVERAGE:
-- refreshing commercial beverage photography
-- condensation
-- bright or cinematic lighting
-- premium lifestyle environment
-
-HEALTHY / FRESH FOOD:
-- bright natural environment
-- clean modern styling
-- fresh colors
-- natural daylight
-- premium lifestyle photography
-
-PREMIUM SPECIALTY DISH:
-- luxury restaurant environment
-- editorial food photography
-- dramatic lighting
-- sophisticated composition
-- refined presentation
-
-Choose whichever direction best matches
-the actual food.
-
-============================================================
-4. PROFESSIONAL FOOD PHOTOGRAPHY
-============================================================
-
-Use:
-
-- professional commercial camera
-- realistic lens rendering
-- cinematic depth of field
-- crisp hero-food focus
-- realistic shadows
-- realistic reflections
-- controlled highlights
-- dimensional food texture
-- professional exposure
-- premium color grading
-- natural photographic detail
-
-The food must remain realistic.
-
-Do NOT make it CGI.
-
-Do NOT make it plastic.
-
-Do NOT make it overly artificial.
-
-============================================================
-5. RECOMPOSE THE FOOD
-============================================================
-
-Create a new hero composition.
-
-The food should be the dominant subject.
-
-Use:
-
-- intentional negative space
-- strong visual hierarchy
-- attractive perspective
-- premium restaurant styling
-- foreground/background separation
-- cinematic depth
-- professionally arranged presentation
-
-If appropriate, subtly improve the plating
-and arrangement while preserving the actual dish.
-
-============================================================
-6. NEW ENVIRONMENT
-============================================================
-
-Create a completely new environment appropriate
-for the selected campaign.
-
-Examples:
-
-- premium restaurant table
-- dark cinematic restaurant
-- modern street-food setting
-- elegant Indian restaurant
-- luxury dessert setting
-- modern cafe
-- premium lifestyle environment
-
-The source background should NOT be copied.
-
-============================================================
-7. CINEMATIC LIGHTING
-============================================================
-
-Use deliberate commercial lighting.
-
-Possible elements:
-
-- directional key light
-- warm highlights
-- controlled shadows
-- subtle rim light
-- realistic reflections
-- food texture highlights
-- atmospheric depth
-
-Lighting should clearly differ from the source image.
-
-============================================================
-8. INSTAGRAM COMPOSITION
-============================================================
-
-Create a premium vertical social-media composition.
-
-Target:
-
-4:5 portrait composition.
-
-The food should occupy the important visual area
-while leaving intentional breathing room around it.
-
-Make it immediately eye-catching when viewed
-inside an Instagram feed.
-
-============================================================
-9. GRAPHIC DESIGN
-============================================================
-
-Create a visually sophisticated advertising composition.
-
-However:
-
-DO NOT generate readable text.
-
-DO NOT generate:
-
-- fake headlines
-- fake prices
-- logos
-- fake restaurant names
-- watermarks
-- random letters
-- fake typography
-
-The clean generated artwork will be used by
-FoodStop's own marketing layout system for
-headlines, badges and branding.
-
-============================================================
-10. FINAL QUALITY
-============================================================
-
-The result should look like:
-
-A completely NEW professional restaurant advertising
-photograph created specifically for this dish.
-
-NOT:
-
-- the original uploaded photo
-- a lightly edited version
-- a simple enhancement
-- a phone photograph
-- a generic AI food image
-- CGI
-- plastic food
-- an illustration
-
-The transformation must be visually obvious.
-
-SAME REAL DISH.
-
-COMPLETELY NEW COMMERCIAL CAMPAIGN.
-
-============================================================
-STRICTLY FORBIDDEN
-============================================================
-
-- reproduce original composition
-- reproduce original camera angle
-- reproduce original background
-- reproduce original lighting
-- simple enhancement
-- simple sharpening
-- simple upscaling
-- unrelated food
-- different dish
-- people
-- hands
-- text
-- prices
-- logos
-- watermarks
-- fake branding
-- excessive saturation
-- plastic food
-- CGI appearance
-
-`.trim();
+    }
+  );
 
 
   /* =====================================================
      CALL BACKEND
+     
+     The backend receives:
+     
+     - original uploaded image ID
+     - dish name
+     - user's marketing prompt
+     
+     There is NO automatic creative selection here.
      ===================================================== */
 
   const response =
@@ -9629,7 +9402,7 @@ STRICTLY FORBIDDEN
      ===================================================== */
 
   showStatus(
-    `✨ Unique marketing creative generated for ${dishName}.`,
+    `✨ Marketing image generated for ${dishName}.`,
     "success"
   );
 
@@ -9648,7 +9421,7 @@ STRICTLY FORBIDDEN
   return response;
 
 }
-
+    
 /* =====================================================
    CREATE LOCAL 15 SECOND MARKETING REEL
    ===================================================== */
