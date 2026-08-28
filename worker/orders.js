@@ -3634,6 +3634,7 @@ app.get("/orders/today", async (c) => {
 // + ADD-ON INVENTORY
 // + COMBO SUPPORT
 // + INDIVIDUAL ORDER ITEM FOOD COST
+// + FIXED ORDER FOOD COST DOUBLE COUNTING
 // =====================
 
 app.post("/orders/mark-kot-ready", async (c) => {
@@ -3647,6 +3648,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
     );
   }
 
+
   const locationId =
     Number(payload.location_id);
 
@@ -3654,16 +3656,19 @@ app.post("/orders/mark-kot-ready", async (c) => {
     payload.inventory_location_id ||
     locationId;
 
+
   const {
     order_id,
     kot_number
   } = await c.req.json();
+
 
   console.log("\n====================");
   console.log("🔥 MARK KOT READY");
   console.log("Order:", order_id);
   console.log("KOT:", kot_number);
   console.log("====================\n");
+
 
   try {
 
@@ -3684,6 +3689,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
       )
       .first();
 
+
     if (!order) {
 
       return c.json({
@@ -3691,6 +3697,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
       }, 404);
 
     }
+
 
     if (order.status === "cancelled") {
 
@@ -3751,7 +3758,9 @@ app.post("/orders/mark-kot-ready", async (c) => {
       return c.json({
         success: true,
         already_processed: true,
-        kot_number: Number(kot_number)
+        kot_number: Number(kot_number),
+        order_food_cost:
+          Number(order.food_cost || 0)
       });
 
     }
@@ -3759,6 +3768,11 @@ app.post("/orders/mark-kot-ready", async (c) => {
 
     // =====================================================
     // TOTAL KOT FOOD COST
+    //
+    // This is ONLY for logging / API response.
+    //
+    // The actual orders.food_cost is recalculated
+    // from order_items below.
     // =====================================================
 
     let kotFoodCost = 0;
@@ -3771,12 +3785,15 @@ app.post("/orders/mark-kot-ready", async (c) => {
     for (const item of items.results) {
 
       // -------------------------------------------------
-      // SKIP CANCELLED / WASTED
+      // SKIP CANCELLED / WASTED / ALREADY READY
       // -------------------------------------------------
 
       if (
-        ["ready", "cancelled", "wasted"]
-          .includes(item.status)
+        [
+          "ready",
+          "cancelled",
+          "wasted"
+        ].includes(item.status)
       ) {
         continue;
       }
@@ -3786,8 +3803,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
       // IMPORTANT
       //
       // Combo child rows and add-on display rows
-      // must NOT be processed as normal items.
-      //
+      // must NOT be processed as normal menu items.
       // -------------------------------------------------
 
       const rawName =
@@ -3863,6 +3879,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
       if (menuItem.combo_items) {
 
         let comboIds = [];
+
 
         try {
 
@@ -3996,10 +4013,14 @@ app.post("/orders/mark-kot-ready", async (c) => {
               {
                 item:
                   comboItem.item_name,
+
                 recipeId:
                   comboItem.recipe_id,
+
                 cost,
+
                 qty,
+
                 total:
                   childFoodCost
               }
@@ -4085,11 +4106,16 @@ app.post("/orders/mark-kot-ready", async (c) => {
         console.log(
           "💰 MAIN ITEM FOOD COST:",
           {
-            item: cleanName,
+            item:
+              cleanName,
+
             recipeId:
               menuItem.recipe_id,
+
             cost,
+
             qty,
+
             total:
               mainFoodCost
           }
@@ -4099,20 +4125,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
 
 
       // =================================================
-      // 🔥 PROCESS ADD-ONS
-      // =================================================
-      //
-      // All add-ons belonging to this main item
-      // use the same addon_group_id.
-      //
-      // Example:
-      //
-      // Main:
-      // Dynamite Veg Roll
-      //
-      // Add-on:
-      // ↳ Mozzarella Cheese
-      //
+      // PROCESS ADD-ONS
       // =================================================
 
       if (item.addon_group_id) {
@@ -4245,7 +4258,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
 
 
           // =================================================
-          // 🔥 ADD-ON INVENTORY DEDUCTION
+          // ADD-ON INVENTORY DEDUCTION
           // =================================================
 
           await processRecipe(
@@ -4317,12 +4330,16 @@ app.post("/orders/mark-kot-ready", async (c) => {
             {
               addon:
                 addonName,
+
               recipeId:
                 addonMenuItem.recipe_id,
+
               unitCost:
                 addonCost,
+
               quantity:
                 addonQty,
+
               total:
                 addonTotalCost
             }
@@ -4336,7 +4353,7 @@ app.post("/orders/mark-kot-ready", async (c) => {
 
 
     // =====================================================
-    // NORMALIZE FOOD COST
+    // NORMALIZE KOT FOOD COST
     // =====================================================
 
     kotFoodCost =
@@ -4374,21 +4391,90 @@ app.post("/orders/mark-kot-ready", async (c) => {
 
 
     // =====================================================
-    // UPDATE ORDER FOOD COST
+    // 🔥 FIX FOOD COST
+    //
+    // DO NOT:
+    //
+    //   existing food_cost + kotFoodCost
+    //
+    // because food_cost is already stored on the
+    // individual order_items.
+    //
+    // Recalculate the complete order food cost from
+    // order_items instead.
+    //
+    // price > 0 is important:
+    //
+    //   normal item       → price > 0
+    //   combo parent      → price > 0
+    //   add-on            → price > 0
+    //   combo child       → price = 0
+    //
+    // Combo child food_cost is therefore not counted
+    // separately because the combo parent already contains
+    // the complete combo food cost.
+    // =====================================================
+
+    const totalFoodCostResult =
+      await c.env.DB.prepare(`
+        SELECT
+          COALESCE(
+            SUM(food_cost),
+            0
+          ) AS total_food_cost
+        FROM order_items
+        WHERE order_id = ?
+        AND price > 0
+        AND status NOT IN (
+          'cancelled',
+          'wasted'
+        )
+      `)
+      .bind(
+        order_id
+      )
+      .first();
+
+
+    const totalOrderFoodCost =
+      Number(
+        totalFoodCostResult
+          ?.total_food_cost || 0
+      );
+
+
+    const normalizedOrderFoodCost =
+      Number(
+        totalOrderFoodCost.toFixed(4)
+      );
+
+
+    console.log(
+      "💰 TOTAL ORDER FOOD COST:",
+      {
+        order_id,
+        previous:
+          Number(order.food_cost || 0),
+        kot:
+          kotFoodCost,
+        recalculated:
+          normalizedOrderFoodCost
+      }
+    );
+
+
+    // =====================================================
+    // SAVE FINAL ORDER FOOD COST
     // =====================================================
 
     await c.env.DB.prepare(`
       UPDATE orders
-      SET food_cost =
-        ROUND(
-          COALESCE(food_cost, 0) + ?,
-          4
-        )
+      SET food_cost = ?
       WHERE id = ?
       AND location_id = ?
     `)
     .bind(
-      kotFoodCost,
+      normalizedOrderFoodCost,
       order_id,
       payload.location_id
     )
@@ -4411,7 +4497,9 @@ app.post("/orders/mark-kot-ready", async (c) => {
           'wasted'
         )
       `)
-      .bind(order_id)
+      .bind(
+        order_id
+      )
       .first();
 
 
@@ -4458,8 +4546,13 @@ app.post("/orders/mark-kot-ready", async (c) => {
       kot_number:
         Number(kot_number),
 
+      // Cost generated by this KOT
       kot_food_cost:
         kotFoodCost,
+
+      // Complete order food cost
+      order_food_cost:
+        normalizedOrderFoodCost,
 
       order_status:
         orderReady
