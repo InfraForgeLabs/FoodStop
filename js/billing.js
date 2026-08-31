@@ -2918,7 +2918,7 @@ async function generateKOT() {
           }
 
           tableValue =
-            tableInputValue;
+            `T${tableInputValue}`;
         }
 
 
