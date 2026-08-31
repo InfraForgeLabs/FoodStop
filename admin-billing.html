@@ -486,11 +486,152 @@ input, select {
   transition: 0.3s;
 }
 input:checked + .slider { background-color: #00ffaa; }
-input:checked + .slider:before { transform: translateX(20px); }  
+input:checked + .slider:before { transform: translateX(20px); }  /* =====================================================
+   POS ORDER MODAL - COMPACT LAYOUT
+   ===================================================== */
+
+.order-modal {
+  display: flex;
+  gap: 14px;
+  width: 96%;
+  max-width: 1200px;
+  height: 88vh;
+  max-height: 88vh;
+  padding: 14px;
+  box-sizing: border-box;
+}
+
+/* LEFT - MENU */
+.order-left {
+  width: 65%;
+  min-width: 0;
+}
+
+/* RIGHT - CART */
+.order-right {
+  width: 35%;
+  min-width: 300px;
+  padding-left: 14px;
+}
+
+/* ORDER MODE BUTTONS */
+#quickBtn,
+#tableBtn {
+  padding: 8px !important;
+  margin-top: 0 !important;
+  font-size: 14px;
+}
+
+/* TABLE / ORDER TYPE AREA */
+#tableSection {
+  margin-bottom: 6px !important;
+}
+
+/* TABLE NUMBER + ORDER TYPE */
+#tableInput,
+#orderType {
+  padding: 8px !important;
+  margin-bottom: 6px !important;
+  box-sizing: border-box;
+}
+
+/* DELIVERY PARTNER */
+#deliveryPartnerBox {
+  margin-top: 4px !important;
+}
+
+#deliveryPartner {
+  padding: 8px !important;
+}
+
+/* CATEGORY BAR */
+#modalCategoryBar {
+  padding: 7px 0;
+  gap: 7px;
+}
+
+/* CATEGORY BUTTONS */
+#modalCategoryBar .category-btn {
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+/* MENU */
+#modalMenuGrid {
+  padding-top: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 9px;
+}
+
+/* MENU ITEM */
+#modalMenuGrid .menu-item {
+  padding: 12px;
+  border-radius: 9px;
+}
+
+/* CART */
+#cartList {
+  margin-top: 8px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* CART ACTION BUTTONS */
+.order-right button {
+  margin-top: 7px;
+  padding: 9px;
+}
+
+
+/* =====================================================
+   MOBILE
+   ===================================================== */
+
+@media (max-width: 700px) {
+
+  .order-modal {
+    width: 100%;
+    height: 100vh;
+    max-height: 100vh;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .order-left {
+    width: 100%;
+    height: 58%;
+  }
+
+  .order-right {
+    width: 100%;
+    min-width: 0;
+    height: 42%;
+    padding-left: 0;
+    padding-top: 8px;
+  }
+
+  #modalMenuGrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+
+  #modalMenuGrid .menu-item {
+    padding: 10px;
+  }
+
+  #quickBtn,
+  #tableBtn {
+    font-size: 13px;
+    padding: 8px !important;
+  }
+
+}
 
 .hide-input {
   display: none !important;
-}    
+}  
+
+    
   </style>
  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"> 
 </head>
