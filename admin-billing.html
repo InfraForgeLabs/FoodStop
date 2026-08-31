@@ -491,7 +491,8 @@ input, select {
   transition: 0.3s;
 }
 input:checked + .slider { background-color: #00ffaa; }
-input:checked + .slider:before { transform: translateX(20px); }  /* =====================================================
+input:checked + .slider:before { transform: translateX(20px); } 
+    /* =====================================================
    POS ORDER MODAL - COMPACT LAYOUT
    ===================================================== */
 
@@ -739,7 +740,66 @@ input:checked + .slider:before { transform: translateX(20px); }  /* ============
 
 }
 
-    
+/* ==========================================
+   MOBILE POS - COMPACT ORDER CONTROLS
+   ========================================== */
+
+@media (max-width:700px) {
+
+  /* QUICK / TABLE */
+  #quickBtn,
+  #tableBtn {
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 6px 10px !important;
+    margin: 0 !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
+    border-radius: 10px !important;
+  }
+
+  /* QUICK / TABLE ROW */
+  .order-left > div:first-of-type {
+    height: 48px !important;
+    margin-bottom: 6px !important;
+    gap: 6px !important;
+  }
+
+  /* TABLE SECTION */
+  #tableSection {
+    margin-bottom: 5px !important;
+  }
+
+  #tableInput,
+  #orderType,
+  #deliveryPartner {
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 6px 10px !important;
+    margin-bottom: 5px !important;
+    font-size: 15px !important;
+    border-radius: 8px !important;
+  }
+
+  #deliveryPartnerBox {
+    margin-top: 4px !important;
+  }
+
+  /* CATEGORY BAR */
+  #modalCategoryBar {
+    height: 48px;
+    min-height: 48px;
+    padding: 5px 0 !important;
+    box-sizing: border-box;
+  }
+
+  #modalCategoryBar .category-btn {
+    height: 38px;
+    padding: 5px 12px !important;
+    font-size: 14px !important;
+  }
+
+}    
   </style>
  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"> 
 </head>
