@@ -692,36 +692,40 @@ input:checked + .slider:before { transform: translateX(20px); }  /* ============
      ========================================== */
 
   .order-right {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+.order-right {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
 
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    max-height: 125px;
+  width: 100%;
+  min-width: 0;
 
-    padding: 8px 12px;
-    box-sizing: border-box;
+  height: auto;
+  max-height: 45vh;
 
-    background: #141414;
-    border-top: 1px solid #333;
-    z-index: 1000;
+  padding: 10px 12px;
+  box-sizing: border-box;
 
-    overflow: hidden;
-  }
+  background: #141414;
+  border-top: 1px solid #333;
+  z-index: 1000;
 
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+    
   .order-right h3 {
     margin: 0 0 5px;
     font-size: 18px;
   }
 
-  #cartList {
-    max-height: 35px;
-    overflow: hidden;
-    margin-top: 0;
-  }
+ #cartList {
+  max-height: 180px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-top: 0;
+}
 
   #modalTotal {
     margin-top: 4px;
@@ -731,11 +735,6 @@ input:checked + .slider:before { transform: translateX(20px); }  /* ============
   .order-right button {
     margin-top: 5px;
     padding: 8px;
-  }
-
-  /* Hide Close on mobile for now */
-  .order-right .btn-close {
-    display: none;
   }
 
 }
