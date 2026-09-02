@@ -5873,3 +5873,6 @@ window.saveRecentBillPayment = saveRecentBillPayment;
 window.viewRecentBill = viewRecentBill;
 window.deliveryPartners = deliveryPartners;
 window.collectDeliveryPayment = collectDeliveryPayment;
+
+window.openMobileOrder = openMobileOrder;
+window.closeMobileOrder = closeMobileOrder;
