@@ -1226,6 +1226,54 @@ function closeCart() {
     modal.style.display = "none";
   }
 }
+
+/* =========================================
+   MOBILE CURRENT ORDER VIEW
+   ========================================= */
+
+function openMobileOrder() {
+
+  // Desktop remains unchanged
+  if (window.innerWidth > 700) {
+    return;
+  }
+
+  const orderPanel =
+    document.querySelector(".order-right");
+
+  if (!orderPanel) return;
+
+  orderPanel.classList.add(
+    "mobile-order-expanded"
+  );
+
+}
+
+
+function closeMobileOrder() {
+
+  // Desktop remains unchanged
+  if (window.innerWidth > 700) {
+    return;
+  }
+
+  const orderPanel =
+    document.querySelector(".order-right");
+
+  if (!orderPanel) return;
+
+  /*
+    IMPORTANT:
+    Do not clear the cart.
+    Only close the expanded mobile view.
+  */
+
+  orderPanel.classList.remove(
+    "mobile-order-expanded"
+  );
+
+}
+
 // =====================
 // LOAD PROMOS
 // =====================
@@ -1895,9 +1943,27 @@ function renderCart() {
   const totalBox =
     document.getElementById("modalTotal");
 
+
+  /* =========================================
+     MOBILE ORDER SUMMARY
+     ========================================= */
+
+  const mobileOrderCount =
+    document.getElementById(
+      "mobileOrderCount"
+    );
+
+  const mobileOrderTotal =
+    document.getElementById(
+      "mobileOrderTotal"
+    );
+
+
   if (!cartList) return;
 
+
   cartList.innerHTML = "";
+
 
   let subtotal = 0;
 
@@ -1905,13 +1971,16 @@ function renderCart() {
   // =====================
   // 🔥 GST CONFIG
   // =====================
+
   const gstEnabled =
     localStorage.getItem("gst_enabled") === "1";
+
 
   const gstRate =
     Number(
       localStorage.getItem("gst_rate") || 5
     );
+
 
   const gstType =
     localStorage.getItem("gst_type") ||
@@ -1921,6 +1990,7 @@ function renderCart() {
   // =====================
   // 🔥 EMPTY CART
   // =====================
+
   if (cart.length === 0) {
 
     cartList.innerHTML = `
@@ -1935,23 +2005,50 @@ function renderCart() {
       </div>
     `;
 
+
     if (totalBox) {
+
       totalBox.innerText =
         "Total: ₹0";
+
     }
 
+
+    /* =====================================
+       UPDATE MOBILE SUMMARY - EMPTY CART
+       ===================================== */
+
+    if (mobileOrderCount) {
+
+      mobileOrderCount.textContent =
+        "🛒 0 items";
+
+    }
+
+
+    if (mobileOrderTotal) {
+
+      mobileOrderTotal.textContent =
+        "₹0.00";
+
+    }
+
+
     return;
+
   }
 
 
   // =====================
   // 🔥 RENDER ITEMS
   // =====================
+
   cart.forEach((item, index) => {
 
     const itemTotal =
       Number(item.price || 0) *
       Number(item.quantity || 1);
+
 
     subtotal += itemTotal;
 
@@ -1959,12 +2056,14 @@ function renderCart() {
     const div =
       document.createElement("div");
 
+
     div.classList.add("cart-row");
 
 
     // =====================
     // 🔥 COMBO ITEMS
     // =====================
+
     const comboHTML =
       item.combo_id &&
       Array.isArray(item.items)
@@ -1990,6 +2089,7 @@ function renderCart() {
     // =====================
     // 🔥 SELECTED ADD-ONS
     // =====================
+
     const addonHTML =
       Array.isArray(item.addons) &&
       item.addons.length > 0
@@ -2030,6 +2130,7 @@ function renderCart() {
     // =====================
     // 🔥 CART HTML
     // =====================
+
     div.innerHTML = `
 
       <div>
@@ -2097,7 +2198,9 @@ function renderCart() {
   // =====================
   // 🔥 GST CALCULATION
   // =====================
+
   let gstAmount = 0;
+
 
   let finalTotal =
     subtotal;
@@ -2108,6 +2211,7 @@ function renderCart() {
     if (gstType === "inclusive") {
 
       // GST already included in price
+
       gstAmount =
         subtotal -
         (
@@ -2115,15 +2219,18 @@ function renderCart() {
           (1 + gstRate / 100)
         );
 
+
       finalTotal =
         subtotal;
 
     } else {
 
       // GST added on top
+
       gstAmount =
         (subtotal * gstRate) /
         100;
+
 
       finalTotal =
         subtotal +
@@ -2135,8 +2242,47 @@ function renderCart() {
 
 
   // =====================
+  // 🔥 UPDATE MOBILE SUMMARY
+  // =====================
+
+  const totalItems =
+    cart.reduce(
+      (sum, item) => {
+
+        return (
+          sum +
+          Number(item.quantity || 0)
+        );
+
+      },
+      0
+    );
+
+
+  if (mobileOrderCount) {
+
+    mobileOrderCount.textContent =
+      `🛒 ${totalItems} ${
+        totalItems === 1
+          ? "item"
+          : "items"
+      }`;
+
+  }
+
+
+  if (mobileOrderTotal) {
+
+    mobileOrderTotal.textContent =
+      `₹${finalTotal.toFixed(2)}`;
+
+  }
+
+
+  // =====================
   // 🔥 UI UPDATE
   // =====================
+
   if (totalBox) {
 
     totalBox.innerHTML = `
@@ -2157,12 +2303,15 @@ function renderCart() {
           color:#aaa;
           margin-bottom:6px;
         ">
+
           Customer Mobile
+
           <span style="
             color:#666;
           ">
             (Optional)
           </span>
+
         </div>
 
 
@@ -2195,8 +2344,10 @@ function renderCart() {
       <!-- ===================== -->
 
       <div>
+
         Subtotal:
         ₹${subtotal.toFixed(2)}
+
       </div>
 
 
@@ -2206,16 +2357,21 @@ function renderCart() {
 
       ${
         gstEnabled
+
           ? `
             <div style="
               font-size:13px;
               color:#00c853;
             ">
+
               GST (${gstRate}%):
               ₹${gstAmount.toFixed(2)}
+
             </div>
           `
+
           : ""
+
       }
 
 
@@ -2232,11 +2388,14 @@ function renderCart() {
               font-size:11px;
               color:#888;
             ">
+
               (Inclusive GST)
+
             </div>
           `
 
           : ""
+
       }
 
 
@@ -2249,16 +2408,19 @@ function renderCart() {
         font-weight:bold;
         margin-top:5px;
       ">
+
         Estimated Total:
         ₹${finalTotal.toFixed(2)}
+
       </div>
 
     `;
 
 
     // =====================
-    // 📱 MOBILE INPUT
+    // 📱 CUSTOMER MOBILE INPUT
     // =====================
+
     const mobileInput =
       document.getElementById(
         "customerMobileInput"
@@ -2275,6 +2437,7 @@ function renderCart() {
             mobileInput.value
               .replace(/\D/g, "")
               .slice(0, 10);
+
 
           mobileInput.value =
             customerMobile;
