@@ -657,14 +657,14 @@ input:checked + .slider:before{
 }
 
 
-/* =====================================================
-   MOBILE POS OPTIMIZATION
-   ===================================================== */
+/* ========================================
+   MOBILE CURRENT ORDER
+   ======================================== */
 
 @media (max-width:700px){
 
   /* ========================================
-     FULL SCREEN ORDER MODAL
+     ORDER MODAL
      ======================================== */
 
   .order-modal{
@@ -677,7 +677,6 @@ input:checked + .slider:before{
     max-height:100dvh;
 
     padding:8px;
-    gap:0;
 
     box-sizing:border-box;
 
@@ -693,248 +692,23 @@ input:checked + .slider:before{
 
   .order-left{
     width:100%;
-    height:100%;
 
     min-width:0;
     min-height:0;
 
-    display:flex;
-    flex-direction:column;
+    padding-bottom:50dvh;
 
     box-sizing:border-box;
-
-    /*
-      Reserve space for Current Order panel
-    */
-    padding-bottom:37dvh;
-
-    overflow:hidden;
-  }
-
-
-  /* ========================================
-     QUICK / TABLE BUTTONS
-     ======================================== */
-
-  #quickBtn,
-  #tableBtn{
-    flex:1;
-
-    width:0;
-    min-width:0;
-
-    height:48px;
-    min-height:48px;
-
-    padding:6px 10px !important;
-    margin:0 !important;
-
-    font-size:16px !important;
-    line-height:1 !important;
-
-    border-radius:10px !important;
-
-    box-sizing:border-box;
-  }
-
-
-  /* ========================================
-     QUICK / TABLE ROW
-     ======================================== */
-
-  .order-left > div:first-of-type{
-    display:flex !important;
-
-    width:100%;
-    height:48px;
-
-    gap:6px !important;
-
-    margin-bottom:6px !important;
-
-    flex-shrink:0;
-  }
-
-
-  /* ========================================
-     TABLE MODE
-     ======================================== */
-
-  #tableSection{
-    display:flex;
-    flex-wrap:wrap;
-
-    width:100%;
-
-    gap:6px;
-
-    margin:0 0 6px 0 !important;
-
-    box-sizing:border-box;
-
-    flex-shrink:0;
-  }
-
-
-  /* ========================================
-     TABLE NUMBER
-     ======================================== */
-
-  #tableInput{
-    flex:1 1 120px;
-
-    width:auto !important;
-
-    height:42px !important;
-    min-height:42px !important;
-
-    padding:6px 10px !important;
-    margin:0 !important;
-
-    box-sizing:border-box;
-
-    font-size:14px !important;
-  }
-
-
-  /* ========================================
-     ORDER TYPE
-     ======================================== */
-
-  #orderType{
-    flex:1 1 150px;
-
-    width:auto !important;
-
-    height:42px !important;
-    min-height:42px !important;
-
-    padding:6px 10px !important;
-    margin:0 !important;
-
-    box-sizing:border-box;
-
-    font-size:14px !important;
-  }
-
-
-  /* ========================================
-     DELIVERY PARTNER
-     ======================================== */
-
-  #deliveryPartnerBox{
-    width:100%;
-
-    margin:0 !important;
-
-    flex-shrink:0;
-  }
-
-
-  #deliveryPartner{
-    width:100% !important;
-
-    height:42px !important;
-    min-height:42px !important;
-
-    padding:6px 10px !important;
-    margin:0 !important;
-
-    box-sizing:border-box;
-
-    font-size:14px !important;
-  }
-
-
-  /* ========================================
-     CATEGORY BAR
-     ======================================== */
-
-  #modalCategoryBar{
-    display:flex;
-
-    width:100%;
-
-    height:48px;
-    min-height:48px;
-
-    padding:5px 0 !important;
-
-    gap:6px;
-
-    box-sizing:border-box;
-
-    flex-shrink:0;
-
-    overflow-x:auto;
-    overflow-y:hidden;
-
-    -webkit-overflow-scrolling:touch;
-  }
-
-
-  #modalCategoryBar .category-btn{
-    height:38px;
-
-    padding:5px 12px !important;
-
-    font-size:14px !important;
-
-    white-space:nowrap;
-
-    flex-shrink:0;
-  }
-
-
-  /* ========================================
-     MENU GRID
-     ======================================== */
-
-  #modalMenuGrid{
-    flex:1;
-
-    min-height:0;
-
-    display:grid;
-
-    grid-template-columns:repeat(2,minmax(0,1fr));
-
-    gap:7px;
-
-    padding-top:7px;
-    padding-bottom:10px;
 
     overflow-y:auto;
     overflow-x:hidden;
-
-    align-content:start;
-
-    grid-auto-rows:max-content;
-
-    -webkit-overflow-scrolling:touch;
   }
 
 
   /* ========================================
-     MENU ITEMS
-     ======================================== */
-
-  #modalMenuGrid .menu-item{
-    width:100%;
-
-    height:auto;
-    min-height:0;
-
-    padding:10px;
-
-    box-sizing:border-box;
-  }
-
-
-  /* =====================================================
      CURRENT ORDER
-     FIXED MOBILE PANEL
-     ===================================================== */
+     MOBILE PANEL
+     ======================================== */
 
   .order-right{
     position:fixed;
@@ -944,19 +718,13 @@ input:checked + .slider:before{
     bottom:0;
 
     width:100%;
-    min-width:0;
 
-    /*
-      Compact but enough space
-      for cart + totals + buttons
-    */
-    height:36dvh;
-    max-height:36dvh;
+    /* Takes approximately half the screen */
+    height:50dvh;
 
-    display:flex;
-    flex-direction:column;
+    max-height:50dvh;
 
-    padding:10px 12px;
+    padding:16px 18px 25px;
 
     box-sizing:border-box;
 
@@ -967,64 +735,7 @@ input:checked + .slider:before{
 
     z-index:1000;
 
-    overflow:hidden;
-  }
-
-
-  /* ========================================
-     FULL ORDER CONTENT
-     ======================================== */
-
-  .order-full-content{
-    display:flex !important;
-
-    flex-direction:column;
-
-    width:100%;
-    height:100%;
-
-    min-height:0;
-
-    overflow:hidden;
-  }
-
-
-  /* ========================================
-     HIDE OLD MOBILE SUMMARY
-     ======================================== */
-
-  .mobile-order-summary{
-    display:none !important;
-  }
-
-
-  /* ========================================
-     CURRENT ORDER TITLE
-     ======================================== */
-
-  .order-right h3{
-    flex:0 0 auto;
-
-    margin:0 0 6px;
-
-    font-size:19px;
-
-    line-height:1.2;
-  }
-
-
-  /* ========================================
-     CART LIST
-     ONLY CART ITEMS SCROLL
-     ======================================== */
-
-  #cartList{
-    flex:1 1 auto;
-
-    min-height:0;
-
-    margin:0 0 6px;
-
+    /* 🔥 CURRENT ORDER CAN SCROLL */
     overflow-y:auto;
     overflow-x:hidden;
 
@@ -1033,50 +744,91 @@ input:checked + .slider:before{
 
 
   /* ========================================
-     COMPACT CART ROW
+     HIDE OLD COMPACT SYSTEM
      ======================================== */
 
-  #cartList .cart-row{
-    padding:8px;
-
-    margin-bottom:5px;
-
-    font-size:14px;
+  .mobile-order-summary{
+    display:none !important;
   }
 
 
   /* ========================================
-     CART ACTION BUTTONS
+     FULL ORDER
+     ALWAYS VISIBLE ON MOBILE
      ======================================== */
 
-  #cartList .cart-actions{
-    gap:4px;
-  }
+  .order-full-content{
+    display:flex !important;
 
+    flex-direction:column;
 
-  #cartList .cart-actions button{
-    width:auto;
+    width:100%;
 
-    min-width:34px;
+    height:auto;
+    min-height:100%;
 
-    padding:6px !important;
-
-    margin:0 !important;
-
-    font-size:14px;
+    padding-bottom:20px;
   }
 
 
   /* ========================================
-     TOTAL / CUSTOMER MOBILE
+     TITLE
      ======================================== */
 
-  #modalTotal{
+  .order-full-content h3{
+    margin:0 0 16px;
+
+    font-size:22px;
+
+    flex:0 0 auto;
+  }
+
+
+  /* ========================================
+     CART LIST
+
+     Let the whole Current Order
+     panel handle scrolling
+     ======================================== */
+
+  .order-full-content #cartList{
+    width:100%;
+
+    height:auto;
+    max-height:none;
+
+    overflow:visible;
+
+    margin:0 0 12px;
+
+    flex:0 0 auto;
+  }
+
+
+  /* ========================================
+     CART ROW
+     COMPACT
+     ======================================== */
+
+  .order-full-content .cart-row{
+    padding:10px;
+
+    margin-bottom:8px;
+  }
+
+
+  /* ========================================
+     TOTAL AREA
+     ======================================== */
+
+  .order-full-content #modalTotal{
+    width:100%;
+
+    margin-top:8px;
+
     flex:0 0 auto;
 
-    margin:0;
-
-    font-size:13px;
+    font-size:14px;
   }
 
 
@@ -1085,13 +837,26 @@ input:checked + .slider:before{
      ======================================== */
 
   #customerMobileInput{
-    height:36px !important;
+    padding:10px !important;
 
-    padding:6px 9px !important;
+    font-size:14px !important;
+  }
 
-    font-size:13px !important;
 
-    box-sizing:border-box;
+  /* ========================================
+     BUTTONS
+     ======================================== */
+
+  .order-full-content button{
+    width:100%;
+
+    margin-top:10px;
+
+    padding:13px;
+
+    font-size:16px;
+
+    flex:0 0 auto;
   }
 
 
@@ -1100,50 +865,33 @@ input:checked + .slider:before{
      ======================================== */
 
   #btnGenerateKOT{
-    flex:0 0 auto;
+    display:block !important;
 
-    width:100%;
+    min-height:50px;
 
-    min-height:42px;
-
-    margin-top:6px;
-
-    padding:9px !important;
-
-    font-size:15px;
-
-    box-sizing:border-box;
+    margin-top:12px;
   }
 
 
   /* ========================================
-     CLOSE BUTTON
+     CLOSE
      ======================================== */
 
   .order-full-content .btn-close{
-    flex:0 0 auto;
+    display:block !important;
 
-    width:100%;
+    min-height:48px;
 
-    min-height:38px;
-
-    margin-top:5px;
-
-    padding:7px !important;
-
-    font-size:15px;
-
-    box-sizing:border-box;
+    margin-bottom:20px;
   }
 
 
   /* ========================================
-     MOBILE BUTTONS
-     Don't affect cart action buttons
+     MENU GRID
      ======================================== */
 
-  .order-full-content > button{
-    flex-shrink:0;
+  #modalMenuGrid{
+    padding-bottom:20px;
   }
 
 }
