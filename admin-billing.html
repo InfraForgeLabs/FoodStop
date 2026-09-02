@@ -696,7 +696,7 @@ input:checked + .slider:before{
     min-width:0;
     min-height:0;
 
-    padding-bottom:50dvh;
+    padding-bottom:48dvh;
 
     box-sizing:border-box;
 
@@ -706,8 +706,7 @@ input:checked + .slider:before{
 
 
   /* ========================================
-     CURRENT ORDER
-     MOBILE PANEL
+     CURRENT ORDER PANEL
      ======================================== */
 
   .order-right{
@@ -719,12 +718,10 @@ input:checked + .slider:before{
 
     width:100%;
 
-    /* Takes approximately half the screen */
-    height:50dvh;
+    height:48dvh;
+    max-height:48dvh;
 
-    max-height:50dvh;
-
-    padding:16px 18px 25px;
+    padding:12px 18px;
 
     box-sizing:border-box;
 
@@ -735,7 +732,6 @@ input:checked + .slider:before{
 
     z-index:1000;
 
-    /* 🔥 CURRENT ORDER CAN SCROLL */
     overflow-y:auto;
     overflow-x:hidden;
 
@@ -744,7 +740,7 @@ input:checked + .slider:before{
 
 
   /* ========================================
-     HIDE OLD COMPACT SYSTEM
+     REMOVE OLD MOBILE SUMMARY
      ======================================== */
 
   .mobile-order-summary{
@@ -753,8 +749,7 @@ input:checked + .slider:before{
 
 
   /* ========================================
-     FULL ORDER
-     ALWAYS VISIBLE ON MOBILE
+     FULL ORDER ALWAYS VISIBLE
      ======================================== */
 
   .order-full-content{
@@ -763,20 +758,18 @@ input:checked + .slider:before{
     flex-direction:column;
 
     width:100%;
-
     height:auto;
-    min-height:100%;
 
-    padding-bottom:20px;
+    min-height:100%;
   }
 
 
   /* ========================================
-     TITLE
+     CURRENT ORDER TITLE
      ======================================== */
 
   .order-full-content h3{
-    margin:0 0 16px;
+    margin:0 0 10px;
 
     font-size:22px;
 
@@ -786,34 +779,51 @@ input:checked + .slider:before{
 
   /* ========================================
      CART LIST
-
-     Let the whole Current Order
-     panel handle scrolling
+     IMPORTANT - FORCE IT TO BE VISIBLE
      ======================================== */
 
-  .order-full-content #cartList{
-    width:100%;
+  #cartList{
+    display:block !important;
 
-    height:auto;
-    max-height:none;
+    width:100% !important;
 
-    overflow:visible;
+    height:auto !important;
 
-    margin:0 0 12px;
+    min-height:90px !important;
+    max-height:180px !important;
 
-    flex:0 0 auto;
+    flex:none !important;
+
+    overflow-y:auto !important;
+    overflow-x:hidden !important;
+
+    visibility:visible !important;
+    opacity:1 !important;
+
+    margin:0 0 10px !important;
+
+    -webkit-overflow-scrolling:touch;
   }
 
 
   /* ========================================
-     CART ROW
-     COMPACT
+     CART ROWS
+     FORCE VISIBLE
      ======================================== */
 
-  .order-full-content .cart-row{
-    padding:10px;
+  #cartList .cart-row{
+    display:flex !important;
 
-    margin-bottom:8px;
+    visibility:visible !important;
+    opacity:1 !important;
+
+    justify-content:space-between;
+
+    padding:10px !important;
+
+    margin-bottom:8px !important;
+
+    box-sizing:border-box;
   }
 
 
@@ -821,25 +831,31 @@ input:checked + .slider:before{
      TOTAL AREA
      ======================================== */
 
-  .order-full-content #modalTotal{
-    width:100%;
+  #modalTotal{
+    display:block !important;
 
-    margin-top:8px;
+    width:100% !important;
 
-    flex:0 0 auto;
+    height:auto !important;
 
-    font-size:14px;
+    flex:none !important;
+
+    margin-top:5px !important;
   }
 
 
   /* ========================================
-     CUSTOMER MOBILE INPUT
+     CUSTOMER MOBILE
      ======================================== */
 
   #customerMobileInput{
+    width:100% !important;
+
     padding:10px !important;
 
     font-size:14px !important;
+
+    box-sizing:border-box;
   }
 
 
@@ -848,15 +864,17 @@ input:checked + .slider:before{
      ======================================== */
 
   .order-full-content button{
+    display:block !important;
+
     width:100%;
 
-    margin-top:10px;
+    flex:none;
 
-    padding:13px;
+    margin-top:8px;
+
+    padding:11px;
 
     font-size:16px;
-
-    flex:0 0 auto;
   }
 
 
@@ -867,22 +885,20 @@ input:checked + .slider:before{
   #btnGenerateKOT{
     display:block !important;
 
-    min-height:50px;
-
-    margin-top:12px;
+    min-height:48px;
   }
 
 
   /* ========================================
-     CLOSE
+     CLOSE BUTTON
      ======================================== */
 
-  .order-full-content .btn-close{
+  .btn-close{
     display:block !important;
 
-    min-height:48px;
+    min-height:44px;
 
-    margin-bottom:20px;
+    margin-bottom:10px !important;
   }
 
 
