@@ -924,24 +924,23 @@ input:checked + .slider:before{
    ======================================== */
 
 
-/* ========================================
-   DESKTOP / TABLET DEFAULT
-   ======================================== */
+/* MOBILE SUMMARY
+   Hidden by default on desktop
+*/
 
-/* Mobile compact summary is hidden */
 .mobile-order-summary{
-  display:none !important;
+  display:none;
 }
 
 
-/* Full order is visible normally */
+/* FULL ORDER
+   Always visible on desktop
+*/
+
 .order-full-content{
   display:flex;
   flex-direction:column;
-
-  width:100%;
-
-  min-width:0;
+  height:100%;
   min-height:0;
 }
 
@@ -977,11 +976,12 @@ input:checked + .slider:before{
 
   /* ========================================
      MENU AREA
+
+     Leave space for compact order bar
      ======================================== */
 
   .order-left{
-    width:100% !important;
-
+    width:100%;
     height:100%;
 
     min-width:0;
@@ -990,8 +990,7 @@ input:checked + .slider:before{
     display:flex;
     flex-direction:column;
 
-    /* Space for compact Current Order */
-    padding-bottom:135px;
+    padding-bottom:120px;
 
     box-sizing:border-box;
 
@@ -1005,17 +1004,17 @@ input:checked + .slider:before{
      ======================================== */
 
   .order-right{
-    position:fixed !important;
+    position:fixed;
 
     left:0;
     right:0;
     bottom:0;
 
-    width:100% !important;
+    width:100%;
     min-width:0;
 
-    height:auto !important;
-    max-height:none !important;
+    height:auto;
+    max-height:none;
 
     padding:10px 12px;
 
@@ -1037,9 +1036,7 @@ input:checked + .slider:before{
      ======================================== */
 
   .mobile-order-summary{
-    display:block !important;
-
-    width:100%;
+    display:block;
   }
 
 
@@ -1083,7 +1080,7 @@ input:checked + .slider:before{
 
 
   .mobile-view-order-btn{
-    width:100% !important;
+    width:100%;
 
     margin:0 !important;
 
@@ -1097,82 +1094,61 @@ input:checked + .slider:before{
 
     border-radius:8px;
 
-    font-size:16px !important;
+    font-size:16px;
 
     font-weight:bold;
-
-    cursor:pointer;
   }
 
 
   /* ========================================
-     DEFAULT MOBILE STATE
-     HIDE FULL ORDER
+     HIDE FULL ORDER ON MOBILE
+     DEFAULT STATE
      ======================================== */
 
   .order-full-content{
-    display:none !important;
+    display:none;
   }
 
 
   /* ========================================
      EXPANDED MOBILE ORDER
-     FULL SCREEN
      ======================================== */
 
   .order-right.mobile-order-expanded{
-
-    position:fixed !important;
-
     top:0;
-    right:0;
     bottom:0;
-    left:0;
 
-    width:100vw !important;
-
-    height:100dvh !important;
-    max-height:100dvh !important;
+    height:100dvh;
+    max-height:100dvh;
 
     padding:16px;
 
-    box-sizing:border-box;
-
-    background:#141414;
-
-    z-index:3000;
+    z-index:2000;
 
     overflow:hidden;
   }
 
 
-  /* ========================================
-     HIDE COMPACT SUMMARY WHEN EXPANDED
-     ======================================== */
+  /* Hide compact summary */
 
   .order-right.mobile-order-expanded
   .mobile-order-summary{
-    display:none !important;
+    display:none;
   }
 
 
-  /* ========================================
-     SHOW FULL ORDER WHEN EXPANDED
-     ======================================== */
+  /* Show full order */
 
   .order-right.mobile-order-expanded
   .order-full-content{
-    display:flex !important;
+    display:flex;
 
     flex-direction:column;
 
     width:100%;
     height:100%;
 
-    min-width:0;
     min-height:0;
-
-    overflow:hidden;
   }
 
 
@@ -1191,7 +1167,7 @@ input:checked + .slider:before{
 
   /* ========================================
      CART ITEMS
-     ONLY THIS AREA SCROLLS
+     THIS AREA SCROLLS
      ======================================== */
 
   .order-full-content #cartList{
@@ -1213,72 +1189,39 @@ input:checked + .slider:before{
 
   /* ========================================
      TOTAL AREA
-     NEVER SCROLLS AWAY
      ======================================== */
 
   .order-full-content #modalTotal{
     flex:0 0 auto;
 
-    width:100%;
-
     margin-top:10px;
-
-    box-sizing:border-box;
 
     font-size:15px;
   }
 
 
   /* ========================================
-     GENERATE KOT BUTTON
-     ALWAYS VISIBLE
+     FULL ORDER BUTTONS
      ======================================== */
 
-  .order-full-content #btnGenerateKOT{
-    display:block !important;
-
+  .order-full-content button{
     flex:0 0 auto;
 
     width:100%;
 
-    margin-top:8px !important;
+    margin-top:8px;
 
-    padding:12px !important;
+    padding:12px;
 
-    box-sizing:border-box;
-
-    font-size:17px !important;
-
-    cursor:pointer;
+    font-size:17px;
   }
 
 
   /* ========================================
-     CLOSE BUTTON
-     ALWAYS VISIBLE
-     ======================================== */
+     MOBILE MENU GRID
 
-  .order-full-content .btn-close{
-    display:block !important;
-
-    flex:0 0 auto;
-
-    width:100%;
-
-    margin-top:8px !important;
-
-    padding:12px !important;
-
-    box-sizing:border-box;
-
-    font-size:17px !important;
-
-    cursor:pointer;
-  }
-
-
-  /* ========================================
-     MENU GRID
+     Extra space prevents the bottom menu
+     items from hiding behind summary bar
      ======================================== */
 
   #modalMenuGrid{
@@ -1629,9 +1572,13 @@ input:checked + .slider:before{
     </div>
 
 <!-- RIGHT: CURRENT ORDER -->
-<div class="order-right">
 
-  <!-- MOBILE ONLY: COMPACT SUMMARY -->
+
+  <!-- ================================
+       MOBILE COMPACT ORDER SUMMARY
+       Hidden on desktop
+       ================================ -->
+
   <div id="mobileOrderSummary" class="mobile-order-summary">
 
     <div class="mobile-order-summary-top">
@@ -1652,6 +1599,7 @@ input:checked + .slider:before{
 
     </div>
 
+
     <button
       type="button"
       class="mobile-view-order-btn"
@@ -1663,7 +1611,12 @@ input:checked + .slider:before{
   </div>
 
 
-  <!-- FULL ORDER -->
+  <!-- ================================
+       FULL ORDER CONTENT
+       Desktop: always visible
+       Mobile: visible after View Order
+       ================================ -->
+
   <div class="order-full-content">
 
     <h3>Current Order</h3>
