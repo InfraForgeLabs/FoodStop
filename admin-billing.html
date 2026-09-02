@@ -921,7 +921,7 @@ input:checked + .slider:before{
 
 /* ========================================
    CURRENT ORDER
-   MOBILE BOTTOM PANEL
+   COMPACT MOBILE PANEL
    ======================================== */
 
 .order-right{
@@ -934,13 +934,16 @@ input:checked + .slider:before{
   width:100%;
   min-width:0;
 
-  height:55dvh;
-  max-height:55dvh;
+  /*
+    Smaller mobile panel
+  */
+  height:36dvh;
+  max-height:36dvh;
 
   display:flex;
   flex-direction:column;
 
-  padding:12px;
+  padding:8px 10px;
 
   box-sizing:border-box;
 
@@ -955,10 +958,12 @@ input:checked + .slider:before{
 }
 
 
-/* CURRENT ORDER TITLE */
+/* ========================================
+   CURRENT ORDER TITLE
+   ======================================== */
 
 .order-right h3{
-  margin:0 0 8px;
+  margin:0 0 5px;
 
   font-size:18px;
 
@@ -967,23 +972,15 @@ input:checked + .slider:before{
 
 
 /* ========================================
-   CART CONTENT
-   THIS IS THE ONLY SCROLLABLE AREA
+   CART LIST
+   ONLY CART ITEMS SCROLL
    ======================================== */
 
 #cartList{
   flex:1 1 0;
 
-  /*
-    VERY IMPORTANT:
-    Allows this section to shrink
-    instead of pushing buttons outside
-  */
   min-height:0;
-
   height:0;
-
-  max-height:none;
 
   margin:0;
 
@@ -994,27 +991,59 @@ input:checked + .slider:before{
 }
 
 
-/* TOTAL */
+/* ========================================
+   TOTAL / CUSTOMER MOBILE
+   ======================================== */
 
 #modalTotal{
   flex:0 0 auto;
 
-  margin-top:8px;
+  margin-top:5px;
 
-  font-size:15px;
+  font-size:14px;
 }
 
 
-/* GENERATE KOT AND CLOSE */
+/* ========================================
+   CUSTOMER MOBILE INPUT
+   ======================================== */
+
+#customerMobileInput{
+  padding:7px !important;
+
+  font-size:14px !important;
+
+  height:38px;
+
+  box-sizing:border-box;
+}
+
+
+/* ========================================
+   GENERATE KOT + CLOSE
+   ======================================== */
 
 .order-right button{
   flex:0 0 auto;
 
   width:100%;
 
-  margin-top:6px;
+  margin-top:5px;
 
-  padding:10px;
+  padding:8px !important;
+
+  font-size:16px;
+
+  box-sizing:border-box;
+}
+
+
+/* ========================================
+   KEEP MENU ABOVE CURRENT ORDER
+   ======================================== */
+
+.order-left{
+  padding-bottom:90px;
 }
     
   </style>
