@@ -357,21 +357,21 @@
   }
 
   /* ORDER MODAL FULLSCREEN */
-.order-modal{
-  flex-direction:column;
-  width:100%;
-  height:100vh;
-  max-height:none;
-  border-radius:0;
-}
+  .order-modal{
+    flex-direction:column;
+    width:100%;
+    height:100dvh;
+    max-height:100dvh;
+    border-radius:0;
+  }
 
   .order-left{
-  width:65%;
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-  overflow:hidden;
-}
+    width:100%;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
 
   .order-right{
     width:100%;
@@ -404,26 +404,33 @@
 
 }
 
+
 .cart-actions button{
   padding:8px 10px;
   font-size:16px;
-}  
+}
+
+
 .modal-overlay{
   overflow-y:auto;
-} 
+}
+
 
 body{
   overflow-x:hidden;
 }
 
+
 .hide-float{
   display:none !important;
-}  
+}
+
 
 .panel-scroll{
   max-height:350px;
   overflow-y:auto;
 }
+
 
 @media (max-width:700px){
 
@@ -431,10 +438,14 @@ body{
     max-height:260px;
   }
 
-} 
-input, select {
+}
+
+
+input,
+select{
   font-size:16px;
-} 
+}
+
 
 @media (max-width:700px){
 
@@ -444,7 +455,8 @@ input, select {
     padding:18px;
   }
 
-}    
+}
+
 
 @media (max-width:700px){
 
@@ -455,137 +467,193 @@ input, select {
     font-weight:600;
   }
 
-}   
+}
+
 
 .menu-group-title{
   grid-column:1/-1;
   font-weight:bold;
   margin-top:10px;
   color:#00ff88;
-}    
+}
 
-.menu-item.combo {
+
+.menu-item.combo{
   border:1px dashed #00ffaa;
   box-shadow:0 0 8px rgba(0,255,170,.2);
-}  
+}
 
-.switch { position: relative; display: inline-block; width: 45px; height: 24px; }
-.switch input { opacity: 0; }
-.slider {
-  position: absolute;
-  cursor: pointer;
-  background-color: #444;
-  border-radius: 24px;
-  top: 0; left: 0; right: 0; bottom: 0;
-  transition: 0.3s;
+
+/* ================= SWITCH ================= */
+
+.switch{
+  position:relative;
+  display:inline-block;
+  width:45px;
+  height:24px;
 }
-.slider:before {
-  content: "";
-  position: absolute;
-  height: 18px;
-  width: 18px;
-  left: 3px;
-  bottom: 3px;
-  background: white;
-  border-radius: 50%;
-  transition: 0.3s;
+
+
+.switch input{
+  opacity:0;
 }
-input:checked + .slider { background-color: #00ffaa; }
-input:checked + .slider:before { transform: translateX(20px); } 
-    /* =====================================================
+
+
+.slider{
+  position:absolute;
+  cursor:pointer;
+  background-color:#444;
+  border-radius:24px;
+  top:0;
+  left:0;
+  right:0;
+  bottom:0;
+  transition:0.3s;
+}
+
+
+.slider:before{
+  content:"";
+  position:absolute;
+  height:18px;
+  width:18px;
+  left:3px;
+  bottom:3px;
+  background:white;
+  border-radius:50%;
+  transition:0.3s;
+}
+
+
+input:checked + .slider{
+  background-color:#00ffaa;
+}
+
+
+input:checked + .slider:before{
+  transform:translateX(20px);
+}
+
+
+/* =====================================================
    POS ORDER MODAL - COMPACT LAYOUT
    ===================================================== */
 
-.order-modal {
-  display: flex;
-  gap: 14px;
-  width: 96%;
-  max-width: 1200px;
-  height: 88vh;
-  max-height: 88vh;
-  padding: 14px;
-  box-sizing: border-box;
+.order-modal{
+  display:flex;
+  gap:14px;
+  width:96%;
+  max-width:1200px;
+  height:88vh;
+  max-height:88vh;
+  padding:14px;
+  box-sizing:border-box;
 }
+
 
 /* LEFT - MENU */
-.order-left {
-  width: 65%;
-  min-width: 0;
+
+.order-left{
+  width:65%;
+  min-width:0;
 }
+
 
 /* RIGHT - CART */
-.order-right {
-  width: 35%;
-  min-width: 300px;
-  padding-left: 14px;
+
+.order-right{
+  width:35%;
+  min-width:300px;
+  padding-left:14px;
 }
+
 
 /* ORDER MODE BUTTONS */
+
 #quickBtn,
-#tableBtn {
-  padding: 8px !important;
-  margin-top: 0 !important;
-  font-size: 14px;
+#tableBtn{
+  padding:8px !important;
+  margin-top:0 !important;
+  font-size:14px;
 }
+
 
 /* TABLE / ORDER TYPE AREA */
-#tableSection {
-  margin-bottom: 6px !important;
+
+#tableSection{
+  margin-bottom:6px !important;
 }
+
 
 /* TABLE NUMBER + ORDER TYPE */
+
 #tableInput,
-#orderType {
-  padding: 8px !important;
-  margin-bottom: 6px !important;
-  box-sizing: border-box;
+#orderType{
+  padding:8px !important;
+  margin-bottom:6px !important;
+  box-sizing:border-box;
 }
+
 
 /* DELIVERY PARTNER */
-#deliveryPartnerBox {
-  margin-top: 4px !important;
+
+#deliveryPartnerBox{
+  margin-top:4px !important;
 }
 
-#deliveryPartner {
-  padding: 8px !important;
+
+#deliveryPartner{
+  padding:8px !important;
 }
+
 
 /* CATEGORY BAR */
-#modalCategoryBar {
-  padding: 7px 0;
-  gap: 7px;
+
+#modalCategoryBar{
+  padding:7px 0;
+  gap:7px;
 }
+
 
 /* CATEGORY BUTTONS */
-#modalCategoryBar .category-btn {
-  padding: 7px 11px;
-  font-size: 13px;
+
+#modalCategoryBar .category-btn{
+  padding:7px 11px;
+  font-size:13px;
 }
+
 
 /* MENU */
-#modalMenuGrid {
-  padding-top: 8px;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-  gap: 9px;
+
+#modalMenuGrid{
+  padding-top:8px;
+  grid-template-columns:repeat(auto-fill,minmax(145px,1fr));
+  gap:9px;
 }
+
 
 /* MENU ITEM */
-#modalMenuGrid .menu-item {
-  padding: 12px;
-  border-radius: 9px;
+
+#modalMenuGrid .menu-item{
+  padding:12px;
+  border-radius:9px;
 }
+
 
 /* CART */
-#cartList {
-  margin-top: 8px;
-  overflow-y: auto;
-  flex: 1;
+
+#cartList{
+  margin-top:8px;
+  overflow-y:auto;
+  flex:1;
 }
 
+
 /* CART ACTION BUTTONS */
-.order-right button {
-  margin-top: 7px;
-  padding: 9px;
+
+.order-right button{
+  margin-top:7px;
+  padding:9px;
 }
 
 
@@ -593,296 +661,363 @@ input:checked + .slider:before { transform: translateX(20px); }
    MOBILE POS OPTIMIZATION
    ===================================================== */
 
-@media (max-width: 700px) {
+@media (max-width:700px){
 
-  /* ================================
+  /* ========================================
      FULL SCREEN ORDER MODAL
-     ================================ */
+     ======================================== */
 
-  .order-modal {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100vh;
-    max-height: 100vh;
+  .order-modal{
+    position:relative;
 
-    padding: 8px;
-    gap: 0;
+    width:100vw;
+    max-width:100vw;
 
-    box-sizing: border-box;
-    overflow: hidden;
-    border-radius: 0;
+    height:100dvh;
+    max-height:100dvh;
+
+    padding:8px;
+    gap:0;
+
+    box-sizing:border-box;
+
+    overflow:hidden;
+
+    border-radius:0;
   }
 
 
-  /* ================================
+  /* ========================================
      MENU AREA
-     ================================ */
+     ======================================== */
 
-  .order-left {
-    width: 100%;
-    height: 100%;
+  .order-left{
+    width:100%;
+    height:100%;
 
-    min-width: 0;
-    box-sizing: border-box;
+    min-width:0;
+    min-height:0;
 
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    display:flex;
+    flex-direction:column;
+
+    box-sizing:border-box;
+
+    /*
+      Reserve space for Current Order panel
+    */
+    padding-bottom:42dvh;
+
+    overflow:hidden;
   }
 
 
-  /* ================================
-     QUICK / TABLE
-     ================================ */
+  /* ========================================
+     QUICK / TABLE BUTTONS
+     ======================================== */
 
   #quickBtn,
-  #tableBtn {
-    flex: 1;
+  #tableBtn{
+    flex:1;
 
-    width: 0;
-    min-width: 0;
+    width:0;
+    min-width:0;
 
-    height: 48px;
-    min-height: 48px;
+    height:48px;
+    min-height:48px;
 
-    padding: 6px 10px !important;
-    margin: 0 !important;
+    padding:6px 10px !important;
+    margin:0 !important;
 
-    font-size: 16px !important;
-    line-height: 1 !important;
+    font-size:16px !important;
+    line-height:1 !important;
 
-    border-radius: 10px !important;
-    box-sizing: border-box;
+    border-radius:10px !important;
+
+    box-sizing:border-box;
   }
 
 
-  /* Quick / Table row */
+  /* QUICK / TABLE ROW */
 
-  .order-left > div:first-of-type {
-    display: flex !important;
+  .order-left > div:first-of-type{
+    display:flex !important;
 
-    width: 100%;
-    height: 48px;
+    width:100%;
+    height:48px;
 
-    gap: 6px !important;
+    gap:6px !important;
 
-    margin-bottom: 6px !important;
+    margin-bottom:6px !important;
+
+    flex-shrink:0;
   }
 
 
-  /* ================================
+  /* ========================================
      TABLE MODE
-     ================================ */
+     ======================================== */
 
-  #tableSection {
-    display: flex;
-    flex-wrap: wrap;
+  #tableSection{
+    display:flex;
+    flex-wrap:wrap;
 
-    width: 100%;
+    width:100%;
 
-    gap: 6px;
+    gap:6px;
 
-    margin: 0 0 6px 0 !important;
+    margin:0 0 6px 0 !important;
 
-    box-sizing: border-box;
+    box-sizing:border-box;
+
+    flex-shrink:0;
   }
 
 
-  /* Table number */
+  /* TABLE NUMBER */
 
-  #tableInput {
-    flex: 1 1 120px;
+  #tableInput{
+    flex:1 1 120px;
 
-    width: auto !important;
+    width:auto !important;
 
-    height: 42px !important;
-    min-height: 42px !important;
+    height:42px !important;
+    min-height:42px !important;
 
-    padding: 6px 10px !important;
-    margin: 0 !important;
+    padding:6px 10px !important;
+    margin:0 !important;
 
-    box-sizing: border-box;
+    box-sizing:border-box;
 
-    font-size: 14px !important;
+    font-size:14px !important;
   }
 
 
-  /* Dine In / Takeaway / Delivery */
+  /* DINE IN / TAKEAWAY / DELIVERY */
 
-  #orderType {
-    flex: 1 1 150px;
+  #orderType{
+    flex:1 1 150px;
 
-    width: auto !important;
+    width:auto !important;
 
-    height: 42px !important;
-    min-height: 42px !important;
+    height:42px !important;
+    min-height:42px !important;
 
-    padding: 6px 10px !important;
-    margin: 0 !important;
+    padding:6px 10px !important;
+    margin:0 !important;
 
-    box-sizing: border-box;
+    box-sizing:border-box;
 
-    font-size: 14px !important;
+    font-size:14px !important;
   }
 
 
-  /* Delivery partner */
+  /* DELIVERY PARTNER */
 
-  #deliveryPartnerBox {
-    width: 100%;
+  #deliveryPartnerBox{
+    width:100%;
 
-    margin: 0 !important;
-  }
+    margin:0 !important;
 
-  #deliveryPartner {
-    width: 100% !important;
-
-    height: 42px !important;
-    min-height: 42px !important;
-
-    padding: 6px 10px !important;
-    margin: 0 !important;
-
-    box-sizing: border-box;
-
-    font-size: 14px !important;
+    flex-shrink:0;
   }
 
 
-  /* ================================
+  #deliveryPartner{
+    width:100% !important;
+
+    height:42px !important;
+    min-height:42px !important;
+
+    padding:6px 10px !important;
+    margin:0 !important;
+
+    box-sizing:border-box;
+
+    font-size:14px !important;
+  }
+
+
+  /* ========================================
      CATEGORY BAR
-     ================================ */
+     ======================================== */
 
-  #modalCategoryBar {
-    display: flex;
+  #modalCategoryBar{
+    display:flex;
 
-    width: 100%;
+    width:100%;
 
-    height: 48px;
-    min-height: 48px;
+    height:48px;
+    min-height:48px;
 
-    padding: 5px 0 !important;
+    padding:5px 0 !important;
 
-    gap: 6px;
+    gap:6px;
 
-    box-sizing: border-box;
+    box-sizing:border-box;
 
-    flex-shrink: 0;
+    flex-shrink:0;
 
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow-x:auto;
+    overflow-y:hidden;
+
+    -webkit-overflow-scrolling:touch;
   }
 
 
-  #modalCategoryBar .category-btn {
-    height: 38px;
+  #modalCategoryBar .category-btn{
+    height:38px;
 
-    padding: 5px 12px !important;
+    padding:5px 12px !important;
 
-    font-size: 14px !important;
+    font-size:14px !important;
 
-    white-space: nowrap;
-    flex-shrink: 0;
+    white-space:nowrap;
+
+    flex-shrink:0;
   }
 
 
-  /* ================================
+  /* ========================================
      MENU GRID
-     ================================ */
+     ======================================== */
 
-  #modalMenuGrid {
-    display: grid;
+  #modalMenuGrid{
+    flex:1;
 
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height:0;
 
-    gap: 7px;
+    display:grid;
 
-    padding-top: 7px;
-    padding-bottom: 80px;
+    grid-template-columns:repeat(2,minmax(0,1fr));
 
-    min-height: 0;
+    gap:7px;
 
-    overflow-y: auto;
-    overflow-x: hidden;
+    padding-top:7px;
+    padding-bottom:10px;
 
-    align-content: start;
+    overflow-y:auto;
+    overflow-x:hidden;
 
-    grid-auto-rows: max-content;
+    align-content:start;
+
+    grid-auto-rows:max-content;
+
+    -webkit-overflow-scrolling:touch;
   }
 
 
-  #modalMenuGrid .menu-item {
-    width: 100%;
+  #modalMenuGrid .menu-item{
+    width:100%;
 
-    height: auto;
-    min-height: 0;
+    height:auto;
+    min-height:0;
 
-    padding: 10px;
+    padding:10px;
 
-    box-sizing: border-box;
+    box-sizing:border-box;
   }
 
 
-  /* ================================
+  /* ========================================
      CURRENT ORDER
-     ================================ */
+     MOBILE BOTTOM PANEL
+     ======================================== */
 
-  .order-right {
-    position: fixed;
+  .order-right{
+    position:fixed;
 
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left:0;
+    right:0;
+    bottom:0;
 
-    width: 100%;
-    min-width: 0;
+    width:100%;
+    min-width:0;
 
-    height: auto;
-    max-height: 45vh;
+    /*
+      Fixed height prevents panel
+      from going outside mobile screen
+    */
+    height:40dvh;
+    max-height:40dvh;
 
-    padding: 10px 12px;
+    display:flex;
+    flex-direction:column;
 
-    box-sizing: border-box;
+    padding:12px;
 
-    background: #141414;
+    padding-bottom:calc(
+      12px + env(safe-area-inset-bottom)
+    );
 
-    border-top: 1px solid #333;
+    box-sizing:border-box;
 
-    z-index: 1000;
+    background:#141414;
 
-    overflow-y: auto;
-    overflow-x: hidden;
+    border-left:none;
+    border-top:1px solid #333;
+
+    z-index:1000;
+
+    /*
+      Panel itself does not scroll.
+      Only cart items scroll.
+    */
+    overflow:hidden;
   }
 
 
-  .order-right h3 {
-    margin: 0 0 5px;
+  /* CURRENT ORDER TITLE */
 
-    font-size: 18px;
+  .order-right h3{
+    margin:0 0 8px;
+
+    font-size:18px;
+
+    flex-shrink:0;
   }
 
 
-  #cartList {
-    max-height: 180px;
+  /* ========================================
+     CART CONTENT
+     ONLY THIS AREA SCROLLS
+     ======================================== */
 
-    overflow-y: auto;
-    overflow-x: hidden;
+  #cartList{
+    flex:1;
 
-    margin-top: 0;
+    min-height:0;
+
+    max-height:none;
+
+    margin:0;
+
+    overflow-y:auto;
+    overflow-x:hidden;
+
+    -webkit-overflow-scrolling:touch;
   }
 
 
-  #modalTotal {
-    margin-top: 4px;
+  /* TOTAL */
 
-    font-size: 15px;
+  #modalTotal{
+    margin-top:6px;
+
+    font-size:15px;
+
+    flex-shrink:0;
   }
 
 
-  .order-right button {
-    margin-top: 5px;
+  /* GENERATE KOT / CLOSE BUTTONS */
 
-    padding: 8px;
+  .order-right button{
+    margin-top:6px;
+
+    padding:10px;
+
+    flex-shrink:0;
   }
 
 }
