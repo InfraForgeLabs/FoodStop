@@ -1358,35 +1358,85 @@ input:checked + .slider:before{
 
     </div>
 
-    <!-- RIGHT: CART -->
-    <div class="order-right">
+<!-- RIGHT: CURRENT ORDER -->
+<div class="order-right">
 
-      <h3>Current Order</h3>
+  <!-- ================================
+       MOBILE COMPACT ORDER SUMMARY
+       Hidden on desktop
+       ================================ -->
 
-      <div id="cartList"></div>
+  <div id="mobileOrderSummary" class="mobile-order-summary">
 
-      <div
-        id="modalTotal"
-        class="modal-total"
-      >
-        Total: ₹0
+    <div class="mobile-order-summary-top">
+
+      <div>
+        <div class="mobile-order-title">
+          Current Order
+        </div>
+
+        <div id="mobileOrderCount" class="mobile-order-count">
+          🛒 0 items
+        </div>
       </div>
 
-      <button
-        id="btnGenerateKOT"
-        class="btn-primary"
-      >
-        Generate KOT
-      </button>
-
-      <button
-        class="btn-close"
-        onclick="closeCart()"
-      >
-        Close
-      </button>
+      <div id="mobileOrderTotal" class="mobile-order-total">
+        ₹0
+      </div>
 
     </div>
+
+
+    <button
+      type="button"
+      class="mobile-view-order-btn"
+      onclick="openMobileOrder()"
+    >
+      👁 View Order
+    </button>
+
+  </div>
+
+
+  <!-- ================================
+       FULL ORDER CONTENT
+       Desktop: always visible
+       Mobile: visible after View Order
+       ================================ -->
+
+  <div class="order-full-content">
+
+    <h3>Current Order</h3>
+
+    <div id="cartList"></div>
+
+    <div
+      id="modalTotal"
+      class="modal-total"
+    >
+      Total: ₹0
+    </div>
+
+
+    <button
+      id="btnGenerateKOT"
+      class="btn-primary"
+    >
+      Generate KOT
+    </button>
+
+
+    <button
+      type="button"
+      class="btn-close"
+      onclick="closeMobileOrder()"
+    >
+      Close
+    </button>
+
+  </div>
+
+</div>
 
   </div>
 
