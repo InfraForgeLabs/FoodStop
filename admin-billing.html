@@ -706,7 +706,7 @@ input:checked + .slider:before{
     /*
       Reserve space for Current Order panel
     */
-    padding-bottom:55dvh;
+    padding-bottom:37dvh;
 
     overflow:hidden;
   }
@@ -738,7 +738,9 @@ input:checked + .slider:before{
   }
 
 
-  /* QUICK / TABLE ROW */
+  /* ========================================
+     QUICK / TABLE ROW
+     ======================================== */
 
   .order-left > div:first-of-type{
     display:flex !important;
@@ -774,7 +776,9 @@ input:checked + .slider:before{
   }
 
 
-  /* TABLE NUMBER */
+  /* ========================================
+     TABLE NUMBER
+     ======================================== */
 
   #tableInput{
     flex:1 1 120px;
@@ -793,7 +797,9 @@ input:checked + .slider:before{
   }
 
 
-  /* DINE IN / TAKEAWAY / DELIVERY */
+  /* ========================================
+     ORDER TYPE
+     ======================================== */
 
   #orderType{
     flex:1 1 150px;
@@ -812,7 +818,9 @@ input:checked + .slider:before{
   }
 
 
-  /* DELIVERY PARTNER */
+  /* ========================================
+     DELIVERY PARTNER
+     ======================================== */
 
   #deliveryPartnerBox{
     width:100%;
@@ -907,6 +915,10 @@ input:checked + .slider:before{
   }
 
 
+  /* ========================================
+     MENU ITEMS
+     ======================================== */
+
   #modalMenuGrid .menu-item{
     width:100%;
 
@@ -919,131 +931,221 @@ input:checked + .slider:before{
   }
 
 
-/* ========================================
-   CURRENT ORDER
-   COMPACT MOBILE PANEL
-   ======================================== */
+  /* =====================================================
+     CURRENT ORDER
+     FIXED MOBILE PANEL
+     ===================================================== */
 
-.order-right{
-  position:fixed;
+  .order-right{
+    position:fixed;
 
-  left:0;
-  right:0;
-  bottom:0;
+    left:0;
+    right:0;
+    bottom:0;
 
-  width:100%;
-  min-width:0;
+    width:100%;
+    min-width:0;
 
-  /*
-    Smaller mobile panel
-  */
-  height:36dvh;
-  max-height:36dvh;
+    /*
+      Compact but enough space
+      for cart + totals + buttons
+    */
+    height:36dvh;
+    max-height:36dvh;
 
-  display:flex;
-  flex-direction:column;
+    display:flex;
+    flex-direction:column;
 
-  padding:8px 10px;
+    padding:10px 12px;
 
-  box-sizing:border-box;
+    box-sizing:border-box;
 
-  background:#141414;
+    background:#141414;
 
-  border-left:none;
-  border-top:1px solid #333;
+    border-left:none;
+    border-top:1px solid #333;
 
-  z-index:1000;
+    z-index:1000;
 
-  overflow:hidden;
-}
-
-
-/* ========================================
-   CURRENT ORDER TITLE
-   ======================================== */
-
-.order-right h3{
-  margin:0 0 5px;
-
-  font-size:18px;
-
-  flex:0 0 auto;
-}
+    overflow:hidden;
+  }
 
 
-/* ========================================
-   CART LIST
-   ONLY CART ITEMS SCROLL
-   ======================================== */
+  /* ========================================
+     FULL ORDER CONTENT
+     ======================================== */
 
-#cartList{
-  flex:1 1 0;
+  .order-full-content{
+    display:flex !important;
 
-  min-height:0;
-  height:0;
+    flex-direction:column;
 
-  margin:0;
+    width:100%;
+    height:100%;
 
-  overflow-y:auto;
-  overflow-x:hidden;
+    min-height:0;
 
-  -webkit-overflow-scrolling:touch;
-}
+    overflow:hidden;
+  }
 
 
-/* ========================================
-   TOTAL / CUSTOMER MOBILE
-   ======================================== */
+  /* ========================================
+     HIDE OLD MOBILE SUMMARY
+     ======================================== */
 
-#modalTotal{
-  flex:0 0 auto;
-
-  margin-top:5px;
-
-  font-size:14px;
-}
+  .mobile-order-summary{
+    display:none !important;
+  }
 
 
-/* ========================================
-   CUSTOMER MOBILE INPUT
-   ======================================== */
+  /* ========================================
+     CURRENT ORDER TITLE
+     ======================================== */
 
-#customerMobileInput{
-  padding:7px !important;
+  .order-right h3{
+    flex:0 0 auto;
 
-  font-size:14px !important;
+    margin:0 0 6px;
 
-  height:38px;
+    font-size:19px;
 
-  box-sizing:border-box;
-}
-
-
-/* ========================================
-   GENERATE KOT + CLOSE
-   ======================================== */
-
-.order-right button{
-  flex:0 0 auto;
-
-  width:100%;
-
-  margin-top:5px;
-
-  padding:8px !important;
-
-  font-size:16px;
-
-  box-sizing:border-box;
-}
+    line-height:1.2;
+  }
 
 
-/* ========================================
-   KEEP MENU ABOVE CURRENT ORDER
-   ======================================== */
+  /* ========================================
+     CART LIST
+     ONLY CART ITEMS SCROLL
+     ======================================== */
 
-.order-left{
-  padding-bottom:90px;
+  #cartList{
+    flex:1 1 auto;
+
+    min-height:0;
+
+    margin:0 0 6px;
+
+    overflow-y:auto;
+    overflow-x:hidden;
+
+    -webkit-overflow-scrolling:touch;
+  }
+
+
+  /* ========================================
+     COMPACT CART ROW
+     ======================================== */
+
+  #cartList .cart-row{
+    padding:8px;
+
+    margin-bottom:5px;
+
+    font-size:14px;
+  }
+
+
+  /* ========================================
+     CART ACTION BUTTONS
+     ======================================== */
+
+  #cartList .cart-actions{
+    gap:4px;
+  }
+
+
+  #cartList .cart-actions button{
+    width:auto;
+
+    min-width:34px;
+
+    padding:6px !important;
+
+    margin:0 !important;
+
+    font-size:14px;
+  }
+
+
+  /* ========================================
+     TOTAL / CUSTOMER MOBILE
+     ======================================== */
+
+  #modalTotal{
+    flex:0 0 auto;
+
+    margin:0;
+
+    font-size:13px;
+  }
+
+
+  /* ========================================
+     CUSTOMER MOBILE INPUT
+     ======================================== */
+
+  #customerMobileInput{
+    height:36px !important;
+
+    padding:6px 9px !important;
+
+    font-size:13px !important;
+
+    box-sizing:border-box;
+  }
+
+
+  /* ========================================
+     GENERATE KOT
+     ======================================== */
+
+  #btnGenerateKOT{
+    flex:0 0 auto;
+
+    width:100%;
+
+    min-height:42px;
+
+    margin-top:6px;
+
+    padding:9px !important;
+
+    font-size:15px;
+
+    box-sizing:border-box;
+  }
+
+
+  /* ========================================
+     CLOSE BUTTON
+     ======================================== */
+
+  .order-full-content .btn-close{
+    flex:0 0 auto;
+
+    width:100%;
+
+    min-height:38px;
+
+    margin-top:5px;
+
+    padding:7px !important;
+
+    font-size:15px;
+
+    box-sizing:border-box;
+  }
+
+
+  /* ========================================
+     MOBILE BUTTONS
+     Don't affect cart action buttons
+     ======================================== */
+
+  .order-full-content > button{
+    flex-shrink:0;
+  }
+
 }
     
   </style>
