@@ -706,7 +706,7 @@ input:checked + .slider:before{
     /*
       Reserve space for Current Order panel
     */
-    padding-bottom:52dvh;
+    padding-bottom:55dvh;
 
     overflow:hidden;
   }
@@ -934,21 +934,13 @@ input:checked + .slider:before{
   width:100%;
   min-width:0;
 
-  /*
-    Give the order panel enough room
-    for cart items + customer input + totals
-  */
-  height:52dvh;
-  max-height:52dvh;
+  height:55dvh;
+  max-height:55dvh;
 
   display:flex;
   flex-direction:column;
 
   padding:12px;
-
-  padding-bottom:calc(
-    12px + env(safe-area-inset-bottom)
-  );
 
   box-sizing:border-box;
 
@@ -970,23 +962,28 @@ input:checked + .slider:before{
 
   font-size:18px;
 
-  flex-shrink:0;
+  flex:0 0 auto;
 }
 
 
 /* ========================================
-   CART ITEMS
+   CART CONTENT
+   THIS IS THE ONLY SCROLLABLE AREA
    ======================================== */
 
 #cartList{
-  display:block;
+  flex:1 1 0;
 
   /*
-    This takes all remaining available space
+    VERY IMPORTANT:
+    Allows this section to shrink
+    instead of pushing buttons outside
   */
-  flex:1 1 auto;
+  min-height:0;
 
-  min-height:120px;
+  height:0;
+
+  max-height:none;
 
   margin:0;
 
@@ -1000,22 +997,24 @@ input:checked + .slider:before{
 /* TOTAL */
 
 #modalTotal{
+  flex:0 0 auto;
+
   margin-top:8px;
 
   font-size:15px;
-
-  flex-shrink:0;
 }
 
 
-/* GENERATE KOT / CLOSE BUTTONS */
+/* GENERATE KOT AND CLOSE */
 
 .order-right button{
+  flex:0 0 auto;
+
+  width:100%;
+
   margin-top:6px;
 
   padding:10px;
-
-  flex-shrink:0;
 }
     
   </style>
