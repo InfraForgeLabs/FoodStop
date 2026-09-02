@@ -920,314 +920,101 @@ input:checked + .slider:before{
 
 
 /* ========================================
-   MOBILE CURRENT ORDER SYSTEM
+   CURRENT ORDER
+   MOBILE BOTTOM PANEL
    ======================================== */
 
+.order-right{
+  position:fixed;
 
-/* MOBILE SUMMARY
-   Hidden by default on desktop
-*/
+  left:0;
+  right:0;
+  bottom:0;
 
-.mobile-order-summary{
-  display:none;
+  width:100%;
+  min-width:0;
+
+  height:55dvh;
+  max-height:55dvh;
+
+  display:flex;
+  flex-direction:column;
+
+  padding:12px;
+
+  box-sizing:border-box;
+
+  background:#141414;
+
+  border-left:none;
+  border-top:1px solid #333;
+
+  z-index:1000;
+
+  overflow:hidden;
 }
 
 
-/* FULL ORDER
-   Always visible on desktop
-*/
+/* CURRENT ORDER TITLE */
 
-.order-full-content{
-  display:flex;
-  flex-direction:column;
-  height:100%;
-  min-height:0;
+.order-right h3{
+  margin:0 0 8px;
+
+  font-size:18px;
+
+  flex:0 0 auto;
 }
 
 
 /* ========================================
-   MOBILE ONLY
+   CART CONTENT
+   THIS IS THE ONLY SCROLLABLE AREA
    ======================================== */
 
-@media (max-width:700px){
+#cartList{
+  flex:1 1 0;
 
-  /* ========================================
-     ORDER MODAL
-     ======================================== */
+  /*
+    VERY IMPORTANT:
+    Allows this section to shrink
+    instead of pushing buttons outside
+  */
+  min-height:0;
 
-  .order-modal{
-    position:relative;
+  height:0;
 
-    width:100vw;
-    max-width:100vw;
+  max-height:none;
 
-    height:100dvh;
-    max-height:100dvh;
+  margin:0;
 
-    padding:8px;
+  overflow-y:auto;
+  overflow-x:hidden;
 
-    box-sizing:border-box;
+  -webkit-overflow-scrolling:touch;
+}
 
-    overflow:hidden;
 
-    border-radius:0;
-  }
+/* TOTAL */
 
+#modalTotal{
+  flex:0 0 auto;
 
-  /* ========================================
-     MENU AREA
+  margin-top:8px;
 
-     Leave space for compact order bar
-     ======================================== */
+  font-size:15px;
+}
 
-  .order-left{
-    width:100%;
-    height:100%;
 
-    min-width:0;
-    min-height:0;
+/* GENERATE KOT AND CLOSE */
 
-    display:flex;
-    flex-direction:column;
+.order-right button{
+  flex:0 0 auto;
 
-    padding-bottom:120px;
+  width:100%;
 
-    box-sizing:border-box;
+  margin-top:6px;
 
-    overflow:hidden;
-  }
-
-
-  /* ========================================
-     CURRENT ORDER
-     COMPACT BOTTOM BAR
-     ======================================== */
-
-  .order-right{
-    position:fixed;
-
-    left:0;
-    right:0;
-    bottom:0;
-
-    width:100%;
-    min-width:0;
-
-    height:auto;
-    max-height:none;
-
-    padding:10px 12px;
-
-    box-sizing:border-box;
-
-    background:#141414;
-
-    border-left:none;
-    border-top:1px solid #333;
-
-    z-index:1000;
-
-    overflow:hidden;
-  }
-
-
-  /* ========================================
-     COMPACT SUMMARY
-     ======================================== */
-
-  .mobile-order-summary{
-    display:block;
-  }
-
-
-  .mobile-order-summary-top{
-    display:flex;
-
-    justify-content:space-between;
-    align-items:center;
-
-    gap:15px;
-
-    margin-bottom:8px;
-  }
-
-
-  .mobile-order-title{
-    font-size:18px;
-    font-weight:bold;
-
-    color:#fff;
-
-    margin-bottom:4px;
-  }
-
-
-  .mobile-order-count{
-    font-size:14px;
-
-    color:#aaa;
-  }
-
-
-  .mobile-order-total{
-    font-size:22px;
-    font-weight:bold;
-
-    color:#00ffaa;
-
-    white-space:nowrap;
-  }
-
-
-  .mobile-view-order-btn{
-    width:100%;
-
-    margin:0 !important;
-
-    padding:10px !important;
-
-    background:#333;
-
-    color:#fff;
-
-    border:1px solid #555;
-
-    border-radius:8px;
-
-    font-size:16px;
-
-    font-weight:bold;
-  }
-
-
-  /* ========================================
-     HIDE FULL ORDER ON MOBILE
-     DEFAULT STATE
-     ======================================== */
-
-  .order-full-content{
-    display:none;
-  }
-
-
-  /* ========================================
-     EXPANDED MOBILE ORDER
-     ======================================== */
-
-  .order-right.mobile-order-expanded{
-    top:0;
-    bottom:0;
-
-    height:100dvh;
-    max-height:100dvh;
-
-    padding:16px;
-
-    z-index:2000;
-
-    overflow:hidden;
-  }
-
-
-  /* Hide compact summary */
-
-  .order-right.mobile-order-expanded
-  .mobile-order-summary{
-    display:none;
-  }
-
-
-  /* Show full order */
-
-  .order-right.mobile-order-expanded
-  .order-full-content{
-    display:flex;
-
-    flex-direction:column;
-
-    width:100%;
-    height:100%;
-
-    min-height:0;
-  }
-
-
-  /* ========================================
-     FULL ORDER TITLE
-     ======================================== */
-
-  .order-full-content h3{
-    flex:0 0 auto;
-
-    margin:0 0 12px;
-
-    font-size:22px;
-  }
-
-
-  /* ========================================
-     CART ITEMS
-     THIS AREA SCROLLS
-     ======================================== */
-
-  .order-full-content #cartList{
-    flex:1 1 auto;
-
-    min-height:0;
-
-    height:auto;
-    max-height:none;
-
-    margin:0;
-
-    overflow-y:auto;
-    overflow-x:hidden;
-
-    -webkit-overflow-scrolling:touch;
-  }
-
-
-  /* ========================================
-     TOTAL AREA
-     ======================================== */
-
-  .order-full-content #modalTotal{
-    flex:0 0 auto;
-
-    margin-top:10px;
-
-    font-size:15px;
-  }
-
-
-  /* ========================================
-     FULL ORDER BUTTONS
-     ======================================== */
-
-  .order-full-content button{
-    flex:0 0 auto;
-
-    width:100%;
-
-    margin-top:8px;
-
-    padding:12px;
-
-    font-size:17px;
-  }
-
-
-  /* ========================================
-     MOBILE MENU GRID
-
-     Extra space prevents the bottom menu
-     items from hiding behind summary bar
-     ======================================== */
-
-  #modalMenuGrid{
-    padding-bottom:20px;
-  }
-
+  padding:10px;
 }
     
   </style>
@@ -1571,85 +1358,35 @@ input:checked + .slider:before{
 
     </div>
 
-<!-- RIGHT: CURRENT ORDER -->
+    <!-- RIGHT: CART -->
+    <div class="order-right">
 
+      <h3>Current Order</h3>
 
-  <!-- ================================
-       MOBILE COMPACT ORDER SUMMARY
-       Hidden on desktop
-       ================================ -->
+      <div id="cartList"></div>
 
-  <div id="mobileOrderSummary" class="mobile-order-summary">
-
-    <div class="mobile-order-summary-top">
-
-      <div>
-        <div class="mobile-order-title">
-          Current Order
-        </div>
-
-        <div id="mobileOrderCount" class="mobile-order-count">
-          🛒 0 items
-        </div>
+      <div
+        id="modalTotal"
+        class="modal-total"
+      >
+        Total: ₹0
       </div>
 
-      <div id="mobileOrderTotal" class="mobile-order-total">
-        ₹0
-      </div>
+      <button
+        id="btnGenerateKOT"
+        class="btn-primary"
+      >
+        Generate KOT
+      </button>
+
+      <button
+        class="btn-close"
+        onclick="closeCart()"
+      >
+        Close
+      </button>
 
     </div>
-
-
-    <button
-      type="button"
-      class="mobile-view-order-btn"
-      onclick="openMobileOrder()"
-    >
-      👁 View Order
-    </button>
-
-  </div>
-
-
-  <!-- ================================
-       FULL ORDER CONTENT
-       Desktop: always visible
-       Mobile: visible after View Order
-       ================================ -->
-
-  <div class="order-full-content">
-
-    <h3>Current Order</h3>
-
-    <div id="cartList"></div>
-
-    <div
-      id="modalTotal"
-      class="modal-total"
-    >
-      Total: ₹0
-    </div>
-
-
-    <button
-      id="btnGenerateKOT"
-      class="btn-primary"
-    >
-      Generate KOT
-    </button>
-
-
-    <button
-      type="button"
-      class="btn-close"
-      onclick="closeMobileOrder()"
-    >
-      Close
-    </button>
-
-  </div>
-
-</div>
 
   </div>
 
