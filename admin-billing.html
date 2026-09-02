@@ -920,101 +920,314 @@ input:checked + .slider:before{
 
 
 /* ========================================
-   CURRENT ORDER
-   MOBILE BOTTOM PANEL
+   MOBILE CURRENT ORDER SYSTEM
    ======================================== */
 
-.order-right{
-  position:fixed;
 
-  left:0;
-  right:0;
-  bottom:0;
+/* MOBILE SUMMARY
+   Hidden by default on desktop
+*/
 
-  width:100%;
-  min-width:0;
-
-  height:55dvh;
-  max-height:55dvh;
-
-  display:flex;
-  flex-direction:column;
-
-  padding:12px;
-
-  box-sizing:border-box;
-
-  background:#141414;
-
-  border-left:none;
-  border-top:1px solid #333;
-
-  z-index:1000;
-
-  overflow:hidden;
+.mobile-order-summary{
+  display:none;
 }
 
 
-/* CURRENT ORDER TITLE */
+/* FULL ORDER
+   Always visible on desktop
+*/
 
-.order-right h3{
-  margin:0 0 8px;
-
-  font-size:18px;
-
-  flex:0 0 auto;
+.order-full-content{
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  min-height:0;
 }
 
 
 /* ========================================
-   CART CONTENT
-   THIS IS THE ONLY SCROLLABLE AREA
+   MOBILE ONLY
    ======================================== */
 
-#cartList{
-  flex:1 1 0;
+@media (max-width:700px){
 
-  /*
-    VERY IMPORTANT:
-    Allows this section to shrink
-    instead of pushing buttons outside
-  */
-  min-height:0;
+  /* ========================================
+     ORDER MODAL
+     ======================================== */
 
-  height:0;
+  .order-modal{
+    position:relative;
 
-  max-height:none;
+    width:100vw;
+    max-width:100vw;
 
-  margin:0;
+    height:100dvh;
+    max-height:100dvh;
 
-  overflow-y:auto;
-  overflow-x:hidden;
+    padding:8px;
 
-  -webkit-overflow-scrolling:touch;
-}
+    box-sizing:border-box;
 
+    overflow:hidden;
 
-/* TOTAL */
-
-#modalTotal{
-  flex:0 0 auto;
-
-  margin-top:8px;
-
-  font-size:15px;
-}
+    border-radius:0;
+  }
 
 
-/* GENERATE KOT AND CLOSE */
+  /* ========================================
+     MENU AREA
 
-.order-right button{
-  flex:0 0 auto;
+     Leave space for compact order bar
+     ======================================== */
 
-  width:100%;
+  .order-left{
+    width:100%;
+    height:100%;
 
-  margin-top:6px;
+    min-width:0;
+    min-height:0;
 
-  padding:10px;
+    display:flex;
+    flex-direction:column;
+
+    padding-bottom:120px;
+
+    box-sizing:border-box;
+
+    overflow:hidden;
+  }
+
+
+  /* ========================================
+     CURRENT ORDER
+     COMPACT BOTTOM BAR
+     ======================================== */
+
+  .order-right{
+    position:fixed;
+
+    left:0;
+    right:0;
+    bottom:0;
+
+    width:100%;
+    min-width:0;
+
+    height:auto;
+    max-height:none;
+
+    padding:10px 12px;
+
+    box-sizing:border-box;
+
+    background:#141414;
+
+    border-left:none;
+    border-top:1px solid #333;
+
+    z-index:1000;
+
+    overflow:hidden;
+  }
+
+
+  /* ========================================
+     COMPACT SUMMARY
+     ======================================== */
+
+  .mobile-order-summary{
+    display:block;
+  }
+
+
+  .mobile-order-summary-top{
+    display:flex;
+
+    justify-content:space-between;
+    align-items:center;
+
+    gap:15px;
+
+    margin-bottom:8px;
+  }
+
+
+  .mobile-order-title{
+    font-size:18px;
+    font-weight:bold;
+
+    color:#fff;
+
+    margin-bottom:4px;
+  }
+
+
+  .mobile-order-count{
+    font-size:14px;
+
+    color:#aaa;
+  }
+
+
+  .mobile-order-total{
+    font-size:22px;
+    font-weight:bold;
+
+    color:#00ffaa;
+
+    white-space:nowrap;
+  }
+
+
+  .mobile-view-order-btn{
+    width:100%;
+
+    margin:0 !important;
+
+    padding:10px !important;
+
+    background:#333;
+
+    color:#fff;
+
+    border:1px solid #555;
+
+    border-radius:8px;
+
+    font-size:16px;
+
+    font-weight:bold;
+  }
+
+
+  /* ========================================
+     HIDE FULL ORDER ON MOBILE
+     DEFAULT STATE
+     ======================================== */
+
+  .order-full-content{
+    display:none;
+  }
+
+
+  /* ========================================
+     EXPANDED MOBILE ORDER
+     ======================================== */
+
+  .order-right.mobile-order-expanded{
+    top:0;
+    bottom:0;
+
+    height:100dvh;
+    max-height:100dvh;
+
+    padding:16px;
+
+    z-index:2000;
+
+    overflow:hidden;
+  }
+
+
+  /* Hide compact summary */
+
+  .order-right.mobile-order-expanded
+  .mobile-order-summary{
+    display:none;
+  }
+
+
+  /* Show full order */
+
+  .order-right.mobile-order-expanded
+  .order-full-content{
+    display:flex;
+
+    flex-direction:column;
+
+    width:100%;
+    height:100%;
+
+    min-height:0;
+  }
+
+
+  /* ========================================
+     FULL ORDER TITLE
+     ======================================== */
+
+  .order-full-content h3{
+    flex:0 0 auto;
+
+    margin:0 0 12px;
+
+    font-size:22px;
+  }
+
+
+  /* ========================================
+     CART ITEMS
+     THIS AREA SCROLLS
+     ======================================== */
+
+  .order-full-content #cartList{
+    flex:1 1 auto;
+
+    min-height:0;
+
+    height:auto;
+    max-height:none;
+
+    margin:0;
+
+    overflow-y:auto;
+    overflow-x:hidden;
+
+    -webkit-overflow-scrolling:touch;
+  }
+
+
+  /* ========================================
+     TOTAL AREA
+     ======================================== */
+
+  .order-full-content #modalTotal{
+    flex:0 0 auto;
+
+    margin-top:10px;
+
+    font-size:15px;
+  }
+
+
+  /* ========================================
+     FULL ORDER BUTTONS
+     ======================================== */
+
+  .order-full-content button{
+    flex:0 0 auto;
+
+    width:100%;
+
+    margin-top:8px;
+
+    padding:12px;
+
+    font-size:17px;
+  }
+
+
+  /* ========================================
+     MOBILE MENU GRID
+
+     Extra space prevents the bottom menu
+     items from hiding behind summary bar
+     ======================================== */
+
+  #modalMenuGrid{
+    padding-bottom:20px;
+  }
+
 }
     
   </style>
@@ -1359,7 +1572,7 @@ input:checked + .slider:before{
     </div>
 
 <!-- RIGHT: CURRENT ORDER -->
-<div class="order-right">
+
 
   <!-- ================================
        MOBILE COMPACT ORDER SUMMARY
