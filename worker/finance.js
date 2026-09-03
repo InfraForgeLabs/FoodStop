@@ -28,6 +28,7 @@ app.use("/finance/*", async (c, next) => {
 // =========================================
 // FINANCE SUMMARY
 // SHARED / SEPARATE INVENTORY AWARE
+// INDEX OPTIMIZED
 // =========================================
 
 app.get("/finance/summary", async (c) => {
@@ -36,6 +37,7 @@ app.get("/finance/summary", async (c) => {
 
     const user =
       c.get("user");
+
 
     // =====================================
     // CURRENT LOCATION
@@ -57,14 +59,6 @@ app.get("/finance/summary", async (c) => {
 
     // =====================================
     // INVENTORY LOCATION
-    //
-    // This is ONLY for inventory operations.
-    //
-    // SHARED:
-    //   MAIN inventory
-    //
-    // SEPARATE:
-    //   Current outlet inventory
     // =====================================
 
     const inventory_location_id =
@@ -73,30 +67,21 @@ app.get("/finance/summary", async (c) => {
 
 
     // =====================================
-    // FINANCE PURCHASE LOCATION
-    //
-    // IMPORTANT:
-    //
-    // MAIN:
-    //   MAIN pays for MAIN purchases
-    //
-    // SHARED OUTLET:
-    //   Does NOT pay for MAIN kitchen
-    //   purchases.
-    //
-    // SEPARATE OUTLET:
-    //   Pays for its own purchases.
+    // LOCATION TYPE
     // =====================================
 
     let financePurchaseLocationId =
       location_id;
 
+
     const isSharedOutlet =
       locationType === "OUTLET" &&
       inventoryMode === "SHARED";
 
+
     const isMain =
       locationType === "MAIN";
+
 
     const isSeparateOutlet =
       locationType === "OUTLET" &&
@@ -106,8 +91,8 @@ app.get("/finance/summary", async (c) => {
     // =====================================
     // SHARED OUTLET
     //
-    // Do NOT include MAIN purchases
-    // in outlet wallet.
+    // Shared outlets do not include
+    // MAIN kitchen purchases.
     // =====================================
 
     if (isSharedOutlet) {
@@ -119,11 +104,12 @@ app.get("/finance/summary", async (c) => {
 
 
     // =====================================
-    // DATE
+    // DATE RANGE
     // =====================================
 
     const to =
       c.req.query("to");
+
 
     const endDate =
       to ||
@@ -134,8 +120,6 @@ app.get("/finance/summary", async (c) => {
 
     // =====================================
     // BUSINESS START DATE
-    //
-    // Finance belongs to CURRENT LOCATION.
     // =====================================
 
     const opening =
@@ -162,14 +146,48 @@ app.get("/finance/summary", async (c) => {
 
 
     const startDate =
-      opening?.created_at ||
-      endDate;
+      opening?.created_at
+        ? String(
+            opening.created_at
+          ).split(" ")[0]
+        : endDate;
+
+
+    // =====================================
+    // NEXT DAY
+    //
+    // We use:
+    //
+    // created_at >= startDate
+    // created_at < nextDay
+    //
+    // instead of DATE(created_at)
+    //
+    // This allows indexes to work.
+    // =====================================
+
+    const endDateObject =
+      new Date(
+        `${endDate}T00:00:00Z`
+      );
+
+
+    endDateObject.setUTCDate(
+      endDateObject.getUTCDate() + 1
+    );
+
+
+    const nextDay =
+      endDateObject
+        .toISOString()
+        .split("T")[0];
 
 
     // =====================================
     // SALES
     //
-    // ALWAYS CURRENT LOCATION
+    // INDEX:
+    // idx_orders_location_created_at
     // =====================================
 
     const sales =
@@ -191,14 +209,15 @@ app.get("/finance/summary", async (c) => {
 
         WHERE location_id = ?
 
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
         location_id,
         startDate,
-        endDate
+        nextDay
       )
       .first();
 
@@ -207,18 +226,16 @@ app.get("/finance/summary", async (c) => {
     // PURCHASES
     //
     // MAIN:
-    //   MAIN purchases
+    // Own purchases
     //
     // SEPARATE OUTLET:
-    //   Own purchases
+    // Own purchases
     //
     // SHARED OUTLET:
-    //   ZERO
+    // Zero purchases
     //
-    // IMPORTANT:
-    // Shared outlet uses MAIN inventory,
-    // but MAIN purchases do NOT reduce
-    // the outlet wallet.
+    // INDEX:
+    // idx_inventory_purchases_location_purchased_at
     // =====================================
 
     let purchases = {
@@ -254,14 +271,15 @@ app.get("/finance/summary", async (c) => {
 
           WHERE location_id = ?
 
-          AND DATE(purchased_at)
-          BETWEEN DATE(?) AND DATE(?)
+          AND purchased_at >= ?
+
+          AND purchased_at < ?
 
         `)
         .bind(
           financePurchaseLocationId,
           startDate,
-          endDate
+          nextDay
         )
         .first();
 
@@ -286,7 +304,8 @@ app.get("/finance/summary", async (c) => {
     // =====================================
     // OVERHEAD EXPENSES
     //
-    // ALWAYS CURRENT LOCATION
+    // INDEX:
+    // idx_overhead_expenses_location_created_at
     // =====================================
 
     const expenses =
@@ -308,14 +327,15 @@ app.get("/finance/summary", async (c) => {
 
         WHERE location_id = ?
 
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
         location_id,
         startDate,
-        endDate
+        nextDay
       )
       .first();
 
@@ -323,7 +343,8 @@ app.get("/finance/summary", async (c) => {
     // =====================================
     // MANUAL FINANCE
     //
-    // ALWAYS CURRENT LOCATION
+    // INDEX:
+    // idx_finance_transactions_location_created_at
     // =====================================
 
     const manual =
@@ -336,6 +357,7 @@ app.get("/finance/summary", async (c) => {
               CASE
 
                 WHEN wallet = 'CASH'
+
                 AND type = 'Manual'
 
                 THEN amount
@@ -374,6 +396,7 @@ app.get("/finance/summary", async (c) => {
               CASE
 
                 WHEN wallet = 'CASH'
+
                 AND type = 'manual_expense'
 
                 THEN amount
@@ -391,6 +414,7 @@ app.get("/finance/summary", async (c) => {
               CASE
 
                 WHEN wallet = 'UPI'
+
                 AND type = 'manual_expense'
 
                 THEN amount
@@ -402,19 +426,19 @@ app.get("/finance/summary", async (c) => {
             0
           ) AS upi_manual_expense
 
-
         FROM finance_transactions
 
         WHERE location_id = ?
 
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
         location_id,
         startDate,
-        endDate
+        nextDay
       )
       .first();
 
@@ -519,11 +543,13 @@ app.get("/finance/summary", async (c) => {
 
 
     // =====================================
-    // TOTAL
+    // TOTAL BALANCE
     // =====================================
 
     const total_balance =
+
       cash_balance +
+
       upi_balance;
 
 
@@ -534,6 +560,7 @@ app.get("/finance/summary", async (c) => {
     console.log(
       "========== FINANCE SUMMARY =========="
     );
+
 
     console.log({
 
@@ -561,7 +588,9 @@ app.get("/finance/summary", async (c) => {
 
       startDate,
 
-      endDate
+      endDate,
+
+      nextDay
 
     });
 
@@ -571,25 +600,30 @@ app.get("/finance/summary", async (c) => {
       sales
     );
 
+
     console.log(
       "PURCHASES:",
       purchases
     );
+
 
     console.log(
       "EXPENSES:",
       expenses
     );
 
+
     console.log(
       "MANUAL:",
       manual
     );
 
+
     console.log(
       "PENDING ONLINE:",
       pendingOnline?.total
     );
+
 
     console.log({
 
@@ -600,6 +634,7 @@ app.get("/finance/summary", async (c) => {
       total_balance
 
     });
+
 
     console.log(
       "===================================="
@@ -618,10 +653,13 @@ app.get("/finance/summary", async (c) => {
 
       total_balance,
 
+
       pending_online:
+
         Number(
           pendingOnline?.total || 0
         ),
+
 
       business_start_date:
         startDate,
@@ -635,8 +673,10 @@ app.get("/finance/summary", async (c) => {
 
       inventory_location_id,
 
+
       location_type:
         locationType,
+
 
       inventory_mode:
         inventoryMode,
@@ -648,6 +688,7 @@ app.get("/finance/summary", async (c) => {
 
       finance_purchase_location_id:
         financePurchaseLocationId,
+
 
       shared_kitchen_purchases_excluded:
         isSharedOutlet
@@ -662,12 +703,18 @@ app.get("/finance/summary", async (c) => {
       err
     );
 
+
     return c.json(
+
       {
+
         error:
           "Summary failed"
+
       },
+
       500
+
     );
 
   }
