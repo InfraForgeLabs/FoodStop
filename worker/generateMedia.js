@@ -3471,38 +3471,34 @@ export async function uploadSourceImageRoute(
      * Only then do we delete the previous source image.
      */
 
-    const generationId =
-      await createGeneration(
-        c.env.DB,
-        {
+     const newGenerationId =
+       await createGeneration(
+         c.env.DB,
+         {
+           locationId:
+             payload.location_id,
 
-          locationId:
-            payload.location_id,
+           contentId,
 
-          contentId,
+           channel,
 
-          channel:
-            finalChannel,
+           mediaType:
+             "image",
 
-          mediaType:
-            "image",
+           status:
+             "processing",
 
-          status:
-            "processing",
+           sourceImageUrl,
 
-          sourceImageUrl:
-            null,
+           prompt:
+             userPrompt,
 
-          prompt:
-            "Restaurant-provided source image",
+           provider:
+             "cloudflare",
 
-          provider:
-            "user",
-
-          expiresAt
-
-        }
-      );
+           expiresAt
+         }
+       );
 
 
     try {
@@ -3955,28 +3951,6 @@ export async function generateImageRoute(
 
     /* ==========================================================
        USER MARKETING PROMPT
-       
-       IMPORTANT:
-       
-       The user controls the creative direction.
-       
-       Example:
-       
-       Create a bold premium street-food advertisement
-       for Street Feast...
-       
-       The prompt can contain:
-       
-       - brand name
-       - dish name
-       - headline
-       - tagline
-       - promotional copy
-       - colors
-       - lighting
-       - composition
-       - environment
-       - typography style
        ========================================================== */
 
     const userPrompt =
@@ -3998,12 +3972,9 @@ export async function generateImageRoute(
 
 
     /* ==========================================================
-       SOURCE GENERATION
+       ORIGINAL SOURCE GENERATION
        
-       MUST ALWAYS BE THE ORIGINAL USER-UPLOADED PHOTO.
-       
-       We deliberately do NOT allow an AI-generated image
-       to become the next source image.
+       THIS MUST ALWAYS BE THE ORIGINAL USER PHOTO.
        ========================================================== */
 
     const sourceGenerationId =
@@ -4025,7 +3996,7 @@ export async function generateImageRoute(
 
 
     /* ==========================================================
-       VARIABLES
+       SOURCE VARIABLES
        ========================================================== */
 
     let sourceImage =
@@ -4127,25 +4098,7 @@ export async function generateImageRoute(
     /* ==========================================================
        SOURCE MUST BE USER UPLOADED
        
-       VERY IMPORTANT:
-       
-       Generated AI images can NEVER become the source.
-       
-       This guarantees:
-       
-       ORIGINAL UPLOAD
-             ↓
-       every new generation
-       
-       instead of:
-       
-       AI IMAGE
-          ↓
-       AI IMAGE
-          ↓
-       AI IMAGE
-       
-       which causes progressive image drift.
+       NEVER USE PREVIOUS AI IMAGE AS SOURCE.
        ========================================================== */
 
     if (
@@ -4166,7 +4119,7 @@ export async function generateImageRoute(
 
 
     /* ==========================================================
-       SOURCE R2 KEY REQUIRED
+       SOURCE R2 KEY
        ========================================================== */
 
     if (
@@ -4182,7 +4135,7 @@ export async function generateImageRoute(
 
 
     /* ==========================================================
-       SOURCE MUST BE READY
+       SOURCE STATUS
        ========================================================== */
 
     const sourceStatus =
@@ -4207,12 +4160,13 @@ export async function generateImageRoute(
 
 
     /* ==========================================================
-       LOAD ORIGINAL IMAGE DIRECTLY FROM R2
+       LOAD ORIGINAL SOURCE IMAGE FROM R2
        ========================================================== */
 
     console.log(
       "[MEDIA] Loading ORIGINAL source image from R2:",
       {
+
         generationId:
           sourceGenerationId,
 
@@ -4229,6 +4183,7 @@ export async function generateImageRoute(
         dishName:
           dishName ||
           null
+
       }
     );
 
@@ -4282,7 +4237,7 @@ export async function generateImageRoute(
 
 
     /* ==========================================================
-       CONVERT R2 OBJECT TO BLOB
+       SOURCE ARRAY BUFFER
        ========================================================== */
 
     const sourceArrayBuffer =
@@ -4302,6 +4257,10 @@ export async function generateImageRoute(
     }
 
 
+    /* ==========================================================
+       CREATE SOURCE BLOB
+       ========================================================== */
+
     sourceImage =
       new Blob(
         [
@@ -4317,6 +4276,7 @@ export async function generateImageRoute(
     console.log(
       "[MEDIA] ORIGINAL SOURCE IMAGE READY:",
       {
+
         generationId:
           sourceGenerationId,
 
@@ -4325,6 +4285,7 @@ export async function generateImageRoute(
 
         type:
           sourceImage.type
+
       }
     );
 
@@ -4341,17 +4302,6 @@ export async function generateImageRoute(
 
     /* ==========================================================
        BUILD FINAL AI PROMPT
-       
-       USER PROMPT = CREATIVE DIRECTION
-       
-       The backend adds only guardrails around it.
-       
-       This allows the user to request actual marketing
-       typography such as:
-       
-       STREET FEAST
-       CHICKEN LOADED FRIES
-       CRISPY. CHEESY. LOADED.
        ========================================================== */
 
     const finalPrompt = `
@@ -4364,7 +4314,7 @@ RESTAURANT / BRAND
 ============================================================
 
 Restaurant:
-${dishName ? "Street Feast" : "Restaurant"}
+Street Feast
 
 ============================================================
 PRODUCT
@@ -4386,7 +4336,7 @@ The uploaded image is the ORIGINAL FOOD REFERENCE.
 
 Preserve the identity of the actual food.
 
-The customer must recognize the same dish.
+The customer must recognize the same real dish.
 
 Preserve:
 
@@ -4405,14 +4355,31 @@ Do NOT invent unrelated food.
 
 Do NOT turn the food into a different meal.
 
+If the source image contains a COMBO or MEAL,
+preserve the COMPLETE combo.
+
+Preserve:
+
+- every main item
+- sides
+- fries
+- drinks
+- sauces
+- dips
+- toppings
+- accompaniments
+
+Do not remove important components from a combo.
+
 ============================================================
 MARKETING DESIGN
 ============================================================
 
 Follow the user's creative direction above.
 
-Create a complete professional restaurant marketing
-advertisement rather than a normal food photograph.
+Create a complete professional restaurant
+marketing advertisement rather than a normal
+food photograph.
 
 The design may include:
 
@@ -4426,87 +4393,194 @@ The design may include:
 - strong visual hierarchy
 - premium advertising composition
 
-ONLY include text specifically requested by the user.
+ONLY include text specifically requested
+by the user.
 
 Do NOT invent additional marketing claims.
 
-============================================================
-TEXT ACCURACY
-============================================================
+Do NOT invent prices.
 
-TEXT GENERATION IS ALLOWED AND REQUIRED WHEN REQUESTED
-BY THE USER.
+Do NOT invent offers.
 
-When the user specifies text:
+Do NOT invent reviews.
 
-- reproduce the exact wording
-- preserve spelling
-- preserve capitalization where possible
-- preserve punctuation
-- make text large and readable
-- use professional advertising typography
-- do not replace words with random letters
-- do not invent words
-- do not create gibberish
-- do not add unrelated text
+Do NOT invent awards.
 
-The requested text should be visually prominent
-and professionally integrated into the advertisement.
+Do NOT invent phone numbers.
+
+Do NOT invent addresses.
+
+Do NOT invent website URLs.
 
 ============================================================
-IMPORTANT
+TEXT GENERATION
 ============================================================
 
-The food remains the HERO SUBJECT.
+TEXT GENERATION IS ALLOWED.
 
-Typography must support the food rather than completely
-covering it.
+If the user's marketing prompt requests:
 
-Use professional commercial food photography combined
-with premium restaurant advertising design.
+- brand name
+- product name
+- headline
+- tagline
+- promotional copy
 
-The result should look like a professionally produced
-social-media restaurant campaign.
+render that text visibly in the marketing image.
+
+Make requested text:
+
+- large
+- readable
+- correctly spelled
+- professionally arranged
+- visually prominent
+- clearly separated from the food
+
+Use professional restaurant advertising typography.
+
+Do not create random letters.
+
+Do not create gibberish.
+
+Do not create fake words.
+
+Do not invent additional text.
+
+============================================================
+BRAND
+============================================================
+
+The restaurant brand is:
+
+STREET FEAST
+
+If the user's prompt requests restaurant branding,
+display:
+
+STREET FEAST
+
+Do not change the brand name.
+
+Do not create another restaurant name.
+
+============================================================
+PRODUCT
+============================================================
+
+The product is:
+
+${dishName || "Restaurant dish"}
+
+If the user's prompt requests the product name,
+display it clearly.
+
+Do not change the product name.
+
+============================================================
+PHOTOGRAPHY
+============================================================
+
+Create premium commercial food photography.
+
+Follow the user's requested:
+
+- camera angle
+- perspective
+- lighting
+- background
+- environment
+- atmosphere
+- composition
+- color palette
+
+The final image should look like a professionally
+photographed restaurant advertising campaign.
+
+Do not simply enhance the original photograph.
+
+Do not simply sharpen it.
+
+Do not simply brighten it.
+
+Do not simply upscale it.
+
+Create a substantially new campaign photograph.
+
+============================================================
+FOOD REALISM
+============================================================
+
+The actual food must remain:
+
+- realistic
+- photographic
+- appetizing
+- believable
+- naturally textured
+- correctly proportioned
+
+Do NOT create:
+
+- plastic food
+- CGI food
+- cartoon food
+- illustrated food
+- distorted food
+- unrelated food
+- a different dish
+
+============================================================
+COMPOSITION
+============================================================
+
+The food is the HERO.
+
+Create:
+
+- strong visual hierarchy
+- premium framing
+- intentional negative space
+- attractive perspective
+- foreground/background separation
+- cinematic depth
+- professional advertising composition
+
+Typography should complement the food
+rather than completely covering it.
 
 ============================================================
 FORMAT
 ============================================================
 
-Vertical 4:5 portrait composition.
+Create a vertical 4:5 Instagram advertisement.
 
-Designed for Instagram and restaurant social-media marketing.
+Target:
+
+1024 x 1280
+
+Keep important food and text inside
+the safe central area.
 
 ============================================================
-DO NOT
+PEOPLE
 ============================================================
 
-Do not:
+Do not generate:
 
-- replace the actual dish
-- change the fundamental food identity
-- invent unrelated ingredients
-- create people
-- create hands
-- create fake prices
-- create fake reviews
-- create fake awards
-- create fake restaurant information
-- create watermarks
-- create random text
-- create gibberish
-- create meaningless letters
-- create fake logos
-- make the food plastic
-- make the food CGI
-- make the food look illustrated
-- excessively saturate the food
+- people
+- hands
+- fingers
+- faces
+
+unless explicitly requested by the user.
 
 ============================================================
 FINAL OBJECTIVE
 ============================================================
 
-Create a visually striking restaurant marketing poster
-using the actual uploaded dish as the food reference.
+Create a complete professional restaurant
+marketing advertisement.
 
 The user's prompt determines:
 
@@ -4515,16 +4589,20 @@ The user's prompt determines:
 - lighting
 - environment
 - composition
-- typography direction
+- typography
 - marketing message
 - branding
 
-The actual uploaded photograph determines:
+The original uploaded image determines:
 
 - food identity
 - ingredients
 - recognizable dish
 - food appearance
+
+SAME REAL FOOD.
+
+NEW PROFESSIONAL MARKETING CAMPAIGN.
 
 ============================================================
 
@@ -4535,14 +4613,21 @@ ${userPrompt}
 `.trim();
 
 
+    /* ==========================================================
+       LOG FINAL PROMPT
+       ========================================================== */
+
     console.log(
       "[MEDIA] FINAL MARKETING PROMPT:",
       {
-        generationId,
+
         sourceGenerationId,
+
         dishName,
+
         promptLength:
           finalPrompt.length
+
       }
     );
 
@@ -4558,10 +4643,13 @@ ${userPrompt}
     /* ==========================================================
        CREATE NEW GENERATION
        
-       EVERY CLICK = NEW GENERATION
+       IMPORTANT:
+       
+       Use NEW name so it cannot conflict with
+       sourceGenerationId.
        ========================================================== */
 
-    const generationId =
+    const newGenerationId =
       await createGeneration(
         c.env.DB,
         {
@@ -4596,11 +4684,18 @@ ${userPrompt}
     console.log(
       "[MEDIA] NEW MARKETING GENERATION CREATED:",
       {
-        generationId,
+
+        generationId:
+          newGenerationId,
+
         sourceGenerationId,
+
         contentId,
+
         channel,
+
         dishName
+
       }
     );
 
@@ -4614,15 +4709,18 @@ ${userPrompt}
       console.log(
         "[MEDIA] STARTING MARKETING IMAGE GENERATION:",
         {
+
           sourceGenerationId,
 
-          generationId,
+          generationId:
+            newGenerationId,
 
           contentId,
 
           channel,
 
           dishName
+
         }
       );
 
@@ -4637,9 +4735,13 @@ ${userPrompt}
 
           {
 
+            restaurantName:
+              "Street Feast",
+
             dishName,
 
-            generationId,
+            generationId:
+              newGenerationId,
 
             sourceGenerationId,
 
@@ -4670,13 +4772,16 @@ ${userPrompt}
       console.log(
         "[MEDIA] MARKETING IMAGE GENERATED:",
         {
-          generationId,
+
+          generationId:
+            newGenerationId,
 
           provider:
             generated.provider,
 
           model:
             generated.model
+
         }
       );
 
@@ -4758,7 +4863,7 @@ ${userPrompt}
 
           "image",
 
-          generationId,
+          newGenerationId,
 
           extension
         );
@@ -4788,12 +4893,15 @@ ${userPrompt}
       console.log(
         "[MEDIA] NEW MARKETING IMAGE UPLOADED:",
         {
-          generationId,
+
+          generationId:
+            newGenerationId,
 
           r2Key,
 
           bytes:
             bytes.length
+
         }
       );
 
@@ -4836,14 +4944,11 @@ ${userPrompt}
       const mediaUrl =
         `${MEDIA_BASE_URL}` +
         `/api/admin/media/file/` +
-        `${generationId}`;
+        `${newGenerationId}`;
 
 
       /* ========================================================
          VERIFY SOURCE IS STILL CURRENT
-         
-         If user uploaded another photo while AI was
-         generating, this result is stale.
          ======================================================== */
 
       const currentSource =
@@ -4892,8 +4997,12 @@ ${userPrompt}
         console.log(
           "[MEDIA] SOURCE WAS REPLACED WHILE GENERATION WAS RUNNING:",
           {
+
             sourceGenerationId,
-            generationId
+
+            generationId:
+              newGenerationId
+
           }
         );
 
@@ -4929,7 +5038,7 @@ ${userPrompt}
         await updateGeneration(
           c.env.DB,
 
-          generationId,
+          newGenerationId,
 
           {
 
@@ -4956,9 +5065,9 @@ ${userPrompt}
          
          IMPORTANT:
          
-         Delete ONLY the previous generated marketing image.
+         ONLY previous CLOUDFLARE generated image.
          
-         NEVER delete the original uploaded image.
+         NEVER delete provider=user.
          ======================================================== */
 
       const previousMarketingImage =
@@ -4997,7 +5106,7 @@ ${userPrompt}
 
             payload.location_id,
 
-            generationId,
+            newGenerationId,
 
             contentId,
 
@@ -5020,14 +5129,15 @@ ${userPrompt}
         console.log(
           "[MEDIA] DELETING PREVIOUS MARKETING IMAGE:",
           {
+
             oldGenerationId:
               previousMarketingImage.id,
 
             oldR2Key:
               previousMarketingImage.r2_key,
 
-            newGenerationId:
-              generationId
+            newGenerationId
+
           }
         );
 
@@ -5044,11 +5154,13 @@ ${userPrompt}
           console.log(
             "[MEDIA] PREVIOUS MARKETING IMAGE DELETED:",
             {
+
               oldGenerationId:
                 previousMarketingImage.id,
 
               oldR2Key:
                 previousMarketingImage.r2_key
+
             }
           );
 
@@ -5057,15 +5169,16 @@ ${userPrompt}
         ) {
 
           /*
-           * The new image already exists.
+           * New image already exists.
            *
            * Do not fail the new generation because
-           * cleanup of an old image failed.
+           * old-image cleanup failed.
            */
 
           console.error(
             "[MEDIA] PREVIOUS MARKETING IMAGE CLEANUP FAILED:",
             {
+
               oldGenerationId:
                 previousMarketingImage.id,
 
@@ -5074,6 +5187,7 @@ ${userPrompt}
 
               error:
                 deleteError
+
             }
           );
 
@@ -5089,7 +5203,7 @@ ${userPrompt}
       await updateGeneration(
         c.env.DB,
 
-        generationId,
+        newGenerationId,
 
         {
 
@@ -5118,7 +5232,9 @@ ${userPrompt}
       console.log(
         "[MEDIA] MARKETING IMAGE REPLACED SUCCESSFULLY:",
         {
-          generationId,
+
+          generationId:
+            newGenerationId,
 
           r2Key,
 
@@ -5129,6 +5245,7 @@ ${userPrompt}
           channel,
 
           dishName
+
         }
       );
 
@@ -5145,7 +5262,7 @@ ${userPrompt}
         generation: {
 
           id:
-            generationId,
+            newGenerationId,
 
           location_id:
             payload.location_id,
@@ -5219,7 +5336,7 @@ ${userPrompt}
       await updateGeneration(
         c.env.DB,
 
-        generationId,
+        newGenerationId,
 
         {
 

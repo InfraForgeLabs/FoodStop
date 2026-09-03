@@ -1,0 +1,1130 @@
+./gst.js:16:  const data = await c.env.DB.prepare(`
+./gst.js:22:  .first();
+./gst.js:64:  await c.env.DB.prepare(`
+./gst.js:102:  .run();
+./loyalty-promo.js:13:    const config = await c.env.DB.prepare(`
+./loyalty-promo.js:41:    .first();
+./loyalty-promo.js:153:    item = await c.env.DB.prepare(`
+./loyalty-promo.js:165:    .first();
+./loyalty-promo.js:173:  await c.env.DB.prepare(`
+./loyalty-promo.js:253:  .run();
+./loyalty-promo.js:296:    await c.env.DB.prepare(`
+./loyalty-promo.js:325:    .run();
+./loyalty-promo.js:346:    const promos = await c.env.DB.prepare(`
+./loyalty-promo.js:361:    .all();
+./loyalty-promo.js:378:  const promos = await c.env.DB.prepare(`
+./loyalty-promo.js:391:  .all();
+./loyalty-promo.js:400:  const config = await DB.prepare(`
+./loyalty-promo.js:405:  `).bind(location_id).first();
+./loyalty-promo.js:416:  const config = await DB.prepare(`
+./loyalty-promo.js:419:  `).bind(location_id).first();
+./loyalty-promo.js:423:  const customer = await DB.prepare(`
+./loyalty-promo.js:428:  `).bind(mobile, location_id).first();
+./loyalty-promo.js:459:  const promo = await DB.prepare(`
+./loyalty-promo.js:468:  .first();
+./loyalty-promo.js:573:  const res = await c.env.DB.prepare(`
+./loyalty-promo.js:579:  .run();
+./loyalty-promo.js:595:  const res = await c.env.DB.prepare(`
+./loyalty-promo.js:600:  .run();
+./loyalty-promo.js:616:    const items = await c.env.DB.prepare(`
+./loyalty-promo.js:623:    .all();
+./loyalty-promo.js:653:    const customers = await c.env.DB.prepare(`
+./loyalty-promo.js:671:    .all();
+./loyalty-promo.js:676:    const totalRes = await c.env.DB.prepare(`
+./loyalty-promo.js:682:    .first();
+./public.js:24:    const location = await c.env.DB.prepare(`
+./public.js:41:    .first();
+./public.js:82:    const itemsResult = await c.env.DB.prepare(`
+./public.js:100:    .all();
+./public.js:121:    const shift = await c.env.DB.prepare(`
+./public.js:129:    .first();
+./public.js:136:    const loyalty = await c.env.DB.prepare(`
+./public.js:151:    .first();
+./public.js:158:    const promoExists = await c.env.DB.prepare(`
+./public.js:171:    .first();
+./public.js:178:    const bestsellerData = await c.env.DB.prepare(`
+./public.js:196:    .all();
+./public.js:206:    const popularData = await c.env.DB.prepare(`
+./public.js:224:    .all();
+./public.js:234:    const lovedData = await c.env.DB.prepare(`
+./public.js:263:    .all();
+./public.js:786:      await c.env.DB.prepare(`
+./public.js:796:      .first();
+./public.js:818:      await c.env.DB.prepare(`
+./public.js:831:      .first();
+./public.js:849:      await c.env.DB.prepare(`
+./public.js:867:      .first();
+./public.js:891:      await c.env.DB.prepare(`
+./public.js:903:      .first();
+./public.js:934:      await c.env.DB.prepare(`
+./public.js:994:      .run();
+./public.js:1084:          await c.env.DB.prepare(`
+./public.js:1104:          .first();
+./public.js:1116:          await c.env.DB.prepare(`
+./public.js:1136:          .first();
+./public.js:1198:          await c.env.DB.prepare(`
+./public.js:1210:          .first();
+./public.js:1244:          c.env.DB.prepare(`
+./public.js:1345:              await c.env.DB.prepare(`
+./public.js:1360:              .first();
+./public.js:1368:              await c.env.DB.prepare(`
+./public.js:1383:              .first();
+./public.js:1401:              await c.env.DB.prepare(`
+./public.js:1413:              .first();
+./public.js:1436:            c.env.DB.prepare(`
+./public.js:1501:          c.env.DB.prepare(`
+./public.js:1545:            c.env.DB.prepare(`
+./public.js:1606:                await c.env.DB.prepare(`
+./public.js:1624:                .first();
+./public.js:1636:                await c.env.DB.prepare(`
+./public.js:1654:                .first();
+./public.js:1703:                await c.env.DB.prepare(`
+./public.js:1715:                .first();
+./public.js:1752:              c.env.DB.prepare(`
+./public.js:1843:          c.env.DB.prepare(`
+./public.js:1939:              await c.env.DB.prepare(`
+./public.js:1957:              .first();
+./public.js:1969:              await c.env.DB.prepare(`
+./public.js:1987:              .first();
+./public.js:2036:              await c.env.DB.prepare(`
+./public.js:2048:              .first();
+./public.js:2085:            c.env.DB.prepare(`
+./public.js:2154:      await c.env.DB.batch(
+./public.js:2166:      await c.env.DB.prepare(`
+./public.js:2175:      .first();
+./public.js:2184:      await c.env.DB.prepare(`
+./public.js:2193:      .run();
+./public.js:2214:      await c.env.DB.prepare(`
+./public.js:2233:      .first();
+./public.js:2325:    await c.env.DB.prepare(`
+./public.js:2353:    .run();
+./public.js:2473:      await c.env.DB.prepare(`
+./public.js:2487:      .first();
+./public.js:2581:      await c.env.DB.prepare(`
+./public.js:2595:      .first();
+./public.js:2613:      await c.env.DB.prepare(`
+./public.js:2625:      .first();
+./public.js:2653:      await c.env.DB.prepare(`
+./public.js:2674:      .first();
+./public.js:2766:          await c.env.DB.prepare(`
+./public.js:2786:          .first();
+./public.js:2798:          await c.env.DB.prepare(`
+./public.js:2818:          .first();
+./public.js:2880:          await c.env.DB.prepare(`
+./public.js:2892:          .first();
+./public.js:2951:          c.env.DB.prepare(`
+./public.js:3054:              await c.env.DB.prepare(`
+./public.js:3069:              .first();
+./public.js:3077:              await c.env.DB.prepare(`
+./public.js:3092:              .first();
+./public.js:3110:              await c.env.DB.prepare(`
+./public.js:3122:              .first();
+./public.js:3150:            c.env.DB.prepare(`
+./public.js:3214:          c.env.DB.prepare(`
+./public.js:3280:                await c.env.DB.prepare(`
+./public.js:3298:                .first();
+./public.js:3306:                await c.env.DB.prepare(`
+./public.js:3324:                .first();
+./public.js:3368:                await c.env.DB.prepare(`
+./public.js:3380:                .first();
+./public.js:3418:              c.env.DB.prepare(`
+./public.js:3513:          c.env.DB.prepare(`
+./public.js:3605:              await c.env.DB.prepare(`
+./public.js:3623:              .first();
+./public.js:3631:              await c.env.DB.prepare(`
+./public.js:3649:              .first();
+./public.js:3709:              await c.env.DB.prepare(`
+./public.js:3721:              .first();
+./public.js:3766:            c.env.DB.prepare(`
+./public.js:3835:      await c.env.DB.batch(
+./public.js:3847:      await c.env.DB.prepare(`
+./public.js:3858:      .first();
+./public.js:3887:      await c.env.DB.prepare(`
+./public.js:3906:      .first();
+./public.js:4001:    await c.env.DB.prepare(`
+./public.js:4025:    .run();
+./public.js:4097:    const location = await c.env.DB.prepare(`
+./public.js:4103:    .first();
+./public.js:4109:    const shift = await c.env.DB.prepare(`
+./public.js:4117:    .first();
+./public.js:4136:  const location = await c.env.DB.prepare(`
+./public.js:4140:  `).bind(code).first();
+./public.js:4149:  await c.env.DB.prepare(`
+./public.js:4152:  `).run();
+./public.js:4154:  await c.env.DB.prepare(`
+./public.js:4168:  .run();
+./public.js:4198:    const order = await c.env.DB.prepare(`
+./public.js:4205:    .first();
+./public.js:4210:    const items = await c.env.DB.prepare(`
+./public.js:4217:    .all();
+./public.js:4251:    const location = await c.env.DB.prepare(`
+./public.js:4257:    .first();
+./public.js:4263:    const orders = await c.env.DB.prepare(`
+./public.js:4272:    .all();
+./public.js:4303:    const items = await c.env.DB.prepare(`
+./public.js:4309:    .all();
+./public.js:4349:  const location = await c.env.DB.prepare(`
+./public.js:4351:  `).bind(code).first();
+./public.js:4360:  const kots = await c.env.DB.prepare(`
+./public.js:4383:  .all();
+./public.js:4405:    const items = await c.env.DB.prepare(`
+./public.js:4415:    .all();
+./public.js:4437:  const location = await c.env.DB.prepare(`
+./public.js:4439:  `).bind(code).first();
+./public.js:4448:  const rows = await c.env.DB.prepare(`
+./public.js:4465:  .all();
+./public.js:4534:    const locations = await c.env.DB.prepare(`
+./public.js:4538:    `).all();
+./public.js:4595:      await c.env.DB.prepare(`
+./public.js:4601:      .first();
+./public.js:4621:      await c.env.DB.prepare(`
+./public.js:4635:      .first();
+./public.js:4646:      await c.env.DB.prepare(`
+./public.js:4705:      .run();
+./public.js:4767:  const location = await c.env.DB.prepare(`
+./public.js:4769:  `).bind(code).first();
+./public.js:4779:  const customer = await c.env.DB.prepare(`
+./public.js:4785:  .first();
+./public.js:4801:    const cooldown = await c.env.DB.prepare(`
+./public.js:4812:    .first();
+./public.js:4869:    const location = await c.env.DB.prepare(`
+./public.js:4871:    `).bind(locationCode).first();
+./public.js:4999:      await c.env.DB.prepare(`
+./public.js:5007:      .first();
+./public.js:5033:      await c.env.DB.prepare(`
+./public.js:5042:      .first();
+./public.js:5102:      await c.env.DB.prepare(`
+./public.js:5143:      .first();
+./public.js:5196:        await c.env.DB.prepare(`
+./public.js:5206:        .first();
+./public.js:5249:        await c.env.DB.prepare(`
+./public.js:5255:        .first();
+./public.js:5305:      await c.env.DB.prepare(`
+./public.js:5311:      .run();
+./public.js:5313:      await c.env.DB.prepare(`
+./public.js:5319:      .run();
+./public.js:5444:      await c.env.DB.prepare(`
+./public.js:5459:      .first();
+./public.js:5526:    const location = await c.env.DB.prepare(`
+./public.js:5528:    `).bind(location_code).first();
+./public.js:5534:    await c.env.DB.prepare(`
+./public.js:5540:    .run();
+./public.js:5562:  const location = await c.env.DB.prepare(`
+./public.js:5564:  `).bind(location_code).first();
+./public.js:5572:  await c.env.DB.prepare(`
+./public.js:5578:  .run();
+./public.js:5605:    const location = await c.env.DB.prepare(`
+./public.js:5611:    .first();
+./accountDelete.js:26:    const user = await c.env.DB.prepare(`
+./accountDelete.js:28:    `).bind(locationId).first();
+./generateMedia.js:854:      .prepare(`
+./generateMedia.js:861:      .run();
+./generateMedia.js:2534:    await env.AI.run(
+./generateMedia.js:2744:    await env.AI.run(
+./generateMedia.js:2913:    await db.prepare(`
+./generateMedia.js:3013:    .run();
+./generateMedia.js:3194:  await db.prepare(`
+./generateMedia.js:3208:  .run();
+./generateMedia.js:3228:  await db.prepare(`
+./generateMedia.js:3248:  .run();
+./generateMedia.js:3261:  return await db.prepare(`
+./generateMedia.js:3283:  .first();
+./generateMedia.js:3614:          .prepare(`
+./generateMedia.js:3648:          .first();
+./generateMedia.js:3794:            .prepare(`
+./generateMedia.js:3804:            .first();
+./generateMedia.js:4016:        .prepare(`
+./generateMedia.js:4037:        .first();
+./generateMedia.js:4956:          .prepare(`
+./generateMedia.js:4974:          .first();
+./generateMedia.js:5075:          .prepare(`
+./generateMedia.js:5118:          .first();
+./generateMedia.js:6185:            .prepare(`
+./generateMedia.js:6203:            .first();
+./generateMedia.js:6273:          .prepare(`
+./generateMedia.js:6314:          .first();
+./generateMedia.js:6376:          .prepare(`
+./generateMedia.js:6383:          .run();
+./generateMedia.js:6546:            .prepare(`
+./generateMedia.js:6556:            .first();
+./generateMedia.js:6868:        .prepare(
+./generateMedia.js:6876:        .all();
+./generateMedia.js:7189:    await c.env.DB.prepare(`
+./generateMedia.js:7207:    .run();
+./generateMedia.js:7267:    await env.DB.prepare(`
+./generateMedia.js:7289:    .all();
+./generateMedia.js:7335:      await env.DB.prepare(`
+./generateMedia.js:7347:      .run();
+./users.js:23:  const result = await c.env.DB.prepare(`
+./users.js:30:  .all();
+./users.js:97:    const result = await c.env.DB.prepare(`
+./users.js:102:    .run();
+./users.js:140:  const user = await c.env.DB.prepare(`
+./users.js:145:  .first();
+./users.js:155:  await c.env.DB.prepare(`
+./users.js:160:  .run();
+./users.js:208:    await c.env.DB.prepare(`
+./users.js:225:    .first();
+./users.js:307:      await c.env.DB.prepare(`
+./users.js:319:      .first();
+./users.js:340:      await c.env.DB.prepare(`
+./users.js:352:      .first();
+./users.js:435:    await c.env.DB.prepare(`
+./users.js:450:    .first();
+./users.js:486:  await c.env.DB.prepare(`
+./users.js:492:  .run();
+./users.js:529:      await c.env.DB.prepare(`
+./users.js:540:      .first();
+./users.js:780:  const user = await c.env.DB.prepare(`
+./users.js:785:  .first();
+./users.js:797:  await c.env.DB.prepare(`
+./users.js:803:  .run();
+./shift.js:21:    const shift = await c.env.DB.prepare(`
+./shift.js:29:    .first();
+./shift.js:66:      await c.env.DB.prepare(`
+./shift.js:73:      .first();
+./shift.js:96:        await c.env.DB.prepare(`
+./shift.js:104:        .first();
+./shift.js:145:      await c.env.DB.prepare(`
+./shift.js:154:      .first();
+./shift.js:178:    await c.env.DB.prepare(`
+./shift.js:203:    .run();
+./shift.js:211:      await c.env.DB.prepare(`
+./shift.js:227:      .first();
+./shift.js:302:    const shift = await c.env.DB.prepare(`
+./shift.js:310:    .first();
+./shift.js:324:    await c.env.DB.prepare(`
+./shift.js:332:    .run();
+./shift.js:337:    await c.env.DB.prepare(`
+./shift.js:347:    .run();
+./shift.js:352:    await c.env.DB.prepare(`
+./shift.js:361:    .run();
+./shift.js:366:    await c.env.DB.prepare(`
+./shift.js:376:    .run();
+./shift.js:381:    const summary = await c.env.DB.prepare(`
+./shift.js:416:    .first();
+./shift.js:427:    await c.env.DB.prepare(`
+./shift.js:434:    .run();
+./reports.js:95:      await c.env.DB.prepare(`
+./reports.js:165:      .first();
+./reports.js:174:      await c.env.DB.prepare(`
+./reports.js:246:      .first();
+./reports.js:255:      await c.env.DB.prepare(`
+./reports.js:286:      .first();
+./reports.js:304:      await c.env.DB.prepare(`
+./reports.js:333:      .first();
+./reports.js:370:      await c.env.DB.prepare(`
+./reports.js:391:      .first();
+./reports.js:432:      await c.env.DB.prepare(`
+./reports.js:492:      .all();
+./reports.js:505:      await c.env.DB.prepare(`
+./reports.js:546:      .all();
+./reports.js:590:      await c.env.DB.prepare(`
+./reports.js:722:      .all();
+./reports.js:785:      await c.env.DB.prepare(`
+./reports.js:836:      .all();
+./google.js:470:  return DB.prepare(`
+./google.js:493:  .first();
+./google.js:587:  await c.env.DB.prepare(`
+./google.js:603:  .run();
+./google.js:1231:        await c.env.DB.prepare(`
+./google.js:1260:        .run();
+./google.js:1265:        await c.env.DB.prepare(`
+./google.js:1315:        .run();
+./google.js:1666:      await c.env.DB.prepare(`
+./google.js:1673:      .run();
+./google.js:2083:      await c.env.DB.prepare(`
+./google.js:2101:      .run();
+./google.js:3107:    await c.env.DB.prepare(`
+./google.js:3117:    .first();
+./google.js:3180:    await c.env.DB.prepare(`
+./google.js:3202:    .run();
+./google.js:3206:    await c.env.DB.prepare(`
+./google.js:3251:    .run();
+./google.js:3296:      await c.env.DB.prepare(`
+./google.js:3306:      .first();
+./google.js:3355:      await c.env.DB.prepare(`
+./google.js:3417:      .run();
+./google.js:3421:      await c.env.DB.prepare(`
+./google.js:3503:      .run();
+./google.js:3621:          await c.env.DB.prepare(`
+./google.js:3633:          .first();
+./google.js:3650:              await c.env.DB.prepare(`
+./google.js:3660:              .first();
+./google.js:3679:          await c.env.DB.prepare(`
+./google.js:3695:          .run();
+./google.js:3699:          await c.env.DB.prepare(`
+./google.js:3725:          .run();
+./google.js:3867:      await c.env.DB.prepare(`
+./google.js:3881:      .run();
+./google.js:3918:        await c.env.DB.prepare(`
+./google.js:3933:        .run();
+./cleanup.js:13:  const location = await env.DB.prepare(`
+./cleanup.js:17:  `).bind(locationId).first();
+./cleanup.js:39:  await env.DB.prepare(`
+./cleanup.js:46:  `).bind(locationId).run();
+./cleanup.js:57:  await env.DB.prepare(`
+./cleanup.js:64:  `).bind(locationId).run();
+./cleanup.js:78:  const tables = await env.DB.prepare(`
+./cleanup.js:90:  `).all();
+./cleanup.js:111:      await env.DB.prepare(`
+./cleanup.js:114:      `).bind(locationId).run();
+./cleanup.js:136:  await env.DB.prepare(`
+./cleanup.js:139:  `).bind(locationId).run();
+./outlets.js:38:  const location = await db.prepare(`
+./outlets.js:63:  .first();
+./outlets.js:78:  const parent = await db.prepare(`
+./outlets.js:103:  .first();
+./outlets.js:126:  const license = await db.prepare(`
+./outlets.js:133:  .first();
+./outlets.js:196:      await c.env.DB.prepare(`
+./outlets.js:212:      .all();
+./outlets.js:504:      await c.env.DB.prepare(`
+./outlets.js:511:      .first();
+./outlets.js:565:      await c.env.DB.prepare(`
+./outlets.js:572:      .first();
+./outlets.js:594:      await c.env.DB.prepare(`
+./outlets.js:606:      .first();
+./outlets.js:628:      await c.env.DB.prepare(`
+./outlets.js:635:      .first();
+./outlets.js:665:      await c.env.DB.prepare(`
+./outlets.js:752:      .run();
+./finance.js:142:      await c.env.DB.prepare(`
+./finance.js:161:      .first();
+./finance.js:176:      await c.env.DB.prepare(`
+./finance.js:203:      .first();
+./finance.js:239:        await c.env.DB.prepare(`
+./finance.js:266:        .first();
+./finance.js:293:      await c.env.DB.prepare(`
+./finance.js:320:      .first();
+./finance.js:330:      await c.env.DB.prepare(`
+./finance.js:419:      .first();
+./finance.js:429:      await c.env.DB.prepare(`
+./finance.js:448:      .first();
+./finance.js:734:    await c.env.DB.prepare(`
+./finance.js:774:    .run();
+./finance.js:862:      await c.env.DB.prepare(`
+./finance.js:908:      .all();
+./finance.js:924:      await c.env.DB.prepare(`
+./finance.js:962:      .all();
+./finance.js:972:      await c.env.DB.prepare(`
+./finance.js:1010:      .all();
+./finance.js:1020:      await c.env.DB.prepare(`
+./finance.js:1063:      .all();
+./finance.js:1242:      await c.env.DB.prepare(`
+./finance.js:1253:      .all();
+./finance.js:1264:        await c.env.DB.prepare(`
+./finance.js:1283:        .first();
+./finance.js:1291:        await c.env.DB.prepare(`
+./finance.js:1310:        .first();
+./finance.js:1318:        await c.env.DB.prepare(`
+./finance.js:1337:        .first();
+./finance.js:1345:        await c.env.DB.prepare(`
+./finance.js:1364:        .first();
+./finance.js:1443:    await c.env.DB.prepare(`
+./finance.js:1479:    .run();
+./finance.js:1535:      await c.env.DB.prepare(`
+./finance.js:1577:      .run();
+./finance.js:1669:      await c.env.DB.prepare(`
+./finance.js:1711:      .run();
+./index.js:217:        await env.DB.prepare(`
+./index.js:228:        `).all();
+./menu.js:83:      await c.env.DB.prepare(`
+./menu.js:154:      .all();
+./menu.js:227:          await c.env.DB.prepare(`
+./menu.js:248:          .all();
+./menu.js:286:          await c.env.DB.prepare(`
+./menu.js:317:          .first();
+./menu.js:437:          await c.env.DB.prepare(`
+./menu.js:511:          .all();
+./menu.js:721:        await c.env.DB.prepare(`
+./menu.js:733:        .first();
+./menu.js:845:    await c.env.DB.prepare(`
+./menu.js:895:    .run();
+./menu.js:1056:      await c.env.DB.prepare(`
+./menu.js:1072:      .first();
+./menu.js:1101:        await c.env.DB.prepare(`
+./menu.js:1116:        .first();
+./menu.js:1228:        await c.env.DB.prepare(`
+./menu.js:1246:        .all();
+./menu.js:1310:    await c.env.DB.prepare(`
+./menu.js:1356:    .run();
+./menu.js:1460:      await c.env.DB.prepare(`
+./menu.js:1475:      .first();
+./menu.js:1507:        await c.env.DB.prepare(`
+./menu.js:1522:        .first();
+./menu.js:1549:    await c.env.DB.prepare(`
+./menu.js:1566:    .run();
+./menu.js:1628:  await c.env.DB.prepare(`
+./menu.js:1634:  .run();
+./menu.js:1654:  const item = await c.env.DB.prepare(`
+./menu.js:1661:  .first();
+./menu.js:1669:  await c.env.DB.prepare(`
+./menu.js:1676:  .run();
+./menu.js:1697:  await c.env.DB.prepare(`
+./menu.js:1711:  .run();
+./menu.js:1792:      await c.env.DB.prepare(`
+./menu.js:1802:      .first();
+./menu.js:1830:        await c.env.DB.prepare(`
+./menu.js:1842:        .all();
+./menu.js:1876:    await c.env.DB.prepare(`
+./menu.js:1889:    .run();
+./production.js:117:    await c.env.DB.prepare(query)
+./production.js:119:      .all();
+./production.js:316:      await c.env.DB.prepare(`
+./production.js:343:      .run();
+./production.js:402:      await c.env.DB.prepare(`
+./production.js:415:      .first();
+./production.js:457:        await c.env.DB.prepare(`
+./production.js:489:        .run();
+./production.js:545:    await c.env.DB.prepare(`
+./production.js:557:    .run();
+./production.js:568:      await c.env.DB.prepare(`
+./production.js:590:      .first();
+./production.js:922:    await c.env.DB.prepare(`
+./production.js:939:    .first();
+./production.js:965:    await c.env.DB.prepare(`
+./production.js:983:    .first();
+./production.js:1123:      await c.env.DB.prepare(`
+./production.js:1140:      .first();
+./production.js:1334:    await c.env.DB.prepare(`
+./production.js:1352:    .first();
+./production.js:1397:    await c.env.DB.prepare(`
+./production.js:1416:    .run();
+./production.js:1445:    await c.env.DB.prepare(`
+./production.js:1467:    .first();
+./production.js:1623:    await c.env.DB.prepare(`
+./production.js:1639:    .first();
+./production.js:1683:    await c.env.DB.prepare(`
+./production.js:1829:    .all();
+./production.js:1983:      await c.env.DB.prepare(`
+./production.js:2000:      .first();
+./production.js:2063:      await c.env.DB.prepare(`
+./production.js:2072:      .run();
+./production.js:2327:      await c.env.DB.prepare(`
+./production.js:2343:      .first();
+./production.js:2382:        await c.env.DB.prepare(`
+./production.js:2399:        .first();
+./production.js:2414:        await c.env.DB.prepare(`
+./production.js:2429:        .first();
+./production.js:2447:      await c.env.DB.prepare(`
+./production.js:2456:      .run();
+./production.js:2474:      await c.env.DB.prepare(`
+./production.js:2483:      .run();
+./production.js:2515:        await c.env.DB.prepare(`
+./production.js:2526:        .run();
+./production.js:2562:    await c.env.DB.prepare(`
+./production.js:2601:    .run();
+./production.js:2741:      await c.env.DB.prepare(`
+./production.js:2758:      .first();
+./production.js:2855:      await c.env.DB.prepare(`
+./production.js:2868:      .first();
+./production.js:2948:    await c.env.DB.prepare(`
+./production.js:2962:    .run();
+./production.js:2969:    await c.env.DB.prepare(`
+./production.js:2983:    .run();
+./production.js:2990:    await c.env.DB.prepare(`
+./production.js:3024:    .run();
+./production.js:3218:      await c.env.DB.prepare(`
+./production.js:3235:      .first();
+./production.js:3271:      await c.env.DB.prepare(`
+./production.js:3288:      .all();
+./production.js:3413:        await c.env.DB.prepare(`
+./production.js:3431:        .first();
+./production.js:3555:          await c.env.DB.prepare(`
+./production.js:3572:          .first();
+./production.js:4021:      await c.env.DB.prepare(`
+./production.js:4038:      .first();
+./production.js:4128:      await c.env.DB.prepare(`
+./production.js:4140:      .run();
+./production.js:4194:      await c.env.DB.prepare(`
+./production.js:4213:      .first();
+./production.js:4310:      await c.env.DB.prepare(`
+./production.js:4325:      .run();
+./production.js:4387:      await c.env.DB.prepare(`
+./production.js:4407:      .all();
+./production.js:4759:      await c.env.DB.prepare(`
+./production.js:4776:      .first();
+./production.js:4863:      await c.env.DB.prepare(`
+./production.js:4877:      .run();
+./production.js:4917:      await c.env.DB.prepare(`
+./production.js:4934:      .first();
+./auth.js:53:  const inventoryResult = await db.prepare(`
+./auth.js:66:    .all();
+./auth.js:107:    const result = await db.prepare(`
+./auth.js:127:      .run();
+./auth.js:145:  const recipeResult = await db.prepare(`
+./auth.js:160:    .all();
+./auth.js:182:    const result = await db.prepare(`
+./auth.js:205:      .run();
+./auth.js:245:    await db.prepare(`
+./auth.js:256:      .run();
+./auth.js:263:  const ingredientResult = await db.prepare(`
+./auth.js:274:    .all();
+./auth.js:305:    await db.prepare(`
+./auth.js:322:      .run();
+./auth.js:333:  const menuResult = await db.prepare(`
+./auth.js:351:    .all();
+./auth.js:376:    const result = await db.prepare(`
+./auth.js:403:      .run();
+./auth.js:502:    await db.prepare(`
+./auth.js:516:      .run();
+./auth.js:550:    await db.prepare(`
+./auth.js:555:    .run();
+./auth.js:570:    await db.prepare(`
+./auth.js:575:    .run();
+./auth.js:592:    await db.prepare(`
+./auth.js:597:    .run();
+./auth.js:612:    await db.prepare(`
+./auth.js:617:    .run();
+./auth.js:857:        await c.env.DB.prepare(`
+./auth.js:869:        .first();
+./auth.js:903:      await c.env.DB.prepare(`
+./auth.js:914:      .first();
+./auth.js:955:        await c.env.DB.prepare(`
+./auth.js:962:        .first();
+./auth.js:1184:        await c.env.DB.prepare(`
+./auth.js:1191:        .first();
+./auth.js:1259:        await c.env.DB.prepare(`
+./auth.js:1316:        .run();
+./auth.js:1402:        await c.env.DB.prepare(`
+./auth.js:1423:        .run();
+./auth.js:1440:        await c.env.DB.prepare(`
+./auth.js:1445:        .run();
+./auth.js:1540:        await c.env.DB.prepare(`
+./auth.js:1552:        .run();
+./auth.js:1768:    await c.env.DB.prepare(`
+./auth.js:1776:    .first();
+./auth.js:1879:      await c.env.DB.prepare(`
+./auth.js:1887:      .first();
+./auth.js:1969:    await c.env.DB.prepare(`
+./auth.js:1977:    .first();
+./auth.js:1987:      await c.env.DB.prepare(`
+./auth.js:2008:      .run();
+./auth.js:2031:  await c.env.DB.prepare(`
+./auth.js:2037:  .run();
+./auth.js:2093:      await c.env.DB.prepare(`
+./auth.js:2103:      .first();
+./auth.js:2356:    await c.env.DB.prepare(`
+./auth.js:2362:    .run();
+./auth.js:2444:    await c.env.DB.prepare(`
+./auth.js:2490:    .first();
+./auth.js:2757:      const existing = await c.env.DB.prepare(
+./auth.js:2759:      ).bind(payload.location_id).first();
+./auth.js:2790:    await c.env.DB.prepare(`
+./auth.js:2810:    .run();
+./auth.js:2855:    const exists = await c.env.DB.prepare(`
+./auth.js:2860:      .first();
+./auth.js:2896:  await c.env.DB.prepare(query)
+./auth.js:2898:    .run();
+./auth.js:2958:    await c.env.DB.prepare(`
+./auth.js:2972:    .first();
+./auth.js:3021:      await c.env.DB.prepare(`
+./auth.js:3034:      .first();
+./auth.js:3102:      await c.env.DB.prepare(`
+./auth.js:3114:      .first();
+./auth.js:3236:    const location = await c.env.DB.prepare(`
+./auth.js:3242:    .first();
+./auth.js:3282:  const newLicense = await c.env.DB.prepare(`
+./auth.js:3288:  .first();
+./auth.js:3367:    await c.env.DB.prepare(`
+./auth.js:3373:    .first();
+./auth.js:3415:    await c.env.DB.prepare(`
+./auth.js:3423:    .run();
+./auth.js:3431:  await c.env.DB.prepare(`
+./auth.js:3443:  .run();
+./auth.js:3450:  await c.env.DB.prepare(`
+./auth.js:3461:  .run();
+./auth.js:3502:    await c.env.DB.prepare(`
+./auth.js:3507:    .run();
+./auth.js:3516:    await c.env.DB.prepare(`
+./auth.js:3521:    .run();
+./auth.js:3528:    await c.env.DB.prepare(`
+./auth.js:3533:    .run();
+./auth.js:3540:    await c.env.DB.prepare(`
+./auth.js:3545:    .run();
+./auth.js:3616:  await c.env.DB.prepare(`
+./auth.js:3622:  .run();
+./orders.js:81:        await c.env.DB.prepare(`
+./orders.js:93:        .first();
+./orders.js:127:      await c.env.DB.prepare(`
+./orders.js:138:      .first();
+./orders.js:213:        await c.env.DB.prepare(`
+./orders.js:228:        .first();
+./orders.js:297:      await c.env.DB.prepare(`
+./orders.js:309:      .first();
+./orders.js:332:      await c.env.DB.prepare(`
+./orders.js:343:      .first();
+./orders.js:375:      await c.env.DB.prepare(`
+./orders.js:453:      .run();
+./orders.js:534:        await c.env.DB.prepare(`
+./orders.js:554:        .first();
+./orders.js:623:          await c.env.DB.prepare(`
+./orders.js:635:          .first();
+./orders.js:665:          c.env.DB.prepare(`
+./orders.js:761:              await c.env.DB.prepare(`
+./orders.js:776:              .first();
+./orders.js:784:              await c.env.DB.prepare(`
+./orders.js:799:              .first();
+./orders.js:817:              await c.env.DB.prepare(`
+./orders.js:829:              .first();
+./orders.js:852:            c.env.DB.prepare(`
+./orders.js:911:          c.env.DB.prepare(`
+./orders.js:978:                await c.env.DB.prepare(`
+./orders.js:996:                .first();
+./orders.js:1004:                await c.env.DB.prepare(`
+./orders.js:1022:                .first();
+./orders.js:1070:                await c.env.DB.prepare(`
+./orders.js:1082:                .first();
+./orders.js:1105:              c.env.DB.prepare(`
+./orders.js:1190:          c.env.DB.prepare(`
+./orders.js:1275:              await c.env.DB.prepare(`
+./orders.js:1293:              .first();
+./orders.js:1305:              await c.env.DB.prepare(`
+./orders.js:1323:              .first();
+./orders.js:1371:              await c.env.DB.prepare(`
+./orders.js:1383:              .first();
+./orders.js:1406:            c.env.DB.prepare(`
+./orders.js:1472:      await c.env.DB.batch(
+./orders.js:1484:      await c.env.DB.prepare(`
+./orders.js:1493:      .first();
+./orders.js:1503:      await c.env.DB.prepare(`
+./orders.js:1512:      .run();
+./orders.js:1543:      await c.env.DB.prepare(`
+./orders.js:1558:      .first();
+./orders.js:1623:    await c.env.DB.prepare(`
+./orders.js:1650:    .run();
+./orders.js:1749:      await c.env.DB.prepare(`
+./orders.js:1762:      .first();
+./orders.js:1805:      await c.env.DB.prepare(`
+./orders.js:1817:      .first();
+./orders.js:1825:      await c.env.DB.prepare(`
+./orders.js:1836:      .first();
+./orders.js:1912:        await c.env.DB.prepare(`
+./orders.js:1932:        .first();
+./orders.js:1999:          c.env.DB.prepare(`
+./orders.js:2080:            await c.env.DB.prepare(`
+./orders.js:2094:            .first();
+./orders.js:2118:            c.env.DB.prepare(`
+./orders.js:2258:              c.env.DB.prepare(`
+./orders.js:2349:          c.env.DB.prepare(`
+./orders.js:2477:            c.env.DB.prepare(`
+./orders.js:2539:      await c.env.DB.batch(
+./orders.js:2590:          await c.env.DB.prepare(`
+./orders.js:2603:          .first();
+./orders.js:2623:      await c.env.DB.prepare(`
+./orders.js:2641:      .run();
+./orders.js:2664:      await c.env.DB.prepare(`
+./orders.js:2679:      .first();
+./orders.js:2745:    await c.env.DB.prepare(`
+./orders.js:2767:    .run();
+./orders.js:2832:    await c.env.DB.prepare(`
+./orders.js:2844:    .first();
+./orders.js:2874:      await c.env.DB.prepare(`
+./orders.js:2892:      .first();
+./orders.js:2904:      await c.env.DB.prepare(`
+./orders.js:2922:      .first();
+./orders.js:2935:  const item = await c.env.DB.prepare(`
+./orders.js:2941:  .first();
+./orders.js:2955:    await c.env.DB.prepare(`
+./orders.js:2961:    .run();
+./orders.js:2965:    await c.env.DB.prepare(`
+./orders.js:2971:    .run();
+./orders.js:2977:  const totalRes = await c.env.DB.prepare(`
+./orders.js:2984:  .first();
+./orders.js:2988:  await c.env.DB.prepare(`
+./orders.js:2994:  .run();
+./orders.js:3007:  const item = await c.env.DB.prepare(`
+./orders.js:3013:  .first();
+./orders.js:3027:    const comboItems = await c.env.DB.prepare(`
+./orders.js:3034:    .all();
+./orders.js:3047:      await c.env.DB.prepare(`
+./orders.js:3054:      .run();
+./orders.js:3061:        await c.env.DB.prepare(`
+./orders.js:3082:        .run();
+./orders.js:3088:      await c.env.DB.prepare(`
+./orders.js:3095:      .run();
+./orders.js:3105:      await c.env.DB.prepare(`
+./orders.js:3112:      .run();
+./orders.js:3114:      await c.env.DB.prepare(`
+./orders.js:3133:      .run();
+./orders.js:3137:      await c.env.DB.prepare(`
+./orders.js:3144:      .run();
+./orders.js:3151:  const totals = await c.env.DB.prepare(`
+./orders.js:3158:  .first();
+./orders.js:3162:  await c.env.DB.prepare(`
+./orders.js:3168:  .run();
+./orders.js:3181:  const itemsRes = await c.env.DB.prepare(`
+./orders.js:3186:  .all();
+./orders.js:3215:    await c.env.DB.prepare(`
+./orders.js:3221:    .run();
+./orders.js:3226:  await c.env.DB.prepare(`
+./orders.js:3232:  .run();
+./orders.js:3260:  const order = await c.env.DB.prepare(`
+./orders.js:3267:  .first();
+./orders.js:3283:  await c.env.DB.prepare(`
+./orders.js:3291:  .run();
+./orders.js:3296:  const remaining = await c.env.DB.prepare(`
+./orders.js:3303:  .first();
+./orders.js:3309:    await c.env.DB.prepare(`
+./orders.js:3316:    .run();
+./orders.js:3332:  const promos = await c.env.DB.prepare(`
+./orders.js:3337:  `).all();
+./orders.js:3373:  await c.env.DB.prepare(`
+./orders.js:3387:  .run();
+./orders.js:3398:  await c.env.DB.prepare(`
+./orders.js:3410:  .run();
+./orders.js:3420:    await c.env.DB.prepare(`
+./orders.js:3505:    .all();
+./orders.js:3680:      await c.env.DB.prepare(`
+./orders.js:3690:      .first();
+./orders.js:3716:      await c.env.DB.prepare(`
+./orders.js:3726:      .all();
+./orders.js:3841:        await c.env.DB.prepare(`
+./orders.js:3856:        .first();
+./orders.js:3926:            await c.env.DB.prepare(`
+./orders.js:3939:            .all();
+./orders.js:3982:              await c.env.DB.prepare(`
+./orders.js:3993:              .first();
+./orders.js:4061:          await c.env.DB.prepare(`
+./orders.js:4072:          .first();
+./orders.js:4094:        await c.env.DB.prepare(`
+./orders.js:4103:        .run();
+./orders.js:4134:          await c.env.DB.prepare(`
+./orders.js:4156:          .all();
+./orders.js:4202:            await c.env.DB.prepare(`
+./orders.js:4217:            .first();
+./orders.js:4279:            await c.env.DB.prepare(`
+./orders.js:4290:            .first();
+./orders.js:4316:          await c.env.DB.prepare(`
+./orders.js:4325:          .run();
+./orders.js:4375:    await c.env.DB.prepare(`
+./orders.js:4390:    .run();
+./orders.js:4419:      await c.env.DB.prepare(`
+./orders.js:4436:      .first();
+./orders.js:4470:    await c.env.DB.prepare(`
+./orders.js:4481:    .run();
+./orders.js:4489:      await c.env.DB.prepare(`
+./orders.js:4503:      .first();
+./orders.js:4518:      await c.env.DB.prepare(`
+./orders.js:4528:      .run();
+./orders.js:4593:  const orders = await c.env.DB.prepare(`
+./orders.js:4602:  .all();
+./orders.js:4640:    await c.env.DB.prepare(`
+./orders.js:4654:    .first();
+./orders.js:4690:    await c.env.DB.prepare(`
+./orders.js:4702:    .first();
+./orders.js:4743:    await c.env.DB.prepare(`
+./orders.js:4753:    .run();
+./orders.js:4797:  const order = await DB.prepare(`
+./orders.js:4810:    .first();
+./orders.js:4829:  const config = await DB.prepare(`
+./orders.js:4835:    .first();
+./orders.js:4840:  const itemsRes = await DB.prepare(`
+./orders.js:4846:    .all();
+./orders.js:4855:    const customer = await DB.prepare(`
+./orders.js:4862:      .first();
+./orders.js:4901:    const promo = await DB.prepare(`
+./orders.js:4909:      .first();
+./orders.js:5000:    const order = await c.env.DB.prepare(`
+./orders.js:5003:    `).bind(order_id, payload.location_id).first();
+./orders.js:5016:    const kotRes = await c.env.DB.prepare(`
+./orders.js:5019:    `).bind(order.location_id, order.shift_id).first();
+./orders.js:5026:    const newOrder = await c.env.DB.prepare(`
+./orders.js:5053:    ).run();
+./orders.js:5060:    const dbItems = await c.env.DB.prepare(`
+./orders.js:5062:    `).bind(order_id).all();
+./orders.js:5084:      await c.env.DB.prepare(`
+./orders.js:5097:      ).run();
+./orders.js:5102:        await c.env.DB.prepare(`
+./orders.js:5104:        `).bind(remaining, item.id).run();
+./orders.js:5106:        await c.env.DB.prepare(`
+./orders.js:5108:        `).bind(item.id).run();
+./orders.js:5144:        await c.env.DB.prepare(`
+./orders.js:5158:        ).run();
+./orders.js:5163:          await c.env.DB.prepare(`
+./orders.js:5165:          `).bind(remaining, item.id).run();
+./orders.js:5167:          await c.env.DB.prepare(`
+./orders.js:5169:          `).bind(item.id).run();
+./orders.js:5179:      const res = await c.env.DB.prepare(`
+./orders.js:5181:      `).bind(orderId).all();
+./orders.js:5199:      const orderRow = await c.env.DB.prepare(`
+./orders.js:5201:      `).bind(orderId).first();
+./orders.js:5203:      const tax = await c.env.DB.prepare(`
+./orders.js:5208:      `).bind(orderRow.location_id).first();
+./orders.js:5223:      await c.env.DB.prepare(`
+./orders.js:5244:      ).run();
+./orders.js:5292:    const order = await DB.prepare(`
+./orders.js:5305:      .first();
+./orders.js:5316:    const itemsRes = await DB.prepare(`
+./orders.js:5325:      .all();
+./orders.js:5346:    const config = await DB.prepare(`
+./orders.js:5352:      .first();
+./orders.js:5360:        await DB.prepare(`
+./orders.js:5367:        .first();
+./orders.js:5424:        await DB.prepare(`
+./orders.js:5431:        .first();
+./orders.js:5536:    await DB.prepare(`
+./orders.js:5557:      .run();
+./orders.js:5576:      await DB.prepare(`
+./orders.js:5595:        .run();
+./orders.js:5648:      await c.env.DB.prepare(`
+./orders.js:5727:      .all();
+./orders.js:5754:      await c.env.DB.prepare(`
+./orders.js:5774:      .all();
+./orders.js:6120:      await c.env.DB.prepare(`
+./orders.js:6131:      .first();
+./orders.js:6214:      await c.env.DB.prepare(`
+./orders.js:6229:      .first();
+./orders.js:6399:        await c.env.DB.prepare(`
+./orders.js:6408:        .first();
+./orders.js:6453:      await c.env.DB.prepare(`
+./orders.js:6473:      .first();
+./orders.js:6520:    await c.env.DB.prepare(`
+./orders.js:6552:    .run();
+./orders.js:6559:    await c.env.DB.prepare(`
+./orders.js:6574:    .run();
+./orders.js:6595:        await c.env.DB.prepare(`
+./orders.js:6606:        .first();
+./orders.js:6621:        await c.env.DB.prepare(`
+./orders.js:6631:        .first();
+./orders.js:6646:      await c.env.DB.prepare(`
+./orders.js:6723:      .run();
+./orders.js:6732:        await c.env.DB.prepare(`
+./orders.js:6751:        .run();
+./orders.js:6843:    const order = await c.env.DB.prepare(`
+./orders.js:6851:    .first();
+./orders.js:6907:    await c.env.DB.prepare(`
+./orders.js:6922:    .run();
+./orders.js:6959:    const order = await c.env.DB.prepare(`
+./orders.js:6969:    .first();
+./orders.js:6980:    const items = await c.env.DB.prepare(`
+./orders.js:6993:    .all();
+./instagram.js:197:    await c.env.DB.prepare(`
+./instagram.js:212:      .run();
+./instagram.js:378:        await c.env.DB.prepare(`
+./instagram.js:389:          .first();
+./instagram.js:417:        await c.env.DB.prepare(`
+./instagram.js:422:          .run();
+./instagram.js:442:      await c.env.DB.prepare(`
+./instagram.js:447:        .run();
+./instagram.js:687:      await c.env.DB.prepare(`
+./instagram.js:725:        .run();
+./instagram.js:890:        await c.env.DB.prepare(`
+./instagram.js:905:          .first();
+./instagram.js:988:        await c.env.DB.prepare(`
+./instagram.js:1001:          .first();
+./instagram.js:1102:        await c.env.DB.prepare(`
+./instagram.js:1115:          .first();
+./instagram.js:1365:        await c.env.DB.prepare(`
+./instagram.js:1379:          .first();
+./instagram.js:1540:      await c.env.DB.prepare(`
+./instagram.js:1547:        .run();
+./instagram.js:1791:      await c.env.DB.prepare(`
+./instagram.js:1798:        .run();
+./instagram.js:1919:      await c.env.DB.prepare(`
+./instagram.js:1926:        .run();
+./delivery-partners.js:14:  const result = await c.env.DB.prepare(`
+./delivery-partners.js:26:  .all();
+./delivery-partners.js:48:  const result = await c.env.DB.prepare(`
+./delivery-partners.js:59:  .all();
+./delivery-partners.js:106:    await c.env.DB.prepare(`
+./delivery-partners.js:117:    .first();
+./delivery-partners.js:125:  await c.env.DB.prepare(`
+./delivery-partners.js:147:  .run();
+./delivery-partners.js:199:  await c.env.DB.prepare(`
+./delivery-partners.js:213:  .run();
+./delivery-partners.js:241:  await c.env.DB.prepare(`
+./delivery-partners.js:251:  .run();
+./loyalty.js:23:    const existing = await DB.prepare(`
+./loyalty.js:25:    `).bind(code).first();
+./loyalty.js:75:    const customer = await DB.prepare(`
+./loyalty.js:81:    .first();
+./loyalty.js:93:    const config = await DB.prepare(`
+./loyalty.js:99:    .first();
+./loyalty.js:135:      const cooldown = await DB.prepare(`
+./loyalty.js:145:      .first();
+./loyalty.js:176:        const location = await DB.prepare(`
+./loyalty.js:180:        .first();
+./loyalty.js:190:        await DB.prepare(`
+./loyalty.js:199:        .run();
+./loyalty.js:206:        await DB.prepare(`
+./loyalty.js:216:        .run();
+./loyalty.js:234:      await DB.prepare(`
+./loyalty.js:241:      .run();
+./loyalty.js:269:      await DB.prepare(`
+./loyalty.js:276:      .run();
+./loyalty.js:300:  const customer = await DB.prepare(`
+./loyalty.js:304:  `).bind(mobile, locationId).first();
+./loyalty.js:310:  const config = await DB.prepare(`
+./loyalty.js:314:  `).bind(locationId).first();
+./loyalty.js:329:  const cooldownData = await DB.prepare(`
+./loyalty.js:340:  .first();
+./loyalty.js:371:  await DB.prepare(`
+./loyalty.js:378:  .run();
+./growth.js:160:    await c.env.DB.prepare(`
+./growth.js:200:    .first();
+./growth.js:340:    await c.env.DB.prepare(`
+./growth.js:377:    .all();
+./growth.js:959:    await c.env.DB.prepare(`
+./growth.js:1008:    .first();
+./growth.js:1012:    await c.env.DB.prepare(`
+./growth.js:1067:    .all();
+./growth.js:1071:    await c.env.DB.prepare(`
+./growth.js:1123:    .all();
+./growth.js:1425:    await c.env.DB.prepare(`
+./growth.js:1442:    .first();
+./growth.js:2917:      await c.env.DB.prepare(`
+./growth.js:2954:      .run();
+./growth.js:3034:    await c.env.DB.prepare(`
+./growth.js:3051:    .first();
+./growth.js:3120:    await c.env.DB.prepare(`
+./growth.js:3141:    .all();
+./growth.js:3181:    await c.env.DB.prepare(`
+./growth.js:3196:    .all();
+./growth.js:3297:    await c.env.DB.prepare(`
+./growth.js:3350:    .run();
+./growth.js:4286:      await c.env.DB.prepare(`
+./growth.js:4357:      .run();
+./growth.js:4512:        await c.env.DB.prepare(`
+./growth.js:4531:        .first();
+./growth.js:4603:      await c.env.DB.prepare(`
+./growth.js:4635:      .run();
+./growth.js:4778:        await c.env.DB.prepare(`
+./growth.js:4790:        .first();
+./growth.js:4808:      await c.env.DB.prepare(`
+./growth.js:4819:      .run();
+./growth.js:4826:      await c.env.DB.prepare(`
+./growth.js:4837:      .run();
+./growth.js:5011:      await c.env.DB.prepare(`
+./growth.js:5022:      .run();
+./growth.js:5144:        await c.env.DB.prepare(`
+./growth.js:5147:        .first();
+./growth.js:5155:        await c.env.DB.prepare(`
+./growth.js:5167:        .first();
+./growth.js:5176:        await c.env.DB.prepare(`
+./growth.js:5184:        .all();
+./inventory.js:76:    await c.env.DB.prepare(`
+./inventory.js:105:    .all();
+./inventory.js:383:      await c.env.DB.prepare(`
+./inventory.js:401:      .first();
+./inventory.js:558:      await c.env.DB.prepare(`
+./inventory.js:573:      .run();
+./inventory.js:595:      await c.env.DB.prepare(`
+./inventory.js:626:      .run();
+./inventory.js:640:      await c.env.DB.prepare(`
+./inventory.js:673:      .run();
+./inventory.js:691:      await c.env.DB.prepare(`
+./inventory.js:705:      .all();
+./inventory.js:944:      await c.env.DB.prepare(`
+./inventory.js:955:      .first();
+./inventory.js:984:      await c.env.DB.prepare(`
+./inventory.js:1001:      .run();
+./inventory.js:1111:      await c.env.DB.prepare(`
+./inventory.js:1126:      .first();
+./inventory.js:1193:      await c.env.DB.prepare(`
+./inventory.js:1210:      .all();
+./inventory.js:1235:    await c.env.DB.prepare(`
+./inventory.js:1246:    .run();
+./inventory.js:1258:    await c.env.DB.prepare(`
+./inventory.js:1288:    .run();
+./inventory.js:1419:      await c.env.DB.prepare(`
+./inventory.js:1432:      .first();
+./inventory.js:1450:      await c.env.DB.prepare(`
+./inventory.js:1463:      .first();
+./inventory.js:1490:      await c.env.DB.prepare(`
+./inventory.js:1503:      .run();
+./inventory.js:1510:    await c.env.DB.prepare(`
+./inventory.js:1555:    .run();
+./inventory.js:1711:      await db.prepare(`
+./inventory.js:1729:      .first();
+./inventory.js:1826:      await db.prepare(`
+./inventory.js:1843:      .all();
+./inventory.js:1873:      await db.prepare(`
+./inventory.js:1891:      .first();
+./inventory.js:1904:        await db.prepare(`
+./inventory.js:1922:        .first();
+./inventory.js:2137:          await db.prepare(`
+./inventory.js:2153:          .first();
+./inventory.js:2381:          await db.prepare(`
+./inventory.js:2398:          .first();
+./inventory.js:2428:          await db.prepare(`
+./inventory.js:2445:          .first();
+./inventory.js:2654:          await db.prepare(`
+./inventory.js:2671:          .first();
+./inventory.js:2748:          await db.prepare(`
+./inventory.js:2765:          .run();
+./inventory.js:2810:        await db.prepare(`
+./inventory.js:2846:        .run();
+./inventory.js:2926:        await db.prepare(`
+./inventory.js:2943:        .run();
+./inventory.js:2989:      await db.prepare(`
+./inventory.js:3027:      .run();
+./inventory.js:3117:      await db.prepare(`
+./inventory.js:3134:      .run();
+./inventory.js:3185:    await db.prepare(`
+./inventory.js:3223:    .run();
+./inventory.js:3231:      await db.prepare(`
+./inventory.js:3247:      .first();
+./inventory.js:3534:      await c.env.DB.prepare(`
+./inventory.js:3574:      .all();
+./inventory.js:3662:      await c.env.DB.prepare(`
+./inventory.js:3672:      .all();
+./inventory.js:3703:          await c.env.DB.prepare(`
+./inventory.js:3715:          .first();
+./inventory.js:3991:        await c.env.DB.prepare(`
+./inventory.js:4008:        .first();
+./inventory.js:4047:      await c.env.DB.prepare(`
+./inventory.js:4064:      .all();
+./inventory.js:4268:            await c.env.DB.prepare(`
+./inventory.js:4284:            .first();
+./inventory.js:4402:          await c.env.DB.prepare(`
+./inventory.js:4415:          .run();
+./inventory.js:4449:        await c.env.DB.prepare(`
+./inventory.js:4489:        .run();
+./inventory.js:4643:            await c.env.DB.prepare(`
+./inventory.js:4659:            .first();
+./inventory.js:4717:            await c.env.DB.prepare(`
+./inventory.js:4734:            .first();
+./inventory.js:5089:            await c.env.DB.prepare(`
+./inventory.js:5105:            .first();
+./inventory.js:5325:          await c.env.DB.prepare(`
+./inventory.js:5341:          .run();
+./inventory.js:5385:        await c.env.DB.prepare(`
+./inventory.js:5425:        .run();
+./inventory.js:5678:      await c.env.DB.prepare(`
+./inventory.js:5692:      .first();
+./inventory.js:5794:      await c.env.DB.prepare(`
+./inventory.js:5805:      .first();
+./inventory.js:5838:      await c.env.DB.prepare(`
+./inventory.js:5851:      .first();
+./inventory.js:5937:    await c.env.DB.prepare(`
+./inventory.js:5952:    .run();
+./inventory.js:5959:    await c.env.DB.prepare(`
+./inventory.js:5971:    .run();
+./inventory.js:5985:    await c.env.DB.prepare(`
+./inventory.js:6019:    .run();
+./inventory.js:6292:      await c.env.DB.prepare(`
+./inventory.js:6340:      .run();
+./inventory.js:6462:      await c.env.DB.prepare(`
+./inventory.js:6475:      .all();
+./inventory.js:6604:      await c.env.DB.prepare(`
+./inventory.js:6649:      .all();
+./inventory.js:6657:      await c.env.DB.prepare(`
+./inventory.js:6699:      .all();
+./inventory.js:6847:      await c.env.DB.prepare(`
+./inventory.js:6863:      .first();
+./inventory.js:6923:        await c.env.DB.prepare(`
+./inventory.js:6944:        .all();
+./inventory.js:7037:        await c.env.DB.prepare(`
+./inventory.js:7050:        .run();
+./inventory.js:7057:        await c.env.DB.prepare(`
+./inventory.js:7095:        .run();
+./inventory.js:7113:      await c.env.DB.prepare(`
+./inventory.js:7126:      .run();
+./inventory.js:7133:      await c.env.DB.prepare(`
+./inventory.js:7169:      .run();
+./inventory.js:7210:    await c.env.DB.prepare(`
+./inventory.js:7223:    .run();
+./inventory.js:7230:    await c.env.DB.prepare(`
+./inventory.js:7270:    .run();

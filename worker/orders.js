@@ -3344,9 +3344,13 @@ app.get("/promotions/active", async (c) => {
 
 // =====================
 // GET TODAY ORDERS
-// FINAL - CLEAN ACTIVE ITEMS ONLY
+// OPTIMIZED VERSION
 // =====================
 app.get("/orders/today", async (c) => {
+
+  // =====================================================
+  // AUTHENTICATE
+  // =====================================================
 
   const payload = await authenticate(c);
 
@@ -3356,19 +3360,16 @@ app.get("/orders/today", async (c) => {
     }, 401);
   }
 
-  const locationId =
-    payload.location_id;
+
+  const locationId = payload.location_id;
 
 
   // =====================================================
   // AUTO CANCEL OLD ONLINE ORDERS
   // =====================================================
   //
-  // IMPORTANT:
   // ONLINE is determined by order_source.
-  // DO NOT use customer_mobile here.
-  //
-  // Customer mobile is optional for both POS and ONLINE.
+  // Customer mobile is NOT used to determine order source.
   //
   await c.env.DB.prepare(`
     UPDATE orders
@@ -3383,18 +3384,14 @@ app.get("/orders/today", async (c) => {
         '-150 minutes'
       )
   `)
-  .bind(locationId)
-  .run();
+    .bind(locationId)
+    .run();
 
 
   // =====================================================
-  // AUTO CANCEL OLD ONLINE ORDERS
-  // SYNC THEIR ITEMS
+  // SYNC CANCELLED ORDERS TO ORDER ITEMS
   // =====================================================
-  //
-  // When an ONLINE order is cancelled,
-  // make sure its active order_items are cancelled too.
-  //
+
   await c.env.DB.prepare(`
     UPDATE order_items
     SET status = 'cancelled'
@@ -3404,103 +3401,186 @@ app.get("/orders/today", async (c) => {
       WHERE location_id = ?
         AND status = 'cancelled'
     )
-    AND status NOT IN ('cancelled', 'wasted')
+    AND status NOT IN (
+      'cancelled',
+      'wasted'
+    )
   `)
-  .bind(locationId)
-  .run();
+    .bind(locationId)
+    .run();
 
 
   // =====================================================
   // FETCH TODAY'S ACTIVE ORDERS
   // =====================================================
   //
-  // Only active order_items are returned.
+  // IMPORTANT:
+  // Do NOT use:
   //
-  const rows =
-    await c.env.DB.prepare(`
-      SELECT
+  // date(o.created_at) = ...
+  //
+  // because applying a function to the indexed column
+  // can prevent SQLite from efficiently using the
+  // (location_id, created_at) index.
+  //
+  // Instead use a range:
+  //
+  // today 00:00:00
+  // <= created_at <
+  // tomorrow 00:00:00
+  // =====================================================
 
-        o.id,
-        o.location_id,
-        o.shift_id,
+  const rows = await c.env.DB.prepare(`
+    SELECT
 
-        o.kot_number
-          AS order_kot_number,
+      -- ===============================================
+      -- ORDER
+      -- ===============================================
 
-        o.order_mode,
-        o.table_no,
+      o.id,
 
-        o.total_amount,
+      o.location_id,
 
-        o.status
-          AS order_status,
+      o.shift_id,
 
-        o.created_at,
-        o.food_cost,
 
-        -- =============================================
-        -- ORDER SOURCE
-        -- =============================================
-        -- POS or ONLINE
-        -- This is the source of truth.
-        -- =============================================
-        o.order_source,
+      o.kot_number
+        AS order_kot_number,
 
-        -- =============================================
-        -- CUSTOMER INFORMATION
-        -- =============================================
-        -- Optional for both POS and ONLINE.
-        -- Never use this to determine source.
-        -- =============================================
-        o.customer_mobile,
 
-        -- =============================================
-        -- ORDER ITEMS
-        -- =============================================
-        oi.item_name,
-        oi.quantity,
-        oi.kot_number,
+      o.order_mode,
 
-        oi.status
-          AS item_status
+      o.table_no,
 
-      FROM orders o
 
-      LEFT JOIN order_items oi
-        ON oi.order_id = o.id
+      o.total_amount,
 
-        -- =============================================
-        -- ONLY ACTIVE ITEMS
-        -- =============================================
-        AND oi.status NOT IN (
-          'cancelled',
-          'wasted'
+
+      o.status
+        AS order_status,
+
+
+      o.created_at,
+
+
+      o.food_cost,
+
+
+      -- ===============================================
+      -- ORDER SOURCE
+      -- ===============================================
+      -- POS or ONLINE
+      -- Source of truth.
+      -- ===============================================
+
+      o.order_source,
+
+
+      -- ===============================================
+      -- CUSTOMER INFORMATION
+      -- ===============================================
+      -- Optional for both POS and ONLINE.
+      -- Never use this to determine source.
+      -- ===============================================
+
+      o.customer_mobile,
+
+
+      -- ===============================================
+      -- ORDER ITEMS
+      -- ===============================================
+
+      oi.item_name,
+
+      oi.quantity,
+
+      oi.kot_number,
+
+
+      oi.status
+        AS item_status
+
+
+    FROM orders o
+
+
+    -- ===============================================
+    -- JOIN ACTIVE ORDER ITEMS
+    -- ===============================================
+
+    LEFT JOIN order_items oi
+
+      ON oi.order_id = o.id
+
+      AND oi.status NOT IN (
+        'cancelled',
+        'wasted'
+      )
+
+
+    -- ===============================================
+    -- FILTER ORDERS
+    -- ===============================================
+
+    WHERE o.location_id = ?
+
+
+      -- =============================================
+      -- ACTIVE ORDERS ONLY
+      -- =============================================
+
+      AND o.status IN (
+        'pending',
+        'confirmed',
+        'ready',
+        'paid'
+      )
+
+
+      -- =============================================
+      -- TODAY
+      -- =============================================
+      --
+      -- IST:
+      -- UTC + 5 hours 30 minutes
+      --
+      -- Start:
+      -- Today 00:00:00
+      --
+      -- End:
+      -- Tomorrow 00:00:00
+      -- =============================================
+
+      AND o.created_at >=
+        date(
+          'now',
+          '+5 hours',
+          '+30 minutes'
         )
 
-      WHERE o.location_id = ?
 
-        -- =============================================
-        -- ACTIVE ORDERS ONLY
-        -- =============================================
-        AND o.status IN (
-          'pending',
-          'confirmed',
-          'ready',
-          'paid'
+      AND o.created_at <
+        datetime(
+          date(
+            'now',
+            '+5 hours',
+            '+30 minutes'
+          ),
+          '+1 day'
         )
 
-        -- =============================================
-        -- TODAY
-        -- =============================================
-        AND date(o.created_at) =
-            date(
-              'now',
-              '+5 hours',
-              '+30 minutes'
-            )
 
-      ORDER BY o.id DESC
-    `)
+    -- ===============================================
+    -- NEWEST FIRST
+    -- ===============================================
+    --
+    -- This works naturally with the
+    -- (location_id, created_at) index.
+    -- ===============================================
+
+    ORDER BY o.created_at DESC
+
+  `)
     .bind(locationId)
     .all();
 
@@ -3514,9 +3594,11 @@ app.get("/orders/today", async (c) => {
 
   for (const row of rows.results) {
 
-    // ================================================
+
+    // =================================================
     // CREATE ORDER
-    // ================================================
+    // =================================================
+
     if (!groupedOrders[row.id]) {
 
       groupedOrders[row.id] = {
@@ -3524,46 +3606,58 @@ app.get("/orders/today", async (c) => {
         id:
           row.id,
 
+
         location_id:
           row.location_id,
+
 
         shift_id:
           row.shift_id,
 
+
         kot_number:
           row.order_kot_number,
+
 
         order_mode:
           row.order_mode,
 
+
         table_no:
           row.table_no,
+
 
         total_amount:
           row.total_amount,
 
+
         status:
           row.order_status,
+
 
         created_at:
           row.created_at,
 
+
         food_cost:
           row.food_cost,
 
-        // ==========================================
-        // 🔥 SOURCE OF TRUTH
-        // ==========================================
+
+        // =============================================
+        // SOURCE OF TRUTH
+        // =============================================
+
         order_source:
           row.order_source,
 
-        // ==========================================
-        // CUSTOMER MOBILE
-        // ==========================================
-        // Optional information only.
-        // ==========================================
+
+        // =============================================
+        // OPTIONAL CUSTOMER INFORMATION
+        // =============================================
+
         customer_mobile:
           row.customer_mobile,
+
 
         items: []
 
@@ -3572,9 +3666,10 @@ app.get("/orders/today", async (c) => {
     }
 
 
-    // ================================================
+    // =================================================
     // ADD ACTIVE ITEM
-    // ================================================
+    // =================================================
+
     if (row.item_name) {
 
       groupedOrders[row.id].items.push({
@@ -3582,11 +3677,14 @@ app.get("/orders/today", async (c) => {
         item_name:
           row.item_name,
 
+
         quantity:
           row.quantity,
 
+
         kot_number:
           row.kot_number,
+
 
         status:
           row.item_status
@@ -3602,15 +3700,17 @@ app.get("/orders/today", async (c) => {
   // REMOVE EMPTY ORDERS
   // =====================================================
   //
-  // Edge case:
-  // An order may exist but all of its items could
-  // already be cancelled/wasted.
+  // An order could theoretically remain active while
+  // all of its items are cancelled or wasted.
   //
-  const finalOrders =
-    Object.values(groupedOrders)
-      .filter(order =>
-        order.items.length > 0
-      );
+  // Do not send those empty orders to the KDS.
+  // =====================================================
+
+  const finalOrders = Object
+    .values(groupedOrders)
+    .filter(order =>
+      order.items.length > 0
+    );
 
 
   // =====================================================
