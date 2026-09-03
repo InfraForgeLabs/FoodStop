@@ -4684,26 +4684,73 @@ app.post("/orders/mark-kot-ready", async (c) => {
 
 // =====================
 // GET PENDING
+// OPTIMIZED
 // =====================
 app.get("/orders/pending", async (c) => {
 
   const payload = await authenticate(c);
-  if (!payload) return c.json({ error: "Unauthorized" }, 401);
 
-  const orders = await c.env.DB.prepare(`
-    SELECT *
-    FROM orders
-    WHERE location_id = ?
-    AND status = 'pending'
-    AND date(created_at) = date('now', '+5 hours', '+30 minutes')
-    ORDER BY id DESC
-  `)
-  .bind(payload.location_id)
-  .all();
+  if (!payload) {
+    return c.json(
+      {
+        error: "Unauthorized"
+      },
+      401
+    );
+  }
 
-  return c.json({ orders: orders.results });
+
+  const orders =
+    await c.env.DB.prepare(`
+      SELECT *
+      FROM orders
+      WHERE location_id = ?
+      AND status = 'pending'
+
+      -- =============================================
+      -- TODAY IN IST
+      -- =============================================
+      -- Use a date range instead of:
+      --
+      -- date(created_at) = ...
+      --
+      -- This allows SQLite to efficiently use the
+      -- location_id + created_at index.
+      -- =============================================
+
+      AND created_at >=
+        date(
+          'now',
+          '+5 hours',
+          '+30 minutes'
+        )
+
+      AND created_at <
+        datetime(
+          date(
+            'now',
+            '+5 hours',
+            '+30 minutes'
+          ),
+          '+1 day'
+        )
+
+      ORDER BY created_at DESC
+    `)
+    .bind(
+      payload.location_id
+    )
+    .all();
+
+
+  return c.json({
+
+    orders:
+      orders.results
+
+  });
+
 });
-
 
 // =====================
 // MARK ORDER READY
