@@ -7,39 +7,91 @@ const app = new Hono();
 // REPORTS
 // SHARED / SEPARATE INVENTORY AWARE
 // =====================
+
 app.get("/reports", async (c) => {
 
-  const payload = await authenticate(c);
+  const payload =
+    await authenticate(c);
 
   if (!payload) {
+
     return c.json(
-      { error: "Unauthorized" },
+      {
+        error: "Unauthorized"
+      },
       401
     );
+
   }
 
-  let from = c.req.query("from");
-  let to = c.req.query("to");
+
+  let from =
+    c.req.query("from");
+
+  let to =
+    c.req.query("to");
+
 
   // =====================
   // DEFAULT DATE = TODAY
   // =====================
 
-  if (!from || !to) {
+  if (
+    !from ||
+    !to
+  ) {
 
     const today =
       new Date().toLocaleDateString(
         "en-CA",
         {
-          timeZone: "Asia/Kolkata"
+          timeZone:
+            "Asia/Kolkata"
         }
       );
 
-    from = today;
-    to = today;
+    from =
+      today;
+
+    to =
+      today;
+
   }
 
+
   try {
+
+    // =====================================================
+    // EXCLUSIVE END DATE
+    //
+    // Example:
+    //
+    // from = 2026-09-01
+    // to   = 2026-09-03
+    //
+    // Query:
+    //
+    // created_at >= 2026-09-01
+    // AND
+    // created_at < 2026-09-04
+    //
+    // This allows SQLite/D1 to use indexes efficiently.
+    // =====================================================
+
+    const endDate =
+      new Date(
+        `${to}T00:00:00`
+      );
+
+    endDate.setDate(
+      endDate.getDate() + 1
+    );
+
+    const toExclusive =
+      endDate
+        .toISOString()
+        .split("T")[0];
+
 
     // =====================================================
     // LOCATION CONTEXT
@@ -69,6 +121,7 @@ app.get("/reports", async (c) => {
     );
 
     console.log({
+
       location_id:
         locationId,
 
@@ -82,7 +135,11 @@ app.get("/reports", async (c) => {
         payload.inventory_mode,
 
       from,
-      to
+
+      to,
+
+      toExclusive
+
     });
 
 
@@ -93,74 +150,103 @@ app.get("/reports", async (c) => {
 
     const summary =
       await c.env.DB.prepare(`
+
         SELECT
 
           COUNT(*) AS total_orders,
+
 
           COALESCE(
             SUM(final_amount),
             0
           ) AS total_sales,
 
+
           COALESCE(
             SUM(
-              COALESCE(food_cost, 0)
+              COALESCE(
+                food_cost,
+                0
+              )
             ),
             0
           ) AS total_food_cost,
 
+
           COALESCE(
             SUM(
               final_amount -
-              COALESCE(food_cost, 0)
+              COALESCE(
+                food_cost,
+                0
+              )
             ),
             0
           ) AS gross_profit,
 
+
           COALESCE(
             SUM(
-              COALESCE(loyalty_discount, 0)
+              COALESCE(
+                loyalty_discount,
+                0
+              )
             ),
             0
           ) AS total_loyalty_discount,
 
+
           COALESCE(
             SUM(
-              COALESCE(promo_discount, 0)
+              COALESCE(
+                promo_discount,
+                0
+              )
             ),
             0
           ) AS total_promo_discount,
 
+
           SUM(
             CASE
+
               WHEN loyalty_discount > 0
               THEN 1
+
               ELSE 0
+
             END
           ) AS loyalty_used,
 
+
           SUM(
             CASE
+
               WHEN promo_discount > 0
               THEN 1
+
               ELSE 0
+
             END
           ) AS promo_used
 
+
         FROM orders
+
 
         WHERE location_id = ?
 
         AND status = 'paid'
 
-        AND DATE(created_at)
-          BETWEEN ? AND ?
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .first();
 
@@ -172,6 +258,7 @@ app.get("/reports", async (c) => {
 
     const paymentSplit =
       await c.env.DB.prepare(`
+
         SELECT
 
           COALESCE(
@@ -194,6 +281,7 @@ app.get("/reports", async (c) => {
             0
           ) AS cash_total,
 
+
           COALESCE(
             SUM(
               CASE
@@ -214,6 +302,7 @@ app.get("/reports", async (c) => {
             0
           ) AS upi_total,
 
+
           COALESCE(
             SUM(
               CASE
@@ -228,20 +317,23 @@ app.get("/reports", async (c) => {
             0
           ) AS online_total
 
+
         FROM orders
+
 
         WHERE location_id = ?
 
         AND status = 'paid'
 
-        AND DATE(created_at)
-          BETWEEN ? AND ?
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .first();
 
@@ -253,6 +345,7 @@ app.get("/reports", async (c) => {
 
     const orderWastage =
       await c.env.DB.prepare(`
+
         SELECT
 
           COALESCE(
@@ -265,31 +358,33 @@ app.get("/reports", async (c) => {
             0
           ) AS total
 
+
         FROM order_items oi
+
 
         JOIN orders o
           ON o.id = oi.order_id
+
 
         WHERE o.location_id = ?
 
         AND oi.status = 'wasted'
 
-        AND DATE(o.created_at)
-          BETWEEN ? AND ?
+        AND o.created_at >= ?
+
+        AND o.created_at < ?
 
       `)
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .first();
 
 
     // =====================================================
     // INVENTORY WASTAGE
-    //
-    // IMPORTANT:
     //
     // SHARED:
     //   MAIN inventory
@@ -302,6 +397,7 @@ app.get("/reports", async (c) => {
 
     const invWastage =
       await c.env.DB.prepare(`
+
         SELECT
 
           COALESCE(
@@ -312,23 +408,29 @@ app.get("/reports", async (c) => {
             0
           ) AS total
 
+
         FROM inventory_movements
+
 
         WHERE location_id = ?
 
         AND reference_type IN (
+
           'WASTAGE',
+
           'WASTAGE_SUB_RECIPE'
+
         )
 
-        AND DATE(created_at)
-          BETWEEN ? AND ?
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
         inventoryLocationId,
         from,
-        to
+        toExclusive
       )
       .first();
 
@@ -342,18 +444,25 @@ app.get("/reports", async (c) => {
         summary?.total_sales || 0
       );
 
+
     const totalFoodCost =
       Number(
         summary?.total_food_cost || 0
       );
 
+
     const totalWastage =
+
       Number(
         orderWastage?.total || 0
-      ) +
+      )
+
+      +
+
       Number(
         invWastage?.total || 0
       );
+
 
     const grossProfit =
       Number(
@@ -364,10 +473,17 @@ app.get("/reports", async (c) => {
     // =====================================================
     // OVERHEADS
     // CURRENT OUTLET
+    //
+    // IMPORTANT:
+    //
+    // Your current database query uses expense_date,
+    // so we keep expense_date here instead of changing
+    // it to created_at.
     // =====================================================
 
     const overhead =
       await c.env.DB.prepare(`
+
         SELECT
 
           COALESCE(
@@ -375,18 +491,21 @@ app.get("/reports", async (c) => {
             0
           ) AS total_overheads
 
+
         FROM overhead_expenses
+
 
         WHERE location_id = ?
 
-        AND expense_date
-          BETWEEN ? AND ?
+        AND expense_date >= ?
+
+        AND expense_date < ?
 
       `)
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .first();
 
@@ -402,24 +521,30 @@ app.get("/reports", async (c) => {
     // =====================================================
 
     const foodCostPercent =
+
       totalSales > 0
+
         ? (
             (
               totalFoodCost /
               totalSales
             ) * 100
           ).toFixed(2)
+
         : "0.00";
 
 
     const grossMarginPercent =
+
       totalSales > 0
+
         ? (
             (
               grossProfit /
               totalSales
             ) * 100
           ).toFixed(2)
+
         : "0.00";
 
 
@@ -430,6 +555,7 @@ app.get("/reports", async (c) => {
 
     const ordersRes =
       await c.env.DB.prepare(`
+
         SELECT
 
           id,
@@ -438,21 +564,26 @@ app.get("/reports", async (c) => {
 
           kot_number,
 
+
           final_amount
             AS total_amount,
+
 
           COALESCE(
             food_cost,
             0
           ) AS food_cost,
 
+
           (
             final_amount -
+
             COALESCE(
               food_cost,
               0
             )
           ) AS profit,
+
 
           payment_type,
 
@@ -472,14 +603,18 @@ app.get("/reports", async (c) => {
 
           created_at AS paid_at
 
+
         FROM orders
+
 
         WHERE location_id = ?
 
         AND status = 'paid'
 
-        AND DATE(created_at)
-          BETWEEN ? AND ?
+        AND created_at >= ?
+
+        AND created_at < ?
+
 
         ORDER BY created_at ASC
 
@@ -487,7 +622,7 @@ app.get("/reports", async (c) => {
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .all();
 
@@ -503,6 +638,7 @@ app.get("/reports", async (c) => {
 
     const orderItemsRes =
       await c.env.DB.prepare(`
+
         SELECT
 
           order_id,
@@ -513,12 +649,18 @@ app.get("/reports", async (c) => {
 
           price
 
+
         FROM order_items
 
+
         WHERE status NOT IN (
+
           'cancelled',
+
           'wasted'
+
         )
+
 
         AND order_id IN (
 
@@ -530,10 +672,12 @@ app.get("/reports", async (c) => {
 
           AND status = 'paid'
 
-          AND DATE(created_at)
-            BETWEEN ? AND ?
+          AND created_at >= ?
+
+          AND created_at < ?
 
         )
+
 
         ORDER BY order_id DESC
 
@@ -541,7 +685,7 @@ app.get("/reports", async (c) => {
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .all();
 
@@ -549,33 +693,40 @@ app.get("/reports", async (c) => {
     const itemsMap = {};
 
 
-    (orderItemsRes.results || [])
-      .forEach(i => {
+    (
+      orderItemsRes?.results || []
+    )
+    .forEach(i => {
 
-        if (!itemsMap[i.order_id]) {
+      if (
+        !itemsMap[i.order_id]
+      ) {
 
-          itemsMap[i.order_id] = [];
+        itemsMap[i.order_id] = [];
 
-        }
+      }
 
-        itemsMap[i.order_id].push({
 
-          name:
-            i.name,
+      itemsMap[i.order_id].push({
 
-          qty:
-            Number(
-              i.quantity || 0
-            ),
+        name:
+          i.name,
 
-          price:
-            Number(
-              i.price || 0
-            )
 
-        });
+        qty:
+          Number(
+            i.quantity || 0
+          ),
+
+
+        price:
+          Number(
+            i.price || 0
+          )
 
       });
+
+    });
 
 
     // =====================================================
@@ -588,6 +739,7 @@ app.get("/reports", async (c) => {
 
     const analyticsRes =
       await c.env.DB.prepare(`
+
         WITH parent_items AS (
 
           SELECT
@@ -604,22 +756,31 @@ app.get("/reports", async (c) => {
 
             oi.addon_group_id
 
+
           FROM order_items oi
+
 
           JOIN orders o
             ON o.id = oi.order_id
+
 
           WHERE o.location_id = ?
 
           AND o.status = 'paid'
 
-          AND DATE(o.created_at)
-            BETWEEN ? AND ?
+          AND o.created_at >= ?
+
+          AND o.created_at < ?
+
 
           AND oi.status NOT IN (
+
             'cancelled',
+
             'wasted'
+
           )
+
 
           AND oi.item_name NOT LIKE '↳%'
 
@@ -629,15 +790,19 @@ app.get("/reports", async (c) => {
 
         ),
 
+
         addon_totals AS (
 
           SELECT
 
             addon_group_id,
 
+
             SUM(
-              quantity * price
+              quantity *
+              price
             ) AS addon_sales,
+
 
             SUM(
               COALESCE(
@@ -646,11 +811,16 @@ app.get("/reports", async (c) => {
               )
             ) AS addon_food_cost
 
+
           FROM order_items
 
-          WHERE addon_group_id IS NOT NULL
+
+          WHERE addon_group_id
+            IS NOT NULL
+
 
           AND (
+
             item_name LIKE '↳%'
 
             OR item_name LIKE '->%'
@@ -659,27 +829,39 @@ app.get("/reports", async (c) => {
 
           )
 
+
           AND status NOT IN (
+
             'cancelled',
+
             'wasted'
+
           )
 
-          GROUP BY addon_group_id
+
+          GROUP BY
+            addon_group_id
 
         )
+
 
         SELECT
 
           p.item_name,
 
+
           SUM(
             p.quantity
           ) AS total_qty,
 
+
           SUM(
-            p.quantity * p.price
+            p.quantity *
+            p.price
           )
+
           +
+
           COALESCE(
             SUM(
               a.addon_sales
@@ -687,13 +869,16 @@ app.get("/reports", async (c) => {
             0
           ) AS total_sales,
 
+
           SUM(
             COALESCE(
               p.food_cost,
               0
             )
           )
+
           +
+
           COALESCE(
             SUM(
               a.addon_food_cost
@@ -701,14 +886,19 @@ app.get("/reports", async (c) => {
             0
           ) AS total_food_cost
 
+
         FROM parent_items p
 
+
         LEFT JOIN addon_totals a
+
           ON a.addon_group_id =
              p.addon_group_id
 
+
         GROUP BY
           p.item_name
+
 
         ORDER BY
           total_qty DESC
@@ -717,63 +907,73 @@ app.get("/reports", async (c) => {
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .all();
 
 
     const analytics =
-      (analyticsRes?.results || [])
-        .map(a => {
+      (
+        analyticsRes?.results || []
+      )
+      .map(a => {
 
-          const sales =
+        const sales =
+          Number(
+            a.total_sales || 0
+          );
+
+
+        const foodCost =
+          Number(
+            a.total_food_cost || 0
+          );
+
+
+        const itemGrossProfit =
+          sales -
+          foodCost;
+
+
+        return {
+
+          item_name:
+            a.item_name,
+
+
+          qty_sold:
             Number(
-              a.total_sales || 0
-            );
-
-          const foodCost =
-            Number(
-              a.total_food_cost || 0
-            );
-
-          const grossProfit =
-            sales -
-            foodCost;
+              a.total_qty || 0
+            ),
 
 
-          return {
+          sales,
 
-            item_name:
-              a.item_name,
 
-            qty_sold:
-              Number(
-                a.total_qty || 0
-              ),
+          food_cost:
+            foodCost,
 
-            sales,
 
-            food_cost:
-              foodCost,
+          gross_profit:
+            itemGrossProfit,
 
-            gross_profit:
-              grossProfit,
 
-            food_cost_percent:
-              sales > 0
+          food_cost_percent:
 
-                ? (
-                    (
-                      foodCost /
-                      sales
-                    ) * 100
-                  ).toFixed(2)
+            sales > 0
 
-                : "0.00"
+              ? (
+                  (
+                    foodCost /
+                    sales
+                  ) * 100
+                ).toFixed(2)
 
-          };
+              : "0.00"
 
-        });
+        };
+
+      });
 
 
     // =====================================================
@@ -783,46 +983,63 @@ app.get("/reports", async (c) => {
 
     const deliveriesRes =
       await c.env.DB.prepare(`
+
         SELECT
 
           delivery_partner_name
             AS partner_name,
 
-          COUNT(*) AS total_orders,
 
-          COALESCE(
-            SUM(final_amount),
-            0
-          ) AS total_sales,
+          COUNT(*)
+            AS total_orders,
+
 
           COALESCE(
             SUM(
+              final_amount
+            ),
+            0
+          ) AS total_sales,
+
+
+          COALESCE(
+            SUM(
+
               final_amount *
+
               COALESCE(
                 delivery_commission_percent,
                 0
-              ) / 100
+              )
+
+              / 100
+
             ),
             0
           ) AS total_commission
 
+
         FROM orders
+
 
         WHERE location_id = ?
 
         AND status = 'paid'
 
-        AND DATE(created_at)
-          BETWEEN ? AND ?
+        AND created_at >= ?
+
+        AND created_at < ?
 
         AND delivery_partner_id
           IS NOT NULL
+
 
         GROUP BY
 
           delivery_partner_id,
 
           delivery_partner_name
+
 
         ORDER BY
           total_sales DESC
@@ -831,34 +1048,39 @@ app.get("/reports", async (c) => {
       .bind(
         locationId,
         from,
-        to
+        toExclusive
       )
       .all();
 
 
     const deliveries =
-      (deliveriesRes?.results || [])
-        .map(d => ({
+      (
+        deliveriesRes?.results || []
+      )
+      .map(d => ({
 
-          partner_name:
-            d.partner_name,
+        partner_name:
+          d.partner_name,
 
-          total_orders:
-            Number(
-              d.total_orders || 0
-            ),
 
-          total_sales:
-            Number(
-              d.total_sales || 0
-            ),
+        total_orders:
+          Number(
+            d.total_orders || 0
+          ),
 
-          total_commission:
-            Number(
-              d.total_commission || 0
-            )
 
-        }));
+        total_sales:
+          Number(
+            d.total_sales || 0
+          ),
+
+
+        total_commission:
+          Number(
+            d.total_commission || 0
+          )
+
+      }));
 
 
     // =====================================================
@@ -867,10 +1089,14 @@ app.get("/reports", async (c) => {
 
     const totalDeliveryCommission =
       deliveries.reduce(
+
         (sum, d) =>
+
           sum +
           d.total_commission,
+
         0
+
       );
 
 
@@ -879,9 +1105,19 @@ app.get("/reports", async (c) => {
     // =====================================================
 
     const netProfit =
-      grossProfit -
-      totalWastage -
-      totalOverheads -
+
+      grossProfit
+
+      -
+
+      totalWastage
+
+      -
+
+      totalOverheads
+
+      -
+
       totalDeliveryCommission;
 
 
@@ -893,6 +1129,7 @@ app.get("/reports", async (c) => {
 
       success: true,
 
+
       summary: {
 
         total_orders:
@@ -900,18 +1137,22 @@ app.get("/reports", async (c) => {
             summary?.total_orders || 0
           ),
 
+
         total_sales:
           totalSales,
+
 
         cash_total:
           Number(
             paymentSplit?.cash_total || 0
           ),
 
+
         upi_total:
           Number(
             paymentSplit?.upi_total || 0
           ),
+
 
         // ONLINE DELIVERY PAYMENTS
         online_total:
@@ -919,54 +1160,68 @@ app.get("/reports", async (c) => {
             paymentSplit?.online_total || 0
           ),
 
+
         total_food_cost:
           totalFoodCost,
 
+
         total_wastage:
           totalWastage,
+
 
         order_wastage:
           Number(
             orderWastage?.total || 0
           ),
 
+
         inventory_wastage:
           Number(
             invWastage?.total || 0
           ),
 
+
         gross_profit:
           grossProfit,
+
 
         net_profit:
           netProfit,
 
+
         total_delivery_commission:
           totalDeliveryCommission,
+
 
         food_cost_percent:
           foodCostPercent,
 
+
         gross_margin_percent:
           grossMarginPercent,
 
+
         total_overheads:
           totalOverheads,
+
 
         total_loyalty_discount:
           Number(
             summary?.total_loyalty_discount || 0
           ),
 
+
         total_promo_discount:
           Number(
             summary?.total_promo_discount || 0
           ),
 
+
         loyalty_used:
           Number(
             summary?.loyalty_used || 0
           ),
+
 
         promo_used:
           Number(
@@ -975,29 +1230,37 @@ app.get("/reports", async (c) => {
 
       },
 
+
       analytics,
+
 
       deliveries,
 
+
       orders:
+
         orders.map(o => ({
 
           ...o,
+
 
           cash_amount:
             Number(
               o.cash_amount || 0
             ),
 
+
           upi_amount:
             Number(
               o.upi_amount || 0
             ),
 
+
           delivery_commission_percent:
             Number(
               o.delivery_commission_percent || 0
             ),
+
 
           items:
             itemsMap[o.id] || []
@@ -1013,6 +1276,7 @@ app.get("/reports", async (c) => {
       "REPORT ERROR:",
       err.message
     );
+
 
     return c.json(
       {

@@ -5773,8 +5773,10 @@ app.post("/orders/collect-money", async (c) => {
 });
 
 // =====================
-// GET FOR PAYMENT
-// FINAL - WITH LOYALTY AUTO-FILL
+// GET ORDERS FOR PAYMENT
+// OPTIMIZED
+// TODAY ONLY
+// INDIA TIMEZONE
 // =====================
 app.get("/orders/for-payment", async (c) => {
 
@@ -5786,11 +5788,74 @@ app.get("/orders/for-payment", async (c) => {
     }, 401);
   }
 
+
   try {
 
-    // =====================
-    // 🔥 FETCH ORDERS + LOYALTY
-    // =====================
+    // ========================================
+    // 📅 GET TODAY'S DATE IN INDIA
+    // ========================================
+    const now = new Date();
+
+    const indiaDate = new Intl.DateTimeFormat(
+      "en-CA",
+      {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }
+    ).format(now);
+
+
+    // ========================================
+    // 📅 TODAY RANGE
+    // ========================================
+    // Example:
+    //
+    // todayStart:
+    // 2026-09-03T00:00:00+05:30
+    //
+    // tomorrowStart:
+    // 2026-09-04T00:00:00+05:30
+    // ========================================
+    const [year, month, day] =
+      indiaDate.split("-");
+
+
+    const todayStart =
+      `${year}-${month}-${day}T00:00:00+05:30`;
+
+
+    const tomorrow = new Date(
+      `${todayStart}`
+    );
+
+    tomorrow.setDate(
+      tomorrow.getDate() + 1
+    );
+
+
+    const tomorrowParts =
+      new Intl.DateTimeFormat(
+        "en-CA",
+        {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }
+      )
+      .format(tomorrow)
+      .split("-");
+
+
+    const tomorrowStart =
+      `${tomorrowParts[0]}-${tomorrowParts[1]}-${tomorrowParts[2]}T00:00:00+05:30`;
+
+
+    // ========================================
+    // 🔥 FETCH TODAY'S ACTIVE ORDERS
+    // ========================================
     const ordersRes =
       await c.env.DB.prepare(`
         SELECT
@@ -5822,30 +5887,15 @@ app.get("/orders/for-payment", async (c) => {
           o.user_id,
           o.user_name,
 
-          -- ==========================================
-          -- 🔥 ORDER SOURCE
-          -- ==========================================
-          -- POS or ONLINE
-          -- This is the source of truth.
-          -- ==========================================
+          -- ORDER SOURCE
           o.order_source,
 
-          -- ==========================================
-          -- 📱 CUSTOMER MOBILE
-          -- ==========================================
-          -- Optional customer information.
-          -- NEVER use this to determine POS/ONLINE.
-          -- ==========================================
+          -- CUSTOMER
           o.customer_mobile,
 
-          -- ==========================================
-          -- 👤 CUSTOMER NAME
-          -- ==========================================
           lc.name AS customer_name,
 
-          -- ==========================================
-          -- 🎁 LOYALTY DATA
-          -- ==========================================
+          -- LOYALTY
           CASE
             WHEN lc.reward_status = 'available'
             THEN lc.reward_code
@@ -5862,6 +5912,11 @@ app.get("/orders/for-payment", async (c) => {
 
         WHERE o.location_id = ?
 
+          -- TODAY ONLY
+          AND o.created_at >= ?
+          AND o.created_at < ?
+
+          -- ACTIVE / UNPAID ONLY
           AND o.status NOT IN (
             'paid',
             'wasted',
@@ -5870,7 +5925,11 @@ app.get("/orders/for-payment", async (c) => {
 
         ORDER BY o.id DESC
       `)
-      .bind(payload.location_id)
+      .bind(
+        payload.location_id,
+        todayStart,
+        tomorrowStart
+      )
       .all();
 
 
@@ -5878,9 +5937,9 @@ app.get("/orders/for-payment", async (c) => {
       ordersRes.results || [];
 
 
-    // =====================
-    // 🔥 NO ORDERS
-    // =====================
+    // ========================================
+    // NO ORDERS
+    // ========================================
     if (orders.length === 0) {
 
       return c.json({
@@ -5890,11 +5949,22 @@ app.get("/orders/for-payment", async (c) => {
     }
 
 
-    // =====================
-    // 🔥 FETCH ITEMS
-    // =====================
+    // ========================================
+    // GET ORDER IDS
+    // ========================================
     const orderIds =
-      orders.map(o => o.id);
+      orders.map(
+        order => order.id
+      );
+
+
+    // ========================================
+    // FETCH ITEMS
+    // ========================================
+    const placeholders =
+      orderIds
+        .map(() => "?")
+        .join(",");
 
 
     const itemsRes =
@@ -5912,9 +5982,7 @@ app.get("/orders/for-payment", async (c) => {
         FROM order_items
 
         WHERE order_id IN (
-          ${orderIds
-            .map(() => "?")
-            .join(",")}
+          ${placeholders}
         )
       `)
       .bind(...orderIds)
@@ -5925,284 +5993,350 @@ app.get("/orders/for-payment", async (c) => {
       itemsRes.results || [];
 
 
-    // =====================
-    // 🔥 GROUP ITEMS
-    // =====================
-    const itemsMap = {};
+    // ========================================
+    // 🔥 PROCESS ITEMS
+    // ONE PASS ONLY
+    // ========================================
+    const orderDataMap =
+      new Map();
 
 
-    items.forEach(item => {
+    for (const item of items) {
 
-      if (!itemsMap[item.order_id]) {
-        itemsMap[item.order_id] = [];
+      // ======================================
+      // SKIP CANCELLED / WASTED
+      // ======================================
+      if (
+        item.status === "cancelled" ||
+        item.status === "wasted"
+      ) {
+        continue;
       }
 
-      itemsMap[item.order_id].push(item);
 
-    });
+      // ======================================
+      // CREATE ORDER DATA
+      // ======================================
+      let orderData =
+        orderDataMap.get(
+          item.order_id
+        );
 
 
-    // =====================
-    // 🔥 BUILD FINAL RESPONSE
-    // =====================
-    const finalOrders =
-      orders.map(order => {
+      if (!orderData) {
 
-        const orderItems =
-          itemsMap[order.id] || [];
+        orderData = {
 
+          items: [],
 
-        // =====================
-        // ✅ ACTIVE ITEMS ONLY
-        // =====================
-        const activeItems =
-          orderItems.filter(
-            i =>
-              ![
-                "cancelled",
-                "wasted"
-              ].includes(i.status)
-          );
+          baseAmount: 0,
 
+          allItemsReady: true,
 
-        // =====================
-        // 🔥 SAFE BASE TOTAL
-        // =====================
-        const baseAmount =
-          activeItems.reduce(
-            (sum, i) =>
-              sum +
-              (
-                Number(i.price || 0) *
-                Number(i.quantity || 1)
-              ),
-            0
-          );
-
-
-        // =====================
-        // 🔥 GST
-        // =====================
-        const gstEnabled =
-          Number(order.gst_enabled) === 1;
-
-        const gstRate =
-          Number(order.gst_rate || 0);
-
-
-        let gstAmount =
-          Number(order.gst_amount || 0);
-
-        let finalAmount =
-          Number(order.final_amount);
-
-
-        // =====================
-        // 🔥 FALLBACK TOTAL
-        // =====================
-        if (
-          order.final_amount == null ||
-          isNaN(finalAmount)
-        ) {
-
-          if (gstEnabled) {
-
-            gstAmount =
-              (
-                baseAmount *
-                gstRate
-              ) / 100;
-
-            finalAmount =
-              baseAmount +
-              gstAmount;
-
-          } else {
-
-            gstAmount = 0;
-
-            finalAmount =
-              baseAmount;
-
-          }
-
-        }
-
-
-        // =====================
-        // 🔥 ALL ITEMS READY
-        // =====================
-        const allItemsReady =
-          activeItems.length > 0 &&
-          activeItems.every(
-            i =>
-              i.status === "ready"
-          );
-
-
-        // =====================
-        // 🔥 KOT STATUS
-        // =====================
-        const kotStatus = {};
-
-
-        activeItems.forEach(i => {
-
-          if (!kotStatus[i.kot_number]) {
-
-            kotStatus[i.kot_number] = {
-              total: 0,
-              ready: 0
-            };
-
-          }
-
-          kotStatus[i.kot_number].total++;
-
-
-          if (
-            i.status === "ready"
-          ) {
-
-            kotStatus[i.kot_number].ready++;
-
-          }
-
-        });
-
-
-        // =====================
-        // 🔥 PAYMENT AMOUNTS
-        // =====================
-        let cash =
-          Number(
-            order.cash_amount || 0
-          );
-
-        let upi =
-          Number(
-            order.upi_amount || 0
-          );
-
-
-        if (
-          order.payment_type === "Cash"
-        ) {
-
-          cash =
-            finalAmount;
-
-          upi = 0;
-
-        } else if (
-          order.payment_type === "UPI"
-        ) {
-
-          cash = 0;
-
-          upi =
-            finalAmount;
-
-        }
-
-
-        // =====================
-        // 🔥 FINAL ORDER
-        // =====================
-        return {
-
-          ...order,
-
-          // ========================================
-          // 🔥 ORDER SOURCE
-          // ========================================
-          // POS / ONLINE
-          // ========================================
-          order_source:
-            order.order_source || "POS",
-
-
-          // ========================================
-          // 🎁 LOYALTY
-          // ========================================
-          reward_code:
-            order.reward_code || null,
-
-          reward_status:
-            order.reward_status || null,
-
-
-          // ========================================
-          // 💰 TOTALS
-          // ========================================
-          total_amount:
-            baseAmount,
-
-          gst_amount:
-            gstAmount,
-
-          final_amount:
-            finalAmount,
-
-          gst_enabled:
-            gstEnabled ? 1 : 0,
-
-          gst_rate:
-            gstRate,
-
-
-          // ========================================
-          // 💵 PAYMENT
-          // ========================================
-          cash_amount:
-            cash,
-
-          upi_amount:
-            upi,
-
-
-          // ========================================
-          // 🍔 ITEMS
-          // ========================================
-          items:
-            activeItems,
-
-          all_items_ready:
-            allItemsReady,
-
-          kot_status:
-            kotStatus,
-
-
-          // ========================================
-          // 🔥 QR / ONLINE FLAG
-          // ========================================
-          // IMPORTANT:
-          // NEVER use customer_mobile here.
-          // ========================================
-          is_qr_order:
-            order.order_source === "ONLINE"
+          kotStatus: {}
 
         };
 
-      });
+
+        orderDataMap.set(
+          item.order_id,
+          orderData
+        );
+
+      }
 
 
-    // =====================
-    // 🔥 RETURN RESPONSE
-    // =====================
+      // ======================================
+      // STORE ITEM
+      // ======================================
+      orderData.items.push(
+        item
+      );
+
+
+      // ======================================
+      // CALCULATE BASE AMOUNT
+      // ======================================
+      orderData.baseAmount +=
+
+        Number(
+          item.price || 0
+        )
+
+        *
+
+        Number(
+          item.quantity || 1
+        );
+
+
+      // ======================================
+      // CHECK IF ALL READY
+      // ======================================
+      if (
+        item.status !== "ready"
+      ) {
+
+        orderData.allItemsReady =
+          false;
+
+      }
+
+
+      // ======================================
+      // KOT STATUS
+      // ======================================
+      const kotNumber =
+        item.kot_number;
+
+
+      if (
+        !orderData.kotStatus[kotNumber]
+      ) {
+
+        orderData.kotStatus[kotNumber] = {
+
+          total: 0,
+
+          ready: 0
+
+        };
+
+      }
+
+
+      orderData.kotStatus[kotNumber]
+        .total += 1;
+
+
+      if (
+        item.status === "ready"
+      ) {
+
+        orderData.kotStatus[kotNumber]
+          .ready += 1;
+
+      }
+
+    }
+
+
+    // ========================================
+    // 🔥 BUILD FINAL RESPONSE
+    // ========================================
+    const finalOrders =
+      orders.map(
+        order => {
+
+          const itemData =
+            orderDataMap.get(
+              order.id
+            );
+
+
+          // ====================================
+          // ITEMS
+          // ====================================
+          const activeItems =
+            itemData?.items || [];
+
+
+          const baseAmount =
+            itemData?.baseAmount || 0;
+
+
+          const allItemsReady =
+            activeItems.length > 0 &&
+            itemData?.allItemsReady === true;
+
+
+          const kotStatus =
+            itemData?.kotStatus || {};
+
+
+          // ====================================
+          // GST
+          // ====================================
+          const gstEnabled =
+            Number(
+              order.gst_enabled
+            ) === 1;
+
+
+          const gstRate =
+            Number(
+              order.gst_rate || 0
+            );
+
+
+          let gstAmount =
+            Number(
+              order.gst_amount || 0
+            );
+
+
+          let finalAmount =
+            Number(
+              order.final_amount
+            );
+
+
+          // ====================================
+          // FALLBACK TOTAL
+          // ====================================
+          if (
+            order.final_amount == null ||
+            Number.isNaN(finalAmount)
+          ) {
+
+            if (gstEnabled) {
+
+              gstAmount =
+                (
+                  baseAmount *
+                  gstRate
+                ) / 100;
+
+
+              finalAmount =
+                baseAmount +
+                gstAmount;
+
+            } else {
+
+              gstAmount = 0;
+
+              finalAmount =
+                baseAmount;
+
+            }
+
+          }
+
+
+          // ====================================
+          // PAYMENT AMOUNTS
+          // ====================================
+          let cash =
+            Number(
+              order.cash_amount || 0
+            );
+
+
+          let upi =
+            Number(
+              order.upi_amount || 0
+            );
+
+
+          if (
+            order.payment_type === "Cash"
+          ) {
+
+            cash =
+              finalAmount;
+
+            upi = 0;
+
+          }
+
+          else if (
+            order.payment_type === "UPI"
+          ) {
+
+            cash = 0;
+
+            upi =
+              finalAmount;
+
+          }
+
+
+          // ====================================
+          // FINAL ORDER
+          // ====================================
+          return {
+
+            ...order,
+
+
+            // ORDER SOURCE
+            order_source:
+              order.order_source || "POS",
+
+
+            // LOYALTY
+            reward_code:
+              order.reward_code || null,
+
+            reward_status:
+              order.reward_status || null,
+
+
+            // TOTALS
+            total_amount:
+              baseAmount,
+
+            gst_amount:
+              gstAmount,
+
+            final_amount:
+              finalAmount,
+
+            gst_enabled:
+              gstEnabled ? 1 : 0,
+
+            gst_rate:
+              gstRate,
+
+
+            // PAYMENT
+            cash_amount:
+              cash,
+
+            upi_amount:
+              upi,
+
+
+            // ITEMS
+            items:
+              activeItems,
+
+            all_items_ready:
+              allItemsReady,
+
+            kot_status:
+              kotStatus,
+
+
+            // QR / ONLINE
+            is_qr_order:
+              order.order_source === "ONLINE"
+
+          };
+
+        }
+      );
+
+
+    // ========================================
+    // RETURN RESPONSE
+    // ========================================
     return c.json({
       orders:
         finalOrders
     });
 
 
-  } catch (err) {
+  }
+
+  catch (err) {
 
     console.error(
       "FOR PAYMENT ERROR:",
       err
     );
+
 
     return c.json({
 

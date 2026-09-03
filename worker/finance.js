@@ -857,6 +857,7 @@ app.post("/finance/add", async (c) => {
 // =========================================
 // TRANSACTIONS
 // SHARED / SEPARATE INVENTORY AWARE
+// OPTIMIZED FOR INDEXED DATE RANGE QUERIES
 // =========================================
 
 app.get("/finance/transactions", async (c) => {
@@ -865,6 +866,7 @@ app.get("/finance/transactions", async (c) => {
 
     const user =
       c.get("user");
+
 
     // =====================================
     // CURRENT OUTLET
@@ -889,6 +891,10 @@ app.get("/finance/transactions", async (c) => {
       location_id;
 
 
+    // =====================================
+    // DATE RANGE
+    // =====================================
+
     const from =
       c.req.query("from");
 
@@ -897,6 +903,55 @@ app.get("/finance/transactions", async (c) => {
 
     const filter =
       c.req.query("filter") || "all";
+
+
+    // =====================================
+    // VALIDATE DATE RANGE
+    // =====================================
+
+    if (!from || !to) {
+
+      return c.json(
+        {
+          error:
+            "from and to dates are required"
+        },
+        400
+      );
+
+    }
+
+
+    // =====================================
+    // INDEX-FRIENDLY DATE RANGE
+    //
+    // Example:
+    //
+    // from = 2026-01-01
+    // to   = 2026-09-03
+    //
+    // Query:
+    //
+    // >= 2026-01-01
+    // <  2026-09-04
+    //
+    // This allows SQLite / D1
+    // to use composite indexes.
+    // =====================================
+
+    const toDate =
+      new Date(
+        `${to}T00:00:00`
+      );
+
+    toDate.setDate(
+      toDate.getDate() + 1
+    );
+
+    const nextDay =
+      toDate
+        .toISOString()
+        .split("T")[0];
 
 
     // =====================================
@@ -930,9 +985,15 @@ app.get("/finance/transactions", async (c) => {
             THEN final_amount
 
             ELSE
-              COALESCE(cash_amount, 0)
+              COALESCE(
+                cash_amount,
+                0
+              )
               +
-              COALESCE(upi_amount, 0)
+              COALESCE(
+                upi_amount,
+                0
+              )
 
           END AS total_amount,
 
@@ -943,14 +1004,19 @@ app.get("/finance/transactions", async (c) => {
 
         WHERE location_id = ?
 
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
+
         location_id,
+
         from,
-        to
+
+        nextDay
+
       )
       .all();
 
@@ -961,10 +1027,11 @@ app.get("/finance/transactions", async (c) => {
     // IMPORTANT:
     //
     // SHARED:
-    //   MAIN purchases
+    //   MAIN inventory purchases
     //
     // SEPARATE:
-    //   OUTLET purchases
+    //   OUTLET inventory purchases
+    //
     // =====================================
 
     const purchases =
@@ -997,14 +1064,19 @@ app.get("/finance/transactions", async (c) => {
 
         WHERE location_id = ?
 
-        AND DATE(purchased_at)
-        BETWEEN DATE(?) AND DATE(?)
+        AND purchased_at >= ?
+
+        AND purchased_at < ?
 
       `)
       .bind(
+
         inventory_location_id,
+
         from,
-        to
+
+        nextDay
+
       )
       .all();
 
@@ -1045,14 +1117,19 @@ app.get("/finance/transactions", async (c) => {
 
         WHERE location_id = ?
 
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
+
         location_id,
+
         from,
-        to
+
+        nextDay
+
       )
       .all();
 
@@ -1098,14 +1175,19 @@ app.get("/finance/transactions", async (c) => {
 
         WHERE location_id = ?
 
-        AND DATE(created_at)
-        BETWEEN DATE(?) AND DATE(?)
+        AND created_at >= ?
+
+        AND created_at < ?
 
       `)
       .bind(
+
         location_id,
+
         from,
-        to
+
+        nextDay
+
       )
       .all();
 
@@ -1116,6 +1198,10 @@ app.get("/finance/transactions", async (c) => {
 
     let rows = [];
 
+
+    // =====================================
+    // FINANCE ONLY
+    // =====================================
 
     if (
       filter === "finance"
@@ -1140,6 +1226,10 @@ app.get("/finance/transactions", async (c) => {
     }
 
 
+    // =====================================
+    // DELIVERY ONLY
+    // =====================================
+
     else if (
       filter === "delivery"
     ) {
@@ -1163,6 +1253,10 @@ app.get("/finance/transactions", async (c) => {
     }
 
 
+    // =====================================
+    // ALL TRANSACTIONS
+    // =====================================
+
     else {
 
       rows = [
@@ -1182,6 +1276,8 @@ app.get("/finance/transactions", async (c) => {
 
     // =====================================
     // SORT
+    //
+    // Newest transaction first
     // =====================================
 
     rows.sort(
@@ -1222,6 +1318,9 @@ app.get("/finance/transactions", async (c) => {
       from,
 
       to,
+
+      next_day:
+        nextDay,
 
       sales_count:
         orders?.results?.length || 0,

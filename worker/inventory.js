@@ -6594,10 +6594,41 @@ app.get("/expenses/log", async (c) => {
   }
 
 
+  // =====================================================
+  // 📊 LIMIT
+  // =====================================================
+  //
+  // Default: 200 records from each source
+  //
+  // Maximum: 500 records from each source
+  //
+  // This prevents loading the entire
+  // expense history into memory.
+  //
+  // =====================================================
+
+  const requestedLimit =
+    Number(
+      c.req.query("limit") || 200
+    );
+
+
+  const limit =
+    Math.min(
+      Math.max(
+        Number.isFinite(requestedLimit)
+          ? requestedLimit
+          : 200,
+        1
+      ),
+      500
+    );
+
+
   try {
 
     // =====================================================
-    // PURCHASES
+    // 🛒 PURCHASES
     // =====================================================
 
     const purchases =
@@ -6642,15 +6673,21 @@ app.get("/expenses/log", async (c) => {
 
         WHERE ip.location_id = ?
 
+        ORDER BY
+          ip.purchased_at DESC
+
+        LIMIT ?
+
       `)
       .bind(
-        inventoryLocationId
+        inventoryLocationId,
+        limit
       )
       .all();
 
 
     // =====================================================
-    // OVERHEAD
+    // 🧾 OVERHEAD
     // =====================================================
 
     const overhead =
@@ -6692,15 +6729,22 @@ app.get("/expenses/log", async (c) => {
 
         WHERE location_id = ?
 
+        ORDER BY
+          expense_date DESC,
+          id DESC
+
+        LIMIT ?
+
       `)
       .bind(
-        expenseLocationId
+        expenseLocationId,
+        limit
       )
       .all();
 
 
     // =====================================================
-    // MERGE
+    // 🔀 MERGE
     // =====================================================
 
     const logs = [
@@ -6713,7 +6757,7 @@ app.get("/expenses/log", async (c) => {
 
 
     // =====================================================
-    // SORT LATEST FIRST
+    // 📅 SORT LATEST FIRST
     // =====================================================
 
     logs.sort(
@@ -6724,7 +6768,26 @@ app.get("/expenses/log", async (c) => {
 
 
     // =====================================================
-    // RESPONSE
+    // ✂️ FINAL LIMIT
+    // =====================================================
+    //
+    // Each database query can return
+    // up to `limit` records.
+    //
+    // After merging, restrict the final
+    // response to the requested limit.
+    //
+    // =====================================================
+
+    const finalLogs =
+      logs.slice(
+        0,
+        limit
+      );
+
+
+    // =====================================================
+    // ✅ RESPONSE
     // =====================================================
 
     return c.json({
@@ -6732,9 +6795,11 @@ app.get("/expenses/log", async (c) => {
       success:
         true,
 
-      logs,
+      logs:
+        finalLogs,
 
-      // Useful for frontend/debugging
+      limit,
+
       inventory_location_id:
         inventoryLocationId,
 
