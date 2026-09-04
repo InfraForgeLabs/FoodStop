@@ -130,16 +130,7 @@ function daysAgoIST(days) {
 
 // =====================================================
 // LOCATION CONTEXT
-//
-// IMPORTANT:
-//
-// Logged-in location
-//      ↓
-// actual restaurant/outlet
-//
-// Inventory location
-//      ↓
-// parent location when OUTLET + SHARED
+// REQUEST-LEVEL CACHE
 // =====================================================
 
 async function getLocationContext(
@@ -147,14 +138,56 @@ async function getLocationContext(
   payload
 ) {
 
+  // =====================================================
+  // VALIDATE
+  // =====================================================
+
+  if (
+    !payload?.location_id
+  ) {
+
+    warn(
+      "Missing location ID"
+    );
+
+    return null;
+
+  }
+
+
+  // =====================================================
+  // REQUEST CACHE
+  // =====================================================
+
+  const cacheKey =
+    "__growth_location_context";
+
+
+  const cachedContext =
+    c.get?.(cacheKey);
+
+
+  if (
+    cachedContext
+  ) {
+
+    return cachedContext;
+
+  }
+
+
   log(
     "Loading location context",
     {
       location_id:
-        payload?.location_id
+        payload.location_id
     }
   );
 
+
+  // =====================================================
+  // LOAD LOCATION
+  // =====================================================
 
   const location =
     await c.env.DB.prepare(`
@@ -200,11 +233,13 @@ async function getLocationContext(
     .first();
 
 
-  if (!location) {
+  if (
+    !location
+  ) {
 
     warn(
       "Location not found",
-      payload?.location_id
+      payload.location_id
     );
 
     return null;
@@ -212,25 +247,41 @@ async function getLocationContext(
   }
 
 
+  // =====================================================
+  // RESOLVE LOCATION TYPE
+  // =====================================================
+
   const locationType =
     clean(
       location.location_type ||
       "MAIN"
-    ).toUpperCase();
+    )
+    .toUpperCase();
 
+
+  // =====================================================
+  // RESOLVE INVENTORY MODE
+  // =====================================================
 
   const inventoryMode =
+
     locationType === "OUTLET"
 
       ? clean(
           location.inventory_mode ||
           "SHARED"
-        ).toUpperCase()
+        )
+        .toUpperCase()
 
       : "SHARED";
 
 
+  // =====================================================
+  // RESOLVE INVENTORY LOCATION
+  // =====================================================
+
   const inventoryLocationId =
+
     locationType === "OUTLET" &&
     inventoryMode === "SHARED" &&
     location.parent_location_id
@@ -239,6 +290,10 @@ async function getLocationContext(
 
       : location.id;
 
+
+  // =====================================================
+  // FINAL CONTEXT
+  // =====================================================
 
   const result = {
 
@@ -289,6 +344,22 @@ async function getLocationContext(
       inventoryLocationId
 
   };
+
+
+  // =====================================================
+  // SAVE IN REQUEST CACHE
+  // =====================================================
+
+  if (
+    c.set
+  ) {
+
+    c.set(
+      cacheKey,
+      result
+    );
+
+  }
 
 
   log(

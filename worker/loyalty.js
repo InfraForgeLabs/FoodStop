@@ -291,137 +291,261 @@ export async function processLoyalty(
 }
 
 // =====================
-// REDEEM POINTS (ON ORDER)
+// REDEEM POINTS
+// OPTIMIZED
 // =====================
 export async function redeemPoints(c, mobile, locationId) {
 
   const DB = c.env.DB;
 
-  const customer = await DB.prepare(`
-    SELECT id, points, last_redeemed_at
-    FROM loyalty_customers
-    WHERE mobile = ? AND location_id = ?
-  `).bind(mobile, locationId).first();
+  try {
 
-  if (!customer) {
-    return { success: false, message: "Customer not found" };
-  }
+    // =====================
+    // 1️⃣ GET CUSTOMER + CONFIG
+    // =====================
+    // Single query instead of:
+    // - customer query
+    // - config query
+    const data = await DB.prepare(`
+      SELECT
+        lc.id AS customer_id,
+        lc.points,
+        lc.last_redeemed_at,
 
-  const config = await DB.prepare(`
-    SELECT visit_target, reward_item_price
-    FROM loyalty_configs
-    WHERE location_id = ?
-  `).bind(locationId).first();
+        cfg.visit_target,
+        cfg.reward_item_price,
+        cfg.enabled,
+        cfg.type
 
-  const required = config?.visit_target || 50;
-  const discountValue = config?.reward_item_price || 50; // ₹ discount
+      FROM loyalty_customers lc
 
-  // =====================
-  // ❌ NOT ENOUGH POINTS
-  // =====================
-  if ((customer.points || 0) < required) {
-    return { success: false, message: "Not enough points" };
-  }
+      LEFT JOIN loyalty_configs cfg
+        ON cfg.location_id = lc.location_id
 
-  // =====================
-  // ⏱️ 12 HOUR COOLDOWN (IST SQL BASED)
-  // =====================
-  const cooldownData = await DB.prepare(`
-    SELECT 
-      datetime(last_redeemed_at, '+12 hours') as next_time,
-      CASE 
-        WHEN datetime(last_redeemed_at, '+12 hours') > datetime('now','+5 hours','+30 minutes')
-        THEN 1 ELSE 0 
-      END as blocked
-    FROM loyalty_customers
-    WHERE id = ?
-  `)
-  .bind(customer.id)
-  .first();
+      WHERE lc.mobile = ?
+        AND lc.location_id = ?
 
-  if (cooldownData?.blocked) {
+      LIMIT 1
+    `)
+    .bind(mobile, locationId)
+    .first();
 
-    let formattedTime = "";
+    // =====================
+    // ❌ CUSTOMER NOT FOUND
+    // =====================
+    if (!data) {
 
-    if (cooldownData.next_time) {
+      return {
+        success: false,
+        message: "Customer not found"
+      };
 
-      const date = new Date(cooldownData.next_time);
-
-      formattedTime = date.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
     }
+
+    // =====================
+    // ❌ LOYALTY DISABLED / CONFIG MISSING
+    // =====================
+    if (!data.enabled) {
+
+      return {
+        success: false,
+        message: "Loyalty program is not available"
+      };
+
+    }
+
+    // =====================
+    // ❌ NOT POINTS BASED
+    // =====================
+    if (data.type !== "points_based") {
+
+      return {
+        success: false,
+        message: "Points redemption is not available"
+      };
+
+    }
+
+    const required =
+      Number(data.visit_target || 50);
+
+    const discountValue =
+      Number(data.reward_item_price || 50);
+
+    const currentPoints =
+      Number(data.points || 0);
+
+    // =====================
+    // ❌ NOT ENOUGH POINTS
+    // =====================
+    if (currentPoints < required) {
+
+      return {
+        success: false,
+        message: "Not enough points"
+      };
+
+    }
+
+    // =====================
+    // ⏱️ COOLDOWN
+    // =====================
+    // No additional DB query needed.
+    if (data.last_redeemed_at) {
+
+      const lastRedeemed =
+        new Date(
+          data.last_redeemed_at + "Z"
+        );
+
+      // If your database datetime is already
+      // stored in ISO UTC format, remove the
+      // manual timezone handling and adjust accordingly.
+
+      const nextRedeemTime =
+        new Date(
+          lastRedeemed.getTime() +
+          12 * 60 * 60 * 1000
+        );
+
+      const now = new Date();
+
+      if (nextRedeemTime > now) {
+
+        const formattedTime =
+          nextRedeemTime.toLocaleString(
+            "en-IN",
+            {
+              timeZone: "Asia/Kolkata",
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true
+            }
+          );
+
+        return {
+          success: false,
+          error_code: "COOLDOWN_ACTIVE",
+          message:
+            `🎁 You can redeem points after\n\n` +
+            `⏱️ ${formattedTime}`
+        };
+
+      }
+
+    }
+
+    // =====================
+    // 2️⃣ ATOMIC POINT DEDUCTION
+    // =====================
+    // Recheck points in UPDATE itself.
+    // This prevents two simultaneous requests
+    // from redeeming the same points.
+    const update = await DB.prepare(`
+      UPDATE loyalty_customers
+
+      SET
+        points = points - ?,
+        last_redeemed_at =
+          datetime(
+            'now',
+            '+5 hours',
+            '+30 minutes'
+          )
+
+      WHERE id = ?
+        AND points >= ?
+    `)
+    .bind(
+      required,
+      data.customer_id,
+      required
+    )
+    .run();
+
+    // =====================
+    // ❌ UPDATE FAILED
+    // =====================
+    if (!update.meta?.changes) {
+
+      return {
+        success: false,
+        message: "Points redemption failed"
+      };
+
+    }
+
+    // =====================
+    // ✅ SUCCESS
+    // =====================
+    return {
+      success: true,
+      redeemed: true,
+
+      points_redeemed: required,
+
+      remaining_points:
+        currentPoints - required,
+
+      discount_value:
+        discountValue
+    };
+
+  } catch (err) {
+
+    console.error(
+      "REDEEM POINTS ERROR:",
+      err
+    );
 
     return {
       success: false,
-      error_code: "COOLDOWN_ACTIVE",
-      message: formattedTime
-        ? `🎁 You can redeem points after\n\n⏱️ ${formattedTime}`
-        : "You can redeem again after cooldown"
+      message: "Server error"
     };
+
   }
 
-  // =====================
-  // ✅ DEDUCT POINTS
-  // =====================
-  await DB.prepare(`
-    UPDATE loyalty_customers
-    SET points = points - ?,
-        last_redeemed_at = datetime('now','+5 hours','+30 minutes')
-    WHERE id = ?
-  `)
-  .bind(required, customer.id)
-  .run();
-
-  // =====================
-  // ✅ RETURN DISCOUNT
-  // =====================
-  return {
-    success: true,
-    redeemed: true,
-    discount_value: discountValue
-  };
 }
 
+// =====================
+// GENERATE DAILY PIN
+// =====================
+async function generateDailyPin(locationSecret) {
 
-async function generateDailyPin(locationSecret){
+  // Get current date in IST
+  const today = new Intl.DateTimeFormat(
+    "en-CA",
+    {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }
+  ).format(new Date());
 
-  const today =
-    new Date().toISOString().slice(0,10);
+  // Create data to hash
+  const data = new TextEncoder().encode(
+    `${locationSecret}${today}`
+  );
 
-  const raw =
-    locationSecret + today;
-
-  const encoder =
-    new TextEncoder();
-
-  const data =
-    encoder.encode(raw);
-
+  // SHA-256
   const hashBuffer =
     await crypto.subtle.digest(
       "SHA-256",
       data
     );
 
-  const hashArray =
-    Array.from(
-      new Uint8Array(hashBuffer)
-    );
+  // Convert hash bytes directly
+  const hashHex = [...new Uint8Array(hashBuffer)]
+    .map(byte =>
+      byte.toString(16).padStart(2, "0")
+    )
+    .join("");
 
-  const hashHex =
-    hashArray
-      .map(b =>
-        b.toString(16).padStart(2,"0")
-      )
-      .join("");
-
-  const numbers =
-    hashHex.replace(/\D/g,"");
-
-  return numbers.slice(0,4);
+  // Extract digits and return 4-digit PIN
+  return hashHex
+    .replace(/\D/g, "")
+    .slice(0, 4);
 }

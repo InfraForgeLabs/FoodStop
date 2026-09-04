@@ -5775,8 +5775,7 @@ app.post("/orders/collect-money", async (c) => {
 // =====================
 // GET ORDERS FOR PAYMENT
 // OPTIMIZED
-// TODAY ONLY
-// INDIA TIMEZONE
+// TODAY ONLY - IST
 // =====================
 app.get("/orders/for-payment", async (c) => {
 
@@ -5792,69 +5791,11 @@ app.get("/orders/for-payment", async (c) => {
   try {
 
     // ========================================
-    // 📅 GET TODAY'S DATE IN INDIA
-    // ========================================
-    const now = new Date();
-
-    const indiaDate = new Intl.DateTimeFormat(
-      "en-CA",
-      {
-        timeZone: "Asia/Kolkata",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      }
-    ).format(now);
-
-
-    // ========================================
-    // 📅 TODAY RANGE
-    // ========================================
-    // Example:
+    // FETCH TODAY'S ACTIVE ORDERS
     //
-    // todayStart:
-    // 2026-09-03T00:00:00+05:30
-    //
-    // tomorrowStart:
-    // 2026-09-04T00:00:00+05:30
-    // ========================================
-    const [year, month, day] =
-      indiaDate.split("-");
-
-
-    const todayStart =
-      `${year}-${month}-${day}T00:00:00+05:30`;
-
-
-    const tomorrow = new Date(
-      `${todayStart}`
-    );
-
-    tomorrow.setDate(
-      tomorrow.getDate() + 1
-    );
-
-
-    const tomorrowParts =
-      new Intl.DateTimeFormat(
-        "en-CA",
-        {
-          timeZone: "Asia/Kolkata",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit"
-        }
-      )
-      .format(tomorrow)
-      .split("-");
-
-
-    const tomorrowStart =
-      `${tomorrowParts[0]}-${tomorrowParts[1]}-${tomorrowParts[2]}T00:00:00+05:30`;
-
-
-    // ========================================
-    // 🔥 FETCH TODAY'S ACTIVE ORDERS
+    // Orders are created using IST time.
+    // Only fetch orders from today's
+    // calendar day in IST.
     // ========================================
     const ordersRes =
       await c.env.DB.prepare(`
@@ -5893,6 +5834,7 @@ app.get("/orders/for-payment", async (c) => {
           -- CUSTOMER
           o.customer_mobile,
 
+          -- CUSTOMER NAME
           lc.name AS customer_name,
 
           -- LOYALTY
@@ -5912,11 +5854,30 @@ app.get("/orders/for-payment", async (c) => {
 
         WHERE o.location_id = ?
 
+          -- ====================================
           -- TODAY ONLY
-          AND o.created_at >= ?
-          AND o.created_at < ?
+          -- IST BUSINESS DAY
+          -- ====================================
+          AND o.created_at >=
+            date(
+              'now',
+              '+5 hours',
+              '+30 minutes'
+            )
 
-          -- ACTIVE / UNPAID ONLY
+          AND o.created_at <
+            datetime(
+              date(
+                'now',
+                '+5 hours',
+                '+30 minutes'
+              ),
+              '+1 day'
+            )
+
+          -- ====================================
+          -- ACTIVE / UNPAID ORDERS ONLY
+          -- ====================================
           AND o.status NOT IN (
             'paid',
             'wasted',
@@ -5926,9 +5887,7 @@ app.get("/orders/for-payment", async (c) => {
         ORDER BY o.id DESC
       `)
       .bind(
-        payload.location_id,
-        todayStart,
-        tomorrowStart
+        payload.location_id
       )
       .all();
 
@@ -5960,6 +5919,9 @@ app.get("/orders/for-payment", async (c) => {
 
     // ========================================
     // FETCH ITEMS
+    //
+    // Only items belonging to today's
+    // active orders are fetched.
     // ========================================
     const placeholders =
       orderIds
@@ -5994,8 +5956,9 @@ app.get("/orders/for-payment", async (c) => {
 
 
     // ========================================
-    // 🔥 PROCESS ITEMS
-    // ONE PASS ONLY
+    // PROCESS ALL ITEMS
+    //
+    // Every item is processed only once.
     // ========================================
     const orderDataMap =
       new Map();
@@ -6004,7 +5967,7 @@ app.get("/orders/for-payment", async (c) => {
     for (const item of items) {
 
       // ======================================
-      // SKIP CANCELLED / WASTED
+      // IGNORE CANCELLED / WASTED ITEMS
       // ======================================
       if (
         item.status === "cancelled" ||
@@ -6015,7 +5978,7 @@ app.get("/orders/for-payment", async (c) => {
 
 
       // ======================================
-      // CREATE ORDER DATA
+      // GET / CREATE ORDER DATA
       // ======================================
       let orderData =
         orderDataMap.get(
@@ -6031,7 +5994,9 @@ app.get("/orders/for-payment", async (c) => {
 
           baseAmount: 0,
 
-          allItemsReady: true,
+          activeItemCount: 0,
+
+          readyItemCount: 0,
 
           kotStatus: {}
 
@@ -6047,7 +6012,7 @@ app.get("/orders/for-payment", async (c) => {
 
 
       // ======================================
-      // STORE ITEM
+      // STORE ACTIVE ITEM
       // ======================================
       orderData.items.push(
         item
@@ -6055,7 +6020,13 @@ app.get("/orders/for-payment", async (c) => {
 
 
       // ======================================
-      // CALCULATE BASE AMOUNT
+      // COUNT ACTIVE ITEMS
+      // ======================================
+      orderData.activeItemCount++;
+
+
+      // ======================================
+      // CALCULATE BASE TOTAL
       // ======================================
       orderData.baseAmount +=
 
@@ -6071,25 +6042,15 @@ app.get("/orders/for-payment", async (c) => {
 
 
       // ======================================
-      // CHECK IF ALL READY
-      // ======================================
-      if (
-        item.status !== "ready"
-      ) {
-
-        orderData.allItemsReady =
-          false;
-
-      }
-
-
-      // ======================================
-      // KOT STATUS
+      // KOT NUMBER
       // ======================================
       const kotNumber =
         item.kot_number;
 
 
+      // ======================================
+      // CREATE KOT STATUS
+      // ======================================
       if (
         !orderData.kotStatus[kotNumber]
       ) {
@@ -6105,16 +6066,25 @@ app.get("/orders/for-payment", async (c) => {
       }
 
 
+      // ======================================
+      // TOTAL ITEMS IN KOT
+      // ======================================
       orderData.kotStatus[kotNumber]
-        .total += 1;
+        .total++;
 
 
+      // ======================================
+      // READY ITEM
+      // ======================================
       if (
         item.status === "ready"
       ) {
 
+        orderData.readyItemCount++;
+
+
         orderData.kotStatus[kotNumber]
-          .ready += 1;
+          .ready++;
 
       }
 
@@ -6122,21 +6092,22 @@ app.get("/orders/for-payment", async (c) => {
 
 
     // ========================================
-    // 🔥 BUILD FINAL RESPONSE
+    // BUILD FINAL RESPONSE
     // ========================================
     const finalOrders =
       orders.map(
         order => {
 
+
+          // ====================================
+          // GET PRE-CALCULATED ORDER DATA
+          // ====================================
           const itemData =
             orderDataMap.get(
               order.id
             );
 
 
-          // ====================================
-          // ITEMS
-          // ====================================
           const activeItems =
             itemData?.items || [];
 
@@ -6145,9 +6116,23 @@ app.get("/orders/for-payment", async (c) => {
             itemData?.baseAmount || 0;
 
 
+          const activeItemCount =
+            itemData?.activeItemCount || 0;
+
+
+          const readyItemCount =
+            itemData?.readyItemCount || 0;
+
+
+          // ====================================
+          // ALL ITEMS READY
+          // ====================================
           const allItemsReady =
-            activeItems.length > 0 &&
-            itemData?.allItemsReady === true;
+
+            activeItemCount > 0 &&
+
+            activeItemCount ===
+            readyItemCount;
 
 
           const kotStatus =
@@ -6202,7 +6187,9 @@ app.get("/orders/for-payment", async (c) => {
                 baseAmount +
                 gstAmount;
 
-            } else {
+            }
+
+            else {
 
               gstAmount = 0;
 
@@ -6229,6 +6216,9 @@ app.get("/orders/for-payment", async (c) => {
             );
 
 
+          // ====================================
+          // CASH PAYMENT
+          // ====================================
           if (
             order.payment_type === "Cash"
           ) {
@@ -6240,6 +6230,10 @@ app.get("/orders/for-payment", async (c) => {
 
           }
 
+
+          // ====================================
+          // UPI PAYMENT
+          // ====================================
           else if (
             order.payment_type === "UPI"
           ) {
@@ -6260,12 +6254,16 @@ app.get("/orders/for-payment", async (c) => {
             ...order,
 
 
+            // ==================================
             // ORDER SOURCE
+            // ==================================
             order_source:
               order.order_source || "POS",
 
 
+            // ==================================
             // LOYALTY
+            // ==================================
             reward_code:
               order.reward_code || null,
 
@@ -6273,7 +6271,9 @@ app.get("/orders/for-payment", async (c) => {
               order.reward_status || null,
 
 
+            // ==================================
             // TOTALS
+            // ==================================
             total_amount:
               baseAmount,
 
@@ -6290,7 +6290,9 @@ app.get("/orders/for-payment", async (c) => {
               gstRate,
 
 
+            // ==================================
             // PAYMENT
+            // ==================================
             cash_amount:
               cash,
 
@@ -6298,7 +6300,9 @@ app.get("/orders/for-payment", async (c) => {
               upi,
 
 
+            // ==================================
             // ITEMS
+            // ==================================
             items:
               activeItems,
 
@@ -6309,7 +6313,9 @@ app.get("/orders/for-payment", async (c) => {
               kotStatus,
 
 
-            // QR / ONLINE
+            // ==================================
+            // ONLINE / QR ORDER
+            // ==================================
             is_qr_order:
               order.order_source === "ONLINE"
 
@@ -6323,8 +6329,10 @@ app.get("/orders/for-payment", async (c) => {
     // RETURN RESPONSE
     // ========================================
     return c.json({
+
       orders:
         finalOrders
+
     });
 
 

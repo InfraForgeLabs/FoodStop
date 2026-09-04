@@ -4090,39 +4090,53 @@ app.post("/public/add-items", async (c) => {
 // =====================
 app.get("/public/shift-status/:code", async (c) => {
 
-  const code = c.req.param("code");
+  const code =
+    c.req.param("code")?.trim();
+
+  if (!code) {
+    return c.json({
+      is_open: false
+    });
+  }
+
 
   try {
 
-    const location = await c.env.DB.prepare(`
-      SELECT id
-      FROM locations
-      WHERE code = ?
-    `)
-    .bind(code)
-    .first();
+    const result =
+      await c.env.DB.prepare(`
+        SELECT EXISTS(
+          SELECT 1
+          FROM shifts s
+          INNER JOIN locations l
+            ON l.id = s.location_id
+          WHERE l.code = ?
+            AND s.is_open = 1
+        ) AS is_open
+      `)
+      .bind(code)
+      .first();
 
-    if (!location) {
-      return c.json({ is_open: false });
-    }
-
-    const shift = await c.env.DB.prepare(`
-      SELECT id
-      FROM shifts
-      WHERE location_id = ?
-      AND is_open = 1
-      LIMIT 1
-    `)
-    .bind(location.id)
-    .first();
 
     return c.json({
-      is_open: shift ? true : false
+      is_open:
+        Number(
+          result?.is_open || 0
+        ) === 1
     });
 
   } catch (err) {
-    return c.json({ is_open: false });
+
+    console.error(
+      "[PUBLIC SHIFT STATUS]",
+      err
+    );
+
+    return c.json({
+      is_open: false
+    });
+
   }
+
 });
 
 // =====================
@@ -4131,25 +4145,53 @@ app.get("/public/shift-status/:code", async (c) => {
 
 app.post("/public/start-session/:code", async (c) => {
 
-  const code = c.req.param("code");
+  const code =
+    c.req.param("code")?.trim();
 
-  const location = await c.env.DB.prepare(`
-    SELECT id
-    FROM locations
-    WHERE code = ?
-  `).bind(code).first();
-
-  if (!location) {
-    return c.json({ error: "Invalid location" }, 404);
+  if (!code) {
+    return c.json(
+      {
+        error: "Invalid location"
+      },
+      404
+    );
   }
 
-  const token = crypto.randomUUID();
 
-  /* cleanup sessions older than 10 days */
-  await c.env.DB.prepare(`
-    DELETE FROM public_sessions
-    WHERE expires_at < datetime('now','+5 hours','+30 minutes')
-  `).run();
+  // =====================================================
+  // GET LOCATION
+  // =====================================================
+
+  const location =
+    await c.env.DB.prepare(`
+      SELECT id
+      FROM locations
+      WHERE code = ?
+      LIMIT 1
+    `)
+    .bind(code)
+    .first();
+
+
+  if (!location) {
+
+    return c.json(
+      {
+        error: "Invalid location"
+      },
+      404
+    );
+
+  }
+
+
+  // =====================================================
+  // CREATE SESSION
+  // =====================================================
+
+  const token =
+    crypto.randomUUID();
+
 
   await c.env.DB.prepare(`
     INSERT INTO public_sessions (
@@ -4159,13 +4201,23 @@ app.post("/public/start-session/:code", async (c) => {
       expires_at
     )
     VALUES (
-      ?, ?, 
+      ?,
+      ?,
       datetime('now','+5 hours','+30 minutes'),
-      datetime('now','+5 hours','+30 minutes','+2 hours')
+      datetime(
+        'now',
+        '+5 hours',
+        '+30 minutes',
+        '+2 hours'
+      )
     )
   `)
-  .bind(location.id, token)
+  .bind(
+    location.id,
+    token
+  )
   .run();
+
 
   return c.json({
     session_token: token
@@ -4173,119 +4225,219 @@ app.post("/public/start-session/:code", async (c) => {
 
 });
 
-
-
 // =====================
-// GET ITEMS BY ORDER + KOT (FIXED)
+// GET ITEMS BY ORDER + KOT
+// ONE QUERY + PRESERVES ORDER CONTEXT
 // =====================
 app.get("/public/order-items/:order_id/:kot", async (c) => {
 
-  const order_id = Number(c.req.param("order_id"));
-  const kot = Number(c.req.param("kot"));
+  const orderId =
+    Number(c.req.param("order_id"));
 
-  if (!order_id || !kot) {
+  const kotNumber =
+    Number(c.req.param("kot"));
+
+
+  if (
+    !Number.isInteger(orderId) ||
+    orderId <= 0 ||
+    !Number.isInteger(kotNumber) ||
+    kotNumber <= 0
+  ) {
+
     return c.json(
-      { success: false, error: "Invalid order_id or KOT" },
+      {
+        success: false,
+        error: "Invalid order_id or KOT"
+      },
       400
     );
+
   }
+
 
   try {
 
-    // =====================
-    // 🔥 GET ORDER CONTEXT
-    // =====================
-    const order = await c.env.DB.prepare(`
-      SELECT id, order_mode, table_no
-      FROM orders
-      WHERE id = ?
-      LIMIT 1
-    `)
-    .bind(order_id)
-    .first();
+    const result =
+      await c.env.DB.prepare(`
+        SELECT
+          o.order_mode,
+          o.table_no,
 
-    // =====================
-    // 🔥 GET ITEMS (FIXED)
-    // =====================
-    const items = await c.env.DB.prepare(`
-      SELECT item_name, quantity, status, kot_number
-      FROM order_items
-      WHERE order_id = ? AND kot_number = ?
-      ORDER BY id ASC
-    `)
-    .bind(order_id, kot)
-    .all();
+          oi.item_name,
+          oi.quantity,
+          oi.status,
+          oi.kot_number,
+          oi.id AS order_item_id
+
+        FROM orders o
+
+        LEFT JOIN order_items oi
+          ON oi.order_id = o.id
+          AND oi.kot_number = ?
+
+        WHERE o.id = ?
+
+        ORDER BY oi.id ASC
+      `)
+      .bind(
+        kotNumber,
+        orderId
+      )
+      .all();
+
+
+    const rows =
+      result.results || [];
+
+
+    if (!rows.length) {
+
+      return c.json(
+        {
+          success: false,
+          error: "Order not found"
+        },
+        404
+      );
+
+    }
+
+
+    const firstRow =
+      rows[0];
+
 
     return c.json({
+
       success: true,
-      order_id,
-      kot_number: kot,
 
-      order_mode: order?.order_mode || "QUICK",
-      table_no: order?.table_no || null,
+      order_id:
+        orderId,
 
-      items: items.results || []
+      kot_number:
+        kotNumber,
+
+
+      order_mode:
+        firstRow.order_mode ||
+        "QUICK",
+
+
+      table_no:
+        firstRow.table_no ||
+        null,
+
+
+      items:
+
+        rows
+          .filter(
+            row =>
+              row.order_item_id !== null
+          )
+          .map(
+            row => ({
+
+              item_name:
+                row.item_name,
+
+              quantity:
+                row.quantity,
+
+              status:
+                row.status,
+
+              kot_number:
+                row.kot_number
+
+            })
+          )
+
     });
 
   } catch (err) {
 
-    console.error("ORDER ITEMS ERROR:", err);
+    console.error(
+      "[PUBLIC ORDER ITEMS]",
+      err
+    );
 
-    return c.json({
-      success: false,
-      error: "SERVER_ERROR"
-    }, 500);
+    return c.json(
+      {
+        success: false,
+        error: "SERVER_ERROR"
+      },
+      500
+    );
+
   }
+
 });
 
 // =====================
 // LOCATION ACTIVE ORDERS
+// OPTIMIZED - SINGLE QUERY
 // =====================
 
-app.get("/public/location-active-orders/:code", async (c) => {
+app.get(
+  "/public/location-active-orders/:code",
+  async (c) => {
 
-  const code = c.req.param("code");
+    const code =
+      c.req.param("code");
 
-  try {
+    try {
 
-    const location = await c.env.DB.prepare(`
-      SELECT id
-      FROM locations
-      WHERE code = ?
-    `)
-    .bind(code)
-    .first();
+      const orders =
+        await c.env.DB.prepare(`
+          SELECT
+            o.kot_number,
+            o.status
 
-    if (!location) {
-      return c.json({ orders: [] });
+          FROM orders o
+
+          INNER JOIN locations l
+            ON l.id = o.location_id
+
+          WHERE l.code = ?
+
+          AND o.status IN (
+            'pending',
+            'confirmed',
+            'ready',
+            'paid'
+          )
+
+          ORDER BY
+            o.id DESC
+
+          LIMIT 20
+        `)
+        .bind(code)
+        .all();
+
+
+      return c.json({
+        orders:
+          orders.results || []
+      });
+
+    } catch (err) {
+
+      console.error(
+        "LOCATION ACTIVE ORDERS ERROR:",
+        err
+      );
+
+      return c.json({
+        orders: []
+      });
+
     }
 
-    const orders = await c.env.DB.prepare(`
-      SELECT kot_number, status
-      FROM orders
-      WHERE location_id = ?
-      AND status IN ('pending','confirmed','ready','paid')
-      ORDER BY id DESC
-      LIMIT 20
-    `)
-    .bind(location.id)
-    .all();
-
-    return c.json({
-      orders: orders.results || []
-    });
-
-  } catch (err) {
-
-    console.error("LOCATION ACTIVE ORDERS ERROR:", err);
-
-    return c.json({
-      orders: []
-    });
-
   }
-
-});
+);
 
 // =====================
 // ORDER STATUS (FINAL FIX)
@@ -4336,615 +4488,1229 @@ app.get("/public/order-status/:code/:kot", async (c) => {
 
 // =====================
 // CUSTOMER ORDERS
+// OPTIMIZED
 // =====================
 
-app.get("/public/customer-orders/:mobile/:code", async (c) => {
+app.get(
+  "/public/customer-orders/:mobile/:code",
+  async (c) => {
 
-  const mobile = c.req.param("mobile");
-  const code = c.req.param("code");
+    const mobile =
+      c.req.param("mobile");
 
-  // =====================
-  // 📍 GET LOCATION
-  // =====================
-  const location = await c.env.DB.prepare(`
-    SELECT id FROM locations WHERE code = ?
-  `).bind(code).first();
+    const code =
+      c.req.param("code");
 
-  if (!location) {
-    return c.json({ orders: [] });
-  }
 
-  // =====================
-  // 🔥 FETCH KOT-LEVEL DATA
-  // =====================
-  const kots = await c.env.DB.prepare(`
-    SELECT 
-      oi.kot_number,
-      o.id as order_id,
-      o.created_at,
+    try {
 
-      CASE
-        WHEN SUM(CASE WHEN oi.status = 'pending' THEN 1 ELSE 0 END) > 0 THEN 'pending'
-        WHEN SUM(CASE WHEN oi.status = 'confirmed' THEN 1 ELSE 0 END) > 0 THEN 'confirmed'
-        WHEN SUM(CASE WHEN oi.status = 'ready' THEN 1 ELSE 0 END) > 0 THEN 'ready'
-        ELSE 'paid'
-      END as status
+      // ==========================================
+      // 1. GET LOCATION
+      // ==========================================
 
-    FROM order_items oi
-    JOIN orders o ON o.id = oi.order_id
+      const location =
+        await c.env.DB.prepare(`
+          SELECT id
+          FROM locations
+          WHERE code = ?
+          LIMIT 1
+        `)
+        .bind(code)
+        .first();
 
-    WHERE o.customer_mobile = ?
-      AND o.location_id = ?
 
-    GROUP BY oi.order_id, oi.kot_number   -- ✅ FIX
-    ORDER BY oi.order_id DESC, oi.kot_number ASC
-  `)
-  .bind(mobile, location.id)
-  .all();
+      if (!location) {
 
-  const result = [];
+        return c.json({
+          orders: []
+        });
 
-  // =====================
-  // 🔥 TRACK LAST KOT PER ORDER
-  // =====================
-  const lastKotPerOrder = {};
+      }
 
-  for (const kot of kots.results || []) {
 
-    let parent_kot = null;
+      // ==========================================
+      // 2. GET ALL CUSTOMER ORDERS + KOTS + ITEMS
+      //
+      // One query instead of:
+      //
+      // 1 query for KOTs
+      // +
+      // N queries for items
+      //
+      // ==========================================
 
-    if (lastKotPerOrder[kot.order_id]) {
-      parent_kot = lastKotPerOrder[kot.order_id];
+      const rows =
+        await c.env.DB.prepare(`
+          SELECT
+
+            o.id AS order_id,
+
+            o.created_at,
+
+            oi.kot_number,
+
+            oi.item_name,
+
+            oi.quantity,
+
+            oi.price,
+
+            oi.status AS item_status
+
+          FROM orders o
+
+          JOIN order_items oi
+            ON oi.order_id = o.id
+
+          WHERE
+            o.location_id = ?
+            AND o.customer_mobile = ?
+
+          ORDER BY
+            o.id ASC,
+            oi.kot_number ASC,
+            oi.id ASC
+        `)
+        .bind(
+          location.id,
+          mobile
+        )
+        .all();
+
+
+      const grouped =
+        new Map();
+
+
+      // ==========================================
+      // 3. GROUP ITEMS INTO KOTS
+      // ==========================================
+
+      for (
+        const row of
+        rows.results || []
+      ) {
+
+        const key =
+          `${row.order_id}:${row.kot_number}`;
+
+
+        if (
+          !grouped.has(key)
+        ) {
+
+          grouped.set(
+            key,
+            {
+
+              order_id:
+                row.order_id,
+
+              kot_number:
+                row.kot_number,
+
+              created_at:
+                row.created_at,
+
+              items: []
+
+            }
+          );
+
+        }
+
+
+        grouped
+          .get(key)
+          .items
+          .push({
+
+            item_name:
+              row.item_name,
+
+            quantity:
+              row.quantity,
+
+            price:
+              row.price,
+
+            status:
+              row.item_status
+
+          });
+
+      }
+
+
+      // ==========================================
+      // 4. CALCULATE KOT STATUS
+      //
+      // Priority:
+      //
+      // pending
+      // confirmed
+      // ready
+      // paid
+      //
+      // ==========================================
+
+      const orders =
+        Array.from(
+          grouped.values()
+        );
+
+
+      for (
+        const kot of orders
+      ) {
+
+        const statuses =
+          kot.items.map(
+            item =>
+              item.status
+          );
+
+
+        if (
+          statuses.includes(
+            "pending"
+          )
+        ) {
+
+          kot.status =
+            "pending";
+
+        }
+        else if (
+          statuses.includes(
+            "confirmed"
+          )
+        ) {
+
+          kot.status =
+            "confirmed";
+
+        }
+        else if (
+          statuses.includes(
+            "ready"
+          )
+        ) {
+
+          kot.status =
+            "ready";
+
+        }
+        else {
+
+          kot.status =
+            "paid";
+
+        }
+
+      }
+
+
+      // ==========================================
+      // 5. PARENT KOT
+      //
+      // Preserve your existing behavior.
+      // Since results are ASC by KOT number,
+      // previous KOT becomes parent.
+      // ==========================================
+
+      const lastKotPerOrder =
+        new Map();
+
+
+      for (
+        const kot of orders
+      ) {
+
+        kot.parent_kot =
+          lastKotPerOrder.get(
+            kot.order_id
+          ) || null;
+
+
+        lastKotPerOrder.set(
+          kot.order_id,
+          kot.kot_number
+        );
+
+      }
+
+
+      // ==========================================
+      // 6. RETURN LATEST FIRST
+      //
+      // Original endpoint called reverse().
+      // ==========================================
+
+      orders.reverse();
+
+
+      return c.json({
+
+        orders
+
+      });
+
+
+    }
+    catch (err) {
+
+      console.error(
+        "CUSTOMER ORDERS ERROR:",
+        err
+      );
+
+
+      return c.json(
+        {
+
+          orders: []
+
+        },
+        500
+      );
+
     }
 
-    lastKotPerOrder[kot.order_id] = kot.kot_number;
-
-    // =====================
-    // 🔥 FETCH ITEMS (FIXED)
-    // =====================
-    const items = await c.env.DB.prepare(`
-      SELECT 
-        item_name, 
-        quantity, 
-        price, 
-        status
-      FROM order_items
-      WHERE order_id = ? AND kot_number = ?   -- ✅ FIX
-    `)
-    .bind(kot.order_id, kot.kot_number)
-    .all();
-
-    result.push({
-      order_id: kot.order_id,
-      kot_number: kot.kot_number,
-      status: kot.status,
-      created_at: kot.created_at,
-      parent_kot,
-      items: items.results || []
-    });
   }
-
-  result.reverse();
-
-  return c.json({ orders: result });
-});
-
-app.get("/public/customer-order-history/:mobile/:code", async (c) => {
-
-  const mobile = c.req.param("mobile");
-  const code = c.req.param("code");
-
-  const location = await c.env.DB.prepare(`
-    SELECT id FROM locations WHERE code = ?
-  `).bind(code).first();
-
-  if (!location) {
-    return c.json({ orders: [] });
-  }
-
-  // =====================
-  // 🔥 GET ALL PAID ITEMS (STRICT)
-  // =====================
-  const rows = await c.env.DB.prepare(`
-    SELECT 
-      oi.order_id,
-      oi.item_name,
-      oi.quantity,
-      oi.price,
-      oi.kot_number
-    FROM order_items oi
-    JOIN orders o ON o.id = oi.order_id
-
-    WHERE o.customer_mobile = ?
-    AND o.location_id = ?
-    AND oi.status = 'paid'
-
-    ORDER BY oi.order_id DESC, oi.kot_number ASC
-  `)
-  .bind(mobile, location.id)
-  .all();
-
-  const grouped = {};
-
-  for (const row of rows.results || []) {
-
-    // ❌ SKIP BAD DATA
-    if(!row || !row.item_name) continue;
-
-    if(!grouped[row.order_id]){
-      grouped[row.order_id] = {
-        order_id: row.order_id,
-        kot: row.kot_number,
-        itemsMap: {},
-        total: 0
-      };
-    }
-
-    // ✅ ensure smallest KOT = parent
-    if(row.kot_number < grouped[row.order_id].kot){
-      grouped[row.order_id].kot = row.kot_number;
-    }
-
-    const key = row.item_name;
-
-    if(!grouped[row.order_id].itemsMap[key]){
-      grouped[row.order_id].itemsMap[key] = {
-        item_name: row.item_name,
-        quantity: 0
-      };
-    }
-
-    const qty = Number(row.quantity || 1);
-    const price = Number(row.price || 0);
-
-    grouped[row.order_id].itemsMap[key].quantity += qty;
-    grouped[row.order_id].total += price * qty;
-  }
-
-  // =====================
-  // 🔥 FINAL CLEAN RESULT
-  // =====================
-  const result = Object.values(grouped)
-    .map(o => {
-      const items = Object.values(o.itemsMap);
-
-      return {
-        order_id: o.order_id,
-        kot_number: o.kot,
-        items,
-        total: o.total,
-        status: "paid"
-      };
-    })
-    // ❌ CRITICAL FIX → REMOVE EMPTY ORDERS
-    .filter(o => o.items && o.items.length > 0)
-    // 🔥 SORT LATEST FIRST
-    .sort((a, b) => b.order_id - a.order_id);
-
-  return c.json({ orders: result });
-});
+);
 
 // =====================
-// LOCATION
+// CUSTOMER ORDER HISTORY
+// FINAL OPTIMIZED
 // =====================
+
+app.get(
+  "/public/customer-order-history/:mobile/:code",
+  async (c) => {
+
+    const mobile =
+      c.req.param("mobile");
+
+    const code =
+      c.req.param("code");
+
+
+    try {
+
+      // ==========================================
+      // ONE DATABASE QUERY
+      // ==========================================
+
+      const rows =
+        await c.env.DB.prepare(`
+          SELECT
+            oi.order_id,
+            oi.item_name,
+            oi.quantity,
+            oi.price,
+            oi.kot_number
+
+          FROM locations l
+
+          JOIN orders o
+            ON o.location_id = l.id
+
+          JOIN order_items oi
+            ON oi.order_id = o.id
+            AND oi.status = 'paid'
+
+          WHERE
+            l.code = ?
+            AND o.customer_mobile = ?
+
+          ORDER BY
+            oi.order_id DESC,
+            oi.kot_number ASC,
+            oi.id ASC
+        `)
+        .bind(
+          code,
+          mobile
+        )
+        .all();
+
+
+      // ==========================================
+      // GROUP BY ORDER
+      // ==========================================
+
+      const grouped =
+        new Map();
+
+
+      for (
+        const row of
+        rows.results || []
+      ) {
+
+        // Skip invalid items
+        if (
+          !row ||
+          !row.item_name
+        ) {
+          continue;
+        }
+
+
+        let order =
+          grouped.get(
+            row.order_id
+          );
+
+
+        if (!order) {
+
+          order = {
+
+            order_id:
+              row.order_id,
+
+            kot_number:
+              row.kot_number,
+
+            items:
+              new Map(),
+
+            total:
+              0
+
+          };
+
+
+          grouped.set(
+            row.order_id,
+            order
+          );
+
+        }
+
+
+        // ========================================
+        // KEEP SMALLEST KOT NUMBER
+        // ========================================
+
+        if (
+          Number(row.kot_number) <
+          Number(order.kot_number)
+        ) {
+
+          order.kot_number =
+            row.kot_number;
+
+        }
+
+
+        // ========================================
+        // GROUP SAME ITEMS
+        // ========================================
+
+        let item =
+          order.items.get(
+            row.item_name
+          );
+
+
+        if (!item) {
+
+          item = {
+
+            item_name:
+              row.item_name,
+
+            quantity:
+              0
+
+          };
+
+
+          order.items.set(
+            row.item_name,
+            item
+          );
+
+        }
+
+
+        const quantity =
+          Number(
+            row.quantity || 1
+          );
+
+
+        const price =
+          Number(
+            row.price || 0
+          );
+
+
+        item.quantity +=
+          quantity;
+
+
+        order.total +=
+          price * quantity;
+
+      }
+
+
+      // ==========================================
+      // BUILD FINAL RESPONSE
+      // ==========================================
+
+      const orders =
+        Array.from(
+          grouped.values()
+        )
+
+        .map(
+          order => ({
+
+            order_id:
+              order.order_id,
+
+            kot_number:
+              order.kot_number,
+
+            items:
+              Array.from(
+                order.items.values()
+              ),
+
+            total:
+              order.total,
+
+            status:
+              "paid"
+
+          })
+        );
+
+
+      return c.json({
+
+        orders
+
+      });
+
+
+    }
+    catch (err) {
+
+      console.error(
+        "CUSTOMER ORDER HISTORY ERROR:",
+        err
+      );
+
+
+      return c.json(
+        {
+
+          orders: []
+
+        },
+        500
+      );
+
+    }
+
+  }
+);
+
+// =====================
+// PUBLIC LOCATIONS
+// =====================
+
 app.get("/public/locations", async (c) => {
 
   try {
 
-    const locations = await c.env.DB.prepare(`
-      SELECT location_name, code
-      FROM locations
-      ORDER BY location_name ASC
-    `).all();
+    const result =
+      await c.env.DB.prepare(`
+        SELECT
+          location_name,
+          code
+        FROM locations
+        ORDER BY
+          location_name ASC
+      `)
+      .all();
+
 
     return c.json({
-      locations: locations.results
+
+      locations:
+        result.results || []
+
     });
 
-  } catch (err) {
-
-    console.error("PUBLIC LOCATIONS ERROR:", err);
-
-    return c.json({
-      locations: []
-    });
   }
+  catch (err) {
+
+    console.error(
+      "PUBLIC LOCATIONS ERROR:",
+      err
+    );
+
+
+    return c.json({
+
+      locations: []
+
+    });
+
+  }
+
 });
 
-
 // =====================
-// LOYALTY
+// LOYALTY REGISTER
+// OPTIMIZED
 // =====================
 
 app.post("/public/loyalty-register", async (c) => {
 
   try {
 
-    const body = await c.req.json();
+    const body =
+      await c.req.json();
 
     const name =
-      String(body?.name || "").trim();
+      String(
+        body?.name || ""
+      ).trim();
 
     const mobile =
-      String(body?.mobile || "").trim();
+      String(
+        body?.mobile || ""
+      ).trim();
 
-    const location_code =
-      String(body?.location_code || "").trim();
+    const locationCode =
+      String(
+        body?.location_code || ""
+      ).trim();
+
 
     // =====================
-    // ✅ VALIDATION
+    // VALIDATION
     // =====================
-    if(
+
+    if (
       !mobile ||
-      !location_code
-    ){
+      !locationCode
+    ) {
 
       return c.json({
+        success: false,
+        error: "MISSING_FIELDS"
+      }, 400);
 
-        success:false,
-
-        error:"MISSING_FIELDS"
-
-      },400);
     }
 
+
     // =====================
-    // 📍 GET LOCATION
+    // LOCATION LOOKUP
+    //
+    // Uses idx_locations_code
     // =====================
+
     const location =
       await c.env.DB.prepare(`
         SELECT id
         FROM locations
         WHERE code = ?
+        LIMIT 1
       `)
-      .bind(location_code)
+      .bind(locationCode)
       .first();
 
-    if(
-      !location ||
-      !location.id
-    ){
+
+    if (
+      !location?.id
+    ) {
 
       return c.json({
+        success: false,
+        error: "INVALID_LOCATION"
+      }, 404);
 
-        success:false,
-
-        error:"INVALID_LOCATION"
-
-      },404);
     }
 
-    // =====================
-    // 🔍 CHECK EXISTING
-    // =====================
-    const exists =
-      await c.env.DB.prepare(`
-        SELECT
-          id,
-          visits,
-          points,
-          last_visit_at
-        FROM loyalty_customers
-        WHERE mobile = ?
-        AND location_id = ?
-      `)
-      .bind(
-        mobile,
-        location.id
-      )
-      .first();
 
     // =====================
-    // 🆕 INSERT CUSTOMER
+    // INSERT IF NEW
+    //
+    // Unique index:
+    // (location_id, mobile)
+    //
+    // No SELECT required.
     // =====================
-    if(!exists){
 
-      console.log(
-        "🆕 Creating loyalty customer"
-      );
-
+    const result =
       await c.env.DB.prepare(`
         INSERT INTO loyalty_customers
         (
-
           name,
-
           mobile,
-
           location_id,
-
           visits,
-
           points,
-
           reward_status,
-
           reward_code,
-
           last_visit_at,
-
           review_done,
-
           review_remind_at,
-
           last_redeemed_at
-
         )
         VALUES
         (
-
-          ?, ?, ?,
-
+          ?,
+          ?,
+          ?,
           0,
-
           0,
-
           'none',
-
           NULL,
-
           NULL,
-
           0,
-
           NULL,
-
           NULL
-
         )
+        ON CONFLICT (
+          location_id,
+          mobile
+        )
+        DO NOTHING
       `)
       .bind(
-
         name || "Customer",
-
         mobile,
-
         location.id
-
       )
       .run();
 
-      console.log(
-        "✅ loyalty_customers row created"
-      );
-
-    }else{
-
-      console.log(
-        "♻️ Existing loyalty customer:",
-        exists
-      );
-    }
 
     // =====================
-    // ✅ RESPONSE
+    // RESPONSE
+    //
+    // meta.changes:
+    //
+    // 1 = newly created
+    // 0 = already existed
     // =====================
+
+    const created =
+      Number(
+        result.meta?.changes || 0
+      ) > 0;
+
+
     return c.json({
 
-      success:true,
+      success: true,
 
       mobile,
 
-      location_id: location.id,
+      location_id:
+        location.id,
 
-      existing: !!exists,
-
-      debug:"LOYALTY_REGISTER_V3"
+      existing:
+        !created
 
     });
 
-  } catch(err){
+
+  } catch (err) {
 
     console.error(
-      "💥 LOYALTY REGISTER ERROR:",
+      "LOYALTY REGISTER ERROR:",
       err
     );
 
     return c.json({
 
-      success:false,
-
-      error:"SERVER_ERROR",
-
-      message:err.message
-
-    },500);
-
-  }
-
-});
-
-app.get("/public/loyalty-status/:mobile/:code", async (c) => {
-
-  const mobile = c.req.param("mobile");
-  const code = c.req.param("code");
-
-  console.log("🔍 LOYALTY STATUS REQUEST:", { mobile, code });
-
-  // =====================
-  // 📍 LOCATION
-  // =====================
-  const location = await c.env.DB.prepare(`
-    SELECT id FROM locations WHERE code = ?
-  `).bind(code).first();
-
-  if (!location) {
-    console.log("❌ INVALID LOCATION");
-    return c.json({ success: false, exists: false });
-  }
-
-  // =====================
-  // 👤 CUSTOMER
-  // =====================
-  const customer = await c.env.DB.prepare(`
-    SELECT name, visits, points, reward_status, reward_code, last_redeemed_at
-    FROM loyalty_customers
-    WHERE mobile = ? AND location_id = ?
-  `)
-  .bind(mobile, location.id)
-  .first();
-
-  if (!customer) {
-    console.log("❌ CUSTOMER NOT FOUND");
-    return c.json({ success: false, exists: false });
-  }
-
-  console.log("👤 CUSTOMER DATA:", customer);
-
-  // =====================
-  // ⏱️ COOLDOWN CHECK (FIXED)
-  // =====================
-  if (customer.last_redeemed_at) {
-
-    console.log("⏱️ LAST REDEEMED AT:", customer.last_redeemed_at);
-
-    const cooldown = await c.env.DB.prepare(`
-      SELECT 
-        CASE 
-          WHEN datetime(last_redeemed_at, '+12 hours') > datetime('now','+5 hours','+30 minutes')
-          THEN 1 ELSE 0 
-        END as blocked,
-        datetime(last_redeemed_at, '+12 hours') as next_time
-      FROM loyalty_customers
-      WHERE mobile = ? AND location_id = ?
-    `)
-    .bind(mobile, location.id)
-    .first();
-
-    console.log("🧪 COOLDOWN RESULT:", cooldown);
-
-    if (cooldown?.blocked) {
-
-      return c.json({
-        success: false,
-        error_code: "COOLDOWN_ACTIVE",
-        message: `⏱️ Come back after ${cooldown.next_time}`,
-
-        // 🔥 ADD THIS (CRITICAL FIX)
-        exists: true,
-        name: customer.name,
-        visits: customer.visits || 0,
-        points: customer.points || 0,
-        reward_status: customer.reward_status,
-        reward_code: customer.reward_code,
-        last_redeemed_at: customer.last_redeemed_at
-      });
-    }
-    console.log("✅ COOLDOWN EXPIRED");
-  }
-
-  // =====================
-  // ✅ NORMAL RESPONSE
-  // =====================
-  console.log("✅ LOYALTY STATUS OK");
-
-  return c.json({
-    success: true,
-    exists: true,
-    name: customer.name,
-    visits: customer.visits || 0,
-    points: customer.points || 0,
-    reward_status: customer.reward_status,
-    reward_code: customer.reward_code,
-    last_redeemed_at: customer.last_redeemed_at
-  });
-});
-
-app.post("/public/redeem-points", async (c) => {
-
-  try {
-    const body = await c.req.json();
-
-    const mobile = body.mobile;
-    const locationCode = body.location_code;
-
-    if (!mobile || !locationCode) {
-      return c.json({
-        success: false,
-        message: "Missing mobile or location"
-      }, 400);
-    }
-
-    // ✅ SAME LOGIC AS YOUR CURRENT ROUTE
-    const location = await c.env.DB.prepare(`
-      SELECT id FROM locations WHERE code = ?
-    `).bind(locationCode).first();
-
-    if (!location) {
-      return c.json({
-        success: false,
-        message: "Invalid location"
-      }, 400);
-    }
-
-    // ✅ CALL YOUR EXISTING FUNCTION
-    const result = await redeemPoints(c, mobile, location.id);
-
-    return c.json(result);
-
-  } catch (err) {
-    console.error("Redeem error:", err);
-
-    return c.json({
       success: false,
-      message: "Server error"
+
+      error:
+        "SERVER_ERROR"
+
     }, 500);
+
   }
 
 });
 
 // =====================
-// LOYALTY CHECK-IN (FINAL PRODUCTION)
+// LOYALTY STATUS
+// OPTIMIZED
 // =====================
+
+app.get(
+  "/public/loyalty-status/:mobile/:code",
+  async (c) => {
+
+    const mobile =
+      String(
+        c.req.param("mobile") || ""
+      ).trim();
+
+    const code =
+      String(
+        c.req.param("code") || ""
+      ).trim();
+
+
+    // =====================
+    // BASIC VALIDATION
+    // =====================
+
+    if (
+      !mobile ||
+      !code
+    ) {
+
+      return c.json({
+        success: false,
+        exists: false,
+        error: "MISSING_FIELDS"
+      }, 400);
+
+    }
+
+
+    try {
+
+      // ==========================================
+      // 📍 GET LOCATION
+      // ==========================================
+
+      const location =
+        await c.env.DB.prepare(`
+          SELECT id
+          FROM locations
+          WHERE code = ?
+          LIMIT 1
+        `)
+        .bind(code)
+        .first();
+
+
+      if (!location) {
+
+        return c.json({
+          success: false,
+          exists: false,
+          error: "INVALID_LOCATION"
+        }, 404);
+
+      }
+
+
+      // ==========================================
+      // 👤 GET CUSTOMER
+      //
+      // Cooldown is calculated in this same query.
+      // No second loyalty_customers query.
+      // ==========================================
+
+      const customer =
+        await c.env.DB.prepare(`
+          SELECT
+
+            name,
+
+            visits,
+
+            points,
+
+            reward_status,
+
+            reward_code,
+
+            last_redeemed_at,
+
+
+            CASE
+
+              WHEN
+                last_redeemed_at IS NOT NULL
+
+                AND datetime(
+                  last_redeemed_at,
+                  '+12 hours'
+                ) > datetime(
+                  'now',
+                  '+5 hours',
+                  '+30 minutes'
+                )
+
+              THEN 1
+
+              ELSE 0
+
+            END AS cooldown_active,
+
+
+            CASE
+
+              WHEN
+                last_redeemed_at IS NOT NULL
+
+              THEN datetime(
+                last_redeemed_at,
+                '+12 hours'
+              )
+
+              ELSE NULL
+
+            END AS next_redeem_time
+
+
+          FROM loyalty_customers
+
+          WHERE
+            mobile = ?
+            AND location_id = ?
+
+          LIMIT 1
+        `)
+        .bind(
+          mobile,
+          location.id
+        )
+        .first();
+
+
+      // ==========================================
+      // CUSTOMER NOT FOUND
+      // ==========================================
+
+      if (!customer) {
+
+        return c.json({
+
+          success: false,
+
+          exists: false
+
+        });
+
+      }
+
+
+      // ==========================================
+      // ⏱️ COOLDOWN ACTIVE
+      // ==========================================
+
+      if (
+        Number(
+          customer.cooldown_active
+        ) === 1
+      ) {
+
+        return c.json({
+
+          success: false,
+
+          exists: true,
+
+          error_code:
+            "COOLDOWN_ACTIVE",
+
+          message:
+            `⏱️ Come back after ${customer.next_redeem_time}`,
+
+
+          name:
+            customer.name,
+
+
+          visits:
+            Number(
+              customer.visits || 0
+            ),
+
+
+          points:
+            Number(
+              customer.points || 0
+            ),
+
+
+          reward_status:
+            customer.reward_status,
+
+
+          reward_code:
+            customer.reward_code,
+
+
+          last_redeemed_at:
+            customer.last_redeemed_at,
+
+
+          next_redeem_time:
+            customer.next_redeem_time
+
+        });
+
+      }
+
+
+      // ==========================================
+      // ✅ NORMAL RESPONSE
+      // ==========================================
+
+      return c.json({
+
+        success: true,
+
+        exists: true,
+
+
+        name:
+          customer.name,
+
+
+        visits:
+          Number(
+            customer.visits || 0
+          ),
+
+
+        points:
+          Number(
+            customer.points || 0
+          ),
+
+
+        reward_status:
+          customer.reward_status,
+
+
+        reward_code:
+          customer.reward_code,
+
+
+        last_redeemed_at:
+          customer.last_redeemed_at
+
+
+      });
+
+
+    } catch (err) {
+
+      console.error(
+        "LOYALTY STATUS ERROR:",
+        err
+      );
+
+
+      return c.json({
+
+        success: false,
+
+        exists: false,
+
+        error:
+          "SERVER_ERROR"
+
+      }, 500);
+
+    }
+
+  }
+);
+
+// =====================
+// REDEEM POINTS
+// PUBLIC
+// =====================
+
+app.post(
+  "/public/redeem-points",
+  async (c) => {
+
+    try {
+
+      const body =
+        await c.req.json();
+
+
+      // =====================
+      // INPUT
+      // =====================
+
+      const mobile =
+        String(
+          body?.mobile || ""
+        ).trim();
+
+
+      const locationCode =
+        String(
+          body?.location_code || ""
+        ).trim();
+
+
+      // =====================
+      // VALIDATION
+      // =====================
+
+      if (
+        !mobile ||
+        !locationCode
+      ) {
+
+        return c.json({
+
+          success: false,
+
+          message:
+            "Missing mobile or location"
+
+        }, 400);
+
+      }
+
+
+      // =====================
+      // GET LOCATION
+      // =====================
+
+      const location =
+        await c.env.DB.prepare(`
+          SELECT id
+          FROM locations
+          WHERE code = ?
+          LIMIT 1
+        `)
+        .bind(locationCode)
+        .first();
+
+
+      if (!location) {
+
+        return c.json({
+
+          success: false,
+
+          message:
+            "Invalid location"
+
+        }, 400);
+
+      }
+
+
+      // =====================
+      // REDEEM POINTS
+      // =====================
+
+      const result =
+        await redeemPoints(
+          c,
+          mobile,
+          location.id
+        );
+
+
+      return c.json(result);
+
+
+    } catch (err) {
+
+      console.error(
+        "PUBLIC REDEEM POINTS ERROR:",
+        err
+      );
+
+
+      return c.json({
+
+        success: false,
+
+        message:
+          "Server error"
+
+      }, 500);
+
+    }
+
+  }
+);
 
 // =====================
 // 🔥 PUBLIC LOYALTY CHECK-IN
+// OPTIMIZED
 // =====================
+
 app.post("/public/loyalty-checkin", async (c) => {
 
   try {
 
-    const body = await c.req.json();
+    const body =
+      await c.req.json();
 
-    const {
-      mobile,
-      location_code,
-      lang = "en",
-      kot,
-      pin,
-      trigger_mode = "order"
-    } = body;
 
-    console.log(
-      "🚀 CHECK-IN START:",
-      {
-        mobile,
-        location_code,
-        kot,
-        trigger_mode
-      }
-    );
+    const mobile =
+      String(
+        body?.mobile || ""
+      ).trim();
+
+
+    const location_code =
+      String(
+        body?.location_code || ""
+      ).trim();
+
+
+    const lang =
+      body?.lang || "en";
+
+
+    const kot =
+      body?.kot;
+
+
+    const pin =
+      String(
+        body?.pin || ""
+      ).trim();
+
+
+    const trigger_mode =
+      body?.trigger_mode || "order";
+
 
     // =====================
     // 🔐 DAILY PIN GENERATOR
     // =====================
+
     async function generateDailyPin(
       locationSecret
-    ){
+    ) {
 
       const today =
         new Date()
           .toISOString()
-          .slice(0,10);
+          .slice(0, 10);
+
 
       const raw =
         locationSecret + today;
 
-      const encoder =
-        new TextEncoder();
 
       const data =
-        encoder.encode(raw);
+        new TextEncoder()
+          .encode(raw);
+
 
       const hashBuffer =
         await crypto.subtle.digest(
@@ -4952,161 +5718,223 @@ app.post("/public/loyalty-checkin", async (c) => {
           data
         );
 
+
       const hashArray =
         Array.from(
-          new Uint8Array(hashBuffer)
+          new Uint8Array(
+            hashBuffer
+          )
         );
+
 
       const hashHex =
         hashArray
-          .map(b =>
-            b.toString(16)
-             .padStart(2,"0")
+          .map(
+            b =>
+              b
+                .toString(16)
+                .padStart(2, "0")
           )
           .join("");
 
+
       const numbers =
-        hashHex.replace(/\D/g,"");
+        hashHex.replace(
+          /\D/g,
+          ""
+        );
 
-      return numbers.slice(0,4);
-    }
 
-    // =====================
-    // ✅ VALIDATION
-    // =====================
-    if(
-      !mobile ||
-      !location_code
-    ){
-
-      return c.json({
-
-        success:false,
-
-        error_code:"INVALID_REQUEST",
-
-        message:"Invalid request",
-
-        type:"error"
-
-      },400);
-    }
-
-    // =====================
-    // 📍 LOCATION
-    // =====================
-    const location =
-      await c.env.DB.prepare(`
-        SELECT
-          id,
-          location_secret
-        FROM locations
-        WHERE code = ?
-      `)
-      .bind(location_code)
-      .first();
-
-    if(!location){
-
-      return c.json({
-
-        success:false,
-
-        error_code:"INVALID_LOCATION",
-
-        message:"Invalid location",
-
-        type:"error"
-
-      },404);
-    }
-
-    console.log(
-      "📍 LOCATION:",
-      location
-    );
-
-    // =====================
-    // 🔥 LOYALTY CONFIG
-    // =====================
-    const loyaltyConfig =
-      await c.env.DB.prepare(`
-        SELECT
-          enabled,
-          type,
-          trigger_mode
-        FROM loyalty_configs
-        WHERE location_id = ?
-      `)
-      .bind(location.id)
-      .first();
-
-    console.log(
-      "⚙️ CONFIG:",
-      loyaltyConfig
-    );
-
-    if(
-      !loyaltyConfig ||
-      !loyaltyConfig.enabled
-    ){
-
-      return c.json({
-
-        success:false,
-
-        error_code:"LOYALTY_DISABLED",
-
-        message:"Loyalty disabled",
-
-        type:"disabled"
-
-      });
-    }
-
-    // =====================
-    // 🔥 TRIGGER VALIDATION
-    // =====================
-    if(
-      loyaltyConfig.trigger_mode !== trigger_mode
-    ){
-
-      console.log(
-        "⛔ TRIGGER MISMATCH",
-        {
-          config:
-            loyaltyConfig.trigger_mode,
-
-          incoming:
-            trigger_mode
-        }
+      return numbers.slice(
+        0,
+        4
       );
 
-      return c.json({
-
-        success:false,
-
-        error_code:"TRIGGER_MODE_MISMATCH",
-
-        message:"Trigger mode mismatch",
-
-        type:"mismatch"
-
-      });
     }
 
+
     // =====================
-    // ⏱️ COOLDOWN CHECK
+    // VALIDATION
     // =====================
-    const cooldown =
+
+    if (
+      !mobile ||
+      !location_code
+    ) {
+
+      return c.json({
+
+        success: false,
+
+        error_code:
+          "INVALID_REQUEST",
+
+        message:
+          "Invalid request",
+
+        type:
+          "error"
+
+      }, 400);
+
+    }
+
+
+    // =================================================
+    // 📍 LOCATION + LOYALTY CONFIG
+    //
+    // Previously:
+    // 1 query for location
+    // 1 query for loyalty config
+    //
+    // Now:
+    // 1 query
+    // =================================================
+
+    const context =
       await c.env.DB.prepare(`
         SELECT
 
+          l.id,
+
+          l.location_secret,
+
+          lc.enabled
+            AS loyalty_enabled,
+
+          lc.type
+            AS loyalty_type,
+
+          lc.trigger_mode
+            AS loyalty_trigger_mode
+
+
+        FROM locations l
+
+
+        LEFT JOIN loyalty_configs lc
+          ON lc.location_id = l.id
+
+
+        WHERE l.code = ?
+
+
+        LIMIT 1
+      `)
+      .bind(
+        location_code
+      )
+      .first();
+
+
+    // =====================
+    // INVALID LOCATION
+    // =====================
+
+    if (!context) {
+
+      return c.json({
+
+        success: false,
+
+        error_code:
+          "INVALID_LOCATION",
+
+        message:
+          "Invalid location",
+
+        type:
+          "error"
+
+      }, 404);
+
+    }
+
+
+    const locationId =
+      context.id;
+
+
+    // =====================
+    // LOYALTY DISABLED
+    // =====================
+
+    if (
+      !context.loyalty_enabled
+    ) {
+
+      return c.json({
+
+        success: false,
+
+        error_code:
+          "LOYALTY_DISABLED",
+
+        message:
+          "Loyalty disabled",
+
+        type:
+          "disabled"
+
+      });
+
+    }
+
+
+    // =====================
+    // TRIGGER VALIDATION
+    // =====================
+
+    if (
+      context.loyalty_trigger_mode !==
+      trigger_mode
+    ) {
+
+      return c.json({
+
+        success: false,
+
+        error_code:
+          "TRIGGER_MODE_MISMATCH",
+
+        message:
+          "Trigger mode mismatch",
+
+        type:
+          "mismatch"
+
+      });
+
+    }
+
+
+    // =================================================
+    // 👤 CUSTOMER + COOLDOWN
+    //
+    // One query.
+    // =================================================
+
+    const customer =
+      await c.env.DB.prepare(`
+        SELECT
+
+          visits,
+
+          points,
+
+          reward_status,
+
+          reward_code,
+
+          last_visit_at,
+
+
           CASE
+
             WHEN
               last_visit_at IS NOT NULL
-              AND
-              datetime(
+
+              AND datetime(
                 last_visit_at,
                 '+12 hours'
               ) > datetime(
@@ -5114,526 +5942,885 @@ app.post("/public/loyalty-checkin", async (c) => {
                 '+5 hours',
                 '+30 minutes'
               )
+
             THEN 1
+
             ELSE 0
-          END as blocked,
 
-          last_visit_at,
+          END
+          AS cooldown_active,
 
-          datetime(
-            last_visit_at,
-            '+5 hours',
-            '+30 minutes',
-            '+12 hours'
-          ) as next_time_ist
+
+          CASE
+
+            WHEN
+              last_visit_at IS NOT NULL
+
+            THEN datetime(
+              last_visit_at,
+              '+5 hours',
+              '+30 minutes',
+              '+12 hours'
+            )
+
+            ELSE NULL
+
+          END
+          AS next_time_ist
+
 
         FROM loyalty_customers
 
-        WHERE mobile = ?
-        AND location_id = ?
 
-        ORDER BY last_visit_at DESC
+        WHERE
+          mobile = ?
+          AND location_id = ?
+
 
         LIMIT 1
       `)
       .bind(
         mobile,
-        location.id
+        locationId
       )
       .first();
 
-    console.log(
-      "⏱️ COOLDOWN:",
-      cooldown
-    );
 
-    if(cooldown?.blocked){
+    // =====================
+    // COOLDOWN ACTIVE
+    // =====================
 
-      console.log(
-        "⛔ COOLDOWN BLOCKED"
-      );
+    if (
+      Number(
+        customer?.cooldown_active
+      ) === 1
+    ) {
 
       return c.json({
 
-        success:false,
+        success: false,
 
-        error_code:"COOLDOWN_ACTIVE",
+        error_code:
+          "COOLDOWN_ACTIVE",
 
         message:
           lang === "mr"
-            ? `तुमची भेट आधीच नोंदवली आहे\n\n⏱️ पुन्हा या: ${cooldown.next_time_ist}`
-            : `Already checked in\n\n⏱️ Come back after: ${cooldown.next_time_ist}`,
 
-        type:"cooldown"
+            ? `तुमची भेट आधीच नोंदवली आहे\n\n⏱️ पुन्हा या: ${customer.next_time_ist}`
+
+            : `Already checked in\n\n⏱️ Come back after: ${customer.next_time_ist}`,
+
+
+        type:
+          "cooldown"
+
       });
+
     }
 
-    // =====================
-    // 🔥 ORDER MODE
-    // =====================
-    if(trigger_mode === "order"){
 
-      console.log(
-        "🧾 ORDER MODE"
-      );
+    // =================================================
+    // 🧾 ORDER MODE
+    // =================================================
 
-      if(!kot){
+    if (
+      trigger_mode === "order"
+    ) {
+
+      // =====================
+      // KOT REQUIRED
+      // =====================
+
+      if (!kot) {
 
         return c.json({
 
-          success:false,
+          success: false,
 
-          error_code:"INVALID_KOT",
+          error_code:
+            "INVALID_KOT",
 
-          message:"KOT required",
+          message:
+            "KOT required",
 
-          type:"error"
+          type:
+            "error"
 
-        },400);
+        }, 400);
+
       }
 
-      const item =
+
+      // ===============================================
+      // GET ORDER ITEM + ORDER STATUS
+      //
+      // Previously:
+      // Query 1 → order_items
+      // Query 2 → orders
+      //
+      // Now:
+      // ONE query
+      //
+      // Also verifies location ownership.
+      // ===============================================
+
+      const orderContext =
         await c.env.DB.prepare(`
           SELECT
-            order_id,
-            status,
-            loyalty_given
-          FROM order_items
-          WHERE kot_number = ?
+
+            oi.order_id,
+
+            oi.status
+              AS item_status,
+
+            oi.loyalty_given
+              AS item_loyalty_given,
+
+            o.loyalty_given
+              AS order_loyalty_given
+
+
+          FROM order_items oi
+
+
+          JOIN orders o
+            ON o.id = oi.order_id
+
+
+          WHERE
+            oi.kot_number = ?
+
+            AND o.location_id = ?
+
+
           LIMIT 1
         `)
-        .bind(kot)
+        .bind(
+          kot,
+          locationId
+        )
         .first();
 
-      console.log(
-        "🔍 ITEM:",
-        item
-      );
 
-      if(!item){
+      // =====================
+      // ORDER NOT FOUND
+      // =====================
 
-        return c.json({
-
-          success:false,
-
-          error_code:"ORDER_NOT_FOUND",
-
-          message:"Order not found",
-
-          type:"error"
-
-        },404);
-      }
-
-      if(
-        item.status !== "ready" &&
-        item.status !== "paid"
-      ){
+      if (!orderContext) {
 
         return c.json({
 
-          success:false,
+          success: false,
 
-          error_code:"ORDER_NOT_READY",
+          error_code:
+            "ORDER_NOT_FOUND",
 
           message:
-            lang==="mr"
+            "Order not found",
+
+          type:
+            "error"
+
+        }, 404);
+
+      }
+
+
+      // =====================
+      // ORDER NOT READY
+      // =====================
+
+      if (
+        orderContext.item_status !== "ready" &&
+        orderContext.item_status !== "paid"
+      ) {
+
+        return c.json({
+
+          success: false,
+
+          error_code:
+            "ORDER_NOT_READY",
+
+          message:
+            lang === "mr"
+
               ? "ऑर्डर अजून तयार नाही ⏳"
+
               : "Order is not ready yet ⏳",
 
-          type:"not_ready"
+
+          type:
+            "not_ready"
+
         });
+
       }
 
-      const orderCheck =
-        await c.env.DB.prepare(`
-          SELECT loyalty_given
-          FROM orders
-          WHERE id = ?
-        `)
-        .bind(item.order_id)
-        .first();
 
-      if(orderCheck?.loyalty_given === 1){
+      // =====================
+      // ALREADY CHECKED IN
+      // =====================
+
+      if (
+        Number(
+          orderContext.order_loyalty_given
+        ) === 1
+      ) {
 
         return c.json({
 
-          success:true,
+          success: true,
 
-          already_checked_in:true,
+          already_checked_in:
+            true,
+
 
           message:
-            lang==="mr"
+            lang === "mr"
+
               ? "ही ऑर्डर आधीच नोंदवली आहे ✅"
+
               : "This order is already checked-in ✅",
 
-          type:"duplicate"
+
+          type:
+            "duplicate"
+
         });
+
       }
+
 
       // =====================
       // 🎯 PROCESS LOYALTY
       // =====================
+
       const result =
         await processLoyalty(
           c,
           mobile,
-          location.id,
+          locationId,
           lang
         );
 
-      console.log(
-        "🎯 PROCESS RESULT:",
-        result
-      );
 
-      if(!result){
+      if (!result) {
 
         return c.json({
 
-          success:false,
+          success: false,
 
-          error_code:"LOYALTY_FAILED",
+          error_code:
+            "LOYALTY_FAILED",
 
-          message:"Failed to process loyalty",
+          message:
+            "Failed to process loyalty",
 
-          type:"error"
+          type:
+            "error"
 
         });
+
       }
 
-      await c.env.DB.prepare(`
-        UPDATE order_items
-        SET loyalty_given = 1
-        WHERE kot_number = ?
-      `)
-      .bind(kot)
-      .run();
 
-      await c.env.DB.prepare(`
-        UPDATE orders
-        SET loyalty_given = 1
-        WHERE id = ?
-      `)
-      .bind(item.order_id)
-      .run();
+      // ===============================================
+      // MARK ORDER AS LOYALTY GIVEN
+      //
+      // Keep these updates together.
+      // ===============================================
+
+      await c.env.DB.batch([
+
+        c.env.DB.prepare(`
+          UPDATE order_items
+
+          SET loyalty_given = 1
+
+          WHERE
+            order_id = ?
+            AND kot_number = ?
+        `)
+        .bind(
+          orderContext.order_id,
+          kot
+        ),
+
+
+        c.env.DB.prepare(`
+          UPDATE orders
+
+          SET loyalty_given = 1
+
+          WHERE
+            id = ?
+        `)
+        .bind(
+          orderContext.order_id
+        )
+
+      ]);
+
     }
 
-    // =====================
+
+    // =================================================
     // 📍 VISIT MODE
-    // =====================
-    else if(trigger_mode === "visit"){
+    // =================================================
 
-      console.log(
-        "📍 VISIT MODE"
-      );
+    else if (
+      trigger_mode === "visit"
+    ) {
 
       // =====================
-      // 🔐 PIN REQUIRED
+      // PIN REQUIRED
       // =====================
-      if(!pin){
+
+      if (!pin) {
 
         return c.json({
 
-          success:false,
+          success: false,
 
-          error_code:"PIN_REQUIRED",
+          error_code:
+            "PIN_REQUIRED",
 
           message:
             lang === "mr"
+
               ? "आजचा PIN टाका 🔐"
+
               : "Enter today's PIN 🔐",
 
-          type:"pin_required"
 
-        },400);
+          type:
+            "pin_required"
+
+        }, 400);
+
       }
 
+
       // =====================
-      // 🔐 SECRET CHECK
+      // SECRET REQUIRED
       // =====================
-      if(!location.location_secret){
+
+      if (
+        !context.location_secret
+      ) {
 
         return c.json({
 
-          success:false,
+          success: false,
 
-          error_code:"SECRET_NOT_SET",
+          error_code:
+            "SECRET_NOT_SET",
 
-          message:"Location secret missing",
+          message:
+            "Location secret missing",
 
-          type:"error"
+          type:
+            "error"
 
-        },500);
+        }, 500);
+
       }
 
+
       // =====================
-      // 🔥 GENERATE DAILY PIN
+      // GENERATE DAILY PIN
       // =====================
+
       const expectedPin =
         await generateDailyPin(
-          location.location_secret
+          context.location_secret
         );
 
-      console.log(
-        "🔐 EXPECTED PIN:",
-        expectedPin
-      );
 
       // =====================
-      // ❌ INVALID PIN
+      // INVALID PIN
       // =====================
-      if(pin !== expectedPin){
+
+      if (
+        pin !== expectedPin
+      ) {
 
         return c.json({
 
-          success:false,
+          success: false,
 
-          error_code:"INVALID_PIN",
+          error_code:
+            "INVALID_PIN",
 
           message:
             lang === "mr"
+
               ? "चुकीचा PIN ❌"
+
               : "Invalid PIN ❌",
 
-          type:"invalid_pin"
 
-        },403);
+          type:
+            "invalid_pin"
+
+        }, 403);
+
       }
 
-      console.log(
-        "✅ PIN VERIFIED"
-      );
 
       // =====================
-      // 🎯 PROCESS LOYALTY
+      // PROCESS LOYALTY
       // =====================
+
       const result =
         await processLoyalty(
           c,
           mobile,
-          location.id,
+          locationId,
           lang
         );
 
-      console.log(
-        "🎯 PROCESS RESULT:",
-        result
-      );
 
-      if(!result){
+      if (!result) {
 
         return c.json({
 
-          success:false,
+          success: false,
 
-          error_code:"LOYALTY_FAILED",
+          error_code:
+            "LOYALTY_FAILED",
 
-          message:"Failed to process loyalty",
+          message:
+            "Failed to process loyalty",
 
-          type:"error"
+          type:
+            "error"
 
         });
+
       }
+
     }
 
-    // =====================
-    // 📊 FINAL STATE
-    // =====================
+
+    // =================================================
+    // FINAL CUSTOMER STATE
+    // =================================================
+
     const updated =
       await c.env.DB.prepare(`
         SELECT
+
           visits,
+
           points,
+
           reward_status,
+
           reward_code,
+
           last_visit_at
+
+
         FROM loyalty_customers
-        WHERE mobile = ?
-        AND location_id = ?
+
+
+        WHERE
+          mobile = ?
+          AND location_id = ?
+
+
+        LIMIT 1
       `)
       .bind(
         mobile,
-        location.id
+        locationId
       )
       .first();
 
-    console.log(
-      "📊 FINAL CUSTOMER:",
-      updated
-    );
+
+    // =====================
+    // SUCCESS
+    // =====================
 
     return c.json({
 
-      success:true,
+      success: true,
+
 
       message:
-        lang==="mr"
+        lang === "mr"
+
           ? "तुमचा भेट नोंदवली गेली आहे 🎉"
+
           : "Visit recorded successfully 🎉",
 
+
       visits:
-        updated?.visits || 0,
+        Number(
+          updated?.visits || 0
+        ),
+
 
       points:
-        updated?.points || 0,
+        Number(
+          updated?.points || 0
+        ),
+
 
       reward_status:
         updated?.reward_status || "none",
 
+
       reward_code:
         updated?.reward_code || null,
 
-      type:"success",
 
-      debug:"DAILY_PIN_V1"
+      type:
+        "success"
+
     });
 
-  } catch(err){
+
+  } catch (err) {
 
     console.error(
-      "💥 CHECK-IN ERROR:",
+      "PUBLIC LOYALTY CHECK-IN ERROR:",
       err
     );
 
+
     return c.json({
 
-      success:false,
+      success: false,
 
-      error:err.message,
+      error:
+        "SERVER_ERROR",
 
-      type:"error"
+      type:
+        "error"
 
-    },500);
+    }, 500);
+
   }
 
 });
 
 // =====================
 // MARK REVIEW COMPLETED
+// OPTIMIZED - SINGLE DB QUERY
 // =====================
 
 app.post("/public/review-done", async (c) => {
 
   try {
 
-    const { mobile, location_code } = await c.req.json();
+    const body = await c.req.json();
 
-    if(!mobile || !location_code){
-      return c.json({ success:false });
+    const mobile =
+      String(body?.mobile || "").trim();
+
+    const locationCode =
+      String(body?.location_code || "").trim();
+
+
+    // =====================
+    // VALIDATION
+    // =====================
+
+    if (!mobile || !locationCode) {
+
+      return c.json({
+        success: false,
+        error: "MISSING_FIELDS"
+      }, 400);
+
     }
 
-    const location = await c.env.DB.prepare(`
-      SELECT id FROM locations WHERE code = ?
-    `).bind(location_code).first();
 
-    if (!location) {
-      return c.json({ success:false });
-    }
+    // =====================
+    // SINGLE QUERY
+    // =====================
+    //
+    // Find location internally
+    // and update customer directly.
+    //
+    // No separate SELECT query needed.
+    // =====================
 
-    await c.env.DB.prepare(`
-      UPDATE loyalty_customers
-      SET review_done = 1
-      WHERE mobile = ? AND location_id = ?
-    `)
-    .bind(mobile, location.id)
-    .run();
+    const result =
+      await c.env.DB.prepare(`
+        UPDATE loyalty_customers
 
-    return c.json({ success:true });
+        SET review_done = 1
 
-  } catch(err){
+        WHERE mobile = ?
 
-    console.error("REVIEW DONE ERROR:", err);
+        AND location_id = (
+          SELECT id
+          FROM locations
+          WHERE code = ?
+          LIMIT 1
+        )
+      `)
+      .bind(
+        mobile,
+        locationCode
+      )
+      .run();
 
-    return c.json({ success:false });
+
+    // =====================
+    // RESPONSE
+    // =====================
+
+    return c.json({
+
+      success: true,
+
+      updated:
+        result.meta?.changes > 0
+
+    });
+
+  } catch (err) {
+
+    console.error(
+      "REVIEW DONE ERROR:",
+      err
+    );
+
+    return c.json({
+
+      success: false,
+
+      error: "SERVER_ERROR"
+
+    }, 500);
 
   }
 
 });
 
-app.post("/public/review-remind", async (c)=>{
+// =====================
+// REVIEW REMIND
+// OPTIMIZED - SINGLE DB QUERY
+// =====================
 
-  const { mobile, visits, location_code } = await c.req.json();
+app.post("/public/review-remind", async (c) => {
 
-  if(!mobile || !location_code){
-    return c.json({success:false});
-  }
-
-  const location = await c.env.DB.prepare(`
-    SELECT id FROM locations WHERE code = ?
-  `).bind(location_code).first();
-
-  if (!location) {
-    return c.json({ success:false });
-  }
-
-  const remindAt = (visits || 0) + 5;
-
-  await c.env.DB.prepare(`
-    UPDATE loyalty_customers
-    SET review_remind_at = ?
-    WHERE mobile = ? AND location_id = ?
-  `)
-  .bind(remindAt, mobile, location.id)
-  .run();
-
-  return c.json({success:true});
-});
-
-app.post("/public/verify-visit-pin", async (c) => {
-
-  try{
+  try {
 
     const body = await c.req.json();
 
-    const {
-      location_code,
-      pin
-    } = body;
+    const mobile =
+      String(body?.mobile || "").trim();
 
-    if(!location_code || !pin){
+    const locationCode =
+      String(body?.location_code || "").trim();
+
+    const visits =
+      Number(body?.visits || 0);
+
+
+    // =====================
+    // VALIDATION
+    // =====================
+
+    if (!mobile || !locationCode) {
 
       return c.json({
-        success:false,
-        error:"MISSING_FIELDS"
-      },400);
+        success: false,
+        error: "MISSING_FIELDS"
+      }, 400);
+
     }
+
+
+    // =====================
+    // CALCULATE REMINDER
+    // =====================
+
+    const remindAt =
+      visits + 5;
+
+
+    // =====================
+    // SINGLE DB QUERY
+    // =====================
+
+    const result =
+      await c.env.DB.prepare(`
+        UPDATE loyalty_customers
+
+        SET review_remind_at = ?
+
+        WHERE mobile = ?
+
+        AND location_id = (
+          SELECT id
+          FROM locations
+          WHERE code = ?
+          LIMIT 1
+        )
+      `)
+      .bind(
+        remindAt,
+        mobile,
+        locationCode
+      )
+      .run();
+
+
+    // =====================
+    // RESPONSE
+    // =====================
+
+    return c.json({
+
+      success: true,
+
+      updated:
+        result.meta?.changes > 0
+
+    });
+
+  } catch (err) {
+
+    console.error(
+      "REVIEW REMIND ERROR:",
+      err
+    );
+
+    return c.json({
+
+      success: false,
+
+      error: "SERVER_ERROR"
+
+    }, 500);
+
+  }
+
+});
+
+// =====================
+// VERIFY VISIT PIN
+// IST TIMEZONE
+// OPTIMIZED
+// =====================
+
+app.post("/public/verify-visit-pin", async (c) => {
+
+  try {
+
+    const body =
+      await c.req.json();
+
+    const locationCode =
+      String(body?.location_code || "").trim();
+
+    const pin =
+      String(body?.pin || "").trim();
+
+
+    // =====================
+    // VALIDATION
+    // =====================
+
+    if (!locationCode || !pin) {
+
+      return c.json({
+        success: false,
+        error: "MISSING_FIELDS"
+      }, 400);
+
+    }
+
 
     // =====================
     // GET LOCATION SECRET
+    //
+    // Uses locations(code) index
     // =====================
-    const location = await c.env.DB.prepare(`
-      SELECT location_secret
-      FROM locations
-      WHERE code = ?
-    `)
-    .bind(location_code)
-    .first();
 
-    if(!location){
+    const location =
+      await c.env.DB.prepare(`
+        SELECT location_secret
+        FROM locations
+        WHERE code = ?
+        LIMIT 1
+      `)
+      .bind(locationCode)
+      .first();
+
+
+    if (!location) {
 
       return c.json({
-        success:false,
-        error:"INVALID_LOCATION"
-      },404);
+        success: false,
+        error: "INVALID_LOCATION"
+      }, 404);
+
     }
 
+
     // =====================
-    // GENERATE TODAY PIN
+    // VALIDATE SECRET
     // =====================
+
+    if (!location.location_secret) {
+
+      console.error(
+        "LOCATION SECRET MISSING:",
+        locationCode
+      );
+
+      return c.json({
+        success: false,
+        error: "LOCATION_SECRET_MISSING"
+      }, 500);
+
+    }
+
+
+    // =====================
+    // GET TODAY'S DATE IN IST
+    //
+    // PIN changes at 12:00 AM
+    // India Standard Time
+    // =====================
+
     const today =
-      new Date()
-      .toISOString()
-      .slice(0,10);
+      new Intl.DateTimeFormat(
+        "en-CA",
+        {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }
+      )
+      .format(new Date());
+
+
+    // =====================
+    // GENERATE RAW VALUE
+    // =====================
 
     const raw =
-      location.location_secret + today;
+      `${location.location_secret}${today}`;
 
-    const encoder =
-      new TextEncoder();
 
     const data =
-      encoder.encode(raw);
+      new TextEncoder()
+        .encode(raw);
+
+
+    // =====================
+    // SHA-256 HASH
+    // =====================
 
     const hashBuffer =
       await crypto.subtle.digest(
@@ -5641,46 +6828,66 @@ app.post("/public/verify-visit-pin", async (c) => {
         data
       );
 
-    const hashArray =
-      Array.from(
-        new Uint8Array(hashBuffer)
-      );
 
     const hashHex =
-      hashArray
-        .map(b =>
-          b.toString(16).padStart(2,"0")
-        )
-        .join("");
+      Array.from(
+        new Uint8Array(hashBuffer)
+      )
+      .map(
+        byte =>
+          byte
+            .toString(16)
+            .padStart(2, "0")
+      )
+      .join("");
 
-    const numbers =
-      hashHex.replace(/\D/g,"");
+
+    // =====================
+    // GENERATE 4 DIGIT PIN
+    // =====================
 
     const expectedPin =
-      numbers.slice(0,4);
+      hashHex
+        .replace(/\D/g, "")
+        .slice(0, 4);
+
 
     // =====================
-    // VALIDATE
+    // VALIDATE PIN
     // =====================
-    if(pin !== expectedPin){
+
+    if (pin !== expectedPin) {
 
       return c.json({
-        success:false,
-        error:"INVALID_PIN"
-      });
+        success: false,
+        error: "INVALID_PIN"
+      }, 401);
+
     }
 
+
+    // =====================
+    // SUCCESS
+    // =====================
+
     return c.json({
-      success:true
+      success: true
     });
 
-  }catch(e){
+  } catch (err) {
+
+    console.error(
+      "VERIFY VISIT PIN ERROR:",
+      err
+    );
 
     return c.json({
-      success:false,
-      error:"SERVER_ERROR"
-    },500);
+      success: false,
+      error: "SERVER_ERROR"
+    }, 500);
+
   }
+
 });
 
 export default app;

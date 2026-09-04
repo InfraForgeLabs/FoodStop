@@ -12,16 +12,10 @@ const app = new Hono();
 // + ADD-ON SUPPORT
 // + ADD-ON FOOD COST
 //
-// IMPORTANT:
-//
-// MENU belongs to CURRENT OUTLET.
-//
-// RECIPE / COST belongs to:
-//   SHARED   → MAIN inventory location
-//   SEPARATE → CURRENT outlet
-//
-// Add-ons and combos remain
-// OUTLET-SPECIFIC menu items.
+// OPTIMIZED:
+// - No database queries inside loops
+// - All combo items loaded in one query
+// - All add-on items loaded in one query
 // =====================
 
 app.get("/menu", async (c) => {
@@ -29,13 +23,19 @@ app.get("/menu", async (c) => {
   const payload =
     await authenticate(c);
 
+
   if (!payload) {
 
     return c.json(
-      { error: "Unauthorized" },
+      {
+        error:
+          "Unauthorized"
+      },
       401
     );
+
   }
+
 
   try {
 
@@ -45,6 +45,7 @@ app.get("/menu", async (c) => {
 
     const menuLocationId =
       payload.location_id;
+
 
     const recipeLocationId =
       payload.inventory_location_id ||
@@ -70,7 +71,8 @@ app.get("/menu", async (c) => {
 
 
     // =====================================================
-    // LOAD MENU ITEMS
+    // QUERY 1
+    // LOAD MAIN MENU ITEMS
     //
     // MENU:
     //   current outlet
@@ -159,175 +161,303 @@ app.get("/menu", async (c) => {
 
 
     // =====================================================
-    // PROCESS COMBOS
+    // COLLECT ALL COMBO IDS
+    //
+    // Parse once and store temporarily.
     // =====================================================
 
-    for (const item of items) {
+    const allComboIds =
+      new Set();
 
-      if (!item.combo_items) {
 
-        item.combo_items =
-          null;
+    for (
+      const item of items
+    ) {
+
+      item._comboIds =
+        [];
+
+
+      if (
+        !item.combo_items
+      ) {
 
         continue;
+
       }
-
-
-      let comboIds = [];
 
 
       try {
 
-        comboIds =
+        const comboIds =
           JSON.parse(
             item.combo_items
           );
 
-      } catch {
 
-        item.combo_items =
+        if (
+          !Array.isArray(
+            comboIds
+          )
+        ) {
+
+          continue;
+
+        }
+
+
+        const validComboIds =
+          comboIds
+            .map(
+              id =>
+                Number(id)
+            )
+            .filter(
+              id =>
+                Number.isInteger(id) &&
+                id > 0
+            );
+
+
+        item._comboIds =
+          validComboIds;
+
+
+        for (
+          const id of validComboIds
+        ) {
+
+          allComboIds.add(
+            id
+          );
+
+        }
+
+      }
+      catch {
+
+        item._comboIds =
           [];
 
-        continue;
       }
 
+    }
 
-      if (
-        !Array.isArray(comboIds) ||
-        comboIds.length === 0
-      ) {
 
-        item.combo_items =
-          [];
+    // =====================================================
+    // QUERY 2
+    // FETCH ALL COMBO ITEMS + RECIPE COSTS
+    //
+    // One query for every combo in the menu.
+    //
+    // MENU:
+    //   current outlet
+    //
+    // RECIPE:
+    //   inventory location
+    // =====================================================
 
-        continue;
-      }
+    const comboMap =
+      new Map();
 
+
+    const comboIdList =
+      [
+        ...allComboIds
+      ];
+
+
+    if (
+      comboIdList.length > 0
+    ) {
 
       const placeholders =
-        comboIds
-          .map(() => "?")
+        comboIdList
+          .map(
+            () => "?"
+          )
           .join(",");
 
 
-      // =================================================
-      // FETCH COMBO MENU ITEMS
-      //
-      // Combos are OUTLET-specific.
-      // =================================================
+      const comboResult =
+        await c.env.DB.prepare(`
+          SELECT
 
-      let comboRows = {
-        results: []
-      };
+            m.id,
+            m.item_name,
+            m.price,
+            m.online_price,
+            m.section,
+            m.is_active,
+
+            m.recipe_id,
+
+            r.name AS recipe_name,
+
+            IFNULL(
+              r.calculated_cost_per_unit,
+              0
+            ) AS cost_per_unit,
+
+            (
+              m.price -
+              IFNULL(
+                r.calculated_cost_per_unit,
+                0
+              )
+            ) AS margin,
+
+            CASE
+
+              WHEN m.price > 0 THEN
+
+                ROUND(
+                  (
+                    (
+                      m.price -
+                      IFNULL(
+                        r.calculated_cost_per_unit,
+                        0
+                      )
+                    )
+                    / m.price
+                  ) * 100
+                )
+
+              ELSE 0
+
+            END AS margin_percent
 
 
-      try {
+          FROM menu_items m
 
-        comboRows =
-          await c.env.DB.prepare(`
-            SELECT
 
-              id,
-              item_name,
-              price,
-              online_price,
-              section,
-              is_active
+          LEFT JOIN production_recipes r
 
-            FROM menu_items
+            ON m.recipe_id = r.id
 
-            WHERE id IN (${placeholders})
+            AND r.location_id = ?
 
-            AND location_id = ?
 
-          `)
-          .bind(
-            ...comboIds,
-            menuLocationId
-          )
-          .all();
+          WHERE m.id IN (${placeholders})
 
-      } catch (err) {
+          AND m.location_id = ?
 
-        console.error(
-          "COMBO FETCH ERROR:",
-          err
+        `)
+        .bind(
+          recipeLocationId,
+          ...comboIdList,
+          menuLocationId
+        )
+        .all();
+
+
+      for (
+        const comboItem of
+        (
+          comboResult.results ||
+          []
+        )
+      ) {
+
+        comboMap.set(
+          Number(comboItem.id),
+          comboItem
         );
 
-        item.combo_items =
-          [];
+      }
+
+    }
+
+
+    // =====================================================
+    // ATTACH COMBO ITEMS
+    // + CALCULATE COMBO COST
+    //
+    // No additional database queries.
+    // =====================================================
+
+    for (
+      const item of items
+    ) {
+
+      if (
+        !item._comboIds ||
+        item._comboIds.length === 0
+      ) {
+
+        if (
+          item.combo_items
+        ) {
+
+          item.combo_items =
+            [];
+
+        }
+        else {
+
+          item.combo_items =
+            null;
+
+        }
+
+
+        delete item._comboIds;
 
         continue;
+
+      }
+
+
+      const comboItems =
+        [];
+
+
+      let comboCost =
+        0;
+
+
+      for (
+        const comboId of
+        item._comboIds
+      ) {
+
+        const comboItem =
+          comboMap.get(
+            comboId
+          );
+
+
+        if (
+          !comboItem
+        ) {
+
+          continue;
+
+        }
+
+
+        comboItems.push(
+          comboItem
+        );
+
+
+        comboCost +=
+          Number(
+            comboItem.cost_per_unit ||
+            0
+          );
+
       }
 
 
       item.combo_items =
-        comboRows.results || [];
-
-
-      // =================================================
-      // CALCULATE COMBO COST
-      //
-      // Menu items:
-      //   current outlet
-      //
-      // Recipes:
-      //   inventory location
-      // =================================================
-
-      let comboCostRow = {
-        cost: 0
-      };
-
-
-      try {
-
-        comboCostRow =
-          await c.env.DB.prepare(`
-            SELECT
-
-              SUM(
-                IFNULL(
-                  r.calculated_cost_per_unit,
-                  0
-                )
-              ) AS cost
-
-
-            FROM menu_items m
-
-
-            LEFT JOIN production_recipes r
-
-              ON m.recipe_id = r.id
-
-              AND r.location_id = ?
-
-
-            WHERE m.id IN (${placeholders})
-
-            AND m.location_id = ?
-
-          `)
-          .bind(
-            recipeLocationId,
-            ...comboIds,
-            menuLocationId
-          )
-          .first();
-
-      } catch (err) {
-
-        console.error(
-          "COMBO COST ERROR:",
-          err
-        );
-      }
+        comboItems;
 
 
       const cost =
         Number(
-          comboCostRow?.cost || 0
+          comboCost.toFixed(6)
         );
 
 
@@ -337,9 +467,11 @@ app.get("/menu", async (c) => {
 
       item.margin =
         Number(
-          item.price || 0
-        ) -
-        cost;
+          Number(
+            item.price || 0
+          ) -
+          cost
+        );
 
 
       item.margin_percent =
@@ -356,176 +488,286 @@ app.get("/menu", async (c) => {
 
           : 0;
 
+
+      delete item._comboIds;
+
     }
 
 
     // =====================================================
-    // PROCESS ADD-ONS
+    // COLLECT ALL ADD-ON IDS
     //
-    // Add-ons are OUTLET-SPECIFIC menu items.
-    //
-    // Their recipes/costs use the
-    // inventory/recipe location.
+    // Parse once and store temporarily.
     // =====================================================
 
-    for (const item of items) {
+    const allAddonIds =
+      new Set();
 
-      if (!item.addon_items) {
 
-        item.addon_items =
-          [];
+    for (
+      const item of items
+    ) {
+
+      item._addonIds =
+        [];
+
+
+      if (
+        !item.addon_items
+      ) {
 
         continue;
+
       }
-
-
-      let addonIds = [];
 
 
       try {
 
-        addonIds =
+        const addonIds =
           JSON.parse(
             item.addon_items
           );
 
-      } catch {
 
-        item.addon_items =
+        if (
+          !Array.isArray(
+            addonIds
+          )
+        ) {
+
+          continue;
+
+        }
+
+
+        const validAddonIds =
+          addonIds
+            .map(
+              id =>
+                Number(id)
+            )
+            .filter(
+              id =>
+                Number.isInteger(id) &&
+                id > 0
+            );
+
+
+        item._addonIds =
+          validAddonIds;
+
+
+        for (
+          const id of validAddonIds
+        ) {
+
+          allAddonIds.add(
+            id
+          );
+
+        }
+
+      }
+      catch {
+
+        item._addonIds =
           [];
 
-        continue;
       }
 
+    }
+
+
+    // =====================================================
+    // QUERY 3
+    // FETCH ALL ADD-ONS + RECIPE COSTS
+    //
+    // One query for every add-on in the menu.
+    //
+    // MENU:
+    //   current outlet
+    //
+    // RECIPE:
+    //   inventory location
+    // =====================================================
+
+    const addonMap =
+      new Map();
+
+
+    const addonIdList =
+      [
+        ...allAddonIds
+      ];
+
+
+    if (
+      addonIdList.length > 0
+    ) {
+
+      const placeholders =
+        addonIdList
+          .map(
+            () => "?"
+          )
+          .join(",");
+
+
+      const addonResult =
+        await c.env.DB.prepare(`
+          SELECT
+
+            m.id,
+            m.item_name,
+            m.price,
+            m.online_price,
+            m.section,
+            m.is_active,
+
+            m.recipe_id,
+
+            r.name AS recipe_name,
+
+            IFNULL(
+              r.calculated_cost_per_unit,
+              0
+            ) AS cost_per_unit,
+
+            (
+              m.price -
+              IFNULL(
+                r.calculated_cost_per_unit,
+                0
+              )
+            ) AS margin,
+
+            CASE
+
+              WHEN m.price > 0 THEN
+
+                ROUND(
+                  (
+                    (
+                      m.price -
+                      IFNULL(
+                        r.calculated_cost_per_unit,
+                        0
+                      )
+                    )
+                    / m.price
+                  ) * 100
+                )
+
+              ELSE 0
+
+            END AS margin_percent
+
+
+          FROM menu_items m
+
+
+          LEFT JOIN production_recipes r
+
+            ON m.recipe_id = r.id
+
+            AND r.location_id = ?
+
+
+          WHERE m.id IN (${placeholders})
+
+          AND m.location_id = ?
+
+          AND m.section = 'Add-ons'
+
+
+          ORDER BY m.id DESC
+
+        `)
+        .bind(
+          recipeLocationId,
+          ...addonIdList,
+          menuLocationId
+        )
+        .all();
+
+
+      for (
+        const addonItem of
+        (
+          addonResult.results ||
+          []
+        )
+      ) {
+
+        addonMap.set(
+          Number(addonItem.id),
+          addonItem
+        );
+
+      }
+
+    }
+
+
+    // =====================================================
+    // ATTACH ADD-ONS
+    //
+    // No additional database queries.
+    // =====================================================
+
+    for (
+      const item of items
+    ) {
 
       if (
-        !Array.isArray(addonIds) ||
-        addonIds.length === 0
+        !item._addonIds ||
+        item._addonIds.length === 0
       ) {
 
         item.addon_items =
           [];
 
+
+        delete item._addonIds;
+
         continue;
+
       }
 
 
-      const placeholders =
-        addonIds
-          .map(() => "?")
-          .join(",");
+      const addonItems =
+        [];
 
 
-      // =================================================
-      // FETCH ADD-ONS
-      //
-      // MENU:
-      //   current outlet
-      //
-      // RECIPE:
-      //   inventory location
-      // =================================================
+      for (
+        const addonId of
+        item._addonIds
+      ) {
 
-      let addonRows = {
-        results: []
-      };
+        const addonItem =
+          addonMap.get(
+            addonId
+          );
 
 
-      try {
+        if (
+          addonItem
+        ) {
 
-        addonRows =
-          await c.env.DB.prepare(`
-            SELECT
+          addonItems.push(
+            addonItem
+          );
 
-              m.id,
-              m.item_name,
-              m.price,
-              m.online_price,
-              m.section,
-              m.is_active,
+        }
 
-              m.recipe_id,
-
-              r.name AS recipe_name,
-
-              IFNULL(
-                r.calculated_cost_per_unit,
-                0
-              ) AS cost_per_unit,
-
-              (
-                m.price -
-                IFNULL(
-                  r.calculated_cost_per_unit,
-                  0
-                )
-              ) AS margin,
-
-              CASE
-
-                WHEN m.price > 0 THEN
-
-                  ROUND(
-                    (
-                      (
-                        m.price -
-                        IFNULL(
-                          r.calculated_cost_per_unit,
-                          0
-                        )
-                      )
-                      / m.price
-                    ) * 100
-                  )
-
-                ELSE 0
-
-              END AS margin_percent
-
-
-            FROM menu_items m
-
-
-            LEFT JOIN production_recipes r
-
-              ON m.recipe_id = r.id
-
-              AND r.location_id = ?
-
-
-            WHERE m.id IN (${placeholders})
-
-            AND m.location_id = ?
-
-            AND m.section = 'Add-ons'
-
-
-            ORDER BY m.id DESC
-
-          `)
-          .bind(
-            recipeLocationId,
-            ...addonIds,
-            menuLocationId
-          )
-          .all();
-
-      } catch (err) {
-
-        console.error(
-          "ADD-ON FETCH ERROR:",
-          err
-        );
-
-        item.addon_items =
-          [];
-
-        continue;
       }
 
 
       item.addon_items =
-        addonRows.results || [];
+        addonItems;
+
+
+      delete item._addonIds;
 
     }
 
@@ -539,12 +781,14 @@ app.get("/menu", async (c) => {
     });
 
 
-  } catch (err) {
+  }
+  catch (err) {
 
     console.error(
       "MENU API ERROR:",
       err
     );
+
 
     return c.json(
       {
