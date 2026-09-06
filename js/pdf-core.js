@@ -36,20 +36,37 @@ export async function createPDF(doc, brand, title, from, to) {
 
   const location = brand.location_name || brand.brand_name;
 
-  function formatDate(d) {
-    return new Date(d).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric"
-    });
+  function formatDate(date) {
+
+    if (!date) return "";
+
+    const [year, month, day] = date.split("-");
+
+    return `${day}-${month}-${year}`;
   }
 
-  const range = from && to
-    ? `${formatDate(from)} - ${formatDate(to)}`
-    : "All Dates";
+  // ===============================
+  // DATE / DATE RANGE
+  // ===============================
+  let dateText = "All Dates";
+
+  if (from && to) {
+
+    if (from === to) {
+
+      dateText = `Date: ${formatDate(from)}`;
+
+    } else {
+
+      dateText =
+        `Date Range: ${formatDate(from)} to ${formatDate(to)}`;
+
+    }
+
+  }
 
   // ===============================
-  // 🔥 LOGO (LEFT)
+  // LOGO (LEFT)
   // ===============================
   if (logo) {
     try {
@@ -60,36 +77,59 @@ export async function createPDF(doc, brand, title, from, to) {
   }
 
   // ===============================
-  // 🔥 BRAND TITLE (CENTER PERFECT)
+  // BRAND TITLE
   // ===============================
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.text(brand.brand_name.toUpperCase(), 105, 18, { align: "center" });
+
+  doc.text(
+    brand.brand_name.toUpperCase(),
+    105,
+    18,
+    { align: "center" }
+  );
 
   // ===============================
-  // 🔥 REPORT TITLE
+  // REPORT TITLE
   // ===============================
   doc.setFontSize(13);
   doc.setFont("helvetica", "bold");
-  doc.text(title, 105, 26, { align: "center" });
+
+  doc.text(
+    title,
+    105,
+    26,
+    { align: "center" }
+  );
 
   // ===============================
-  // 🔥 META INFO
+  // META INFO
   // ===============================
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
 
-  doc.text(`📍 ${location}`, 105, 34, { align: "center" });
-  doc.text(`📅 ${range}`, 105, 40, { align: "center" });
+  doc.text(
+    `📍 ${location}`,
+    105,
+    34,
+    { align: "center" }
+  );
+
+  doc.text(
+    `📅 ${dateText}`,
+    105,
+    40,
+    { align: "center" }
+  );
 
   // ===============================
-  // 🔥 DIVIDER (THICKER + CLEAN)
+  // DIVIDER
   // ===============================
   doc.setDrawColor(180);
   doc.setLineWidth(0.5);
+
   doc.line(10, 46, 200, 46);
 }
-
 // ===============================
 // FOOTER
 // ===============================
