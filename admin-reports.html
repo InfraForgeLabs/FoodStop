@@ -571,12 +571,20 @@ async function downloadPDF() {
   // HEADER
   // =========================
 
+  const formattedFrom = formatDate(from);
+  const formattedTo = formatDate(to);
+
+  const dateLabel =
+    from === to
+      ? `Date: ${formattedFrom}`
+      : `Date Range: ${formattedFrom} to ${formattedTo}`;
+
   await createPDF(
     doc,
     brand,
     "Sales Report",
-    from,
-    to
+    dateLabel,
+    ""
   );
 
   // =========================
