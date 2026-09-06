@@ -109,14 +109,14 @@ export async function createPDF(doc, brand, title, from, to) {
   doc.setFontSize(11);
 
   doc.text(
-    `📍 ${location}`,
+    `${location}`,
     105,
     34,
     { align: "center" }
   );
 
   doc.text(
-    `📅 ${dateText}`,
+    `${dateText}`,
     105,
     40,
     { align: "center" }
