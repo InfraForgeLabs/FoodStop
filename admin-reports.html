@@ -168,6 +168,16 @@ async function loadReports() {
   renderReports(res, from, to);
 }
 
+function formatDate(date) {
+
+  if (!date) return "";
+
+  const [year, month, day] = date.split("-");
+
+  return `${day}-${month}-${year}`;
+
+}
+  
 function renderReports(data, from, to) {
 
   const summary = data.summary || {};
@@ -202,7 +212,14 @@ function renderReports(data, from, to) {
     <div class="card">
       <h3>Summary</h3>
 
-      <p><strong>Date Range:</strong> ${from} to ${to}</p>
+      <p>
+        <strong>${from === to ? "Date:" : "Date Range:"}</strong>
+        ${
+          from === to
+            ? formatDate(from)
+            : `${formatDate(from)} to ${formatDate(to)}`
+        }
+      </p>
 
       <p>Total Orders: ${summary.total_orders || 0}</p>
 
