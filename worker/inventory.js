@@ -6833,13 +6833,30 @@ app.get("/expenses/log", async (c) => {
 
 /* ============================================================
    WASTAGE
-   SHARED / SEPARATE INVENTORY AWARE
+
+   AUTO PRODUCTION FLOW:
+
+   Wastage item
+       ↓
+   Stock insufficient?
+       ↓ YES
+   Does item have recipe?
+       ↓ YES
+   Auto-produce shortage
+       ↓
+   RAW ingredient
+       → deduct (negative stock allowed)
+       ↓
+   RECIPE ingredient
+       → insufficient stock?
+           ↓ YES
+       recursively auto-produce
 ============================================================ */
 
 app.post("/inventory/wastage", async (c) => {
 
   // =====================================================
-  // 🔐 AUTH
+  // AUTH
   // =====================================================
 
   const payload =
@@ -6855,15 +6872,22 @@ app.post("/inventory/wastage", async (c) => {
 
 
   // =====================================================
-  // 📦 RESOLVE INVENTORY LOCATION
+  // INVENTORY LOCATION
   // =====================================================
 
   const inventoryLocationId =
-    payload.inventory_location_id ||
-    payload.location_id;
+    Number(
+      payload.inventory_location_id ||
+      payload.location_id
+    );
 
 
-  if (!inventoryLocationId) {
+  if (
+    !Number.isInteger(
+      inventoryLocationId
+    ) ||
+    inventoryLocationId <= 0
+  ) {
 
     return c.json({
       error:
@@ -6879,50 +6903,72 @@ app.post("/inventory/wastage", async (c) => {
     // INPUT
     // =====================================================
 
-    const {
-      item_id,
-      quantity,
-      reason
-    } = await c.req.json();
+    const body =
+      await c.req.json();
+
+
+    const itemId =
+      Number(
+        body?.item_id
+      );
 
 
     const qty =
-      Number(quantity);
+      Number(
+        body?.quantity
+      );
+
+
+    const reason =
+      body?.reason ||
+      "WASTAGE";
 
 
     if (
-      !item_id ||
-      !isFinite(qty) ||
+      !Number.isInteger(itemId) ||
+      itemId <= 0
+    ) {
+
+      return c.json({
+        error: "Invalid item_id"
+      }, 400);
+
+    }
+
+
+    if (
+      !Number.isFinite(qty) ||
       qty <= 0
     ) {
 
       return c.json({
-        error:
-          "Invalid input"
+        error: "Invalid quantity"
       }, 400);
 
     }
 
 
     // =====================================================
-    // GET ITEM
+    // GET INVENTORY ITEM
     // =====================================================
 
-    const item =
+    let item =
       await c.env.DB.prepare(`
         SELECT
           id,
           name,
           recipe_id,
           stock_quantity,
-          avg_cost_per_unit
+          avg_cost_per_unit,
+          unit
         FROM inventory_items
         WHERE id = ?
           AND location_id = ?
           AND is_deleted = 0
+        LIMIT 1
       `)
       .bind(
-        item_id,
+        itemId,
         inventoryLocationId
       )
       .first();
@@ -6931,8 +6977,7 @@ app.post("/inventory/wastage", async (c) => {
     if (!item) {
 
       return c.json({
-        error:
-          "Item not found"
+        error: "Item not found"
       }, 404);
 
     }
@@ -6944,315 +6989,332 @@ app.post("/inventory/wastage", async (c) => {
       );
 
 
-    const avgCost =
-      Number(
-        item.avg_cost_per_unit || 0
-      );
+    let autoProduced =
+      false;
+
+
+    let productionResult =
+      null;
 
 
     // =====================================================
-    // AUTO PRODUCE SUB-RECIPE IF STOCK IS LOW
+    // CHECK IF STOCK IS SUFFICIENT
     // =====================================================
 
     if (
-      item.recipe_id &&
       currentStock < qty
     ) {
 
-      const neededQty =
-        qty -
-        currentStock;
+      // =================================================
+      // SHORTAGE
+      // =================================================
+
+      const shortage =
+        Number(
+          (
+            qty -
+            currentStock
+          ).toFixed(6)
+        );
 
 
       console.log(
-        "🔥 AUTO PRODUCING SUB-RECIPE",
+        "🔥 WASTAGE STOCK SHORTAGE:",
         {
-          item:
+          itemId:
+            item.id,
+
+          itemName:
             item.name,
 
-          recipe_id:
+          recipeId:
             item.recipe_id,
 
-          neededQty,
+          currentStock,
+
+          wastageQuantity:
+            qty,
+
+          shortage,
 
           inventoryLocationId
         }
       );
 
 
-      // ===================================================
-      // GET RECIPE INGREDIENTS
-      // ===================================================
+      // =================================================
+      // ITEM HAS A RECIPE
+      //
+      // AUTO-PRODUCE THE SHORTAGE
+      // =================================================
 
-      const ingredients =
-        await c.env.DB.prepare(`
-          SELECT
-            pi.item_id,
-            pi.quantity_required,
-            ii.name,
-            ii.stock_quantity
-          FROM production_ingredients pi
+      if (item.recipe_id) {
 
-          JOIN inventory_items ii
-            ON ii.id = pi.item_id
+        console.log(
+          "🏭 WASTAGE AUTO-PRODUCTION START:",
+          {
+            itemId:
+              item.id,
 
-          WHERE pi.recipe_id = ?
-            AND pi.location_id = ?
-            AND ii.location_id = ?
-            AND ii.is_deleted = 0
-        `)
-        .bind(
-          item.recipe_id,
-          inventoryLocationId,
-          inventoryLocationId
-        )
-        .all();
+            itemName:
+              item.name,
 
+            recipeId:
+              item.recipe_id,
 
-      const ingredientList =
-        ingredients.results || [];
+            portionsNeeded:
+              shortage,
+
+            inventoryLocationId
+          }
+        );
 
 
-      if (
-        !ingredientList.length
-      ) {
+        // ===============================================
+        // IMPORTANT
+        //
+        // autoProduceSubRecipe() handles:
+        //
+        // RAW
+        //   → deducts stock
+        //   → negative stock allowed
+        //
+        // RECIPE
+        //   → checks stock
+        //   → recursively produces shortage
+        // ===============================================
 
-        return c.json({
-          error:
-            "No recipe ingredients found"
-        }, 400);
+        productionResult =
+          await autoProduceSubRecipe(
 
-      }
+            c.env.DB,
 
+            Number(
+              item.recipe_id
+            ),
 
-      // ===================================================
-      // CHECK RAW STOCK
-      // ===================================================
+            shortage,
 
-      for (
-        const ing of
-        ingredientList
-      ) {
+            inventoryLocationId,
 
-        const requiredQty =
-          Number(
-            ing.quantity_required || 0
-          ) *
-          neededQty;
+            // Reference all auto-production
+            // movements to this wastage item
+            item.id
 
-
-        const rawStock =
-          Number(
-            ing.stock_quantity || 0
           );
 
 
+        // ===============================================
+        // PRODUCTION FAILED
+        // ===============================================
+
         if (
-          rawStock <
-          requiredQty
+          !productionResult ||
+          !productionResult.success
         ) {
+
+          console.error(
+            "❌ WASTAGE AUTO-PRODUCTION FAILED:",
+            {
+              itemId:
+                item.id,
+
+              itemName:
+                item.name,
+
+              recipeId:
+                item.recipe_id,
+
+              shortage,
+
+              productionResult
+            }
+          );
+
 
           return c.json({
 
             error:
-              `Insufficient ingredient stock: ${ing.name}`
+              productionResult?.error ||
+              "Auto-production failed",
+
+            auto_produced:
+              false,
+
+            production:
+              productionResult || null
 
           }, 400);
 
         }
 
-      }
+
+        autoProduced =
+          true;
 
 
-      // ===================================================
-      // DEDUCT RAW INGREDIENTS
-      // ===================================================
+        console.log(
+          "✅ WASTAGE AUTO-PRODUCTION COMPLETE:",
+          {
+            itemId:
+              item.id,
 
-      for (
-        const ing of
-        ingredientList
-      ) {
+            itemName:
+              item.name,
 
-        const requiredQty =
-          Number(
-            ing.quantity_required || 0
-          ) *
-          neededQty;
+            recipeId:
+              item.recipe_id,
 
-
-        const rawStock =
-          Number(
-            ing.stock_quantity || 0
-          );
-
-
-        const newRawStock =
-          Number(
-            (
-              rawStock -
-              requiredQty
-            ).toFixed(4)
-          );
-
-
-        // ===============================================
-        // UPDATE RAW STOCK
-        // ===============================================
-
-        await c.env.DB.prepare(`
-          UPDATE inventory_items
-          SET
-            stock_quantity = ?
-          WHERE id = ?
-            AND location_id = ?
-            AND is_deleted = 0
-        `)
-        .bind(
-          newRawStock,
-          ing.item_id,
-          inventoryLocationId
-        )
-        .run();
-
-
-        // ===============================================
-        // MOVEMENT LOG
-        // ===============================================
-
-        await c.env.DB.prepare(`
-          INSERT INTO inventory_movements
-          (
-            location_id,
-            item_id,
-            movement_type,
-            quantity,
-            reference_type,
-            reference_id,
-            cost_per_unit,
-            created_at,
-            notes
-          )
-          VALUES
-          (
-            ?, ?, 'OUT',
-            ?, 'AUTO_PRODUCTION',
-            ?, ?,
-            datetime(
-              'now',
-              '+5 hours',
-              '+30 minutes'
-            ),
-            ?
-          )
-        `)
-        .bind(
-          inventoryLocationId,
-          ing.item_id,
-          Number(
-            requiredQty.toFixed(4)
-          ),
-          item.recipe_id,
-          Number(
-            ing.quantity_required || 0
-          ),
-          `Auto production for ${item.name}`
-        )
-        .run();
-
-      }
-
-
-      // ===================================================
-      // ADD PRODUCED SUB-RECIPE STOCK
-      // ===================================================
-
-      const producedStock =
-        Number(
-          (
-            currentStock +
-            neededQty
-          ).toFixed(4)
+            productionResult
+          }
         );
 
 
-      await c.env.DB.prepare(`
-        UPDATE inventory_items
-        SET
-          stock_quantity = ?
-        WHERE id = ?
-          AND location_id = ?
-          AND is_deleted = 0
-      `)
-      .bind(
-        producedStock,
-        item_id,
-        inventoryLocationId
-      )
-      .run();
+        // =================================================
+        // RE-READ ITEM
+        //
+        // The recursive production has changed stock.
+        // Never use the old value.
+        // =================================================
+
+        item =
+          await c.env.DB.prepare(`
+            SELECT
+              id,
+              name,
+              recipe_id,
+              stock_quantity,
+              avg_cost_per_unit,
+              unit
+            FROM inventory_items
+            WHERE id = ?
+              AND location_id = ?
+              AND is_deleted = 0
+            LIMIT 1
+          `)
+          .bind(
+            itemId,
+            inventoryLocationId
+          )
+          .first();
 
 
-      // ===================================================
-      // PRODUCTION MOVEMENT
-      // ===================================================
+        if (!item) {
 
-      await c.env.DB.prepare(`
-        INSERT INTO inventory_movements
-        (
-          location_id,
-          item_id,
-          movement_type,
-          quantity,
-          reference_type,
-          reference_id,
-          cost_per_unit,
-          created_at,
-          notes
-        )
-        VALUES
-        (
-          ?, ?, 'IN',
-          ?, 'AUTO_PRODUCTION',
-          ?, ?,
-          datetime(
-            'now',
-            '+5 hours',
-            '+30 minutes'
-          ),
-          ?
-        )
-      `)
-      .bind(
-        inventoryLocationId,
-        item_id,
-        Number(
-          neededQty.toFixed(4)
-        ),
-        item.recipe_id,
-        avgCost,
-        `Auto produced ${item.name}`
-      )
-      .run();
+          return c.json({
+            error:
+              "Item disappeared after auto-production"
+          }, 500);
+
+        }
 
 
-      currentStock =
-        producedStock;
+        currentStock =
+          Number(
+            item.stock_quantity || 0
+          );
+
+
+        console.log(
+          "🔄 WASTAGE STOCK AFTER PRODUCTION:",
+          {
+            itemId:
+              item.id,
+
+            itemName:
+              item.name,
+
+            currentStock,
+
+            requiredForWastage:
+              qty
+          }
+        );
+
+      }
+
+
+      // =================================================
+      // NO RECIPE
+      //
+      // Cannot auto-produce a raw item.
+      // =================================================
+
+      else {
+
+        return c.json({
+
+          error:
+            `Not enough stock for ${item.name}`,
+
+          available:
+            currentStock,
+
+          required:
+            qty,
+
+          shortage,
+
+          unit:
+            item.unit || null,
+
+          auto_produced:
+            false,
+
+          message:
+            "This item has no production recipe, so it cannot be auto-produced."
+
+        }, 400);
+
+      }
 
     }
 
 
     // =====================================================
     // FINAL STOCK VALIDATION
+    //
+    // After recursive production there must now be
+    // enough stock for wastage.
     // =====================================================
 
     if (
-      currentStock <
-      qty
+      currentStock < qty
     ) {
+
+      console.error(
+        "❌ WASTAGE STOCK STILL INSUFFICIENT AFTER PRODUCTION:",
+        {
+          itemId,
+          itemName:
+            item.name,
+
+          currentStock,
+
+          required:
+            qty,
+
+          productionResult
+        }
+      );
+
 
       return c.json({
 
         error:
-          "Not enough stock"
+          "Auto-production completed but stock is still insufficient",
+
+        available:
+          currentStock,
+
+        required:
+          qty,
+
+        auto_produced:
+          autoProduced,
+
+        production:
+          productionResult
 
       }, 400);
 
@@ -7268,112 +7330,248 @@ app.post("/inventory/wastage", async (c) => {
         (
           currentStock -
           qty
-        ).toFixed(4)
+        ).toFixed(6)
       );
 
 
-    await c.env.DB.prepare(`
-      UPDATE inventory_items
-      SET
-        stock_quantity = ?
-      WHERE id = ?
-        AND location_id = ?
-        AND is_deleted = 0
-    `)
-    .bind(
-      newStock,
-      item_id,
-      inventoryLocationId
-    )
-    .run();
+    // =====================================================
+    // UPDATE INVENTORY
+    //
+    // Optimistic stock check prevents accidentally
+    // overwriting a newer stock value.
+    // =====================================================
+
+    const wastageUpdate =
+      await c.env.DB.prepare(`
+        UPDATE inventory_items
+
+        SET
+          stock_quantity = ?
+
+        WHERE id = ?
+          AND location_id = ?
+          AND is_deleted = 0
+          AND stock_quantity = ?
+      `)
+      .bind(
+
+        newStock,
+
+        itemId,
+
+        inventoryLocationId,
+
+        currentStock
+
+      )
+      .run();
+
+
+    if (
+      !wastageUpdate.meta ||
+      Number(
+        wastageUpdate.meta.changes || 0
+      ) !== 1
+    ) {
+
+      return c.json({
+
+        error:
+          "Stock changed while processing wastage. Please try again."
+
+      }, 409);
+
+    }
 
 
     // =====================================================
     // WASTAGE MOVEMENT
     // =====================================================
 
-    await c.env.DB.prepare(`
-      INSERT INTO inventory_movements
-      (
-        location_id,
-        item_id,
-        movement_type,
-        quantity,
-        reference_type,
-        reference_id,
-        cost_per_unit,
-        created_at,
-        notes
-      )
-      VALUES
-      (
-        ?, ?, 'OUT',
-        ?, ?, NULL, ?,
-        datetime(
-          'now',
-          '+5 hours',
-          '+30 minutes'
+    const wastageCost =
+      Number(
+        item.avg_cost_per_unit || 0
+      );
+
+
+    const wastageMovement =
+      await c.env.DB.prepare(`
+        INSERT INTO inventory_movements
+        (
+          location_id,
+          item_id,
+          movement_type,
+          quantity,
+          cost_per_unit,
+          reference_type,
+          reference_id,
+          created_at,
+          notes
+        )
+
+        VALUES
+        (
+          ?,
+          ?,
+          'OUT',
+          ?,
+          ?,
+          ?,
+          NULL,
+
+          datetime(
+            'now',
+            '+5 hours',
+            '+30 minutes'
+          ),
+
+          ?
+        )
+      `)
+      .bind(
+
+        inventoryLocationId,
+
+        itemId,
+
+        Number(
+          qty.toFixed(6)
         ),
-        ?
+
+        Number(
+          wastageCost.toFixed(6)
+        ),
+
+        autoProduced
+          ? "WASTAGE_AUTO_PRODUCTION"
+          : "WASTAGE",
+
+        reason
+
       )
-    `)
-    .bind(
-      inventoryLocationId,
-      item_id,
-      Number(
-        qty.toFixed(4)
-      ),
-      item.recipe_id
-        ? "WASTAGE_SUB_RECIPE"
-        : "WASTAGE",
-      Number(
-        avgCost.toFixed(6)
-      ),
-      reason ||
-        "WASTAGE"
-    )
-    .run();
+      .run();
+
+
+    if (
+      !wastageMovement.success
+    ) {
+
+      console.error(
+        "❌ WASTAGE MOVEMENT FAILED:",
+        wastageMovement
+      );
+
+    }
 
 
     // =====================================================
     // SUCCESS
     // =====================================================
 
+    console.log(
+      "🗑️ WASTAGE COMPLETE:",
+      {
+
+        itemId,
+
+        itemName:
+          item.name,
+
+        quantityWasted:
+          qty,
+
+        stockBefore:
+          currentStock,
+
+        stockAfter:
+          newStock,
+
+        autoProduced,
+
+        inventoryLocationId,
+
+        warnings:
+          productionResult?.warnings || []
+
+      }
+    );
+
+
     return c.json({
 
       success:
         true,
 
-      auto_produced:
-        item.recipe_id
-          ? true
-          : false,
+      item_id:
+        itemId,
+
+      item_name:
+        item.name,
 
       quantity_wasted:
-        qty,
+        Number(
+          qty.toFixed(6)
+        ),
+
+      stock_before:
+        currentStock,
 
       final_stock:
         newStock,
+
+      auto_produced:
+        autoProduced,
+
+      production:
+        productionResult
+          ? {
+              recipe_id:
+                productionResult.recipe_id,
+
+              recipe_name:
+                productionResult.recipe_name,
+
+              portions_produced:
+                productionResult.portions_produced,
+
+              warnings:
+                productionResult.warnings || [],
+
+              has_warnings:
+                productionResult.has_warnings || false
+            }
+          : null,
 
       inventory_location_id:
         inventoryLocationId
 
     });
 
-
   }
+
+
+  // =====================================================
+  // ERROR
+  // =====================================================
+
   catch (err) {
 
     console.error(
       "❌ WASTAGE ERROR:",
-      err
+      {
+        error:
+          err?.message || err,
+
+        stack:
+          err?.stack || null
+      }
     );
 
 
     return c.json({
 
       error:
-        err.message ||
+        err?.message ||
         "Server error"
 
     }, 500);

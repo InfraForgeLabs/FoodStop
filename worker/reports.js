@@ -338,7 +338,8 @@ app.get("/reports", async (c) => {
 
         AND reference_type IN (
           'WASTAGE',
-          'WASTAGE_SUB_RECIPE'
+          'WASTAGE_SUB_RECIPE',
+          'WASTAGE_AUTO_PRODUCTION'
         )
 
         AND created_at >= ?
