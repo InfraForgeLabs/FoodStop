@@ -538,6 +538,23 @@ function renderReports(data, from, to) {
     table.innerHTML += row;
   });
 }
+
+function ensureSpace(doc, requiredSpace = 30) {
+
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  const currentY =
+    doc.lastAutoTable?.finalY || 50;
+
+  if (currentY + requiredSpace > pageHeight - 20) {
+
+    doc.addPage();
+
+    return 20;
+  }
+
+  return currentY + 10;
+}
   
 async function downloadPDF() {
 
