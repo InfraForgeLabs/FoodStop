@@ -1844,8 +1844,8 @@ async function downloadExpensesPDF() {
 
   // Final filename
   const fileName = reportDate
-    ? `${reportName} - ${reportDate}.pdf`
-    : `${reportName}.pdf`;
+    ? `${brand.brand_name} - ${reportName} - ${reportDate}.pdf`
+    : `${brand.brand_name} - ${reportName}.pdf`;
 
   doc.save(fileName);
 
