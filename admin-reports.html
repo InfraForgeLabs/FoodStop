@@ -947,15 +947,18 @@ doc.autoTable({
     finalY
   );
 
-  // =========================
-  // SAVE
-  // =========================
+ // =========================
+ // SAVE
+ // =========================
 
-  doc.save(
-    `${brand.brand_name}-sales-report-${from}-${to}.pdf`
-  );
+ const reportDate =
+   from === to
+     ? formatDate(from)
+     : `${formatDate(from)} to ${formatDate(to)}`;
 
-}
+ doc.save(
+   `${brand.brand_name}-Sales Report-${reportDate}.pdf`
+ );
   
 window.openModal = function(orderData) {
 
