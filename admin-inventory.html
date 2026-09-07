@@ -1809,9 +1809,45 @@ async function downloadExpensesPDF() {
   // SAVE
   // =====================================================
 
-  doc.save(
-    `${brand.brand_name}-expense-report.pdf`
-  );
+  // Report name based on selected filter
+  let reportName;
+
+  if (filter === "PURCHASE") {
+    reportName = "Purchase";
+  } else if (filter === "OVERHEAD") {
+    reportName = "Overhead";
+  } else {
+    reportName = "Expenses";
+  }
+
+  // Format YYYY-MM-DD to DD-MM-YYYY
+  const formatReportDate = (date) => {
+    if (!date) return "";
+
+    const [year, month, day] = date.split("-");
+    return `${day}-${month}-${year}`;
+  };
+
+  // Single date or date range
+  let reportDate = "";
+
+  if (from && to) {
+    reportDate =
+      from === to
+        ? formatReportDate(from)
+        : `${formatReportDate(from)} to ${formatReportDate(to)}`;
+  } else if (from) {
+    reportDate = formatReportDate(from);
+  } else if (to) {
+    reportDate = formatReportDate(to);
+  }
+
+  // Final filename
+  const fileName = reportDate
+    ? `${reportName} - ${reportDate}.pdf`
+    : `${reportName}.pdf`;
+
+  doc.save(fileName);
 
 }
   
