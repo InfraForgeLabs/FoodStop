@@ -2150,7 +2150,55 @@ async function downloadMovementsPDF() {
   // ✅ FOOTER
   addFooter(doc, brand, finalY);
 
-  doc.save(`${brand.brand_name}-${filter}-inventory-report.pdf`);
+  // =====================================================
+  // DYNAMIC FILE NAME
+  // =====================================================
+
+  // Report name based on selected movement filter
+  let reportName;
+
+  if (filter === "PURCHASE") {
+    reportName = "Purchase";
+  } else if (filter === "PRODUCTION") {
+    reportName = "Production";
+  } else if (filter === "SALE") {
+    reportName = "Sales";
+  } else if (filter === "WASTAGE") {
+    // Includes normal wastage and sub-recipe wastage
+    reportName = "Wastage";
+  } else {
+    reportName = "Inventory Movements";
+  }
+
+  // Format YYYY-MM-DD to DD-MM-YYYY
+  const formatReportDate = (date) => {
+    if (!date) return "";
+
+    const [year, month, day] = date.split("-");
+    return `${day}-${month}-${year}`;
+  };
+
+  // Single date or date range
+  let reportDate = "";
+
+  if (from && to) {
+    reportDate =
+      from === to
+        ? formatReportDate(from)
+        : `${formatReportDate(from)} to ${formatReportDate(to)}`;
+  } else if (from) {
+    reportDate = formatReportDate(from);
+  } else if (to) {
+    reportDate = formatReportDate(to);
+  }
+
+  // Final filename
+  const fileName = reportDate
+    ? `${brand.brand_name} - ${reportName} - ${reportDate}.pdf`
+    : `${brand.brand_name} - ${reportName}.pdf`;
+
+  doc.save(fileName);
+
 }
   
   
