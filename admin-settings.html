@@ -4085,7 +4085,7 @@ async function saveGST() {
   
 // =====================
 // DELIVERY PARTNERS
-// ====================
+// =====================
 
 async function loadDeliveryPartners() {
 
@@ -4112,26 +4112,141 @@ async function loadDeliveryPartners() {
         style="
           display:flex;
           justify-content:space-between;
-          padding:10px;
+          align-items:center;
+          gap:15px;
+          padding:12px 10px;
           border-bottom:1px solid #333;
         "
       >
-        <div>
+
+        <!-- PARTNER INFO -->
+        <div style="flex:1;">
+
           <b>${p.name}</b>
+
           <br>
-          Commission:
-          ${p.commission_percent}%
+
+          <!-- NORMAL COMMISSION DISPLAY -->
+          <div
+            id="commission-display-${p.id}"
+            style="margin-top:2px;"
+          >
+            Commission:
+            <span>
+              ${p.commission_percent}%
+            </span>
+          </div>
+
+
+          <!-- EDIT COMMISSION -->
+          <div
+            id="commission-edit-${p.id}"
+            style="
+              display:none;
+              margin-top:6px;
+            "
+          >
+
+            Commission:
+
+            <input
+              id="commission-input-${p.id}"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              value="${p.commission_percent}"
+              style="
+                width:90px;
+                padding:6px 8px;
+                margin-left:5px;
+                border:1px solid #444;
+                border-radius:6px;
+                background:#111;
+                color:#fff;
+                box-sizing:border-box;
+              "
+            >
+
+            %
+
+          </div>
+
         </div>
 
-        <button
-          onclick="deleteDeliveryPartner(${p.id})"
-          style="background:#b30000;">
-          Delete
-        </button>
+
+        <!-- ACTION BUTTONS -->
+        <div
+          style="
+            display:flex;
+            gap:8px;
+            align-items:center;
+          "
+        >
+
+          <!-- EDIT -->
+          <button
+            id="edit-btn-${p.id}"
+            onclick="editDeliveryPartner(${p.id})"
+            style="
+              background:#333;
+              color:#fff;
+            "
+          >
+            Edit
+          </button>
+
+
+          <!-- SAVE -->
+          <button
+            id="save-btn-${p.id}"
+            onclick="saveDeliveryPartner(${p.id})"
+            style="
+              display:none;
+              background:#00b85a;
+              color:#fff;
+            "
+          >
+            Save
+          </button>
+
+
+          <!-- CANCEL -->
+          <button
+            id="cancel-btn-${p.id}"
+            onclick="cancelEditDeliveryPartner(${p.id})"
+            style="
+              display:none;
+              background:#555;
+              color:#fff;
+            "
+          >
+            Cancel
+          </button>
+
+
+          <!-- DELETE -->
+          <button
+            onclick="deleteDeliveryPartner(${p.id})"
+            style="
+              background:#b30000;
+              color:#fff;
+            "
+          >
+            Delete
+          </button>
+
+        </div>
+
       </div>
     `;
   });
 }
+
+
+// =====================
+// ADD DELIVERY PARTNER
+// =====================
 
 async function addDeliveryPartner() {
 
@@ -4143,6 +4258,7 @@ async function addDeliveryPartner() {
       .value
       .trim();
 
+
   const commission =
     Number(
       document
@@ -4152,39 +4268,385 @@ async function addDeliveryPartner() {
         .value
     );
 
+
+  // ---------------------
+  // VALIDATE NAME
+  // ---------------------
+
   if (!name) {
-    alert("Enter partner name");
+
+    alert(
+      "Enter partner name"
+    );
+
     return;
   }
 
-  const res = await api(
-    "/api/delivery-partners/add",
-    "POST",
-    {
-      name,
-      commission_percent:
-        commission || 0
-    }
-  );
+
+  // ---------------------
+  // VALIDATE COMMISSION
+  // ---------------------
+
+  if (
+    !Number.isFinite(commission) ||
+    commission < 0 ||
+    commission > 100
+  ) {
+
+    alert(
+      "Commission must be between 0 and 100%"
+    );
+
+    return;
+  }
+
+
+  // ---------------------
+  // ADD PARTNER
+  // ---------------------
+
+  const res =
+    await api(
+      "/api/delivery-partners/add",
+      "POST",
+      {
+        name,
+        commission_percent:
+          commission
+      }
+    );
+
 
   if (!res?.success) {
+
     alert(
       res?.error ||
       "Failed to add partner"
     );
+
     return;
   }
 
-  document.getElementById(
-    "deliveryPartnerName"
-  ).value = "";
 
-  document.getElementById(
-    "deliveryCommission"
-  ).value = "";
+  // ---------------------
+  // CLEAR FORM
+  // ---------------------
+
+  document
+    .getElementById(
+      "deliveryPartnerName"
+    )
+    .value = "";
+
+
+  document
+    .getElementById(
+      "deliveryCommission"
+    )
+    .value = "";
+
+
+  // ---------------------
+  // RELOAD
+  // ---------------------
 
   await loadDeliveryPartners();
 }
+
+
+// =====================
+// EDIT DELIVERY PARTNER
+// =====================
+
+window.editDeliveryPartner =
+function(id) {
+
+  const display =
+    document.getElementById(
+      `commission-display-${id}`
+    );
+
+
+  const edit =
+    document.getElementById(
+      `commission-edit-${id}`
+    );
+
+
+  const editBtn =
+    document.getElementById(
+      `edit-btn-${id}`
+    );
+
+
+  const saveBtn =
+    document.getElementById(
+      `save-btn-${id}`
+    );
+
+
+  const cancelBtn =
+    document.getElementById(
+      `cancel-btn-${id}`
+    );
+
+
+  // ---------------------
+  // SHOW EDIT FIELD
+  // ---------------------
+
+  if (display) {
+
+    display.style.display =
+      "none";
+  }
+
+
+  if (edit) {
+
+    edit.style.display =
+      "block";
+  }
+
+
+  // ---------------------
+  // BUTTONS
+  // ---------------------
+
+  if (editBtn) {
+
+    editBtn.style.display =
+      "none";
+  }
+
+
+  if (saveBtn) {
+
+    saveBtn.style.display =
+      "inline-block";
+  }
+
+
+  if (cancelBtn) {
+
+    cancelBtn.style.display =
+      "inline-block";
+  }
+
+
+  // ---------------------
+  // FOCUS INPUT
+  // ---------------------
+
+  const input =
+    document.getElementById(
+      `commission-input-${id}`
+    );
+
+
+  if (input) {
+
+    input.focus();
+
+    input.select();
+  }
+};
+
+
+// =====================
+// CANCEL EDIT
+// =====================
+
+window.cancelEditDeliveryPartner =
+function(id) {
+
+  const display =
+    document.getElementById(
+      `commission-display-${id}`
+    );
+
+
+  const edit =
+    document.getElementById(
+      `commission-edit-${id}`
+    );
+
+
+  const editBtn =
+    document.getElementById(
+      `edit-btn-${id}`
+    );
+
+
+  const saveBtn =
+    document.getElementById(
+      `save-btn-${id}`
+    );
+
+
+  const cancelBtn =
+    document.getElementById(
+      `cancel-btn-${id}`
+    );
+
+
+  // ---------------------
+  // HIDE EDIT FIELD
+  // ---------------------
+
+  if (display) {
+
+    display.style.display =
+      "block";
+  }
+
+
+  if (edit) {
+
+    edit.style.display =
+      "none";
+  }
+
+
+  // ---------------------
+  // BUTTONS
+  // ---------------------
+
+  if (editBtn) {
+
+    editBtn.style.display =
+      "inline-block";
+  }
+
+
+  if (saveBtn) {
+
+    saveBtn.style.display =
+      "none";
+  }
+
+
+  if (cancelBtn) {
+
+    cancelBtn.style.display =
+      "none";
+  }
+
+
+  // ---------------------
+  // RESTORE ORIGINAL VALUE
+  // ---------------------
+
+  const partner =
+    deliveryPartners.find(
+      p => Number(p.id) === Number(id)
+    );
+
+
+  const input =
+    document.getElementById(
+      `commission-input-${id}`
+    );
+
+
+  if (
+    partner &&
+    input
+  ) {
+
+    input.value =
+      partner.commission_percent;
+  }
+};
+
+
+// =====================
+// SAVE DELIVERY PARTNER
+// =====================
+
+window.saveDeliveryPartner =
+async function(id) {
+
+  const input =
+    document.getElementById(
+      `commission-input-${id}`
+    );
+
+
+  if (!input) {
+
+    return;
+  }
+
+
+  const commission =
+    Number(
+      input.value
+    );
+
+
+  // ---------------------
+  // VALIDATE
+  // ---------------------
+
+  if (
+    !Number.isFinite(commission) ||
+    commission < 0 ||
+    commission > 100
+  ) {
+
+    alert(
+      "Commission must be between 0 and 100%"
+    );
+
+    input.focus();
+
+    return;
+  }
+
+
+  // ---------------------
+  // SAVE TO BACKEND
+  // ---------------------
+
+  const res =
+    await api(
+      "/api/delivery-partners/update",
+      "POST",
+      {
+        id,
+        commission_percent:
+          commission
+      }
+    );
+
+
+  // ---------------------
+  // ERROR
+  // ---------------------
+
+  if (!res?.success) {
+
+    alert(
+      res?.error ||
+      "Failed to update commission"
+    );
+
+    return;
+  }
+
+
+  // ---------------------
+  // RELOAD FROM DATABASE
+  // ---------------------
+
+  await loadDeliveryPartners();
+};
+
+
+// =====================
+// DELETE DELIVERY PARTNER
+// =====================
 
 window.deleteDeliveryPartner =
 async function(id) {
@@ -4194,19 +4656,31 @@ async function(id) {
       "Delete this delivery partner?"
     )
   ) {
+
     return;
   }
 
-  const res = await api(
-    "/api/delivery-partners/delete",
-    "POST",
-    { id }
-  );
+
+  const res =
+    await api(
+      "/api/delivery-partners/delete",
+      "POST",
+      {
+        id
+      }
+    );
+
 
   if (!res?.success) {
-    alert("Delete failed");
+
+    alert(
+      res?.error ||
+      "Delete failed"
+    );
+
     return;
   }
+
 
   await loadDeliveryPartners();
 };
