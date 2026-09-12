@@ -231,6 +231,18 @@ function renderReports(data, from, to) {
 
       <p>Online Delivery: Rs.${onlineTotal.toFixed(2)}</p>
 
+      <p>
+         Average Order Value (AOV):
+         Rs.${
+           Number(summary.total_orders || 0) > 0
+             ? (
+                 totalSales /
+                 Number(summary.total_orders)
+               ).toFixed(2)
+             : "0.00"
+            }
+      </p>
+
       <hr style="margin:12px 0;border-color:#2c2c2c;">
 
       <strong>Discount Analytics</strong>
@@ -632,6 +644,19 @@ async function downloadPDF() {
     [
       "Online Delivery",
       "Rs." + Number(summary.online_total || 0).toFixed(2)
+    ],
+
+    [
+      "Average Order Value (AOV)",
+      "Rs." +
+         (
+           Number(summary.total_orders || 0) > 0
+             ? (
+                Number(summary.total_sales || 0) /
+                Number(summary.total_orders)
+               ).toFixed(2)
+             : "0.00"
+        )
     ],
 
     [
