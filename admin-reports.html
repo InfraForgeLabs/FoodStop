@@ -605,9 +605,10 @@ async function downloadPDF() {
 
   const doc = new jsPDF("p", "mm", "a4");
 
-  // =========================
+
+  // =========================================================
   // HEADER
-  // =========================
+  // =========================================================
 
   await createPDF(
     doc,
@@ -619,15 +620,10 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // SUMMARY
+  // MAIN SUMMARY
   // =========================================================
 
   let summaryY = 85;
-
-
-  // =========================
-  // MAIN SUMMARY
-  // =========================
 
   const mainSummaryRows = [
 
@@ -697,7 +693,9 @@ async function downloadPDF() {
   // DISCOUNT ANALYTICS
   // =========================================================
 
-  summaryY = doc.lastAutoTable.finalY + 8;
+  summaryY =
+    doc.lastAutoTable.finalY + 8;
+
 
   doc.setFontSize(12);
   doc.setFont(undefined, "bold");
@@ -760,7 +758,7 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // SEPARATOR LINE
+  // SEPARATOR
   // =========================================================
 
   summaryY =
@@ -784,7 +782,19 @@ async function downloadPDF() {
   // COST & PROFIT
   // =========================================================
 
-  summaryY += 6;
+  summaryY += 8;
+
+
+  doc.setFontSize(12);
+  doc.setFont(undefined, "bold");
+
+  doc.text(
+    "Cost & Profit",
+    14,
+    summaryY
+  );
+
+  doc.setFont(undefined, "normal");
 
 
   const orderWastage =
@@ -794,7 +804,8 @@ async function downloadPDF() {
     Number(summary.inventory_wastage || 0);
 
   const totalWastage =
-    orderWastage + inventoryWastage;
+    orderWastage +
+    inventoryWastage;
 
 
   const financialRows = [
@@ -834,7 +845,7 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY,
+    startY: summaryY + 4,
 
     head: [
       ["Metric", "Value"]
@@ -850,7 +861,7 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // SEPARATOR BEFORE NET PROFIT
+  // SEPARATOR BEFORE PROFITABILITY
   // =========================================================
 
   summaryY =
@@ -865,10 +876,22 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // NET PROFIT
+  // PROFITABILITY
   // =========================================================
 
-  summaryY += 6;
+  summaryY += 8;
+
+
+  doc.setFontSize(12);
+  doc.setFont(undefined, "bold");
+
+  doc.text(
+    "Profitability",
+    14,
+    summaryY
+  );
+
+  doc.setFont(undefined, "normal");
 
 
   const totalSales =
@@ -928,7 +951,7 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY,
+    startY: summaryY + 4,
 
     head: [
       ["Metric", "Value"]
@@ -944,7 +967,7 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // PRODUCT ANALYTICS TABLE
+  // PRODUCT ANALYTICS
   // =========================================================
 
   const analyticsRows =
@@ -981,10 +1004,25 @@ async function downloadPDF() {
 
   if (analyticsRows.length > 0) {
 
+    const productStartY =
+      doc.lastAutoTable.finalY + 10;
+
+
+    doc.setFontSize(12);
+    doc.setFont(undefined, "bold");
+
+    doc.text(
+      "Product Analytics",
+      14,
+      productStartY
+    );
+
+    doc.setFont(undefined, "normal");
+
+
     doc.autoTable({
 
-      startY:
-        doc.lastAutoTable.finalY + 10,
+      startY: productStartY + 5,
 
       head: [[
 
@@ -1009,7 +1047,7 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // DELIVERY ORDERS TABLE
+  // DELIVERY ORDERS
   // =========================================================
 
   const deliveryRows =
@@ -1071,13 +1109,11 @@ async function downloadPDF() {
     "bold"
   );
 
-
   doc.text(
     "Delivery Orders",
     14,
     deliveryStartY
   );
-
 
   doc.setFont(
     undefined,
@@ -1111,7 +1147,37 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // ORDERS + ITEMS TABLE
+  // ORDERS
+  // =========================================================
+
+  const ordersStartY =
+    (
+      doc.lastAutoTable?.finalY ||
+      85
+    ) + 10;
+
+
+  doc.setFontSize(12);
+
+  doc.setFont(
+    undefined,
+    "bold"
+  );
+
+  doc.text(
+    "Orders",
+    14,
+    ordersStartY
+  );
+
+  doc.setFont(
+    undefined,
+    "normal"
+  );
+
+
+  // =========================================================
+  // ORDERS + ITEMS ROWS
   // =========================================================
 
   const rows = [];
@@ -1179,7 +1245,7 @@ async function downloadPDF() {
 
 
     // -------------------------
-    // ITEMS
+    // ITEM ROWS
     // -------------------------
 
     if (
@@ -1302,7 +1368,7 @@ async function downloadPDF() {
 
 
     // -------------------------
-    // SPACER
+    // SPACER BETWEEN ORDERS
     // -------------------------
 
     rows.push([
@@ -1320,15 +1386,16 @@ async function downloadPDF() {
   });
 
 
+  // =========================================================
+  // ORDERS TABLE
+  // =========================================================
+
   if (rows.length > 0) {
 
     doc.autoTable({
 
       startY:
-        (
-          doc.lastAutoTable?.finalY ||
-          85
-        ) + 10,
+        ordersStartY + 5,
 
       head: [[
 
@@ -1379,7 +1446,7 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // SAVE
+  // SAVE PDF
   // =========================================================
 
   const reportDate =
