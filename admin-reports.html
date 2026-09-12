@@ -618,50 +618,113 @@ async function downloadPDF() {
     to
   );
 
+
+  // =========================================================
+  // SUMMARY
+  // =========================================================
+
+  let summaryY = 85;
+
+
   // =========================
-  // SUMMARY TABLE
+  // MAIN SUMMARY
   // =========================
 
-  const summaryRows = [
+  const mainSummaryRows = [
 
-    ["Total Orders", summary.total_orders || 0],
+    [
+      "Total Orders",
+      summary.total_orders || 0
+    ],
 
     [
       "Total Sales",
-      "Rs." + Number(summary.total_sales || 0).toFixed(2)
+      "Rs." +
+        Number(summary.total_sales || 0).toFixed(2)
     ],
 
     [
       "Cash",
-      "Rs." + Number(summary.cash_total || 0).toFixed(2)
+      "Rs." +
+        Number(summary.cash_total || 0).toFixed(2)
     ],
 
     [
       "UPI",
-      "Rs." + Number(summary.upi_total || 0).toFixed(2)
+      "Rs." +
+        Number(summary.upi_total || 0).toFixed(2)
     ],
 
     [
       "Online Delivery",
-      "Rs." + Number(summary.online_total || 0).toFixed(2)
+      "Rs." +
+        Number(summary.online_total || 0).toFixed(2)
     ],
 
     [
       "Average Order Value (AOV)",
       "Rs." +
-         (
-           Number(summary.total_orders || 0) > 0
-             ? (
+        (
+          Number(summary.total_orders || 0) > 0
+            ? (
                 Number(summary.total_sales || 0) /
                 Number(summary.total_orders)
-               ).toFixed(2)
-             : "0.00"
+              ).toFixed(2)
+            : "0.00"
         )
+    ]
+
+  ];
+
+
+  doc.autoTable({
+
+    startY: summaryY,
+
+    head: [
+      ["Metric", "Value"]
     ],
+
+    body: mainSummaryRows,
+
+    styles: {
+      fontSize: 9
+    }
+
+  });
+
+
+  // =========================================================
+  // DISCOUNT ANALYTICS
+  // =========================================================
+
+  summaryY = doc.lastAutoTable.finalY + 8;
+
+  doc.setFontSize(12);
+  doc.setFont(undefined, "bold");
+
+  doc.text(
+    "Discount Analytics",
+    14,
+    summaryY
+  );
+
+  doc.setFont(undefined, "normal");
+
+
+  const discountRows = [
 
     [
       "Loyalty Used",
       summary.loyalty_used || 0
+    ],
+
+    [
+      "Loyalty Discount Total",
+      "Rs." +
+        Number(
+          summary.total_loyalty_discount || 0
+        ).toFixed(2)
     ],
 
     [
@@ -670,170 +733,425 @@ async function downloadPDF() {
     ],
 
     [
+      "Promo Discount Total",
+      "Rs." +
+        Number(
+          summary.total_promo_discount || 0
+        ).toFixed(2)
+    ]
+
+  ];
+
+
+  doc.autoTable({
+
+    startY: summaryY + 4,
+
+    head: [
+      ["Metric", "Value"]
+    ],
+
+    body: discountRows,
+
+    styles: {
+      fontSize: 9
+    }
+
+  });
+
+
+  // =========================================================
+  // SEPARATOR LINE
+  // =========================================================
+
+  summaryY =
+    doc.lastAutoTable.finalY + 6;
+
+  doc.setDrawColor(
+    180,
+    180,
+    180
+  );
+
+  doc.line(
+    14,
+    summaryY,
+    196,
+    summaryY
+  );
+
+
+  // =========================================================
+  // COST & PROFIT
+  // =========================================================
+
+  summaryY += 6;
+
+
+  const orderWastage =
+    Number(summary.order_wastage || 0);
+
+  const inventoryWastage =
+    Number(summary.inventory_wastage || 0);
+
+  const totalWastage =
+    orderWastage + inventoryWastage;
+
+
+  const financialRows = [
+
+    [
       "Food Cost",
-      "Rs." + Number(summary.total_food_cost || 0).toFixed(2)
+      "Rs." +
+        Number(
+          summary.total_food_cost || 0
+        ).toFixed(2)
     ],
 
     [
       "Gross Profit",
-      "Rs." + Number(summary.gross_profit || 0).toFixed(2)
+      "Rs." +
+        Number(
+          summary.gross_profit || 0
+        ).toFixed(2)
     ],
 
     [
       "Overheads",
-      "Rs." + Number(summary.total_overheads || 0).toFixed(2)
+      "Rs." +
+        Number(
+          summary.total_overheads || 0
+        ).toFixed(2)
     ],
 
     [
       "Wastage",
-      "Rs." + Number(summary.total_wastage || 0).toFixed(2)
+      "Rs." +
+        totalWastage.toFixed(2)
+    ]
+
+  ];
+
+
+  doc.autoTable({
+
+    startY: summaryY,
+
+    head: [
+      ["Metric", "Value"]
     ],
+
+    body: financialRows,
+
+    styles: {
+      fontSize: 9
+    }
+
+  });
+
+
+  // =========================================================
+  // SEPARATOR BEFORE NET PROFIT
+  // =========================================================
+
+  summaryY =
+    doc.lastAutoTable.finalY + 6;
+
+  doc.line(
+    14,
+    summaryY,
+    196,
+    summaryY
+  );
+
+
+  // =========================================================
+  // NET PROFIT
+  // =========================================================
+
+  summaryY += 6;
+
+
+  const totalSales =
+    Number(summary.total_sales || 0);
+
+  const netProfit =
+    Number(summary.net_profit || 0);
+
+
+  const netProfitPercent =
+    totalSales > 0
+      ? (
+          netProfit /
+          totalSales *
+          100
+        ).toFixed(2)
+      : "0.00";
+
+
+  const foodCostPercent =
+    Number(
+      summary.food_cost_percent || 0
+    ).toFixed(2);
+
+
+  const grossMarginPercent =
+    Number(
+      summary.gross_margin_percent || 0
+    ).toFixed(2);
+
+
+  const netProfitRows = [
 
     [
       "Net Profit",
-      "Rs." + Number(summary.net_profit || 0).toFixed(2)
+      "Rs." +
+        netProfit.toFixed(2)
+    ],
+
+    [
+      "Food Cost %",
+      foodCostPercent + "%"
+    ],
+
+    [
+      "Gross Margin %",
+      grossMarginPercent + "%"
     ],
 
     [
       "Net Profit %",
-      (
-        Number(summary.total_sales || 0) > 0
-          ? (
-              Number(summary.net_profit || 0) /
-              Number(summary.total_sales || 0) *
-              100
-            ).toFixed(2)
-          : "0.00"
-      ) + "%"
+      netProfitPercent + "%"
     ]
+
   ];
 
+
   doc.autoTable({
-    startY: 85,
-    head: [["Metric", "Value"]],
-    body: summaryRows
+
+    startY: summaryY,
+
+    head: [
+      ["Metric", "Value"]
+    ],
+
+    body: netProfitRows,
+
+    styles: {
+      fontSize: 9
+    }
+
   });
 
-  // =========================
-  // PRODUCT ANALYTICS TABLE
-  // =========================
 
-  const analyticsRows = analytics.map(a => [
+  // =========================================================
+  // PRODUCT ANALYTICS TABLE
+  // =========================================================
+
+  const analyticsRows =
+    analytics.map(a => [
+
       a.item_name || "-",
-      Number(a.qty_sold || 0),
-      "Rs." + Number(a.sales || 0).toFixed(2),
-      "Rs." + Number(a.food_cost || 0).toFixed(2),
-      "Rs." + Number(a.gross_profit || 0).toFixed(2),
-      (a.food_cost_percent || "0.00") + "%"
-  ]);
+
+      Number(
+        a.qty_sold || 0
+      ),
+
+      "Rs." +
+        Number(
+          a.sales || 0
+        ).toFixed(2),
+
+      "Rs." +
+        Number(
+          a.food_cost || 0
+        ).toFixed(2),
+
+      "Rs." +
+        Number(
+          a.gross_profit || 0
+        ).toFixed(2),
+
+      (
+        a.food_cost_percent ||
+        "0.00"
+      ) + "%"
+
+    ]);
+
 
   if (analyticsRows.length > 0) {
 
     doc.autoTable({
-      startY: doc.lastAutoTable.finalY + 10,
+
+      startY:
+        doc.lastAutoTable.finalY + 10,
+
       head: [[
-          "Selling Item",
-          "Qty Sold",
-          "Sales",
-          "Food Cost",
-          "Gross Profit",
-          "FC %"
-     ]],
+
+        "Selling Item",
+        "Qty Sold",
+        "Sales",
+        "Food Cost",
+        "Gross Profit",
+        "FC %"
+
+      ]],
+
       body: analyticsRows,
+
       styles: {
         fontSize: 9
       }
+
     });
 
   }
 
-// =========================
-// DELIVERY ORDERS TABLE
-// =========================
 
-const deliveryRows =
-  deliveries.length > 0
-    ? deliveries.map(d => [
-        d.partner_name || "-",
-        Number(d.total_orders || 0),
-        "Rs." +
-          Number(d.total_sales || 0).toFixed(2),
-        "Rs." +
-          Number(d.total_food_cost || 0).toFixed(2),
-        "Rs." +
-          Number(d.gross_profit || 0).toFixed(2),
-        "Rs." +
-          Number(d.total_commission || 0).toFixed(2)
-    ])
-    : [[
-        "No delivery orders",
-        "-",
-        "-",
-        "-",
-        "-",
-        "-"
-      ]];
+  // =========================================================
+  // DELIVERY ORDERS TABLE
+  // =========================================================
 
-const deliveryStartY =
-  (doc.lastAutoTable?.finalY || 85) + 10;
+  const deliveryRows =
+    deliveries.length > 0
 
-doc.setFontSize(12);
-doc.setFont(undefined, "bold");
+      ? deliveries.map(d => [
 
-doc.text(
-  "Delivery Orders",
-  14,
-  deliveryStartY
-);
+          d.partner_name || "-",
 
-doc.setFont(undefined, "normal");
+          Number(
+            d.total_orders || 0
+          ),
 
-doc.autoTable({
-  startY: deliveryStartY + 5,
+          "Rs." +
+            Number(
+              d.total_sales || 0
+            ).toFixed(2),
 
-  head: [[
-    "Partner",
-    "Orders",
-    "Sales",
-    "Food Cost",
-    "Gross Profit",
-    "Commission"
-  ]],
+          "Rs." +
+            Number(
+              d.total_food_cost || 0
+            ).toFixed(2),
 
-  body: deliveryRows,
+          "Rs." +
+            Number(
+              d.gross_profit || 0
+            ).toFixed(2),
 
-  styles: {
-    fontSize: 9
-  }
-});
+          "Rs." +
+            Number(
+              d.total_commission || 0
+            ).toFixed(2)
 
-  // =========================
+        ])
+
+      : [[
+
+          "No delivery orders",
+          "-",
+          "-",
+          "-",
+          "-",
+          "-"
+
+        ]];
+
+
+  const deliveryStartY =
+    (
+      doc.lastAutoTable?.finalY ||
+      85
+    ) + 10;
+
+
+  doc.setFontSize(12);
+
+  doc.setFont(
+    undefined,
+    "bold"
+  );
+
+
+  doc.text(
+    "Delivery Orders",
+    14,
+    deliveryStartY
+  );
+
+
+  doc.setFont(
+    undefined,
+    "normal"
+  );
+
+
+  doc.autoTable({
+
+    startY:
+      deliveryStartY + 5,
+
+    head: [[
+
+      "Partner",
+      "Orders",
+      "Sales",
+      "Food Cost",
+      "Gross Profit",
+      "Commission"
+
+    ]],
+
+    body: deliveryRows,
+
+    styles: {
+      fontSize: 9
+    }
+
+  });
+
+
+  // =========================================================
   // ORDERS + ITEMS TABLE
-  // =========================
+  // =========================================================
 
   const rows = [];
+
 
   orders.forEach(o => {
 
     let paidTime = "";
 
+
     if (o.paid_at) {
 
       paidTime = new Date(
-        o.paid_at.replace(" ", "T")
-      ).toLocaleString("en-IN", {
+        o.paid_at.replace(
+          " ",
+          "T"
+        )
+      ).toLocaleString(
+        "en-IN",
+        {
 
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
 
-        hour: "2-digit",
-        minute: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
 
-        hour12: true
-      });
+          hour12: true
+
+        }
+      );
 
     }
+
+
+    // -------------------------
+    // ORDER ROW
+    // -------------------------
 
     rows.push([
 
@@ -842,7 +1160,9 @@ doc.autoTable({
       o.kot_number || "-",
 
       "Rs." +
-      Number(o.total_amount || 0).toFixed(2),
+        Number(
+          o.total_amount || 0
+        ).toFixed(2),
 
       o.payment_type || "-",
 
@@ -855,11 +1175,21 @@ doc.autoTable({
         : "No",
 
       paidTime
+
     ]);
 
-    if (o.items && o.items.length > 0) {
+
+    // -------------------------
+    // ITEMS
+    // -------------------------
+
+    if (
+      o.items &&
+      o.items.length > 0
+    ) {
 
       let itemTotal = 0;
+
 
       o.items.forEach(i => {
 
@@ -867,15 +1197,23 @@ doc.autoTable({
           Number(i.price || 0) *
           Number(i.qty || 0);
 
+
         itemTotal += amount;
+
 
         rows.push([
 
           {
             content:
-              "   ↳ " + (i.name || "-"),
+              "   ↳ " +
+              (i.name || "-"),
+
             styles: {
-              textColor: [120,120,120]
+              textColor: [
+                120,
+                120,
+                120
+              ]
             }
           },
 
@@ -883,33 +1221,58 @@ doc.autoTable({
 
           {
             content:
-              "Rs." + amount.toFixed(2),
+              "Rs." +
+              amount.toFixed(2),
+
             styles: {
-              textColor: [120,120,120]
+              textColor: [
+                120,
+                120,
+                120
+              ]
             }
           },
 
           "",
+
           "",
+
           "",
 
           {
             content:
-              "x" + Number(i.qty || 0),
+              "x" +
+              Number(
+                i.qty || 0
+              ),
+
             styles: {
-              textColor: [120,120,120]
+              textColor: [
+                120,
+                120,
+                120
+              ]
             }
           }
+
         ]);
 
       });
 
+
+      // -------------------------
+      // ITEM TOTAL
+      // -------------------------
+
       rows.push([
 
         {
-          content: "   Total",
+          content:
+            "   Total",
+
           styles: {
-            fontStyle: "bold"
+            fontStyle:
+              "bold"
           }
         },
 
@@ -917,22 +1280,34 @@ doc.autoTable({
 
         {
           content:
-            "Rs." + itemTotal.toFixed(2),
+            "Rs." +
+            itemTotal.toFixed(2),
+
           styles: {
-            fontStyle: "bold"
+            fontStyle:
+              "bold"
           }
         },
 
         "",
+
         "",
+
         "",
+
         ""
 
       ]);
 
     }
 
+
+    // -------------------------
+    // SPACER
+    // -------------------------
+
     rows.push([
+
       "",
       "",
       "",
@@ -940,18 +1315,24 @@ doc.autoTable({
       "",
       "",
       ""
+
     ]);
 
   });
+
 
   if (rows.length > 0) {
 
     doc.autoTable({
 
       startY:
-        (doc.lastAutoTable?.finalY || 85) + 10,
+        (
+          doc.lastAutoTable?.finalY ||
+          85
+        ) + 10,
 
       head: [[
+
         "Bill #",
         "KOT #",
         "Amount",
@@ -959,6 +1340,7 @@ doc.autoTable({
         "Loyalty",
         "Promo",
         "Time"
+
       ]],
 
       body: rows,
@@ -971,12 +1353,17 @@ doc.autoTable({
 
   }
 
-  // =========================
+
+  // =========================================================
   // FOOTER
-  // =========================
+  // =========================================================
 
   const finalY =
-    (doc.lastAutoTable?.finalY || 85) + 10;
+    (
+      doc.lastAutoTable?.finalY ||
+      85
+    ) + 10;
+
 
   doc.text(
     `Total Orders: ${orders.length}`,
@@ -984,24 +1371,30 @@ doc.autoTable({
     finalY
   );
 
+
   addFooter(
     doc,
     brand,
     finalY
   );
 
- // =========================
- // SAVE
- // =========================
 
- const reportDate =
-   from === to
-     ? formatDate(from)
-     : `${formatDate(from)} to ${formatDate(to)}`;
+  // =========================================================
+  // SAVE
+  // =========================================================
 
- doc.save(
-   `${brand.brand_name}-Sales Report-${reportDate}.pdf`
- );
+  const reportDate =
+    from === to
+
+      ? formatDate(from)
+
+      : `${formatDate(from)} to ${formatDate(to)}`;
+
+
+  doc.save(
+    `${brand.brand_name}-Sales Report-${reportDate}.pdf`
+  );
+
 }
   
 window.openModal = function(orderData) {
