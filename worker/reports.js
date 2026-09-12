@@ -826,44 +826,49 @@ app.get("/reports", async (c) => {
       );
 
 
-    // =========================================
-    // DELIVERY ANALYTICS
-    // =========================================
-    const deliveriesRes =
-      await c.env.DB.prepare(`
-        SELECT
+      // =========================================
+      // DELIVERY ANALYTICS
+      // =========================================
+      const deliveriesRes =
+        await c.env.DB.prepare(`
+          SELECT
 
-          delivery_partner_name
-            AS partner_name,
+            delivery_partner_name
+              AS partner_name,
 
+            COUNT(*)
+              AS total_orders,
 
-          COUNT(*)
-            AS total_orders,
+            COALESCE(
+              SUM(final_amount),
+              0
+            ) AS total_sales,
 
+            COALESCE(
+              SUM(
+                COALESCE(food_cost, 0)
+              ),
+              0
+           ) AS total_food_cost,
 
-          COALESCE(
-            SUM(
-              final_amount
+           COALESCE(
+             SUM(
+               final_amount -
+               COALESCE(food_cost, 0)
+             ),
+             0
+           ) AS gross_profit,
+
+           COALESCE(
+             SUM(
+               final_amount *
+               COALESCE(
+                 delivery_commission_percent,
+                 0
+               ) / 100
             ),
             0
-          ) AS total_sales,
-
-
-          COALESCE(
-            SUM(
-
-              final_amount *
-
-              COALESCE(
-                delivery_commission_percent,
-                0
-              )
-
-              / 100
-
-            ),
-            0
-          ) AS total_commission
+           ) AS total_commission
 
 
         FROM orders
@@ -899,36 +904,43 @@ app.get("/reports", async (c) => {
       .all();
 
 
-    const deliveries =
-      (
-        deliveriesRes?.results || []
-      )
-      .map(
-        delivery => ({
+      const deliveries =
+        (
+          deliveriesRes?.results || []
+        )
+        .map(
+           delivery => ({
 
-          partner_name:
-            delivery.partner_name,
+             partner_name:
+               delivery.partner_name,
 
+             total_orders:
+               Number(
+                 delivery.total_orders || 0
+               ),
 
-          total_orders:
-            Number(
-              delivery.total_orders || 0
-            ),
+             total_sales:
+               Number(
+                 delivery.total_sales || 0
+               ),
 
+             total_food_cost:
+               Number(
+                 delivery.total_food_cost || 0
+               ),
 
-          total_sales:
-            Number(
-              delivery.total_sales || 0
-            ),
+             gross_profit:
+               Number(
+                 delivery.gross_profit || 0
+               ),
 
+             total_commission:
+               Number(
+                 delivery.total_commission || 0
+               )
 
-          total_commission:
-            Number(
-              delivery.total_commission || 0
-            )
-
-        })
-      );
+           })
+        );
 
 
     // =========================================
