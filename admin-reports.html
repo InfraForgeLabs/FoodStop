@@ -393,9 +393,11 @@ function renderReports(data, from, to) {
             <th>Partner</th>
             <th>Orders</th>
             <th>Sales</th>
+            <th>Food Cost</th>
+            <th>Gross Profit</th>
             <th>Commission</th>
-          </tr>
-        </thead>
+         </tr>
+       </thead>
 
         <tbody>
 
@@ -417,14 +419,22 @@ function renderReports(data, from, to) {
                   </td>
 
                   <td style="text-align:right;">
+                    Rs.${Number(d.total_food_cost || 0).toFixed(2)}
+                  </td>
+
+                  <td style="text-align:right;">
+                    Rs.${Number(d.gross_profit || 0).toFixed(2)}
+                  </td>
+
+                  <td style="text-align:right;">
                     Rs.${Number(d.total_commission || 0).toFixed(2)}
                   </td>
 
-                </tr>
+                 </tr>
               `).join("")
               : `
                 <tr>
-                  <td colspan="4"
+                  <td colspan="6"
                       style="text-align:center;color:#888;">
                     No delivery orders
                   </td>
@@ -724,10 +734,16 @@ const deliveryRows =
         "Rs." +
           Number(d.total_sales || 0).toFixed(2),
         "Rs." +
+          Number(d.total_food_cost || 0).toFixed(2),
+        "Rs." +
+          Number(d.gross_profit || 0).toFixed(2),
+        "Rs." +
           Number(d.total_commission || 0).toFixed(2)
-      ])
+    ])
     : [[
         "No delivery orders",
+        "-",
+        "-",
         "-",
         "-",
         "-"
@@ -754,6 +770,8 @@ doc.autoTable({
     "Partner",
     "Orders",
     "Sales",
+    "Food Cost",
+    "Gross Profit",
     "Commission"
   ]],
 
