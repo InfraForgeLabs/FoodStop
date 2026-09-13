@@ -5732,7 +5732,7 @@ app.post("/orders/collect-money", async (c) => {
         VALUES (?, ?, ?, ?, ?, ?)
       `)
         .bind(
-          locationId,
+          payload.location_id,
           "delivery_expense",
           "ONLINE",
           commission,
