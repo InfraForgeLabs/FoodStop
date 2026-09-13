@@ -407,6 +407,7 @@ function renderReports(data, from, to) {
             <th>Food Cost</th>
             <th>Gross Profit</th>
             <th>Commission</th>
+            <th>Profit After Commission</th>
          </tr>
        </thead>
 
@@ -441,11 +442,18 @@ function renderReports(data, from, to) {
                     Rs.${Number(d.total_commission || 0).toFixed(2)}
                   </td>
 
+                  <td style="text-align:right;">
+                    Rs.${(
+                      Number(d.gross_profit || 0) -
+                      Number(d.total_commission || 0)
+                    ).toFixed(2)}
+                  </td>
+                  
                  </tr>
               `).join("")
               : `
                 <tr>
-                  <td colspan="6"
+                  <td colspan="7"
                       style="text-align:center;color:#888;">
                     No delivery orders
                   </td>
@@ -1081,11 +1089,18 @@ async function downloadPDF() {
               d.total_commission || 0
             ).toFixed(2)
 
+          "Rs." +
+            (
+             Number(d.gross_profit || 0) -
+             Number(d.total_commission || 0)
+            ).toFixed(2)
+
         ])
 
       : [[
 
           "No delivery orders",
+          "-",
           "-",
           "-",
           "-",
@@ -1133,7 +1148,8 @@ async function downloadPDF() {
       "Sales",
       "Food Cost",
       "Gross Profit",
-      "Commission"
+      "Commission",
+      "Profit After Commission"
 
     ]],
 
