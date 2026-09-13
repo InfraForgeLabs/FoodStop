@@ -9,6 +9,7 @@
       width: 100%;
       border-collapse: collapse;
       margin-top: 10px;
+      table-layout: fixed;
     }
 
     .table th,
@@ -56,6 +57,17 @@
 .table td:nth-child(6) {
   text-align: center;
 }
+
+/* Delivery Orders - 7 columns */
+.table th:nth-child(7),
+.table td:nth-child(7) {
+  text-align: right;
+}
+
+/* Keep headers on one line */
+.table th {
+  white-space: nowrap;
+}    
     .table tr:hover {
       background: #141414;
     }
