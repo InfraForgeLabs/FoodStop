@@ -765,7 +765,7 @@ async function loadIngredients() {
       document.getElementById("recipeSelect");
 
     const recipeId =
-      recipeSelect.value;
+      recipeSelect?.value;
 
     if (!recipeId) return;
 
@@ -783,23 +783,16 @@ async function loadIngredients() {
     // =====================================================
 
     const outputQty =
-      selectedOption.getAttribute(
-        "data-output"
-      );
+      selectedOption?.getAttribute("data-output");
 
     const unit =
-      selectedOption.getAttribute(
-        "data-unit"
-      );
+      selectedOption?.getAttribute("data-unit");
 
 
     if (outputQty) {
 
       const portionInput =
-        document.getElementById(
-          "portionSize"
-        );
-
+        document.getElementById("portionSize");
 
       if (portionInput) {
 
@@ -807,7 +800,7 @@ async function loadIngredients() {
           outputQty;
 
         portionInput.placeholder =
-          `Portion Size (${outputQty} ${unit})`;
+          `Portion Size (${outputQty} ${unit || ""})`;
 
       }
 
@@ -819,54 +812,43 @@ async function loadIngredients() {
     // =====================================================
 
     const portionResult =
-      document.getElementById(
-        "portionResult"
-      );
+      document.getElementById("portionResult");
 
     const bulkQty =
-      document.getElementById(
-        "bulkQty"
-      );
+      document.getElementById("bulkQty");
 
     const produceQty =
-      document.getElementById(
-        "produceQty"
-      );
+      document.getElementById("produceQty");
 
 
     if (portionResult) {
-
-      portionResult.innerText =
-        "";
-
+      portionResult.innerText = "";
     }
-
 
     if (bulkQty) {
-
-      bulkQty.value =
-        "";
-
+      bulkQty.value = "";
     }
 
-
     if (produceQty) {
-
-      produceQty.value =
-        "";
-
+      produceQty.value = "";
     }
 
 
     // =====================================================
-    // RECALCULATE COST
+    // 1. RECALCULATE RECIPE COST
     //
-    // IMPORTANT:
-    // The backend recursively calculates the complete
-    // recipe cost using current ingredient costs.
+    // This is the ONLY cost calculation.
     //
-    // DO NOT calculate the final recipe cost by adding
-    // ingredient.cost values from the ingredients API.
+    // Backend recursively calculates:
+    //
+    // Recipe
+    //   ├── Raw ingredients
+    //   ├── Sub recipe
+    //   │     ├── Raw ingredients
+    //   │     └── Sub recipe...
+    //   └── ...
+    //
+    // We DO NOT add ingredient.cost on the frontend.
     // =====================================================
 
     let calculatedRecipeCost = null;
@@ -885,8 +867,7 @@ async function loadIngredients() {
 
 
       if (
-        costRes &&
-        costRes.success &&
+        costRes?.success &&
         Number.isFinite(
           Number(
             costRes.cost_per_portion
@@ -908,7 +889,7 @@ async function loadIngredients() {
           recipeId:
             Number(recipeId),
 
-          costPerPortion:
+          cost:
             calculatedRecipeCost
         }
       );
@@ -929,13 +910,11 @@ async function loadIngredients() {
     // =====================================================
 
     const selectedType =
-      selectedOption.dataset.type;
+      selectedOption?.dataset?.type;
 
 
     const produceSection =
-      document.getElementById(
-        "produceSection"
-      );
+      document.getElementById("produceSection");
 
 
     if (produceSection) {
@@ -949,7 +928,16 @@ async function loadIngredients() {
 
 
     // =====================================================
-    // LOAD INGREDIENTS
+    // 2. LOAD INGREDIENTS
+    //
+    // Only one additional API call.
+    //
+    // We no longer call:
+    //
+    // /api/inventory/items
+    // /api/production/recipes?type=sub
+    //
+    // This keeps this function lightweight.
     // =====================================================
 
     const res =
@@ -974,90 +962,6 @@ async function loadIngredients() {
 
 
     // =====================================================
-    // LOAD INVENTORY ITEMS
-    //
-    // IMPORTANT:
-    //
-    // production_ingredients.ingredient_id
-    // points to inventory_items.id.
-    //
-    // inventory_items is ONLY used to resolve:
-    //
-    //   name
-    //   stock information
-    //   inventory item information
-    //
-    // It is NOT used to determine which
-    // production recipe is linked.
-    // =====================================================
-
-    const inventoryRes =
-      await api(
-        "/api/inventory/items"
-      );
-
-
-    const inventoryItems =
-      inventoryRes?.items ||
-      [];
-
-
-    // =====================================================
-    // CREATE INVENTORY MAP
-    // =====================================================
-
-    const inventoryMap =
-      {};
-
-
-    inventoryItems.forEach(
-      item => {
-
-        inventoryMap[
-          String(item.id)
-        ] = item;
-
-      }
-    );
-
-
-    // =====================================================
-    // LOAD SUB RECIPES
-    //
-    // PRODUCTION_RECIPES IS THE SOURCE OF TRUTH
-    // =====================================================
-
-    const recipesRes =
-      await api(
-        "/api/production/recipes?type=sub"
-      );
-
-
-    const subRecipes =
-      recipesRes?.recipes ||
-      [];
-
-
-    // =====================================================
-    // CREATE RECIPE MAP
-    // =====================================================
-
-    const recipeMap =
-      {};
-
-
-    subRecipes.forEach(
-      recipe => {
-
-        recipeMap[
-          String(recipe.id)
-        ] = recipe;
-
-      }
-    );
-
-
-    // =====================================================
     // TABLE
     // =====================================================
 
@@ -1078,21 +982,18 @@ async function loadIngredients() {
     }
 
 
-    table.innerHTML =
-      "";
+    table.innerHTML = "";
 
 
     // =====================================================
     // RENDER INGREDIENTS
     //
     // IMPORTANT:
-    // We intentionally DO NOT maintain a total here.
     //
-    // ingredient.cost is only used for displaying the
-    // individual ingredient row.
+    // ingredient.cost is ONLY displayed for the individual
+    // ingredient row.
     //
-    // The authoritative total comes from:
-    // /api/production/recalculate-cost
+    // It is NEVER added to the recipe total.
     // =====================================================
 
     res.ingredients.forEach(
@@ -1122,42 +1023,23 @@ async function loadIngredients() {
 
 
         // =================================================
-        // RESOLVE INVENTORY ITEM
+        // DISPLAY NAME
         //
-        // ingredient_id always refers to
-        // inventory_items.id.
-        // =================================================
-
-        const inventoryItem =
-          inventoryMap[
-            String(
-              ingredientId
-            )
-          ] || null;
-
-
-        // =================================================
-        // RESOLVE DISPLAY NAME
+        // Prefer the name already returned by the
+        // ingredients API.
+        //
+        // This avoids additional inventory/recipe queries.
         // =================================================
 
         let displayName =
           ingredient.name ||
+          ingredient.ingredient_name ||
+          ingredient.sub_recipe_name ||
           null;
 
 
         // =================================================
         // RAW INGREDIENT
-        //
-        // IMPORTANT:
-        //
-        // Raw ingredient does NOT have a
-        // sub_recipe_id.
-        //
-        // Example:
-        //
-        // Maida
-        // inventory_items.id = 48
-        // ingredient_type = raw
         // =================================================
 
         if (
@@ -1166,7 +1048,6 @@ async function loadIngredients() {
 
           displayName =
             displayName ||
-            inventoryItem?.name ||
             `Unknown Item #${ingredientId}`;
 
         }
@@ -1174,54 +1055,27 @@ async function loadIngredients() {
 
         // =================================================
         // SUB-RECIPE INGREDIENT
-        //
-        // IMPORTANT:
-        //
-        // DO NOT DO THIS:
-        //
-        // inventoryItem.recipe_id
-        //
-        // Instead:
-        //
-        // production_ingredients.sub_recipe_id
-        //             ↓
-        // production_recipes.id
-        //
-        // production_recipes is the source of truth.
         // =================================================
 
         else if (
           ingredientType === "recipe"
         ) {
 
-          const subRecipeId =
-            ingredient.sub_recipe_id ||
-            ingredient.subRecipeId ||
-            null;
-
-
-          const subRecipe =
-            subRecipeId
-              ? recipeMap[
-                  String(
-                    subRecipeId
-                  )
-                ]
-              : null;
-
-
           displayName =
             displayName ||
-            subRecipe?.name ||
-            inventoryItem?.name ||
-            `Unknown Sub Recipe #${ingredientId}`;
+            `Sub Recipe #${
+              ingredient.sub_recipe_id ||
+              ingredient.subRecipeId ||
+              ingredientId
+            }`;
 
 
-          // =================================================
-          // WARN IF OLD/BROKEN DATA
-          // =================================================
+          // Debug if relationship is missing
 
-          if (!subRecipeId) {
+          if (
+            !ingredient.sub_recipe_id &&
+            !ingredient.subRecipeId
+          ) {
 
             console.warn(
               "⚠️ RECIPE INGREDIENT HAS NO sub_recipe_id:",
@@ -1231,35 +1085,7 @@ async function loadIngredients() {
 
                 ingredientId,
 
-                inventoryItemName:
-                  inventoryItem?.name ||
-                  null,
-
-                inventoryItemRecipeId:
-                  inventoryItem?.recipe_id ||
-                  null,
-
                 ingredientType
-              }
-            );
-
-          }
-
-          else if (!subRecipe) {
-
-            console.warn(
-              "⚠️ SUB-RECIPE NOT FOUND:",
-              {
-                productionIngredientId:
-                  ingredient.id,
-
-                ingredientId,
-
-                subRecipeId,
-
-                inventoryItemName:
-                  inventoryItem?.name ||
-                  null
               }
             );
 
@@ -1276,20 +1102,18 @@ async function loadIngredients() {
 
           displayName =
             displayName ||
-            inventoryItem?.name ||
             `Unknown Ingredient #${ingredientId}`;
 
         }
 
 
         // =================================================
-        // EXTRA DEBUG INFORMATION
+        // DEBUG
         // =================================================
 
         console.log(
-          "🧩 RECIPE INGREDIENT RESOLVED:",
+          "🧩 RECIPE INGREDIENT:",
           {
-
             productionIngredientId:
               ingredient.id,
 
@@ -1301,70 +1125,18 @@ async function loadIngredients() {
 
             ingredientType,
 
+            subRecipeId:
+              ingredient.sub_recipe_id ||
+              ingredient.subRecipeId ||
+              null,
+
             quantity:
               ingredient.quantity_required,
 
-            cost,
+            displayedCost:
+              cost,
 
-
-            // ---------------------------------------------
-            // INVENTORY ITEM
-            // ---------------------------------------------
-
-            inventoryItemId:
-              inventoryItem?.id ||
-              null,
-
-            inventoryItemName:
-              inventoryItem?.name ||
-              null,
-
-
-            // ---------------------------------------------
-            // IMPORTANT:
-            //
-            // This field is shown only for debugging.
-            //
-            // It is NOT used to resolve the recipe.
-            // ---------------------------------------------
-
-            legacyInventoryRecipeId:
-              inventoryItem?.recipe_id ||
-              null,
-
-
-            // ---------------------------------------------
-            // NEW AUTHORITATIVE RELATIONSHIP
-            // ---------------------------------------------
-
-            subRecipeId:
-              ingredientType === "recipe"
-                ? (
-                    ingredient.sub_recipe_id ||
-                    ingredient.subRecipeId ||
-                    null
-                  )
-                : null,
-
-
-            resolvedRecipeName:
-              ingredientType === "recipe"
-                ? (
-                    recipeMap[
-                      String(
-                        ingredient.sub_recipe_id ||
-                        ingredient.subRecipeId ||
-                        ""
-                      )
-                    ]?.name ||
-                    null
-                  )
-                : null,
-
-
-            finalDisplayName:
-              displayName
-
+            displayName
           }
         );
 
@@ -1413,13 +1185,13 @@ async function loadIngredients() {
     // =====================================================
     // TOTAL RECIPE COST
     //
-    // IMPORTANT:
-    // USE THE LIVE RECURSIVE BACKEND COST.
+    // AUTHORITATIVE VALUE:
     //
-    // DO NOT USE:
-    //   sum(ingredient.cost)
+    // calculatedRecipeCost
     //
-    // This keeps Recipe UI consistent with Menu cost.
+    // NOT:
+    //
+    // SUM(ingredient.cost)
     // =====================================================
 
     const totalCostDisplay =
@@ -1467,7 +1239,10 @@ async function loadIngredients() {
           calculatedRecipeCost,
 
         costSource:
-          "POST /api/production/recalculate-cost"
+          "backend recursive calculation",
+
+        apiCalls:
+          2
       }
     );
 
