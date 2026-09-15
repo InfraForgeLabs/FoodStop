@@ -2,7 +2,7 @@
   "name": "foodstop-api",
   "type": "module",
   "dependencies": {
-    "hono": "^4.12.3"
+    "hono": "^4.13.8"
   },
   "version": "1.0.0",
   "main": "index.js",

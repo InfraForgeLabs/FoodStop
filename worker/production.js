@@ -823,7 +823,6 @@ app.post("/production/ingredient", async (c) => {
   const payload =
     await authenticate(c);
 
-
   if (!payload) {
 
     return c.json({
@@ -840,7 +839,6 @@ app.post("/production/ingredient", async (c) => {
   const inventoryLocationId =
     payload.inventory_location_id ||
     payload.location_id;
-
 
   if (!inventoryLocationId) {
 
@@ -888,12 +886,10 @@ app.post("/production/ingredient", async (c) => {
       body.recipe_id
     );
 
-
   const requestedIngredientId =
     Number(
       body.ingredient_id
     );
-
 
   const quantityRequired =
     Number(
@@ -1132,10 +1128,8 @@ app.post("/production/ingredient", async (c) => {
     ingredientType =
       "raw";
 
-
     subRecipeId =
       null;
-
 
     console.log(
       "🥕 RAW INGREDIENT RESOLVED:",
@@ -1334,7 +1328,6 @@ app.post("/production/ingredient", async (c) => {
         resolvedRecipe.output_quantity
       );
 
-
     const portionUnit =
       String(
         resolvedRecipe.output_unit ||
@@ -1389,7 +1382,6 @@ app.post("/production/ingredient", async (c) => {
 
     ingredientType =
       "recipe";
-
 
     subRecipeId =
       resolvedRecipe.id;
@@ -1517,6 +1509,10 @@ app.post("/production/ingredient", async (c) => {
   }
 
 
+  // =========================================================
+  // FETCH INSERTED INGREDIENT
+  // =========================================================
+
   const insertedIngredient =
     await c.env.DB.prepare(`
       SELECT
@@ -1541,6 +1537,45 @@ app.post("/production/ingredient", async (c) => {
       inventoryLocationId
     )
     .first();
+
+
+  // =========================================================
+  // 💰 RECALCULATE RECIPE COST AFTER INGREDIENT ADD
+  //
+  // This updates:
+  //
+  //   production_recipes.calculated_cost_per_unit
+  //
+  // and propagates the cost to dependent parent recipes.
+  // =========================================================
+
+  console.log(
+    "💰 RECALCULATING RECIPE AFTER INGREDIENT ADD:",
+    {
+      recipeId:
+        parentRecipeId,
+
+      inventoryLocationId
+    }
+  );
+
+
+  await recalculateRecipe(
+    c,
+    parentRecipeId,
+    inventoryLocationId
+  );
+
+
+  console.log(
+    "✅ RECIPE RECALCULATION COMPLETE AFTER ADD:",
+    {
+      recipeId:
+        parentRecipeId,
+
+      inventoryLocationId
+    }
+  );
 
 
   // =========================================================
@@ -3564,34 +3599,21 @@ export async function calculateRecipeCost(
   // NORMALIZE IDS
   // ==========================================================
 
-  const recipeId =
-    Number(recipe_id);
-
-  const locationId =
-    Number(location_id);
-
+  const recipeId = Number(recipe_id);
+  const locationId = Number(location_id);
 
   if (
     !Number.isFinite(recipeId) ||
     recipeId <= 0
   ) {
-
-    throw new Error(
-      "Invalid recipe_id"
-    );
-
+    throw new Error("Invalid recipe_id");
   }
-
 
   if (
     !Number.isFinite(locationId) ||
     locationId <= 0
   ) {
-
-    throw new Error(
-      "Invalid location_id"
-    );
-
+    throw new Error("Invalid location_id");
   }
 
 
@@ -3599,9 +3621,7 @@ export async function calculateRecipeCost(
   // CIRCULAR RECIPE PROTECTION
   // ==========================================================
 
-  if (
-    visited.has(recipeId)
-  ) {
+  if (visited.has(recipeId)) {
 
     throw new Error(
       `Circular recipe detected: ${[
@@ -3612,16 +3632,13 @@ export async function calculateRecipeCost(
 
   }
 
-
-  visited.add(
-    recipeId
-  );
+  visited.add(recipeId);
 
 
   try {
 
     // ========================================================
-    // GET CURRENT RECIPE
+    // GET RECIPE
     // ========================================================
 
     const recipe =
@@ -3658,10 +3675,10 @@ export async function calculateRecipeCost(
       "💰 CALCULATING RECIPE COST:",
       {
         recipeId,
-
-        recipeName:
-          recipe.name,
-
+        recipeName: recipe.name,
+        recipeType: recipe.recipe_type,
+        outputQuantity: recipe.output_quantity,
+        outputUnit: recipe.output_unit,
         locationId
       }
     );
@@ -3669,12 +3686,6 @@ export async function calculateRecipeCost(
 
     // ========================================================
     // GET INGREDIENTS
-    //
-    // IMPORTANT:
-    //
-    // sub_recipe_id is now selected directly.
-    //
-    // This is the authoritative recipe relationship.
     // ========================================================
 
     const ingredients =
@@ -3708,9 +3719,7 @@ export async function calculateRecipeCost(
         "⚠️ RECIPE HAS NO INGREDIENTS:",
         {
           recipeId,
-
-          recipeName:
-            recipe.name
+          recipeName: recipe.name
         }
       );
 
@@ -3721,18 +3730,32 @@ export async function calculateRecipeCost(
 
     // ========================================================
     // TOTAL COST
+    //
+    // This is the cost of ONE RECIPE PORTION.
+    //
+    // output_quantity represents the quantity represented
+    // by that portion, e.g.:
+    //
+    // Pita Bread
+    // output_quantity = 35
+    // output_unit     = g
+    //
+    // The recipe cost itself is the cost of that 35g portion.
+    //
+    // Therefore:
+    //
+    // DO NOT divide totalCost by output_quantity.
     // ========================================================
 
     let totalCost = 0;
 
 
     // ========================================================
-    // PROCESS EACH INGREDIENT
+    // PROCESS INGREDIENTS
     // ========================================================
 
     for (
-      const ing of
-      ingredients.results
+      const ing of ingredients.results
     ) {
 
       const ingredientId =
@@ -3766,13 +3789,11 @@ export async function calculateRecipeCost(
 
 
       // ======================================================
-      // VALIDATION
+      // VALIDATE INGREDIENT ID
       // ======================================================
 
       if (
-        !Number.isFinite(
-          ingredientId
-        ) ||
+        !Number.isFinite(ingredientId) ||
         ingredientId <= 0
       ) {
 
@@ -3782,6 +3803,10 @@ export async function calculateRecipeCost(
 
       }
 
+
+      // ======================================================
+      // VALIDATE QUANTITY
+      // ======================================================
 
       if (
         !Number.isFinite(quantity) ||
@@ -3809,14 +3834,14 @@ export async function calculateRecipeCost(
       //
       // ingredient_id ALWAYS refers to inventory_items.id.
       //
-      // This is ONLY used for:
+      // For raw ingredients:
+      //   avg_cost_per_unit is used.
       //
-      // - item name
-      // - unit
-      // - raw cost
-      // - stock/inventory identity
+      // For recipe ingredients:
+      //   inventory item is ONLY metadata.
+      //   Its avg_cost_per_unit MUST NOT be used.
       //
-      // It is NOT used to determine the recipe.
+      // The recipe cost comes from sub_recipe_id.
       // ======================================================
 
       const inventoryItem =
@@ -3859,7 +3884,7 @@ export async function calculateRecipeCost(
       ) {
 
         // ----------------------------------------------------
-        // RAW MUST NOT HAVE A SUB-RECIPE
+        // RAW MUST NOT HAVE SUB-RECIPE
         // ----------------------------------------------------
 
         if (
@@ -3873,10 +3898,26 @@ export async function calculateRecipeCost(
         }
 
 
+        // ----------------------------------------------------
+        // RAW COST
+        // ----------------------------------------------------
+
         const unitCost =
           Number(
             inventoryItem.avg_cost_per_unit || 0
           );
+
+
+        if (
+          !Number.isFinite(unitCost) ||
+          unitCost < 0
+        ) {
+
+          throw new Error(
+            `Invalid avg_cost_per_unit for raw ingredient ${ingredientId} (${inventoryItem.name})`
+          );
+
+        }
 
 
         const ingredientCost =
@@ -3913,7 +3954,12 @@ export async function calculateRecipeCost(
 
             unitCost,
 
-            ingredientCost
+            ingredientCost,
+
+            runningTotal:
+              Number(
+                totalCost.toFixed(6)
+              )
           }
         );
 
@@ -3924,27 +3970,19 @@ export async function calculateRecipeCost(
 
 
       // ======================================================
-      // SUB-RECIPE
+      // RECIPE INGREDIENT
       // ======================================================
 
       if (
         ingredientType === "recipe"
       ) {
 
-        // ====================================================
-        // SUB-RECIPE ID MUST COME FROM
-        //
-        // production_ingredients.sub_recipe_id
-        //
-        // NOT:
-        //
-        // inventory_items.recipe_id
-        // ====================================================
+        // ----------------------------------------------------
+        // SUB-RECIPE ID MUST EXIST
+        // ----------------------------------------------------
 
         if (
-          !Number.isFinite(
-            subRecipeId
-          ) ||
+          !Number.isFinite(subRecipeId) ||
           subRecipeId <= 0
         ) {
 
@@ -3955,11 +3993,11 @@ export async function calculateRecipeCost(
         }
 
 
-        // ====================================================
+        // ----------------------------------------------------
         // GET SUB-RECIPE
         //
         // production_recipes is the SOURCE OF TRUTH.
-        // ====================================================
+        // ----------------------------------------------------
 
         const subRecipe =
           await c.env.DB.prepare(`
@@ -3991,9 +4029,9 @@ export async function calculateRecipeCost(
         }
 
 
-        // ====================================================
-        // MUST BE A SUB-RECIPE
-        // ====================================================
+        // ----------------------------------------------------
+        // SUB-RECIPE MUST BE "sub"
+        // ----------------------------------------------------
 
         const subRecipeType =
           String(
@@ -4015,22 +4053,9 @@ export async function calculateRecipeCost(
         }
 
 
-        // ====================================================
-        // VALIDATE OUTPUT / PORTION
-        //
-        // Example:
-        //
-        // Rumali Roti
-        // output_quantity = 35
-        // output_unit     = g
-        //
-        // means:
-        //
-        // 1 portion = 35g
-        //
-        // quantity_required = 1
-        // means 1 portion.
-        // ====================================================
+        // ----------------------------------------------------
+        // VALIDATE SUB-RECIPE OUTPUT
+        // ----------------------------------------------------
 
         const portionSize =
           Number(
@@ -4040,17 +4065,14 @@ export async function calculateRecipeCost(
 
         const portionUnit =
           String(
-            subRecipe.output_unit ||
-            ""
+            subRecipe.output_unit || ""
           )
           .trim()
           .toLowerCase();
 
 
         if (
-          !Number.isFinite(
-            portionSize
-          ) ||
+          !Number.isFinite(portionSize) ||
           portionSize <= 0
         ) {
 
@@ -4073,13 +4095,64 @@ export async function calculateRecipeCost(
 
 
         // ====================================================
-        // CALCULATE SUB-RECIPE COST RECURSIVELY
+        // IMPORTANT DEBUG
         //
-        // Do NOT blindly use cached:
+        // The inventory item's cached recipe cost is displayed
+        // here ONLY for comparison.
         //
-        // calculated_cost_per_unit
+        // IT IS NOT USED FOR CALCULATION.
+        // ====================================================
+
+        console.log(
+          "🔥 SUB-RECIPE BEFORE RECURSION:",
+          {
+            parentRecipeId:
+              recipeId,
+
+            parentRecipeName:
+              recipe.name,
+
+            productionIngredientId:
+              ing.id,
+
+            inventoryItemId:
+              ingredientId,
+
+            inventoryItemName:
+              inventoryItem.name,
+
+            subRecipeId,
+
+            subRecipeName:
+              subRecipe.name,
+
+            quantity,
+
+            portionSize,
+
+            portionUnit,
+
+            inventoryCachedCost:
+              inventoryItem.avg_cost_per_unit,
+
+            recipeCachedCost:
+              subRecipe.calculated_cost_per_unit
+          }
+        );
+
+
+        // ====================================================
+        // RECURSIVE LIVE CALCULATION
         //
-        // We calculate the actual recipe tree.
+        // NEVER use:
+        //
+        // inventoryItem.avg_cost_per_unit
+        //
+        // NEVER use:
+        //
+        // subRecipe.calculated_cost_per_unit
+        //
+        // Calculate the complete recipe tree instead.
         // ====================================================
 
         const subRecipeCost =
@@ -4091,21 +4164,59 @@ export async function calculateRecipeCost(
           );
 
 
+        console.log(
+          "🔥 SUB-RECIPE LIVE RESULT:",
+          {
+            parentRecipeId:
+              recipeId,
+
+            parentRecipeName:
+              recipe.name,
+
+            subRecipeId,
+
+            subRecipeName:
+              subRecipe.name,
+
+            liveSubRecipeCost:
+              subRecipeCost,
+
+            cachedSubRecipeCost:
+              subRecipe.calculated_cost_per_unit,
+
+            differenceFromCache:
+              Number(
+                (
+                  subRecipeCost -
+                  Number(
+                    subRecipe.calculated_cost_per_unit || 0
+                  )
+                ).toFixed(6)
+              )
+          }
+        );
+
+
         // ====================================================
         // SUB-RECIPE COST
         //
-        // quantity = PORTIONS REQUIRED
+        // quantity_required means NUMBER OF PORTIONS.
         //
         // Example:
         //
-        // Rumali Roti:
-        // cost per portion = 1.090933
+        // Classic Toss Sauce
+        // cost per portion = ₹X
         //
-        // Parent requires:
-        // quantity = 1
+        // quantity_required = 1
         //
-        // Cost:
-        // 1 × 1.090933
+        // cost = ₹X × 1
+        //
+        // Garlic Sauce
+        // cost per portion = ₹X
+        //
+        // quantity_required = 0.5
+        //
+        // cost = ₹X × 0.5
         // ====================================================
 
         const ingredientCost =
@@ -4154,7 +4265,12 @@ export async function calculateRecipeCost(
             subRecipeCostPerPortion:
               subRecipeCost,
 
-            ingredientCost
+            ingredientCost,
+
+            runningTotal:
+              Number(
+                totalCost.toFixed(6)
+              )
           }
         );
 
@@ -4192,6 +4308,15 @@ export async function calculateRecipeCost(
 
         recipeName:
           recipe.name,
+
+        recipeType:
+          recipe.recipe_type,
+
+        outputQuantity:
+          recipe.output_quantity,
+
+        outputUnit:
+          recipe.output_unit,
 
         totalCost:
           finalCost,
