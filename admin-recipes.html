@@ -860,16 +860,56 @@ async function loadIngredients() {
 
     // =====================================================
     // RECALCULATE COST
+    //
+    // IMPORTANT:
+    // The backend recursively calculates the complete
+    // recipe cost using current ingredient costs.
+    //
+    // DO NOT calculate the final recipe cost by adding
+    // ingredient.cost values from the ingredients API.
     // =====================================================
+
+    let calculatedRecipeCost = null;
 
     try {
 
-      await api(
-        "/api/production/recalculate-cost",
-        "POST",
+      const costRes =
+        await api(
+          "/api/production/recalculate-cost",
+          "POST",
+          {
+            recipe_id:
+              Number(recipeId)
+          }
+        );
+
+
+      if (
+        costRes &&
+        costRes.success &&
+        Number.isFinite(
+          Number(
+            costRes.cost_per_portion
+          )
+        )
+      ) {
+
+        calculatedRecipeCost =
+          Number(
+            costRes.cost_per_portion
+          );
+
+      }
+
+
+      console.log(
+        "💰 RECURSIVE RECIPE COST:",
         {
-          recipe_id:
-            Number(recipeId)
+          recipeId:
+            Number(recipeId),
+
+          costPerPortion:
+            calculatedRecipeCost
         }
       );
 
@@ -1042,12 +1082,17 @@ async function loadIngredients() {
       "";
 
 
-    let totalCost =
-      0;
-
-
     // =====================================================
     // RENDER INGREDIENTS
+    //
+    // IMPORTANT:
+    // We intentionally DO NOT maintain a total here.
+    //
+    // ingredient.cost is only used for displaying the
+    // individual ingredient row.
+    //
+    // The authoritative total comes from:
+    // /api/production/recalculate-cost
     // =====================================================
 
     res.ingredients.forEach(
@@ -1063,10 +1108,6 @@ async function loadIngredients() {
           );
 
 
-        totalCost +=
-          cost;
-
-
         const ingredientId =
           ingredient.ingredient_id;
 
@@ -1076,8 +1117,8 @@ async function loadIngredients() {
             ingredient.ingredient_type ||
             ""
           )
-          .trim()
-          .toLowerCase();
+            .trim()
+            .toLowerCase();
 
 
         // =================================================
@@ -1203,6 +1244,7 @@ async function loadIngredients() {
             );
 
           }
+
           else if (!subRecipe) {
 
             console.warn(
@@ -1370,7 +1412,21 @@ async function loadIngredients() {
 
     // =====================================================
     // TOTAL RECIPE COST
+    //
+    // IMPORTANT:
+    // USE THE LIVE RECURSIVE BACKEND COST.
+    //
+    // DO NOT USE:
+    //   sum(ingredient.cost)
+    //
+    // This keeps Recipe UI consistent with Menu cost.
     // =====================================================
+
+    const totalCostDisplay =
+      calculatedRecipeCost !== null
+        ? `₹${calculatedRecipeCost.toFixed(2)}`
+        : "N/A";
+
 
     table.innerHTML += `
       <tr
@@ -1385,7 +1441,7 @@ async function loadIngredients() {
         </td>
 
         <td>
-          ₹${totalCost.toFixed(2)}
+          ${totalCostDisplay}
         </td>
 
         <td></td>
@@ -1407,10 +1463,11 @@ async function loadIngredients() {
         ingredientCount:
           res.ingredients.length,
 
-        totalCost:
-          Number(
-            totalCost.toFixed(4)
-          )
+        recursiveRecipeCost:
+          calculatedRecipeCost,
+
+        costSource:
+          "POST /api/production/recalculate-cost"
       }
     );
 
