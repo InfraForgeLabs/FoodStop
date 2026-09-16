@@ -112,6 +112,58 @@
   margin: 6px 0;
   font-size: 14px;
 }
+
+.delivery-orders-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.delivery-orders-table th,
+.delivery-orders-table td {
+  white-space: nowrap;
+}
+
+.delivery-orders-table th:nth-child(1),
+.delivery-orders-table td:nth-child(1) {
+  width: 18%;
+  text-align: left;
+}
+
+.delivery-orders-table th:nth-child(2),
+.delivery-orders-table td:nth-child(2) {
+  width: 8%;
+  text-align: center;
+}
+
+.delivery-orders-table th:nth-child(3),
+.delivery-orders-table td:nth-child(3) {
+  width: 12%;
+  text-align: right;
+}
+
+.delivery-orders-table th:nth-child(4),
+.delivery-orders-table td:nth-child(4) {
+  width: 12%;
+  text-align: right;
+}
+
+.delivery-orders-table th:nth-child(5),
+.delivery-orders-table td:nth-child(5) {
+  width: 13%;
+  text-align: right;
+}
+
+.delivery-orders-table th:nth-child(6),
+.delivery-orders-table td:nth-child(6) {
+  width: 22%;
+  text-align: right;
+}
+
+.delivery-orders-table th:nth-child(7),
+.delivery-orders-table td:nth-child(7) {
+  width: 15%;
+  text-align: right;
+}    
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
@@ -197,36 +249,114 @@ function renderReports(data, from, to) {
   const analytics = data.analytics || [];
   const deliveries = data.deliveries || [];
 
-  const totalSales = Number(summary.total_sales || 0);
-  const cashTotal = Number(summary.cash_total || 0);
-  const upiTotal = Number(summary.upi_total || 0);
-  const onlineTotal = Number(summary.online_total || 0);
-  const totalFoodCost = Number(summary.total_food_cost || 0);
-  const grossProfit = Number(summary.gross_profit || 0);
-  const foodCostPercent = Number(summary.food_cost_percent || 0);
-  const grossMarginPercent = Number(summary.gross_margin_percent || 0);
-  const overheads = Number(summary.total_overheads || 0);
 
-  const orderWastage = Number(summary.order_wastage || 0);
-  const inventoryWastage = Number(summary.inventory_wastage || 0);
-  const wastage = orderWastage + inventoryWastage;
+  // =========================================
+  // SUMMARY VALUES
+  // =========================================
 
-  const netProfit = Number(summary.net_profit || 0);
+  const totalSales =
+    Number(summary.total_sales || 0);
+
+  const cashTotal =
+    Number(summary.cash_total || 0);
+
+  const upiTotal =
+    Number(summary.upi_total || 0);
+
+  const onlineTotal =
+    Number(summary.online_total || 0);
+
+  const totalFoodCost =
+    Number(summary.total_food_cost || 0);
+
+  const grossProfit =
+    Number(summary.gross_profit || 0);
+
+  const foodCostPercent =
+    Number(summary.food_cost_percent || 0);
+
+  const grossMarginPercent =
+    Number(summary.gross_margin_percent || 0);
+
+  const overheads =
+    Number(summary.total_overheads || 0);
+
+
+  // =========================================
+  // DELIVERY COMMISSION + ADS
+  //
+  // BACKEND SOURCE:
+  // summary.total_delivery_commission_and_ads
+  // =========================================
+
+  const deliveryCommissionAndAds =
+    Number(
+      summary.total_delivery_commission_and_ads || 0
+    );
+
+
+  // =========================================
+  // WASTAGE
+  // =========================================
+
+  const orderWastage =
+    Number(summary.order_wastage || 0);
+
+  const inventoryWastage =
+    Number(summary.inventory_wastage || 0);
+
+  const wastage =
+    orderWastage +
+    inventoryWastage;
+
+
+  // =========================================
+  // NET PROFIT
+  //
+  // BACKEND CALCULATES THIS.
+  // FRONTEND ONLY DISPLAYS IT.
+  // =========================================
+
+  const netProfit =
+    Number(summary.net_profit || 0);
+
 
   const netProfitPercent =
     totalSales > 0
       ? (netProfit / totalSales) * 100
       : 0;
 
-  const div = document.getElementById("reportData");
+
+  // =========================================
+  // REPORT CONTAINER
+  // =========================================
+
+  const div =
+    document.getElementById("reportData");
+
 
   div.innerHTML = `
+
+    <!-- =====================================
+         SUMMARY
+         ===================================== -->
+
     <div class="card">
+
       <h3>Summary</h3>
 
       <strong>Summary</strong>
+
+
       <p>
-        <strong>${from === to ? "Date:" : "Date Range:"}</strong>
+        <strong>
+          ${
+            from === to
+              ? "Date:"
+              : "Date Range:"
+          }
+        </strong>
+
         ${
           from === to
             ? formatDate(from)
@@ -234,78 +364,168 @@ function renderReports(data, from, to) {
         }
       </p>
 
-      <p>Total Orders: ${summary.total_orders || 0}</p>
-
-      <p>Total Sales: Rs.${totalSales.toFixed(2)}</p>
-
-      <p>Cash: Rs.${cashTotal.toFixed(2)}</p>
-
-      <p>UPI: Rs.${upiTotal.toFixed(2)}</p>
-
-      <p>Online Delivery: Rs.${onlineTotal.toFixed(2)}</p>
 
       <p>
-         Average Order Value (AOV):
-         Rs.${
-           Number(summary.total_orders || 0) > 0
-             ? (
-                 totalSales /
-                 Number(summary.total_orders)
-               ).toFixed(2)
-             : "0.00"
-            }
+        Total Orders:
+        ${summary.total_orders || 0}
       </p>
 
-      <hr style="margin:12px 0;border-color:#2c2c2c;">
+
+      <p>
+        Total Sales:
+        Rs.${totalSales.toFixed(2)}
+      </p>
+
+
+      <p>
+        Cash:
+        Rs.${cashTotal.toFixed(2)}
+      </p>
+
+
+      <p>
+        UPI:
+        Rs.${upiTotal.toFixed(2)}
+      </p>
+
+
+      <p>
+        Online Delivery:
+        Rs.${onlineTotal.toFixed(2)}
+      </p>
+
+
+      <p>
+
+        Average Order Value (AOV):
+
+        Rs.${
+          Number(summary.total_orders || 0) > 0
+
+            ? (
+                totalSales /
+                Number(summary.total_orders)
+              ).toFixed(2)
+
+            : "0.00"
+        }
+
+      </p>
+
+
+      <hr
+        style="
+          margin:12px 0;
+          border-color:#2c2c2c;
+        "
+      >
+
+
+      <!-- ===================================
+           DISCOUNTS
+           =================================== -->
 
       <p>
         Loyalty Used:
         ${summary.loyalty_used || 0}
       </p>
 
+
       <p>
         Loyalty Discount Total:
-        Rs.${Number(summary.total_loyalty_discount || 0).toFixed(2)}
+        Rs.${
+          Number(
+            summary.total_loyalty_discount || 0
+          ).toFixed(2)
+        }
       </p>
+
 
       <p>
         Promo Used:
         ${summary.promo_used || 0}
       </p>
 
+
       <p>
         Promo Discount Total:
-        Rs.${Number(summary.total_promo_discount || 0).toFixed(2)}
+        Rs.${
+          Number(
+            summary.total_promo_discount || 0
+          ).toFixed(2)
+        }
       </p>
 
-      <hr style="margin:12px 0;border-color:#2c2c2c;">
+
+      <hr
+        style="
+          margin:12px 0;
+          border-color:#2c2c2c;
+        "
+      >
+
+
+      <!-- ===================================
+           PROFITABILITY
+           =================================== -->
 
       <p>
-        <strong>Total Food Cost:</strong>
+        <strong>
+          Total Food Cost:
+        </strong>
+
         Rs.${totalFoodCost.toFixed(2)}
       </p>
 
+
       <p>
-        <strong>Gross Profit:</strong>
+        <strong>
+          Gross Profit:
+        </strong>
+
         Rs.${grossProfit.toFixed(2)}
       </p>
 
+
       <p>
-        <strong>Overheads:</strong>
+        <strong>
+          Delivery Commission & Ads Spent:
+        </strong>
+
+        Rs.${deliveryCommissionAndAds.toFixed(2)}
+      </p>
+
+
+      <p>
+        <strong>
+          Overheads:
+        </strong>
+
         Rs.${overheads.toFixed(2)}
       </p>
 
+
+      <!-- ===================================
+           WASTAGE
+           =================================== -->
+
       <div style="color:#ff4444;">
 
-        <strong>Wastage:</strong>
+        <strong>
+          Wastage:
+        </strong>
 
         Rs.${wastage.toFixed(2)}
 
-        <div style="
-          font-size:12px;
-          margin-top:4px;
-          color:#aaa;
-        ">
+
+        <div
+          style="
+            font-size:12px;
+            margin-top:4px;
+            color:#aaa;
+          "
+        >
+
           ↳ Orders:
           Rs.${orderWastage.toFixed(2)}
 
@@ -313,89 +533,189 @@ function renderReports(data, from, to) {
 
           ↳ Inventory:
           Rs.${inventoryWastage.toFixed(2)}
+
         </div>
 
       </div>
 
-      <hr style="margin:12px 0;border-color:#2c2c2c;">
+
+      <hr
+        style="
+          margin:12px 0;
+          border-color:#2c2c2c;
+        "
+      >
+
+
+      <!-- ===================================
+           NET PROFIT
+           =================================== -->
 
       <p style="font-size:16px;">
-        <strong>Net Profit:</strong>
+
+        <strong>
+          Net Profit:
+        </strong>
+
         Rs.${netProfit.toFixed(2)}
+
       </p>
 
+
       <p>
-        <strong>Food Cost %:</strong>
+
+        <strong>
+          Food Cost %:
+        </strong>
+
         ${foodCostPercent.toFixed(2)}%
+
       </p>
 
+
       <p>
-        <strong>Gross Margin %:</strong>
+
+        <strong>
+          Gross Margin %:
+        </strong>
+
         ${grossMarginPercent.toFixed(2)}%
+
       </p>
 
+
       <p>
-        <strong>Net Profit %:</strong>
+
+        <strong>
+          Net Profit %:
+        </strong>
+
         ${netProfitPercent.toFixed(2)}%
+
       </p>
+
 
     </div>
+
+
+
+    <!-- =====================================
+         SELLING ITEMS
+         ===================================== -->
 
     <div class="card">
 
       <h3>Selling Items</h3>
 
+
       <table class="table">
 
         <thead>
+
           <tr>
+
             <th>Item</th>
+
             <th>Qty Sold</th>
+
             <th>Total Sales</th>
+
             <th>Food Cost</th>
+
             <th>Gross Profit</th>
+
             <th>FC %</th>
+
           </tr>
+
         </thead>
+
 
         <tbody>
 
           ${
             analytics.length > 0
+
               ? analytics.map(a => `
+
                 <tr>
 
-                  <td>${a.item_name}</td>
-
-                  <td style="text-align:center;">
-                      ${a.qty_sold}
+                  <td>
+                    ${a.item_name}
                   </td>
 
-                  <td style="text-align:right;">
-                      Rs.${Number(a.sales || 0).toFixed(2)}
+
+                  <td
+                    style="
+                      text-align:center;
+                    "
+                  >
+                    ${a.qty_sold}
                   </td>
 
-                  <td style="text-align:right;">
-                      Rs.${Number(a.food_cost || 0).toFixed(2)}
+
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      a.sales || 0
+                    ).toFixed(2)}
                   </td>
 
-                  <td style="text-align:right;">
-                      Rs.${Number(a.gross_profit || 0).toFixed(2)}
+
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      a.food_cost || 0
+                    ).toFixed(2)}
                   </td>
 
-                  <td style="text-align:center;">
-                      ${a.food_cost_percent || "0.00"}%
+
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      a.gross_profit || 0
+                    ).toFixed(2)}
+                  </td>
+
+
+                  <td
+                    style="
+                      text-align:center;
+                    "
+                  >
+                    ${a.food_cost_percent || "0.00"}%
                   </td>
 
                 </tr>
+
               `).join("")
+
+
               : `
+
                 <tr>
-                  <td colspan="6"
-                      style="text-align:center;color:#888;">
+
+                  <td
+                    colspan="6"
+                    style="
+                      text-align:center;
+                      color:#888;
+                    "
+                  >
                     No analytics data
                   </td>
+
                 </tr>
+
               `
           }
 
@@ -405,71 +725,170 @@ function renderReports(data, from, to) {
 
     </div>
 
+
+
+    <!-- =====================================
+         DELIVERY ORDERS
+         ===================================== -->
+
     <div class="card">
 
-      <h3>Delivery Orders</h3>
+      <h3>
+        Delivery Orders
+      </h3>
 
-      <table class="table">
+
+      <table class="table delivery-orders-table">
 
         <thead>
+
           <tr>
+
             <th>Partner</th>
+
             <th>Orders</th>
+
             <th>Sales</th>
+
             <th>Food Cost</th>
+
             <th>Gross Profit</th>
-            <th>Commission</th>
-            <th>Profit After Commission</th>
-         </tr>
-       </thead>
+
+            <th>
+              Commission & Ads Spent
+            </th>
+
+            <th>Profit</th>
+
+          </tr>
+
+        </thead>
+
 
         <tbody>
 
           ${
             deliveries.length > 0
+
               ? deliveries.map(d => `
+
                 <tr>
+
+                  <!-- PARTNER -->
 
                   <td>
-                    ${d.partner_name}
+                    ${d.partner_name || "-"}
                   </td>
 
-                  <td style="text-align:center;">
-                    ${d.total_orders}
+
+                  <!-- ORDERS -->
+
+                  <td
+                    style="
+                      text-align:center;
+                    "
+                  >
+                    ${Number(
+                      d.total_orders || 0
+                    )}
                   </td>
 
-                  <td style="text-align:right;">
-                    Rs.${Number(d.total_sales || 0).toFixed(2)}
-                  </td>
 
-                  <td style="text-align:right;">
-                    Rs.${Number(d.total_food_cost || 0).toFixed(2)}
-                  </td>
+                  <!-- SALES -->
 
-                  <td style="text-align:right;">
-                    Rs.${Number(d.gross_profit || 0).toFixed(2)}
-                  </td>
-
-                  <td style="text-align:right;">
-                    Rs.${Number(d.total_commission || 0).toFixed(2)}
-                  </td>
-
-                  <td style="text-align:right;">
-                    Rs.${(
-                      Number(d.gross_profit || 0) -
-                      Number(d.total_commission || 0)
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      d.total_sales || 0
                     ).toFixed(2)}
                   </td>
-                  
-                 </tr>
+
+
+                  <!-- FOOD COST -->
+
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      d.total_food_cost || 0
+                    ).toFixed(2)}
+                  </td>
+
+
+                  <!-- GROSS PROFIT -->
+
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      d.gross_profit || 0
+                    ).toFixed(2)}
+                  </td>
+
+
+                  <!-- =================================
+                       COMMISSION + ADS
+                       
+                       BACKEND FIELD:
+                       d.commission_and_ads_spent
+                       ================================= -->
+
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      d.commission_and_ads_spent || 0
+                    ).toFixed(2)}
+                  </td>
+
+
+                  <!-- =================================
+                       PROFIT
+
+                       BACKEND FIELD:
+                       d.profit
+                       ================================= -->
+
+                  <td
+                    style="
+                      text-align:right;
+                    "
+                  >
+                    Rs.${Number(
+                      d.profit || 0
+                    ).toFixed(2)}
+                  </td>
+
+                </tr>
+
               `).join("")
+
+
               : `
+
                 <tr>
-                  <td colspan="7"
-                      style="text-align:center;color:#888;">
+
+                  <td
+                    colspan="7"
+                    style="
+                      text-align:center;
+                      color:#888;
+                    "
+                  >
                     No delivery orders
                   </td>
+
                 </tr>
+
               `
           }
 
@@ -479,86 +898,157 @@ function renderReports(data, from, to) {
 
     </div>
 
+
+
+    <!-- =====================================
+         ORDERS
+         ===================================== -->
+
     <div class="card">
 
       <h3>
-         Orders
 
-         <span style="
-           font-size:12px;
-           color:#888;
-           font-weight:normal;
-         ">
-           (Tap on bill to expand)
-         </span>
+        Orders
+
+        <span
+          style="
+            font-size:12px;
+            color:#888;
+            font-weight:normal;
+          "
+        >
+          (Tap on bill to expand)
+        </span>
 
       </h3>
+
 
       <table class="table">
 
         <thead>
+
           <tr>
+
             <th>Bill #</th>
+
             <th>KOT #</th>
+
             <th>Amount</th>
+
             <th>Loyalty</th>
+
             <th>Promo</th>
+
             <th>Payment</th>
+
             <th>Time (IST)</th>
+
           </tr>
+
         </thead>
+
 
         <tbody id="ordersTable"></tbody>
 
       </table>
 
     </div>
+
   `;
 
-  const table = document.getElementById("ordersTable");
+
+  // =========================================
+  // ORDERS TABLE
+  // =========================================
+
+  const table =
+    document.getElementById("ordersTable");
+
 
   orders.forEach(o => {
 
     let paidTime = "";
 
+
     if (o.paid_at) {
-      paidTime = new Date(
-        o.paid_at.replace(" ", "T")
-      ).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true
-      });
+
+      paidTime =
+        new Date(
+          o.paid_at.replace(
+            " ",
+            "T"
+          )
+        ).toLocaleString(
+          "en-IN",
+          {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+          }
+        );
+
     }
 
+
     const row = `
+
       <tr
-        onclick="toggleItems('${o.id}')"
-        style="cursor:pointer;"
+
+        onclick="
+          toggleItems('${o.id}')
+        "
+
+        style="
+          cursor:pointer;
+        "
       >
 
-        <td>${o.bill_number}</td>
-
-        <td>${o.kot_number}</td>
-
         <td>
-          Rs.${Number(o.total_amount || 0).toFixed(2)}
+          ${o.bill_number}
         </td>
 
-        <td>
-          ${o.loyalty_discount > 0 ? "Yes" : "No"}
-        </td>
 
         <td>
-          ${o.promo_discount > 0 ? "Yes" : "No"}
+          ${o.kot_number}
         </td>
 
+
         <td>
-          ${o.payment_type}
+          Rs.${Number(
+            o.total_amount || 0
+          ).toFixed(2)}
         </td>
+
+
+        <td>
+          ${
+            Number(
+              o.loyalty_discount || 0
+            ) > 0
+              ? "Yes"
+              : "No"
+          }
+        </td>
+
+
+        <td>
+          ${
+            Number(
+              o.promo_discount || 0
+            ) > 0
+              ? "Yes"
+              : "No"
+          }
+        </td>
+
+
+        <td>
+          ${o.payment_type || "-"}
+        </td>
+
 
         <td>
           ${paidTime}
@@ -566,64 +1056,114 @@ function renderReports(data, from, to) {
 
       </tr>
 
+
       <tr
+
         id="items-${o.id}"
-        style="display:none;"
+
+        style="
+          display:none;
+        "
       >
+
         <td colspan="7">
+
           ${renderItems(o)}
+
         </td>
+
       </tr>
+
     `;
 
+
     table.innerHTML += row;
+
   });
-}
 
-function ensureSpace(doc, requiredSpace = 30) {
-
-  const pageHeight = doc.internal.pageSize.getHeight();
-
-  const currentY =
-    doc.lastAutoTable?.finalY || 50;
-
-  if (currentY + requiredSpace > pageHeight - 20) {
-
-    doc.addPage();
-
-    return 20;
-  }
-
-  return currentY + 10;
 }
   
 async function downloadPDF() {
 
   const { jsPDF } = window.jspdf;
-  const brand = await window.getBrand();
 
-  const from = document.getElementById("fromDate").value;
-  const to = document.getElementById("toDate").value;
+  const brand =
+    await window.getBrand();
+
+
+  // =========================================================
+  // DATE RANGE
+  // =========================================================
+
+  const from =
+    document.getElementById("fromDate").value;
+
+  const to =
+    document.getElementById("toDate").value;
+
 
   if (!from || !to) {
-    return alert("Select date range");
+
+    return alert(
+      "Select date range"
+    );
+
   }
 
-  const res = await api(`/api/reports?from=${from}&to=${to}`);
+
+  // =========================================================
+  // LOAD REPORT
+  // =========================================================
+
+  const res =
+    await api(
+      `/api/reports?from=${from}&to=${to}`
+    );
+
 
   if (!res) {
-    return alert("Failed to load report");
+
+    return alert(
+      "Failed to load report"
+    );
+
   }
 
-  const summary = res.summary || {};
-  const orders = res.orders || [];
-  const analytics = res.analytics || [];
-  const deliveries = res.deliveries || [];
 
-  console.log("API response:", res);
-  console.log("Deliveries:", deliveries);
+  const summary =
+    res.summary || {};
 
-  const doc = new jsPDF("p", "mm", "a4");
+  const orders =
+    res.orders || [];
+
+  const analytics =
+    res.analytics || [];
+
+  const deliveries =
+    res.deliveries || [];
+
+
+  console.log(
+    "API response:",
+    res
+  );
+
+  console.log(
+    "Deliveries:",
+    deliveries
+  );
+
+
+  // =========================================================
+  // PDF
+  // =========================================================
+
+  const doc =
+    new jsPDF(
+      "p",
+      "mm",
+      "a4"
+    );
 
 
   // =========================================================
@@ -645,6 +1185,7 @@ async function downloadPDF() {
 
   let summaryY = 85;
 
+
   const mainSummaryRows = [
 
     [
@@ -655,36 +1196,52 @@ async function downloadPDF() {
     [
       "Total Sales",
       "Rs." +
-        Number(summary.total_sales || 0).toFixed(2)
+        Number(
+          summary.total_sales || 0
+        ).toFixed(2)
     ],
 
     [
       "Cash",
       "Rs." +
-        Number(summary.cash_total || 0).toFixed(2)
+        Number(
+          summary.cash_total || 0
+        ).toFixed(2)
     ],
 
     [
       "UPI",
       "Rs." +
-        Number(summary.upi_total || 0).toFixed(2)
+        Number(
+          summary.upi_total || 0
+        ).toFixed(2)
     ],
 
     [
       "Online Delivery",
       "Rs." +
-        Number(summary.online_total || 0).toFixed(2)
+        Number(
+          summary.online_total || 0
+        ).toFixed(2)
     ],
 
     [
       "Average Order Value (AOV)",
       "Rs." +
         (
-          Number(summary.total_orders || 0) > 0
+          Number(
+            summary.total_orders || 0
+          ) > 0
+
             ? (
-                Number(summary.total_sales || 0) /
-                Number(summary.total_orders)
+                Number(
+                  summary.total_sales || 0
+                ) /
+                Number(
+                  summary.total_orders
+                )
               ).toFixed(2)
+
             : "0.00"
         )
     ]
@@ -694,13 +1251,18 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY,
+    startY:
+      summaryY,
 
     head: [
-      ["Metric", "Value"]
+      [
+        "Metric",
+        "Value"
+      ]
     ],
 
-    body: mainSummaryRows,
+    body:
+      mainSummaryRows,
 
     styles: {
       fontSize: 9
@@ -718,7 +1280,12 @@ async function downloadPDF() {
 
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+
+  doc.setFont(
+    undefined,
+    "bold"
+  );
+
 
   doc.text(
     "Discount Analytics",
@@ -726,7 +1293,11 @@ async function downloadPDF() {
     summaryY
   );
 
-  doc.setFont(undefined, "normal");
+
+  doc.setFont(
+    undefined,
+    "normal"
+  );
 
 
   const discountRows = [
@@ -762,13 +1333,18 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY + 4,
+    startY:
+      summaryY + 4,
 
     head: [
-      ["Metric", "Value"]
+      [
+        "Metric",
+        "Value"
+      ]
     ],
 
-    body: discountRows,
+    body:
+      discountRows,
 
     styles: {
       fontSize: 9
@@ -784,11 +1360,13 @@ async function downloadPDF() {
   summaryY =
     doc.lastAutoTable.finalY + 6;
 
+
   doc.setDrawColor(
     180,
     180,
     180
   );
+
 
   doc.line(
     14,
@@ -800,13 +1378,26 @@ async function downloadPDF() {
 
   // =========================================================
   // COST & PROFIT
+  //
+  // SAME ORDER AS UI
+  //
+  // Food Cost
+  // Gross Profit
+  // Delivery Commission & Ads Spent
+  // Overheads
+  // Wastage
   // =========================================================
 
   summaryY += 8;
 
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+
+  doc.setFont(
+    undefined,
+    "bold"
+  );
+
 
   doc.text(
     "Cost & Profit",
@@ -814,24 +1405,46 @@ async function downloadPDF() {
     summaryY
   );
 
-  doc.setFont(undefined, "normal");
+
+  doc.setFont(
+    undefined,
+    "normal"
+  );
 
 
   const orderWastage =
-    Number(summary.order_wastage || 0);
+    Number(
+      summary.order_wastage || 0
+    );
+
 
   const inventoryWastage =
-    Number(summary.inventory_wastage || 0);
+    Number(
+      summary.inventory_wastage || 0
+    );
+
 
   const totalWastage =
     orderWastage +
     inventoryWastage;
 
 
+  // =========================================================
+  // DELIVERY COMMISSION + ADS
+  //
+  // SAME BACKEND FIELD AS UI
+  // =========================================================
+
+  const deliveryCommissionAndAds =
+    Number(
+      summary.total_delivery_commission_and_ads || 0
+    );
+
+
   const financialRows = [
 
     [
-      "Food Cost",
+      "Total Food Cost",
       "Rs." +
         Number(
           summary.total_food_cost || 0
@@ -847,6 +1460,12 @@ async function downloadPDF() {
     ],
 
     [
+      "Delivery Commission & Ads Spent",
+      "Rs." +
+        deliveryCommissionAndAds.toFixed(2)
+    ],
+
+    [
       "Overheads",
       "Rs." +
         Number(
@@ -858,6 +1477,18 @@ async function downloadPDF() {
       "Wastage",
       "Rs." +
         totalWastage.toFixed(2)
+    ],
+
+    [
+      "  ↳ Orders",
+      "Rs." +
+        orderWastage.toFixed(2)
+    ],
+
+    [
+      "  ↳ Inventory",
+      "Rs." +
+        inventoryWastage.toFixed(2)
     ]
 
   ];
@@ -865,17 +1496,50 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY + 4,
+    startY:
+      summaryY + 4,
 
     head: [
-      ["Metric", "Value"]
+      [
+        "Metric",
+        "Value"
+      ]
     ],
 
-    body: financialRows,
+    body:
+      financialRows,
 
     styles: {
       fontSize: 9
-    }
+    },
+
+    didParseCell:
+      function(data) {
+
+        // Make wastage sub-items slightly smaller
+        // and grey, like the UI.
+
+        if (
+          data.section === "body" &&
+          (
+            data.row.index === 5 ||
+            data.row.index === 6
+          )
+        ) {
+
+          data.cell.styles.fontSize =
+            8;
+
+          data.cell.styles.textColor =
+            [
+              120,
+              120,
+              120
+            ];
+
+        }
+
+      }
 
   });
 
@@ -886,6 +1550,7 @@ async function downloadPDF() {
 
   summaryY =
     doc.lastAutoTable.finalY + 6;
+
 
   doc.line(
     14,
@@ -903,7 +1568,12 @@ async function downloadPDF() {
 
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+
+  doc.setFont(
+    undefined,
+    "bold"
+  );
+
 
   doc.text(
     "Profitability",
@@ -911,23 +1581,35 @@ async function downloadPDF() {
     summaryY
   );
 
-  doc.setFont(undefined, "normal");
+
+  doc.setFont(
+    undefined,
+    "normal"
+  );
 
 
   const totalSales =
-    Number(summary.total_sales || 0);
+    Number(
+      summary.total_sales || 0
+    );
+
 
   const netProfit =
-    Number(summary.net_profit || 0);
+    Number(
+      summary.net_profit || 0
+    );
 
 
   const netProfitPercent =
+
     totalSales > 0
+
       ? (
           netProfit /
           totalSales *
           100
         ).toFixed(2)
+
       : "0.00";
 
 
@@ -971,13 +1653,18 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY + 4,
+    startY:
+      summaryY + 4,
 
     head: [
-      ["Metric", "Value"]
+      [
+        "Metric",
+        "Value"
+      ]
     ],
 
-    body: netProfitRows,
+    body:
+      netProfitRows,
 
     styles: {
       fontSize: 9
@@ -1022,14 +1709,21 @@ async function downloadPDF() {
     ]);
 
 
-  if (analyticsRows.length > 0) {
+  if (
+    analyticsRows.length > 0
+  ) {
 
     const productStartY =
       doc.lastAutoTable.finalY + 10;
 
 
     doc.setFontSize(12);
-    doc.setFont(undefined, "bold");
+
+    doc.setFont(
+      undefined,
+      "bold"
+    );
+
 
     doc.text(
       "Product Analytics",
@@ -1037,12 +1731,17 @@ async function downloadPDF() {
       productStartY
     );
 
-    doc.setFont(undefined, "normal");
+
+    doc.setFont(
+      undefined,
+      "normal"
+    );
 
 
     doc.autoTable({
 
-      startY: productStartY + 5,
+      startY:
+        productStartY + 5,
 
       head: [[
 
@@ -1055,7 +1754,8 @@ async function downloadPDF() {
 
       ]],
 
-      body: analyticsRows,
+      body:
+        analyticsRows,
 
       styles: {
         fontSize: 9
@@ -1068,9 +1768,20 @@ async function downloadPDF() {
 
   // =========================================================
   // DELIVERY ORDERS
+  //
+  // MUST MATCH UI
+  //
+  // Partner
+  // Orders
+  // Sales
+  // Food Cost
+  // Gross Profit
+  // Commission & Ads Spent
+  // Profit
   // =========================================================
 
   const deliveryRows =
+
     deliveries.length > 0
 
       ? deliveries.map(d => [
@@ -1096,18 +1807,26 @@ async function downloadPDF() {
               d.gross_profit || 0
             ).toFixed(2),
 
-          "Rs." +
-            Number(
-              d.total_commission || 0
-            ).toFixed(2),
+          // IMPORTANT:
+          // Backend already calculates
+          // commission + ads.
 
           "Rs." +
-            (
-             Number(d.gross_profit || 0) -
-             Number(d.total_commission || 0)
+            Number(
+              d.commission_and_ads_spent || 0
+            ).toFixed(2),
+
+          // IMPORTANT:
+          // Backend already calculates profit
+          // after commission + ads.
+
+          "Rs." +
+            Number(
+              d.profit || 0
             ).toFixed(2)
 
         ])
+
 
       : [[
 
@@ -1123,6 +1842,7 @@ async function downloadPDF() {
 
 
   const deliveryStartY =
+
     (
       doc.lastAutoTable?.finalY ||
       85
@@ -1136,11 +1856,13 @@ async function downloadPDF() {
     "bold"
   );
 
+
   doc.text(
     "Delivery Orders",
     14,
     deliveryStartY
   );
+
 
   doc.setFont(
     undefined,
@@ -1160,15 +1882,58 @@ async function downloadPDF() {
       "Sales",
       "Food Cost",
       "Gross Profit",
-      "Commission",
-      "Profit After Commission"
+      "Commission & Ads Spent",
+      "Profit"
 
     ]],
 
-    body: deliveryRows,
+    body:
+      deliveryRows,
 
     styles: {
-      fontSize: 9
+      fontSize: 8
+    },
+
+    columnStyles: {
+
+      0: {
+        cellWidth: 32
+      },
+
+      1: {
+        cellWidth: 18,
+        halign: "center"
+      },
+
+      2: {
+        cellWidth: 27,
+        halign: "right"
+      },
+
+      3: {
+        cellWidth: 27,
+        halign: "right"
+      },
+
+      4: {
+        cellWidth: 27,
+        halign: "right"
+      },
+
+      5: {
+        cellWidth: 38,
+        halign: "right"
+      },
+
+      6: {
+        cellWidth: 27,
+        halign: "right"
+      }
+
+    },
+
+    headStyles: {
+      fontSize: 8
     }
 
   });
@@ -1179,6 +1944,7 @@ async function downloadPDF() {
   // =========================================================
 
   const ordersStartY =
+
     (
       doc.lastAutoTable?.finalY ||
       85
@@ -1192,11 +1958,13 @@ async function downloadPDF() {
     "bold"
   );
 
+
   doc.text(
     "Orders",
     14,
     ordersStartY
   );
+
 
   doc.setFont(
     undefined,
@@ -1218,33 +1986,34 @@ async function downloadPDF() {
 
     if (o.paid_at) {
 
-      paidTime = new Date(
-        o.paid_at.replace(
-          " ",
-          "T"
-        )
-      ).toLocaleString(
-        "en-IN",
-        {
+      paidTime =
+        new Date(
+          o.paid_at.replace(
+            " ",
+            "T"
+          )
+        ).toLocaleString(
+          "en-IN",
+          {
 
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
 
-          hour: "2-digit",
-          minute: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
 
-          hour12: true
+            hour12: true
 
-        }
-      );
+          }
+        );
 
     }
 
 
-    // -------------------------
+    // =====================================
     // ORDER ROW
-    // -------------------------
+    // =====================================
 
     rows.push([
 
@@ -1259,11 +2028,15 @@ async function downloadPDF() {
 
       o.payment_type || "-",
 
-      o.loyalty_discount > 0
+      Number(
+        o.loyalty_discount || 0
+      ) > 0
         ? "Yes"
         : "No",
 
-      o.promo_discount > 0
+      Number(
+        o.promo_discount || 0
+      ) > 0
         ? "Yes"
         : "No",
 
@@ -1272,9 +2045,9 @@ async function downloadPDF() {
     ]);
 
 
-    // -------------------------
+    // =====================================
     // ITEM ROWS
-    // -------------------------
+    // =====================================
 
     if (
       o.items &&
@@ -1302,12 +2075,15 @@ async function downloadPDF() {
               (i.name || "-"),
 
             styles: {
+
               textColor: [
                 120,
                 120,
                 120
               ]
+
             }
+
           },
 
           "",
@@ -1318,12 +2094,15 @@ async function downloadPDF() {
               amount.toFixed(2),
 
             styles: {
+
               textColor: [
                 120,
                 120,
                 120
               ]
+
             }
+
           },
 
           "",
@@ -1333,6 +2112,7 @@ async function downloadPDF() {
           "",
 
           {
+
             content:
               "x" +
               Number(
@@ -1340,12 +2120,15 @@ async function downloadPDF() {
               ),
 
             styles: {
+
               textColor: [
                 120,
                 120,
                 120
               ]
+
             }
+
           }
 
         ]);
@@ -1353,33 +2136,41 @@ async function downloadPDF() {
       });
 
 
-      // -------------------------
+      // =====================================
       // ITEM TOTAL
-      // -------------------------
+      // =====================================
 
       rows.push([
 
         {
+
           content:
             "   Total",
 
           styles: {
+
             fontStyle:
               "bold"
+
           }
+
         },
 
         "",
 
         {
+
           content:
             "Rs." +
             itemTotal.toFixed(2),
 
           styles: {
+
             fontStyle:
               "bold"
+
           }
+
         },
 
         "",
@@ -1395,9 +2186,9 @@ async function downloadPDF() {
     }
 
 
-    // -------------------------
-    // SPACER BETWEEN ORDERS
-    // -------------------------
+    // =====================================
+    // SPACER
+    // =====================================
 
     rows.push([
 
@@ -1418,7 +2209,9 @@ async function downloadPDF() {
   // ORDERS TABLE
   // =========================================================
 
-  if (rows.length > 0) {
+  if (
+    rows.length > 0
+  ) {
 
     doc.autoTable({
 
@@ -1437,7 +2230,8 @@ async function downloadPDF() {
 
       ]],
 
-      body: rows,
+      body:
+        rows,
 
       styles: {
         fontSize: 9
@@ -1453,6 +2247,7 @@ async function downloadPDF() {
   // =========================================================
 
   const finalY =
+
     (
       doc.lastAutoTable?.finalY ||
       85
@@ -1474,10 +2269,11 @@ async function downloadPDF() {
 
 
   // =========================================================
-  // SAVE PDF
+  // SAVE
   // =========================================================
 
   const reportDate =
+
     from === to
 
       ? formatDate(from)
