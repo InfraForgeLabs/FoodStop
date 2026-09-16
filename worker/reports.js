@@ -13,22 +13,18 @@ app.get("/reports", async (c) => {
   const payload =
     await authenticate(c);
 
-
   if (!payload) {
-
     return c.json(
       {
         error: "Unauthorized"
       },
       401
     );
-
   }
 
 
   let from =
     c.req.query("from");
-
 
   let to =
     c.req.query("to");
@@ -51,9 +47,7 @@ app.get("/reports", async (c) => {
         }
       );
 
-
     from = today;
-
     to = today;
 
   }
@@ -69,11 +63,9 @@ app.get("/reports", async (c) => {
         `${to}T00:00:00`
       );
 
-
     endDate.setDate(
       endDate.getDate() + 1
     );
-
 
     const toExclusive =
       endDate
@@ -86,7 +78,6 @@ app.get("/reports", async (c) => {
     // =========================================
     const locationId =
       payload.location_id;
-
 
     const inventoryLocationId =
       payload.inventory_location_id ||
@@ -104,12 +95,10 @@ app.get("/reports", async (c) => {
 
           COUNT(*) AS total_orders,
 
-
           COALESCE(
             SUM(final_amount),
             0
           ) AS total_sales,
-
 
           COALESCE(
             SUM(
@@ -120,7 +109,6 @@ app.get("/reports", async (c) => {
             ),
             0
           ) AS total_food_cost,
-
 
           COALESCE(
             SUM(
@@ -133,7 +121,6 @@ app.get("/reports", async (c) => {
             0
           ) AS gross_profit,
 
-
           COALESCE(
             SUM(
               COALESCE(
@@ -143,7 +130,6 @@ app.get("/reports", async (c) => {
             ),
             0
           ) AS total_loyalty_discount,
-
 
           COALESCE(
             SUM(
@@ -155,31 +141,23 @@ app.get("/reports", async (c) => {
             0
           ) AS total_promo_discount,
 
-
           COALESCE(
             SUM(
               CASE
-
                 WHEN loyalty_discount > 0
                 THEN 1
-
                 ELSE 0
-
               END
             ),
             0
           ) AS loyalty_used,
 
-
           COALESCE(
             SUM(
               CASE
-
                 WHEN promo_discount > 0
                 THEN 1
-
                 ELSE 0
-
               END
             ),
             0
@@ -197,13 +175,11 @@ app.get("/reports", async (c) => {
                 WHEN payment_type = 'Cash'
                 THEN final_amount
 
-
                 WHEN payment_type = 'Split'
                 THEN COALESCE(
                   cash_amount,
                   0
                 )
-
 
                 ELSE 0
 
@@ -220,13 +196,11 @@ app.get("/reports", async (c) => {
                 WHEN payment_type = 'UPI'
                 THEN final_amount
 
-
                 WHEN payment_type = 'Split'
                 THEN COALESCE(
                   upi_amount,
                   0
                 )
-
 
                 ELSE 0
 
@@ -242,7 +216,6 @@ app.get("/reports", async (c) => {
 
                 WHEN payment_type = 'Online'
                 THEN final_amount
-
 
                 ELSE 0
 
@@ -262,6 +235,7 @@ app.get("/reports", async (c) => {
         AND created_at >= ?
 
         AND created_at < ?
+
       `)
       .bind(
         locationId,
@@ -306,6 +280,7 @@ app.get("/reports", async (c) => {
         AND o.created_at < ?
 
         AND oi.status = 'wasted'
+
       `)
       .bind(
         locationId,
@@ -345,6 +320,7 @@ app.get("/reports", async (c) => {
         AND created_at >= ?
 
         AND created_at < ?
+
       `)
       .bind(
         inventoryLocationId,
@@ -375,6 +351,7 @@ app.get("/reports", async (c) => {
         AND expense_date >= ?
 
         AND expense_date < ?
+
       `)
       .bind(
         locationId,
@@ -458,6 +435,7 @@ app.get("/reports", async (c) => {
 
         ORDER BY
           created_at ASC
+
       `)
       .bind(
         locationId,
@@ -513,6 +491,7 @@ app.get("/reports", async (c) => {
 
         ORDER BY
           oi.order_id DESC
+
       `)
       .bind(
         locationId,
@@ -826,126 +805,306 @@ app.get("/reports", async (c) => {
       );
 
 
-      // =========================================
-      // DELIVERY ANALYTICS
-      // =========================================
-      const deliveriesRes =
-        await c.env.DB.prepare(`
+    // =========================================
+    // DELIVERY ANALYTICS
+    //
+    // COMMISSION + ADS SPENT
+    //
+    // Ads transaction format:
+    //
+    // type:
+    // delivery_expense
+    //
+    // note:
+    // Ads Payment - Zomato
+    //
+    // The partner name is extracted from
+    // the note and matched to the order's
+    // delivery_partner_name.
+    // =========================================
+
+    const deliveriesRes =
+      await c.env.DB.prepare(`
+
+        WITH delivery_data AS (
+
           SELECT
+
+            delivery_partner_id,
 
             delivery_partner_name
               AS partner_name,
 
-            COUNT(*)
-              AS total_orders,
+
+            COUNT(*) AS total_orders,
+
 
             COALESCE(
               SUM(final_amount),
               0
             ) AS total_sales,
 
+
             COALESCE(
               SUM(
-                COALESCE(food_cost, 0)
+                COALESCE(
+                  food_cost,
+                  0
+                )
               ),
               0
-           ) AS total_food_cost,
+            ) AS total_food_cost,
 
-           COALESCE(
-             SUM(
-               final_amount -
-               COALESCE(food_cost, 0)
-             ),
-             0
-           ) AS gross_profit,
 
-           COALESCE(
-             SUM(
-               final_amount *
-               COALESCE(
-                 delivery_commission_percent,
-                 0
-               ) / 100
-            ),
+            COALESCE(
+              SUM(
+                final_amount -
+                COALESCE(
+                  food_cost,
+                  0
+                )
+              ),
+              0
+            ) AS gross_profit,
+
+
+            COALESCE(
+              SUM(
+                final_amount *
+                COALESCE(
+                  delivery_commission_percent,
+                  0
+                ) / 100
+              ),
+              0
+            ) AS total_commission
+
+
+          FROM orders
+
+
+          WHERE location_id = ?
+
+          AND status = 'paid'
+
+          AND created_at >= ?
+
+          AND created_at < ?
+
+          AND delivery_partner_id IS NOT NULL
+
+
+          GROUP BY
+
+            delivery_partner_id,
+
+            delivery_partner_name
+
+        ),
+
+
+        ads_data AS (
+
+          SELECT
+
+
+            TRIM(
+              SUBSTR(
+                note,
+                LENGTH('Ads Payment - ') + 1
+              )
+            ) AS partner_name,
+
+
+            COALESCE(
+              SUM(amount),
+              0
+            ) AS ads_spent
+
+
+          FROM finance_transactions
+
+
+          WHERE location_id = ?
+
+          AND type = 'delivery_expense'
+
+          AND note LIKE 'Ads Payment - %'
+
+          AND created_at >= ?
+
+          AND created_at < ?
+
+
+          GROUP BY
+
+            TRIM(
+              SUBSTR(
+                note,
+                LENGTH('Ads Payment - ') + 1
+              )
+            )
+
+        )
+
+
+        SELECT
+
+          d.partner_name,
+
+
+          d.total_orders,
+
+
+          d.total_sales,
+
+
+          d.total_food_cost,
+
+
+          d.gross_profit,
+
+
+          d.total_commission,
+
+
+          COALESCE(
+            a.ads_spent,
             0
-           ) AS total_commission
+          ) AS ads_spent,
 
 
-        FROM orders
+          (
+            d.total_commission
+            +
+            COALESCE(
+              a.ads_spent,
+              0
+            )
+          ) AS commission_and_ads_spent,
 
 
-        WHERE location_id = ?
+          (
+            d.gross_profit
+            -
+            d.total_commission
+            -
+            COALESCE(
+              a.ads_spent,
+              0
+            )
+          ) AS profit
 
-        AND status = 'paid'
 
-        AND created_at >= ?
-
-        AND created_at < ?
-
-        AND delivery_partner_id
-          IS NOT NULL
+        FROM delivery_data d
 
 
-        GROUP BY
+        LEFT JOIN ads_data a
 
-          delivery_partner_id,
+          ON LOWER(
+            TRIM(
+              d.partner_name
+            )
+          )
 
-          delivery_partner_name
+          =
+
+          LOWER(
+            TRIM(
+              a.partner_name
+            )
+          )
 
 
         ORDER BY
-          total_sales DESC
+          d.total_sales DESC
+
       `)
       .bind(
+
+        // DELIVERY ORDERS
+        locationId,
+        from,
+        toExclusive,
+
+        // FINANCE TRANSACTIONS
+        // PARTNER ADS
         locationId,
         from,
         toExclusive
+
       )
       .all();
 
 
-      const deliveries =
-        (
-          deliveriesRes?.results || []
-        )
-        .map(
-           delivery => ({
+    // =========================================
+    // NORMALIZE DELIVERY DATA
+    // =========================================
+    const deliveries =
+      (
+        deliveriesRes?.results || []
+      ).map(
+        delivery => ({
 
-             partner_name:
-               delivery.partner_name,
+          partner_name:
+            delivery.partner_name,
 
-             total_orders:
-               Number(
-                 delivery.total_orders || 0
-               ),
 
-             total_sales:
-               Number(
-                 delivery.total_sales || 0
-               ),
+          total_orders:
+            Number(
+              delivery.total_orders || 0
+            ),
 
-             total_food_cost:
-               Number(
-                 delivery.total_food_cost || 0
-               ),
 
-             gross_profit:
-               Number(
-                 delivery.gross_profit || 0
-               ),
+          total_sales:
+            Number(
+              delivery.total_sales || 0
+            ),
 
-             total_commission:
-               Number(
-                 delivery.total_commission || 0
-               )
 
-           })
-        );
+          total_food_cost:
+            Number(
+              delivery.total_food_cost || 0
+            ),
+
+
+          gross_profit:
+            Number(
+              delivery.gross_profit || 0
+            ),
+
+
+          total_commission:
+            Number(
+              delivery.total_commission || 0
+            ),
+
+
+          ads_spent:
+            Number(
+              delivery.ads_spent || 0
+            ),
+
+
+          commission_and_ads_spent:
+            Number(
+              delivery.commission_and_ads_spent || 0
+            ),
+
+
+          profit:
+            Number(
+              delivery.profit || 0
+            )
+
+        })
+      );
 
 
     // =========================================
     // TOTALS
     // =========================================
+
     const totalSales =
       Number(
         summary?.total_sales || 0
@@ -987,6 +1146,9 @@ app.get("/reports", async (c) => {
       );
 
 
+    // =========================================
+    // DELIVERY COMMISSION
+    // =========================================
     const totalDeliveryCommission =
       deliveries.reduce(
         (
@@ -994,18 +1156,57 @@ app.get("/reports", async (c) => {
           delivery
         ) =>
           sum +
-          delivery.total_commission,
+          Number(
+            delivery.total_commission || 0
+          ),
         0
       );
 
 
+    // =========================================
+    // DELIVERY ADS
+    // =========================================
+    const totalDeliveryAds =
+      deliveries.reduce(
+        (
+          sum,
+          delivery
+        ) =>
+          sum +
+          Number(
+            delivery.ads_spent || 0
+          ),
+        0
+      );
+
+
+    // =========================================
+    // DELIVERY COMMISSION + ADS
+    //
+    // THIS IS THE VALUE TO DISPLAY
+    //
+    // Delivery Commission & Ads Spent
+    // =========================================
+    const totalDeliveryCommissionAndAds =
+      totalDeliveryCommission +
+      totalDeliveryAds;
+
+
+    // =========================================
+    // NET PROFIT
+    //
+    // Gross Profit
+    // - Delivery Commission & Ads
+    // - Overheads
+    // - Wastage
+    // =========================================
     const netProfit =
 
       grossProfit
 
       -
 
-      totalWastage
+      totalDeliveryCommissionAndAds
 
       -
 
@@ -1013,9 +1214,12 @@ app.get("/reports", async (c) => {
 
       -
 
-      totalDeliveryCommission;
+      totalWastage;
 
 
+    // =========================================
+    // FOOD COST %
+    // =========================================
     const foodCostPercent =
 
       totalSales > 0
@@ -1030,6 +1234,9 @@ app.get("/reports", async (c) => {
         : "0.00";
 
 
+    // =========================================
+    // GROSS MARGIN %
+    // =========================================
     const grossMarginPercent =
 
       totalSales > 0
@@ -1052,6 +1259,9 @@ app.get("/reports", async (c) => {
       success: true,
 
 
+      // =======================================
+      // SUMMARY
+      // =======================================
       summary: {
 
         total_orders:
@@ -1102,12 +1312,39 @@ app.get("/reports", async (c) => {
           grossProfit,
 
 
+        // =====================================
+        // NET PROFIT
+        // =====================================
         net_profit:
           netProfit,
 
 
+        // =====================================
+        // DELIVERY EXPENSE
+        //
+        // Individual values are returned
+        // for flexibility.
+        // =====================================
         total_delivery_commission:
           totalDeliveryCommission,
+
+
+        total_delivery_ads:
+          totalDeliveryAds,
+
+
+        // =====================================
+        // THIS IS THE MAIN VALUE FOR UI
+        //
+        // Commission + Ads
+        // =====================================
+        total_delivery_commission_and_ads:
+          totalDeliveryCommissionAndAds,
+
+
+        // Keep this too for compatibility
+        total_delivery_expenses:
+          totalDeliveryCommissionAndAds,
 
 
         food_cost_percent:
@@ -1148,12 +1385,21 @@ app.get("/reports", async (c) => {
       },
 
 
+      // =======================================
+      // PRODUCT ANALYTICS
+      // =======================================
       analytics,
 
 
+      // =======================================
+      // DELIVERY ANALYTICS
+      // =======================================
       deliveries,
 
 
+      // =======================================
+      // ORDERS
+      // =======================================
       orders:
 
         orders.map(
@@ -1192,6 +1438,7 @@ app.get("/reports", async (c) => {
 
 
   }
+
 
   catch (err) {
 
