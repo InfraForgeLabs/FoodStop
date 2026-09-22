@@ -861,7 +861,7 @@ async function loadDeliverySettlements() {
 
           <input
             readonly
-            value="₹${row.pending}"
+            value="₹${Number(row.pending || 0).toFixed(2)}"
           />
 
         </div>
