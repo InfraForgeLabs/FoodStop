@@ -290,6 +290,90 @@
 
     }
 
+ /* ================= DELIVERY MOBILE ================= */
+
+.deliverySettlementContainer {
+  width: 100%;
+}
+
+.delivery-row {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+/* Better buttons inside delivery section */
+.delivery-row .btn-primary {
+  width: 100%;
+  margin-top: 0;
+}
+
+/*  */
+.ads-payment-box input[type="date"] {
+  color-scheme: dark;
+}
+
+/* ================= MOBILE ================= */
+
+@media (max-width: 768px) {
+
+  .container {
+    padding: 10px;
+  }
+
+  .card {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .input-box {
+    width: 100%;
+    min-width: 0;
+  }
+
+  input,
+  select {
+    width: 100%;
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    height: 48px;
+    margin-top: 4px;
+  }
+
+  /* Delivery rows */
+  .delivery-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  /* Make date + amount + button comfortable on phone */
+  .ads-payment-box input,
+  .ads-payment-box button {
+    width: 100%;
+  }
+
+  .table-box {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    min-width: 700px;
+  }
+
+}
+
+    
   </style>
 
 </head>
@@ -823,7 +907,7 @@ async function loadTransactions(){
   });
 
 }
-
+  
 async function loadDeliverySettlements() {
 
   const rows = await api(
@@ -861,14 +945,16 @@ async function loadDeliverySettlements() {
 
           <input
             readonly
-            value="₹${Number(row.pending || 0).toFixed(2)}"
+            value="₹${Number(
+              row.pending || 0
+            ).toFixed(2)}"
           />
 
         </div>
 
 
         <!-- =========================
-             SETTLEMENT
+             SETTLEMENT AMOUNT
         ========================== -->
 
         <div class="input-box">
@@ -883,6 +969,7 @@ async function loadDeliverySettlements() {
             placeholder="Enter amount"
             step="0.01"
             min="0"
+            inputmode="decimal"
           />
 
         </div>
@@ -910,7 +997,28 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-             COMMISSION
+             COMMISSION DATE
+        ========================== -->
+
+        <div class="input-box">
+
+          <label>
+            Commission Date
+          </label>
+
+          <input
+            type="text"
+            id="commission_date_${row.partner_id}"
+            value="${getISTDate()}"
+            placeholder="DD-MM-YYYY"
+            inputmode="numeric"
+          />
+
+        </div>
+
+
+        <!-- =========================
+             COMMISSION AMOUNT
         ========================== -->
 
         <div class="input-box">
@@ -925,6 +1033,7 @@ async function loadDeliverySettlements() {
             placeholder="Enter commission"
             step="0.01"
             min="0"
+            inputmode="decimal"
           />
 
         </div>
@@ -952,28 +1061,50 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-             ADS PAYMENT
+              DATE
         ========================== -->
 
         <div class="input-box">
 
           <label>
-            Ads Payment
+             Date
           </label>
 
           <input
-            type="number"
-            id="ads_${row.partner_id}"
-            placeholder="Enter ads payment"
-            step="0.01"
-            min="0"
+            type="text"
+            id="ads_date_${row.partner_id}"
+            value="${getISTDate()}"
+            placeholder="DD-MM-YYYY"
+            inputmode="numeric"
           />
 
         </div>
 
 
         <!-- =========================
-             ADD ADS PAYMENT
+             
+        ========================== -->
+
+        <div class="input-box">
+
+          <label>
+            
+          </label>
+
+          <input
+            type="number"
+            id="ads_${row.partner_id}"
+            placeholder="Enter "
+            step="0.01"
+            min="0"
+            inputmode="decimal"
+          />
+
+        </div>
+
+
+        <!-- =========================
+             ADD 
         ========================== -->
 
         <div class="input-box">
@@ -987,7 +1118,7 @@ async function loadDeliverySettlements() {
               '${row.partner_name}'
             )"
           >
-            Add Ads Payment
+            Add 
           </button>
 
         </div>
@@ -1011,6 +1142,20 @@ async function addDeliveryCommission(
     ).value
   );
 
+  const commissionDate =
+    document.getElementById(
+      `commission_date_${partnerId}`
+    ).value;
+
+  if (!commissionDate) {
+
+    alert(
+      "Enter commission date"
+    );
+
+    return;
+  }
+
   if (!amount || amount <= 0) {
 
     alert(
@@ -1020,6 +1165,27 @@ async function addDeliveryCommission(
     return;
   }
 
+  // Convert DD-MM-YYYY → YYYY-MM-DD
+  const dateParts =
+    commissionDate.split("-");
+
+  if (
+    dateParts.length !== 3 ||
+    dateParts[0].length !== 2 ||
+    dateParts[1].length !== 2 ||
+    dateParts[2].length !== 4
+  ) {
+
+    alert(
+      "Date must be in DD-MM-YYYY format"
+    );
+
+    return;
+  }
+
+  const commissionDateISO =
+    `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+
   const response = await api(
 
     "/api/finance/add-delivery-commission",
@@ -1028,7 +1194,8 @@ async function addDeliveryCommission(
 
     {
       amount,
-      partner_name: partnerName
+      partner_name: partnerName,
+      commission_date: commissionDateISO
     }
 
   );
@@ -1054,7 +1221,7 @@ async function addDeliveryCommission(
   await loadDeliverySettlements();
 
   alert(
-    `₹${amount.toFixed(2)} commission added`
+    `₹${amount.toFixed(2)} commission added for ${commissionDate}`
   );
 
 }
@@ -1070,6 +1237,20 @@ async function addDeliveryAdsPayment(
     ).value
   );
 
+  const adsDate =
+    document.getElementById(
+      `ads_date_${partnerId}`
+    ).value;
+
+  if (!adsDate) {
+
+    alert(
+      "Enter ads payment date"
+    );
+
+    return;
+  }
+
   if (!amount || amount <= 0) {
 
     alert(
@@ -1079,6 +1260,27 @@ async function addDeliveryAdsPayment(
     return;
   }
 
+  // Convert DD-MM-YYYY → YYYY-MM-DD
+  const dateParts =
+    adsDate.split("-");
+
+  if (
+    dateParts.length !== 3 ||
+    dateParts[0].length !== 2 ||
+    dateParts[1].length !== 2 ||
+    dateParts[2].length !== 4
+  ) {
+
+    alert(
+      "Date must be in DD-MM-YYYY format"
+    );
+
+    return;
+  }
+
+  const adsDateISO =
+    `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+
   const response = await api(
 
     "/api/finance/add-delivery-ads",
@@ -1087,7 +1289,8 @@ async function addDeliveryAdsPayment(
 
     {
       amount,
-      partner_name: partnerName
+      partner_name: partnerName,
+      ads_date: adsDateISO
     }
 
   );
@@ -1106,6 +1309,8 @@ async function addDeliveryAdsPayment(
     `ads_${partnerId}`
   ).value = "";
 
+  // Keep selected date
+
   await loadSummary();
 
   await loadTransactions();
@@ -1113,7 +1318,7 @@ async function addDeliveryAdsPayment(
   await loadDeliverySettlements();
 
   alert(
-    `₹${amount.toFixed(2)} ads payment added`
+    `₹${amount.toFixed(2)} ads payment added for ${adsDate}`
   );
 
 }
@@ -1163,18 +1368,18 @@ function getISTDate() {
 
   const parts =
     new Intl.DateTimeFormat(
-      "en-CA",
+      "en-GB",
       {
         timeZone: "Asia/Kolkata",
-        year: "numeric",
+        day: "2-digit",
         month: "2-digit",
-        day: "2-digit"
+        year: "numeric"
       }
     ).formatToParts(new Date());
 
-  const year =
+  const day =
     parts.find(
-      p => p.type === "year"
+      p => p.type === "day"
     ).value;
 
   const month =
@@ -1182,15 +1387,14 @@ function getISTDate() {
       p => p.type === "month"
     ).value;
 
-  const day =
+  const year =
     parts.find(
-      p => p.type === "day"
+      p => p.type === "year"
     ).value;
 
-  return `${year}-${month}-${day}`;
+  return `${day}-${month}-${year}`;
 
 }
-
 
 // ================= INIT =================
 
