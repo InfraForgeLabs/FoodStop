@@ -373,6 +373,113 @@
 
 }
 
+/* ================= DELIVERY SETTLEMENTS ================= */
+
+.delivery-partner-card {
+  background: #111;
+  border: 1px solid #333;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.delivery-partner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #333;
+}
+
+.delivery-partner-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.delivery-pending {
+  color: #aaa;
+  font-size: 14px;
+}
+
+.delivery-pending strong {
+  color: #fff;
+  font-size: 16px;
+}
+
+.delivery-section {
+  padding: 16px 0;
+  border-bottom: 1px solid #292929;
+}
+
+.delivery-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.delivery-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ddd;
+  margin-bottom: 10px;
+}
+
+.delivery-settlement-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.delivery-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.delivery-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.delivery-field label {
+  font-size: 12px;
+  color: #888;
+}
+
+.delivery-action-row .btn-primary,
+.delivery-settlement-row .btn-primary {
+  width: 160px;
+  margin-top: 0;
+}
+
+/* MOBILE */
+
+@media (max-width: 768px) {
+
+  .delivery-partner-card {
+    padding: 14px;
+  }
+
+  .delivery-partner-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .delivery-settlement-row,
+  .delivery-action-row {
+    grid-template-columns: 1fr;
+  }
+
+  .delivery-action-row .btn-primary,
+  .delivery-settlement-row .btn-primary {
+    width: 100%;
+  }
+}
+    
     
   </style>
 
@@ -950,7 +1057,7 @@ async function loadDeliverySettlements() {
   div.innerHTML = "";
 
   // =========================
-  // API ERROR / INVALID RESPONSE
+  // API ERROR
   // =========================
 
   if (!Array.isArray(rows)) {
@@ -973,216 +1080,196 @@ async function loadDeliverySettlements() {
   }
 
   // =========================
-  // RENDER DELIVERY PARTNERS
+  // RENDER PARTNERS
   // =========================
 
   rows.forEach(row => {
 
+    const partnerName =
+      JSON.stringify(row.partner_name);
+
     div.innerHTML += `
 
-      <div
-        class="form-grid"
-        style="
-          margin-bottom:20px;
-          border-bottom:1px solid #333;
-          padding-bottom:20px;
-        "
-      >
+      <div class="delivery-partner-card">
 
-        <!-- =========================
-             PENDING
-        ========================== -->
+        <!-- ================= HEADER ================= -->
 
-        <div class="input-box">
+        <div class="delivery-partner-header">
 
-          <label>
-            ${row.partner_name} Pending
-          </label>
+          <div class="delivery-partner-name">
+            ${row.partner_name}
+          </div>
 
-          <input
-            readonly
-            value="₹${Number(
-              row.pending || 0
-            ).toFixed(2)}"
-          />
+          <div class="delivery-pending">
+            Pending:
+            <strong>
+              ₹${Number(row.pending || 0).toFixed(2)}
+            </strong>
+          </div>
 
         </div>
 
 
-        <!-- =========================
-             SETTLEMENT AMOUNT
-        ========================== -->
+        <!-- ================= SETTLEMENT ================= -->
 
-        <div class="input-box">
+        <div class="delivery-section">
 
-          <label>
-            Settlement Amount
-          </label>
+          <div class="delivery-section-title">
+            Settlement
+          </div>
 
-          <input
-            type="number"
-            id="settle_${row.partner_id}"
-            placeholder="Enter amount"
-            step="0.01"
-            min="0"
-            inputmode="decimal"
-          />
+          <div class="delivery-settlement-row">
 
-        </div>
+            <div class="delivery-field">
 
+              <label>
+                Settlement Amount
+              </label>
 
-        <!-- =========================
-             SETTLE BUTTON
-        ========================== -->
+              <input
+                type="number"
+                id="settle_${row.partner_id}"
+                placeholder="Enter amount"
+                step="0.01"
+                min="0"
+                inputmode="decimal"
+              />
 
-        <div class="input-box">
+            </div>
 
-          <label>&nbsp;</label>
+            <button
+              class="btn-primary"
+              onclick='settleDelivery(
+                ${row.partner_id},
+                ${partnerName}
+              )'
+            >
+              Settle
+            </button>
 
-          <button
-            class="btn-primary"
-            onclick="settleDelivery(
-              ${row.partner_id},
-              '${row.partner_name}'
-            )"
-          >
-            Settle
-          </button>
-
-        </div>
-
-
-        <!-- =========================
-             COMMISSION DATE
-        ========================== -->
-
-        <div class="input-box">
-
-          <label>
-            Commission Date
-          </label>
-
-          <input
-            type="text"
-            id="commission_date_${row.partner_id}"
-            value="${getISTDisplayDate()}"
-            placeholder="DD-MM-YYYY"
-            inputmode="numeric"
-          />
+          </div>
 
         </div>
 
 
-        <!-- =========================
-             COMMISSION AMOUNT
-        ========================== -->
+        <!-- ================= COMMISSION ================= -->
 
-        <div class="input-box">
+        <div class="delivery-section">
 
-          <label>
-            Commission Amount
-          </label>
+          <div class="delivery-section-title">
+            Commission
+          </div>
 
-          <input
-            type="number"
-            id="commission_${row.partner_id}"
-            placeholder="Enter commission"
-            step="0.01"
-            min="0"
-            inputmode="decimal"
-          />
+          <div class="delivery-action-row">
 
-        </div>
+            <div class="delivery-field">
 
+              <label>
+                Commission Date
+              </label>
 
-        <!-- =========================
-             ADD COMMISSION
-        ========================== -->
+              <input
+                type="text"
+                id="commission_date_${row.partner_id}"
+                value="${getISTDisplayDate()}"
+                placeholder="DD-MM-YYYY"
+                inputmode="numeric"
+              />
 
-        <div class="input-box">
+            </div>
 
-          <label>&nbsp;</label>
+            <div class="delivery-field">
 
-          <button
-            class="btn-primary"
-            onclick="addDeliveryCommission(
-              ${row.partner_id},
-              '${row.partner_name}'
-            )"
-          >
-            Add Commission
-          </button>
+              <label>
+                Commission Amount
+              </label>
 
-        </div>
+              <input
+                type="number"
+                id="commission_${row.partner_id}"
+                placeholder="Enter amount"
+                step="0.01"
+                min="0"
+                inputmode="decimal"
+              />
 
+            </div>
 
-        <!-- =========================
-             ADS PAYMENT DATE
-        ========================== -->
+            <button
+              class="btn-primary"
+              onclick='addDeliveryCommission(
+                ${row.partner_id},
+                ${partnerName}
+              )'
+            >
+              Add Commission
+            </button>
 
-        <div class="input-box">
-
-          <label>
-            Ads Payment Date
-          </label>
-
-          <input
-            type="text"
-            id="ads_date_${row.partner_id}"
-            value="${getISTDisplayDate()}"
-            placeholder="DD-MM-YYYY"
-            inputmode="numeric"
-          />
+          </div>
 
         </div>
 
 
-        <!-- =========================
-             ADS PAYMENT AMOUNT
-        ========================== -->
+        <!-- ================= ADS PAYMENT ================= -->
 
-        <div class="input-box">
+        <div class="delivery-section">
 
-          <label>
+          <div class="delivery-section-title">
             Ads Payment
-          </label>
+          </div>
 
-          <input
-            type="number"
-            id="ads_${row.partner_id}"
-            placeholder="Enter ads payment"
-            step="0.01"
-            min="0"
-            inputmode="decimal"
-          />
+          <div class="delivery-action-row">
 
-        </div>
+            <div class="delivery-field">
 
+              <label>
+                Ads Payment Date
+              </label>
 
-        <!-- =========================
-             ADD ADS PAYMENT
-        ========================== -->
+              <input
+                type="text"
+                id="ads_date_${row.partner_id}"
+                value="${getISTDisplayDate()}"
+                placeholder="DD-MM-YYYY"
+                inputmode="numeric"
+              />
 
-        <div class="input-box">
+            </div>
 
-          <label>&nbsp;</label>
+            <div class="delivery-field">
 
-          <button
-            class="btn-primary"
-            onclick="addDeliveryAdsPayment(
-              ${row.partner_id},
-              '${row.partner_name}'
-            )"
-          >
-            Add Ads Payment
-          </button>
+              <label>
+                Ads Payment
+              </label>
+
+              <input
+                type="number"
+                id="ads_${row.partner_id}"
+                placeholder="Enter amount"
+                step="0.01"
+                min="0"
+                inputmode="decimal"
+              />
+
+            </div>
+
+            <button
+              class="btn-primary"
+              onclick='addDeliveryAdsPayment(
+                ${row.partner_id},
+                ${partnerName}
+              )'
+            >
+              Add Ads Payment
+            </button>
+
+          </div>
 
         </div>
 
       </div>
 
     `;
-
   });
 
 }
