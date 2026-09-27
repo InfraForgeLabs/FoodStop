@@ -1171,9 +1171,7 @@ async function loadDeliverySettlements() {
               <input
                 type="text"
                 id="commission_date_${row.partner_id}"
-                value="${getISTDisplayDate()}"
-                placeholder="DD-MM-YYYY"
-                inputmode="numeric"
+                value="${getISTISODate()}"
               />
 
             </div>
@@ -1229,9 +1227,7 @@ async function loadDeliverySettlements() {
               <input
                 type="text"
                 id="ads_date_${row.partner_id}"
-                value="${getISTDisplayDate()}"
-                placeholder="DD-MM-YYYY"
-                inputmode="numeric"
+                value="${getISTISODate()}"
               />
 
             </div>
@@ -1288,7 +1284,7 @@ async function addDeliveryCommission(
   const commissionDate =
     document.getElementById(
       `commission_date_${partnerId}`
-    ).value.trim();
+    ).value;
 
   // =========================
   // VALIDATE DATE
@@ -1297,55 +1293,7 @@ async function addDeliveryCommission(
   if (!commissionDate) {
 
     alert(
-      "Enter commission date"
-    );
-
-    return;
-  }
-
-  const dateParts =
-    commissionDate.split("-");
-
-  if (
-    dateParts.length !== 3 ||
-    !/^\d{2}$/.test(dateParts[0]) ||
-    !/^\d{2}$/.test(dateParts[1]) ||
-    !/^\d{4}$/.test(dateParts[2])
-  ) {
-
-    alert(
-      "Date must be in DD-MM-YYYY format"
-    );
-
-    return;
-  }
-
-  const day =
-    Number(dateParts[0]);
-
-  const month =
-    Number(dateParts[1]);
-
-  const year =
-    Number(dateParts[2]);
-
-  const testDate =
-    new Date(
-      Date.UTC(
-        year,
-        month - 1,
-        day
-      )
-    );
-
-  if (
-    testDate.getUTCFullYear() !== year ||
-    testDate.getUTCMonth() !== month - 1 ||
-    testDate.getUTCDate() !== day
-  ) {
-
-    alert(
-      "Enter a valid commission date"
+      "Select commission date"
     );
 
     return;
@@ -1365,15 +1313,9 @@ async function addDeliveryCommission(
   }
 
   // =========================
-  // CONVERT DD-MM-YYYY
-  // → YYYY-MM-DD
-  // =========================
-
-  const commissionDateISO =
-    `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
-
-  // =========================
   // SAVE COMMISSION
+  // Native date input already gives:
+  // YYYY-MM-DD
   // =========================
 
   const response = await api(
@@ -1385,7 +1327,7 @@ async function addDeliveryCommission(
     {
       amount,
       partner_name: partnerName,
-      commission_date: commissionDateISO
+      commission_date: commissionDate
     }
 
   );
@@ -1439,7 +1381,7 @@ async function addDeliveryAdsPayment(
   const adsDate =
     document.getElementById(
       `ads_date_${partnerId}`
-    ).value.trim();
+    ).value;
 
   // =========================
   // VALIDATE DATE
@@ -1448,55 +1390,7 @@ async function addDeliveryAdsPayment(
   if (!adsDate) {
 
     alert(
-      "Enter ads payment date"
-    );
-
-    return;
-  }
-
-  const dateParts =
-    adsDate.split("-");
-
-  if (
-    dateParts.length !== 3 ||
-    !/^\d{2}$/.test(dateParts[0]) ||
-    !/^\d{2}$/.test(dateParts[1]) ||
-    !/^\d{4}$/.test(dateParts[2])
-  ) {
-
-    alert(
-      "Date must be in DD-MM-YYYY format"
-    );
-
-    return;
-  }
-
-  const day =
-    Number(dateParts[0]);
-
-  const month =
-    Number(dateParts[1]);
-
-  const year =
-    Number(dateParts[2]);
-
-  const testDate =
-    new Date(
-      Date.UTC(
-        year,
-        month - 1,
-        day
-      )
-    );
-
-  if (
-    testDate.getUTCFullYear() !== year ||
-    testDate.getUTCMonth() !== month - 1 ||
-    testDate.getUTCDate() !== day
-  ) {
-
-    alert(
-      "Enter a valid ads payment date"
+      "Select ads payment date"
     );
 
     return;
@@ -1516,15 +1410,9 @@ async function addDeliveryAdsPayment(
   }
 
   // =========================
-  // CONVERT DD-MM-YYYY
-  // → YYYY-MM-DD
-  // =========================
-
-  const adsDateISO =
-    `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
-
-  // =========================
   // SAVE ADS PAYMENT
+  // Native date input gives:
+  // YYYY-MM-DD
   // =========================
 
   const response = await api(
@@ -1536,7 +1424,7 @@ async function addDeliveryAdsPayment(
     {
       amount,
       partner_name: partnerName,
-      ads_date: adsDateISO
+      ads_date: adsDate
     }
 
   );
