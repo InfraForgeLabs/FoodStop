@@ -1009,7 +1009,7 @@ async function loadDeliverySettlements() {
           <input
             type="text"
             id="commission_date_${row.partner_id}"
-            value="${getISTDate()}"
+            value="${getISTDisplayDate()}"
             placeholder="DD-MM-YYYY"
             inputmode="numeric"
           />
@@ -1073,7 +1073,7 @@ async function loadDeliverySettlements() {
           <input
             type="text"
             id="ads_date_${row.partner_id}"
-            value="${getISTDate()}"
+            value="${getISTDisplayDate()}"
             placeholder="DD-MM-YYYY"
             inputmode="numeric"
           />
@@ -1364,36 +1364,55 @@ async function settleDelivery(
       
 // ================= IST DATE =================
 
-function getISTDate() {
+// ================= IST DISPLAY DATE =================
+// Used for Commission / Ads date fields
+// Format: DD-MM-YYYY
 
-  const parts =
-    new Intl.DateTimeFormat(
-      "en-GB",
-      {
-        timeZone: "Asia/Kolkata",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric"
-      }
-    ).formatToParts(new Date());
+function getISTDisplayDate() {
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).formatToParts(new Date());
 
   const day =
-    parts.find(
-      p => p.type === "day"
-    ).value;
+    parts.find(p => p.type === "day").value;
 
   const month =
-    parts.find(
-      p => p.type === "month"
-    ).value;
+    parts.find(p => p.type === "month").value;
 
   const year =
-    parts.find(
-      p => p.type === "year"
-    ).value;
+    parts.find(p => p.type === "year").value;
 
   return `${day}-${month}-${year}`;
+}
 
+
+// ================= IST ISO DATE =================
+// Used for <input type="date">
+// Format: YYYY-MM-DD
+
+function getISTISODate() {
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+
+  const year =
+    parts.find(p => p.type === "year").value;
+
+  const month =
+    parts.find(p => p.type === "month").value;
+
+  const day =
+    parts.find(p => p.type === "day").value;
+
+  return `${year}-${month}-${day}`;
 }
 
 // ================= INIT =================
@@ -1401,7 +1420,7 @@ function getISTDate() {
 window.addEventListener("load", async () => {
 
   // Always use today's date in IST
-  const today = getISTDate();
+  const today = getISTISODate();
 
   document.getElementById(
     "fromDate"
