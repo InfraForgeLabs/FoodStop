@@ -5415,8 +5415,11 @@ app.post("/orders/split", async (c) => {
 app.post("/orders/collect-money", async (c) => {
 
   const payload = await authenticate(c);
+
   if (!payload) {
-    return c.json({ error: "Unauthorized" }, 401);
+    return c.json({
+      error: "Unauthorized"
+    }, 401);
   }
 
   const {
@@ -5448,7 +5451,10 @@ app.post("/orders/collect-money", async (c) => {
       WHERE id = ?
       AND location_id = ?
     `)
-      .bind(order_id, payload.location_id)
+      .bind(
+        order_id,
+        payload.location_id
+      )
       .first();
 
     if (!order) {
@@ -5479,9 +5485,11 @@ app.post("/orders/collect-money", async (c) => {
     let base = 0;
 
     for (const item of items) {
+
       base +=
         Number(item.price || 0) *
         Number(item.quantity || 0);
+
     }
 
     let loyaltyDiscount = 0;
@@ -5514,9 +5522,11 @@ app.post("/orders/collect-money", async (c) => {
         .first();
 
       if (!customer) {
+
         return c.json({
           error: "Invalid loyalty code"
         }, 400);
+
       }
 
       const rewardItem =
@@ -5535,12 +5545,16 @@ app.post("/orders/collect-money", async (c) => {
           dbName === rewardItem &&
           Number(item.quantity) > 0
         ) {
+
           loyaltyDiscount =
             Number(item.price || 0);
 
           break;
+
         }
+
       }
+
     }
 
     // =====================
@@ -5555,11 +5569,15 @@ app.post("/orders/collect-money", async (c) => {
     let totalWithGST = base;
 
     if (gstEnabled) {
+
       if (order.gst_type !== "inclusive") {
+
         totalWithGST =
           base +
           (base * gstRate) / 100;
+
       }
+
     }
 
     // =====================
@@ -5580,21 +5598,27 @@ app.post("/orders/collect-money", async (c) => {
       if (promo) {
 
         if (promo.discount_type === "flat") {
+
           promoDiscount =
             Number(
               promo.discount_value || 0
             );
+
         }
 
         if (promo.discount_type === "percent") {
+
           promoDiscount = Math.round(
             totalWithGST *
             Number(
               promo.discount_value || 0
             ) / 100
           );
+
         }
+
       }
+
     }
 
     // =====================
@@ -5606,15 +5630,20 @@ app.post("/orders/collect-money", async (c) => {
       final_amount !== undefined &&
       final_amount !== null
     ) {
-      final = Number(final_amount);
+
+      final =
+        Number(final_amount);
+
     }
     else {
+
       final = Math.max(
         totalWithGST -
           loyaltyDiscount -
           promoDiscount,
         0
       );
+
     }
 
     // =====================
@@ -5623,29 +5652,45 @@ app.post("/orders/collect-money", async (c) => {
     let cash = 0;
     let upi = 0;
 
+    // =====================
     // CASH
+    // =====================
     if (payment_type === "Cash") {
+
       cash = Number(
         cash_amount || final
       );
+
       upi = 0;
+
     }
 
+    // =====================
     // UPI
+    // =====================
     else if (payment_type === "UPI") {
+
       upi = Number(
         upi_amount || final
       );
+
       cash = 0;
+
     }
 
+    // =====================
     // ONLINE DELIVERY
+    // =====================
     else if (payment_type === "Online") {
+
       cash = 0;
       upi = 0;
+
     }
 
+    // =====================
     // SPLIT
+    // =====================
     else if (payment_type === "Split") {
 
       cash = Number(
@@ -5665,16 +5710,22 @@ app.post("/orders/collect-money", async (c) => {
         );
 
       if (entered !== expected) {
+
         return c.json({
           error:
             `Split mismatch. Expected ${(expected / 100).toFixed(2)}`,
+
           debug: {
             final,
+
             entered:
               entered / 100
           }
+
         }, 400);
+
       }
+
     }
 
     // =====================
@@ -5704,7 +5755,7 @@ app.post("/orders/collect-money", async (c) => {
       .run();
 
     // =====================
-    // DELIVERY COMMISSION 
+    // DELIVERY COMMISSION
     // =====================
     if (
       payment_type === "Online" &&
@@ -5715,11 +5766,48 @@ app.post("/orders/collect-money", async (c) => {
       const commission = Number(
         (
           final *
-          Number(order.delivery_commission_percent || 0) /
+          Number(
+            order.delivery_commission_percent || 0
+          ) /
           100
         ).toFixed(2)
       );
 
+      // =====================
+      // CURRENT IST TIME
+      // =====================
+      const now = new Date();
+
+      const istParts =
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+          hourCycle: "h23"
+        })
+        .formatToParts(now);
+
+      const getISTPart = (type) =>
+        istParts.find(
+          part => part.type === type
+        )?.value;
+
+      const createdAt =
+        `${getISTPart("year")}-` +
+        `${getISTPart("month")}-` +
+        `${getISTPart("day")} ` +
+        `${getISTPart("hour")}:` +
+        `${getISTPart("minute")}:` +
+        `${getISTPart("second")}`;
+
+      // =====================
+      // SAVE DELIVERY EXPENSE
+      // =====================
       await DB.prepare(`
         INSERT INTO finance_transactions (
           location_id,
@@ -5727,9 +5815,10 @@ app.post("/orders/collect-money", async (c) => {
           wallet,
           amount,
           note,
-          created_by
+          created_by,
+          created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `)
         .bind(
           payload.location_id,
@@ -5737,24 +5826,38 @@ app.post("/orders/collect-money", async (c) => {
           "ONLINE",
           commission,
           `Delivery Commission - ${order.delivery_partner_name}`,
-          payload.user_id
+          payload.user_id,
+          createdAt
         )
         .run();
-     }
+
+    }
 
     // =====================
     // SUCCESS
     // =====================
     return c.json({
+
       success: true,
-      original_amount: base,
+
+      original_amount:
+        base,
+
       loyalty_discount:
         loyaltyDiscount,
+
       promo_discount:
         promoDiscount,
-      final_amount: final,
-      cash_amount: cash,
-      upi_amount: upi
+
+      final_amount:
+        final,
+
+      cash_amount:
+        cash,
+
+      upi_amount:
+        upi
+
     });
 
   }
@@ -5766,10 +5869,16 @@ app.post("/orders/collect-money", async (c) => {
     );
 
     return c.json({
+
       success: false,
-      error: err.message
+
+      error:
+        err.message
+
     }, 500);
+
   }
+
 });
 
 // =====================

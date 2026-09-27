@@ -1643,8 +1643,14 @@ app.post(
       const body = await c.req.json();
       const user = c.get("user");
 
-      const amount = Number(body.amount);
-      const partnerName = body.partner_name;
+      const amount =
+        Number(body.amount);
+
+      const partnerName =
+        body.partner_name;
+
+      const commissionDate =
+        body.commission_date;
 
       // ==============================
       // VALIDATION
@@ -1653,11 +1659,31 @@ app.post(
       if (
         !amount ||
         amount <= 0 ||
-        !partnerName
+        !partnerName ||
+        !commissionDate
       ) {
 
         return c.json({
-          error: "Invalid commission amount"
+          error:
+            "Invalid commission amount or date"
+        }, 400);
+
+      }
+
+      // ==============================
+      // VALIDATE DATE FORMAT
+      // Expected: YYYY-MM-DD
+      // ==============================
+
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(
+          commissionDate
+        )
+      ) {
+
+        return c.json({
+          error:
+            "Invalid commission date format"
         }, 400);
 
       }
@@ -1667,12 +1693,23 @@ app.post(
       // ==============================
 
       const istTime =
-        new Date().toLocaleString(
-          "sv-SE",
+        new Date().toLocaleTimeString(
+          "en-GB",
           {
-            timeZone: "Asia/Kolkata"
+            timeZone:
+              "Asia/Kolkata",
+            hour12: false
           }
         );
+
+      // ==============================
+      // FINAL CREATED AT
+      // Example:
+      // 2026-09-28 14:35:22
+      // ==============================
+
+      const createdAt =
+        `${commissionDate} ${istTime}`;
 
       // ==============================
       // INSERT COMMISSION
@@ -1716,7 +1753,7 @@ app.post(
 
         user.user_id,
 
-        istTime
+        createdAt
 
       )
 
@@ -1731,7 +1768,10 @@ app.post(
         success: true,
 
         message:
-          "Delivery commission added successfully"
+          "Delivery commission added successfully",
+
+        commission_date:
+          commissionDate
 
       });
 
@@ -1753,6 +1793,7 @@ app.post(
 
   }
 );
+
 
 // =========================================
 // ADD DELIVERY ADS PAYMENT
@@ -1776,6 +1817,9 @@ app.post(
       const partnerName =
         body.partner_name;
 
+      const adsDate =
+        body.ads_date;
+
       // ==============================
       // VALIDATION
       // ==============================
@@ -1783,13 +1827,34 @@ app.post(
       if (
         !amount ||
         amount <= 0 ||
-        !partnerName
+        !partnerName ||
+        !adsDate
       ) {
 
         return c.json({
 
           error:
-            "Invalid ads payment amount"
+            "Invalid ads payment amount or date"
+
+        }, 400);
+
+      }
+
+      // ==============================
+      // VALIDATE DATE FORMAT
+      // Expected: YYYY-MM-DD
+      // ==============================
+
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(
+          adsDate
+        )
+      ) {
+
+        return c.json({
+
+          error:
+            "Invalid ads payment date format"
 
         }, 400);
 
@@ -1800,13 +1865,23 @@ app.post(
       // ==============================
 
       const istTime =
-        new Date().toLocaleString(
-          "sv-SE",
+        new Date().toLocaleTimeString(
+          "en-GB",
           {
             timeZone:
-              "Asia/Kolkata"
+              "Asia/Kolkata",
+            hour12: false
           }
         );
+
+      // ==============================
+      // FINAL CREATED AT
+      // Example:
+      // 2026-09-28 14:35:22
+      // ==============================
+
+      const createdAt =
+        `${adsDate} ${istTime}`;
 
       // ==============================
       // INSERT
@@ -1850,7 +1925,7 @@ app.post(
 
         user.user_id,
 
-        istTime
+        createdAt
 
       )
 
@@ -1865,7 +1940,10 @@ app.post(
         success: true,
 
         message:
-          "Ads payment added successfully"
+          "Ads payment added successfully",
+
+        ads_date:
+          adsDate
 
       });
 
