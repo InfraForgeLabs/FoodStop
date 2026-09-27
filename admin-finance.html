@@ -843,15 +843,46 @@ async function loadTransactions(){
 
   tbody.innerHTML = "";
 
+  // =========================
+  // API ERROR / INVALID RESPONSE
+  // =========================
+
+  if (!Array.isArray(rows)) {
+
+    console.error(
+      "Transaction API returned:",
+      rows
+    );
+
+    const errorMessage =
+      rows?.error ||
+      "Failed to load transactions";
+
+    tbody.innerHTML = `
+      <tr>
+        <td
+          colspan="6"
+          style="color:#ff5252;"
+        >
+          ${errorMessage}
+        </td>
+      </tr>
+    `;
+
+    return;
+  }
+
+  // =========================
+  // RENDER TRANSACTIONS
+  // =========================
+
   rows.forEach(row => {
 
     const tr =
       document.createElement("tr");
 
     const isPositive =
-
-      row.source === "SALE"
-      ||
+      row.source === "SALE" ||
       row.source === "Manual";
 
     tr.innerHTML = `
@@ -895,9 +926,7 @@ async function loadTransactions(){
       </td>
 
       <td>
-
-        ${row.created_at}
-
+        ${row.created_at || "-"}
       </td>
 
     `;
@@ -919,6 +948,33 @@ async function loadDeliverySettlements() {
   );
 
   div.innerHTML = "";
+
+  // =========================
+  // API ERROR / INVALID RESPONSE
+  // =========================
+
+  if (!Array.isArray(rows)) {
+
+    console.error(
+      "Delivery settlements API returned:",
+      rows
+    );
+
+    div.innerHTML = `
+      <div style="
+        color:#ff5252;
+        padding:10px 0;
+      ">
+        ${rows?.error || "Failed to load delivery settlements"}
+      </div>
+    `;
+
+    return;
+  }
+
+  // =========================
+  // RENDER DELIVERY PARTNERS
+  // =========================
 
   rows.forEach(row => {
 
@@ -1061,13 +1117,13 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-              DATE
+             ADS PAYMENT DATE
         ========================== -->
 
         <div class="input-box">
 
           <label>
-             Date
+            Ads Payment Date
           </label>
 
           <input
@@ -1082,19 +1138,19 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-             
+             ADS PAYMENT AMOUNT
         ========================== -->
 
         <div class="input-box">
 
           <label>
-            
+            Ads Payment
           </label>
 
           <input
             type="number"
             id="ads_${row.partner_id}"
-            placeholder="Enter "
+            placeholder="Enter ads payment"
             step="0.01"
             min="0"
             inputmode="decimal"
@@ -1104,7 +1160,7 @@ async function loadDeliverySettlements() {
 
 
         <!-- =========================
-             ADD 
+             ADD ADS PAYMENT
         ========================== -->
 
         <div class="input-box">
@@ -1118,7 +1174,7 @@ async function loadDeliverySettlements() {
               '${row.partner_name}'
             )"
           >
-            Add 
+            Add Ads Payment
           </button>
 
         </div>
@@ -1145,7 +1201,11 @@ async function addDeliveryCommission(
   const commissionDate =
     document.getElementById(
       `commission_date_${partnerId}`
-    ).value;
+    ).value.trim();
+
+  // =========================
+  // VALIDATE DATE
+  // =========================
 
   if (!commissionDate) {
 
@@ -1156,24 +1216,14 @@ async function addDeliveryCommission(
     return;
   }
 
-  if (!amount || amount <= 0) {
-
-    alert(
-      "Enter a valid commission amount"
-    );
-
-    return;
-  }
-
-  // Convert DD-MM-YYYY → YYYY-MM-DD
   const dateParts =
     commissionDate.split("-");
 
   if (
     dateParts.length !== 3 ||
-    dateParts[0].length !== 2 ||
-    dateParts[1].length !== 2 ||
-    dateParts[2].length !== 4
+    !/^\d{2}$/.test(dateParts[0]) ||
+    !/^\d{2}$/.test(dateParts[1]) ||
+    !/^\d{4}$/.test(dateParts[2])
   ) {
 
     alert(
@@ -1183,8 +1233,61 @@ async function addDeliveryCommission(
     return;
   }
 
+  const day =
+    Number(dateParts[0]);
+
+  const month =
+    Number(dateParts[1]);
+
+  const year =
+    Number(dateParts[2]);
+
+  const testDate =
+    new Date(
+      Date.UTC(
+        year,
+        month - 1,
+        day
+      )
+    );
+
+  if (
+    testDate.getUTCFullYear() !== year ||
+    testDate.getUTCMonth() !== month - 1 ||
+    testDate.getUTCDate() !== day
+  ) {
+
+    alert(
+      "Enter a valid commission date"
+    );
+
+    return;
+  }
+
+  // =========================
+  // VALIDATE AMOUNT
+  // =========================
+
+  if (!amount || amount <= 0) {
+
+    alert(
+      "Enter a valid commission amount"
+    );
+
+    return;
+  }
+
+  // =========================
+  // CONVERT DD-MM-YYYY
+  // → YYYY-MM-DD
+  // =========================
+
   const commissionDateISO =
     `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+
+  // =========================
+  // SAVE COMMISSION
+  // =========================
 
   const response = await api(
 
@@ -1200,6 +1303,10 @@ async function addDeliveryCommission(
 
   );
 
+  // =========================
+  // HANDLE API ERROR
+  // =========================
+
   if (!response?.success) {
 
     alert(
@@ -1209,6 +1316,11 @@ async function addDeliveryCommission(
 
     return;
   }
+
+  // =========================
+  // CLEAR AMOUNT
+  // KEEP DATE
+  // =========================
 
   document.getElementById(
     `commission_${partnerId}`
@@ -1240,7 +1352,11 @@ async function addDeliveryAdsPayment(
   const adsDate =
     document.getElementById(
       `ads_date_${partnerId}`
-    ).value;
+    ).value.trim();
+
+  // =========================
+  // VALIDATE DATE
+  // =========================
 
   if (!adsDate) {
 
@@ -1251,24 +1367,14 @@ async function addDeliveryAdsPayment(
     return;
   }
 
-  if (!amount || amount <= 0) {
-
-    alert(
-      "Enter a valid ads payment amount"
-    );
-
-    return;
-  }
-
-  // Convert DD-MM-YYYY → YYYY-MM-DD
   const dateParts =
     adsDate.split("-");
 
   if (
     dateParts.length !== 3 ||
-    dateParts[0].length !== 2 ||
-    dateParts[1].length !== 2 ||
-    dateParts[2].length !== 4
+    !/^\d{2}$/.test(dateParts[0]) ||
+    !/^\d{2}$/.test(dateParts[1]) ||
+    !/^\d{4}$/.test(dateParts[2])
   ) {
 
     alert(
@@ -1278,8 +1384,61 @@ async function addDeliveryAdsPayment(
     return;
   }
 
+  const day =
+    Number(dateParts[0]);
+
+  const month =
+    Number(dateParts[1]);
+
+  const year =
+    Number(dateParts[2]);
+
+  const testDate =
+    new Date(
+      Date.UTC(
+        year,
+        month - 1,
+        day
+      )
+    );
+
+  if (
+    testDate.getUTCFullYear() !== year ||
+    testDate.getUTCMonth() !== month - 1 ||
+    testDate.getUTCDate() !== day
+  ) {
+
+    alert(
+      "Enter a valid ads payment date"
+    );
+
+    return;
+  }
+
+  // =========================
+  // VALIDATE AMOUNT
+  // =========================
+
+  if (!amount || amount <= 0) {
+
+    alert(
+      "Enter a valid ads payment amount"
+    );
+
+    return;
+  }
+
+  // =========================
+  // CONVERT DD-MM-YYYY
+  // → YYYY-MM-DD
+  // =========================
+
   const adsDateISO =
     `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+
+  // =========================
+  // SAVE ADS PAYMENT
+  // =========================
 
   const response = await api(
 
@@ -1295,6 +1454,10 @@ async function addDeliveryAdsPayment(
 
   );
 
+  // =========================
+  // HANDLE API ERROR
+  // =========================
+
   if (!response?.success) {
 
     alert(
@@ -1305,11 +1468,14 @@ async function addDeliveryAdsPayment(
     return;
   }
 
+  // =========================
+  // CLEAR AMOUNT
+  // KEEP DATE
+  // =========================
+
   document.getElementById(
     `ads_${partnerId}`
   ).value = "";
-
-  // Keep selected date
 
   await loadSummary();
 
