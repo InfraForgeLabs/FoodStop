@@ -413,7 +413,7 @@
 
  <div class="form-group">
 
-  <select id="movFilter" onchange="loadMovements()">
+  <select id="movFilter">
     <option value="ALL">All Movements</option>
     <option value="PURCHASE">Purchases</option>
     <option value="PRODUCTION">Production</option>
@@ -424,7 +424,9 @@
   <input type="date" id="movFromDate">
   <input type="date" id="movToDate">
 
-  <button onclick="loadMovements()">Apply</button>
+  <button onclick="loadMovements()">
+       Apply
+  </button>
   <button onclick="downloadMovementsPDF()">Download PDF</button>
 
 </div>
@@ -2096,8 +2098,15 @@ async function downloadMovementsPDF() {
     params.set("to", to);
   }
 
-  // Safety limit
+ // =====================================================
+// LIMIT
+// =====================================================
+
+if (!from && !to) {
+  params.set("limit", "200");
+} else {
   params.set("limit", "5000");
+}
 
 
   // =====================================================
@@ -2502,41 +2511,72 @@ async function loadMovements() {
 
   const params = new URLSearchParams();
 
+
   if (from) {
     params.set("from", from);
   }
+
 
   if (to) {
     params.set("to", to);
   }
 
-  // Safety limit for a single selected date/range
-  params.set("limit", "5000");
+
+  // =====================================================
+  // LIMIT
+  // =====================================================
+  //
+  // No date selected:
+  // only load recent movements.
+  //
+  // Date/date-range selected:
+  // load the selected range.
+  //
+  // =====================================================
+
+  if (!from && !to) {
+
+    params.set("limit", "200");
+
+  } else {
+
+    params.set("limit", "5000");
+
+  }
 
 
   // =====================================================
-  // LOAD MOVEMENTS FROM SERVER
+  // LOAD FROM API
   // =====================================================
 
   const res = await api(
     `/api/inventory/movements?${params.toString()}`
   );
 
-  if (!res?.movements) return;
+
+  if (!res?.movements) {
+
+    console.error(
+      "Failed to load inventory movements",
+      res
+    );
+
+    return;
+  }
 
 
   let filtered = res.movements;
 
 
   // =====================================================
-  // REFERENCE FILTER
+  // FILTER LOGIC
   // =====================================================
 
   if (filter !== "ALL") {
 
+
     // ---------------------------------------------------
     // WASTAGE
-    // Include every wastage-related movement
     // ---------------------------------------------------
 
     if (filter === "WASTAGE") {
@@ -2555,6 +2595,7 @@ async function loadMovements() {
 
     }
 
+
     // ---------------------------------------------------
     // OTHER FILTERS
     // ---------------------------------------------------
@@ -2566,21 +2607,8 @@ async function loadMovements() {
       );
 
     }
+
   }
-
-
-  // =====================================================
-  // IMPORTANT:
-  // NO FRONTEND DATE FILTER HERE
-  //
-  // The backend already filters:
-  //
-  //   from
-  //   to
-  //
-  // This means we don't accidentally lose records
-  // because of LIMIT 500.
-  // =====================================================
 
 
   // =====================================================
@@ -2597,7 +2625,7 @@ async function loadMovements() {
 
 
   // =====================================================
-  // RENDER MOVEMENTS
+  // RENDER
   // =====================================================
 
   filtered.forEach(m => {
@@ -2605,8 +2633,10 @@ async function loadMovements() {
     const qty =
       Number(m.quantity || 0);
 
+
     const costPerUnit =
       Number(m.cost_per_unit || 0);
+
 
     const totalCost =
       qty * costPerUnit;
@@ -2616,7 +2646,9 @@ async function loadMovements() {
     // PURCHASE TOTAL
     // ===================================================
 
-    if (m.reference_type === "PURCHASE") {
+    if (
+      m.reference_type === "PURCHASE"
+    ) {
 
       purchaseTotal += totalCost;
 
@@ -2624,7 +2656,7 @@ async function loadMovements() {
 
 
     // ===================================================
-    // DATE FORMAT
+    // DATE
     // ===================================================
 
     const dateTime = new Date(
@@ -2646,7 +2678,7 @@ async function loadMovements() {
 
 
     // ===================================================
-    // MOVEMENT TYPE COLOR
+    // WASTAGE CHECK
     // ===================================================
 
     const isWastage =
@@ -2659,6 +2691,10 @@ async function loadMovements() {
       m.reference_type ===
         "WASTAGE_AUTO_PRODUCTION";
 
+
+    // ===================================================
+    // TYPE CLASS
+    // ===================================================
 
     const typeClass =
 
@@ -2681,19 +2717,15 @@ async function loadMovements() {
       m.reference_type;
 
 
-    // Normal wastage
-
     if (
       m.reference_type === "WASTAGE"
     ) {
 
       referenceLabel =
-        '<span class="waste-label">WASTAGE</span>';
+        "WASTAGE";
 
     }
 
-
-    // Sub-recipe wastage
 
     else if (
       m.reference_type ===
@@ -2701,12 +2733,10 @@ async function loadMovements() {
     ) {
 
       referenceLabel =
-        '<span class="sub-recipe">SUB-RECIPE WASTAGE</span>';
+        "SUB-RECIPE WASTAGE";
 
     }
 
-
-    // Automatic production wastage
 
     else if (
       m.reference_type ===
@@ -2714,7 +2744,7 @@ async function loadMovements() {
     ) {
 
       referenceLabel =
-        '<span class="waste-label">AUTO PRODUCTION WASTAGE</span>';
+        "AUTO PRODUCTION WASTAGE";
 
     }
 
@@ -2758,11 +2788,12 @@ async function loadMovements() {
       </tr>
 
     `;
+
   });
 
 
   // =====================================================
-  // PURCHASE TOTAL ROW
+  // PURCHASE TOTAL
   // =====================================================
 
   if (filter === "PURCHASE") {
@@ -2794,10 +2825,10 @@ async function loadMovements() {
       </tr>
 
     `;
+
   }
 
 }
-
 function toggleSection(id, header) {
 
   const allSections = [
