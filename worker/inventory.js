@@ -3474,7 +3474,7 @@ async function autoProduceSubRecipe(
 
 /* ============================================================
    INVENTORY MOVEMENTS LIST
-   SHARED / SEPARATE INVENTORY AWARE
+   DATE RANGE + SHARED / SEPARATE INVENTORY AWARE
 ============================================================ */
 
 app.get("/inventory/movements", async (c) => {
@@ -3483,15 +3483,12 @@ app.get("/inventory/movements", async (c) => {
   // 🔐 AUTHENTICATE
   // =========================
 
-  const payload =
-    await authenticate(c);
+  const payload = await authenticate(c);
 
   if (!payload) {
-
     return c.json({
       error: "Unauthorized"
     }, 401);
-
   }
 
 
@@ -3503,79 +3500,138 @@ app.get("/inventory/movements", async (c) => {
     payload.inventory_location_id ||
     payload.location_id;
 
-
   if (!inventoryLocationId) {
-
     return c.json({
-      error:
-        "Inventory location not configured"
+      error: "Inventory location not configured"
     }, 400);
-
   }
 
 
   // =========================
-  // LIMIT
+  // 📅 DATE FILTERS
   // =========================
 
+  const from = c.req.query("from");
+  const to = c.req.query("to");
+
+
+  // =========================
+  // 🔢 OPTIONAL LIMIT
+  // =========================
+
+  const limitParam = c.req.query("limit");
+
   const limit =
-    Number(
-      c.req.query("limit") || 200
-    );
+    limitParam
+      ? Math.min(Number(limitParam), 5000)
+      : 5000;
 
 
   try {
 
     // =========================
-    // 📋 GET MOVEMENTS
+    // 🧠 BUILD QUERY
+    // =========================
+
+    let sql = `
+      SELECT
+
+        im.id,
+
+        ii.name AS item_name,
+
+        im.movement_type,
+
+        im.quantity,
+
+        im.cost_per_unit,
+
+        (
+          im.quantity *
+          im.cost_per_unit
+        ) AS total_cost,
+
+        im.reference_type,
+
+        im.reference_id,
+
+        im.created_at
+
+      FROM inventory_movements im
+
+      JOIN inventory_items ii
+        ON im.item_id = ii.id
+
+      WHERE im.location_id = ?
+    `;
+
+    const params = [
+      inventoryLocationId
+    ];
+
+
+    // =========================
+    // FROM DATE
+    // =========================
+
+    if (from) {
+
+      sql += `
+        AND date(im.created_at) >= date(?)
+      `;
+
+      params.push(from);
+    }
+
+
+    // =========================
+    // TO DATE
+    // =========================
+
+    if (to) {
+
+      sql += `
+        AND date(im.created_at) <= date(?)
+      `;
+
+      params.push(to);
+    }
+
+
+    // =========================
+    // ORDER
+    // =========================
+
+    sql += `
+      ORDER BY
+        im.created_at DESC
+    `;
+
+
+    // =========================
+    // LIMIT
+    // =========================
+
+    sql += `
+      LIMIT ?
+    `;
+
+    params.push(limit);
+
+
+    // =========================
+    // EXECUTE
     // =========================
 
     const movements =
-      await c.env.DB.prepare(`
-        SELECT
-
-          im.id,
-
-          ii.name AS item_name,
-
-          im.movement_type,
-
-          im.quantity,
-
-          im.cost_per_unit,
-
-          (
-            im.quantity *
-            im.cost_per_unit
-          ) AS total_cost,
-
-          im.reference_type,
-
-          im.reference_id,
-
-          im.created_at
-
-        FROM inventory_movements im
-
-        JOIN inventory_items ii
-          ON im.item_id = ii.id
-
-        WHERE im.location_id = ?
-
-        ORDER BY
-          im.created_at DESC
-
-        LIMIT ?
-      `)
-      .bind(
-        inventoryLocationId,
-        limit
-      )
-      .all();
+      await c.env.DB
+        .prepare(sql)
+        .bind(...params)
+        .all();
 
 
     // =========================
-    // ✅ RESPONSE
+    // RESPONSE
     // =========================
 
     return c.json({
@@ -3584,10 +3640,18 @@ app.get("/inventory/movements", async (c) => {
         movements.results || [],
 
       inventory_location_id:
-        inventoryLocationId
+        inventoryLocationId,
+
+      from:
+        from || null,
+
+      to:
+        to || null,
+
+      count:
+        movements.results?.length || 0
 
     });
-
 
   }
   catch (err) {
@@ -3596,7 +3660,6 @@ app.get("/inventory/movements", async (c) => {
       "❌ Inventory movements error:",
       err
     );
-
 
     return c.json({
 
