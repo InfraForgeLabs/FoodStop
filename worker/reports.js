@@ -810,17 +810,31 @@ app.get("/reports", async (c) => {
     //
     // COMMISSION + ADS SPENT
     //
-    // Ads transaction format:
+    // IMPORTANT:
+    //
+    // Commission is now read from
+    // finance_transactions.
+    //
+    // Ads is also read from
+    // finance_transactions.
+    //
+    // Both use the selected report date.
+    //
+    // Commission transaction:
+    //
+    // type:
+    // delivery_expense
+    //
+    // note:
+    // Delivery Commission - Zomato
+    //
+    // Ads transaction:
     //
     // type:
     // delivery_expense
     //
     // note:
     // Ads Payment - Zomato
-    //
-    // The partner name is extracted from
-    // the note and matched to the order's
-    // delivery_partner_name.
     // =========================================
 
     const deliveriesRes =
@@ -865,19 +879,7 @@ app.get("/reports", async (c) => {
                 )
               ),
               0
-            ) AS gross_profit,
-
-
-            COALESCE(
-              SUM(
-                final_amount *
-                COALESCE(
-                  delivery_commission_percent,
-                  0
-                ) / 100
-              ),
-              0
-            ) AS total_commission
+            ) AS gross_profit
 
 
           FROM orders
@@ -903,15 +905,65 @@ app.get("/reports", async (c) => {
         ),
 
 
-        ads_data AS (
+        commission_data AS (
 
           SELECT
-
 
             TRIM(
               SUBSTR(
                 note,
-                LENGTH('Ads Payment - ') + 1
+                LENGTH(
+                  'Delivery Commission - '
+                ) + 1
+              )
+            ) AS partner_name,
+
+
+            COALESCE(
+              SUM(amount),
+              0
+            ) AS commission_spent
+
+
+          FROM finance_transactions
+
+
+          WHERE location_id = ?
+
+          AND type = 'delivery_expense'
+
+          AND note LIKE
+            'Delivery Commission - %'
+
+          AND created_at >= ?
+
+          AND created_at < ?
+
+
+          GROUP BY
+
+            TRIM(
+              SUBSTR(
+                note,
+                LENGTH(
+                  'Delivery Commission - '
+                ) + 1
+              )
+            )
+
+        ),
+
+
+        ads_data AS (
+
+          SELECT
+
+            TRIM(
+              SUBSTR(
+                note,
+                LENGTH(
+                  'Ads Payment - '
+                ) + 1
               )
             ) AS partner_name,
 
@@ -929,7 +981,8 @@ app.get("/reports", async (c) => {
 
           AND type = 'delivery_expense'
 
-          AND note LIKE 'Ads Payment - %'
+          AND note LIKE
+            'Ads Payment - %'
 
           AND created_at >= ?
 
@@ -941,7 +994,9 @@ app.get("/reports", async (c) => {
             TRIM(
               SUBSTR(
                 note,
-                LENGTH('Ads Payment - ') + 1
+                LENGTH(
+                  'Ads Payment - '
+                ) + 1
               )
             )
 
@@ -965,7 +1020,10 @@ app.get("/reports", async (c) => {
           d.gross_profit,
 
 
-          d.total_commission,
+          COALESCE(
+            c.commission_spent,
+            0
+          ) AS total_commission,
 
 
           COALESCE(
@@ -975,8 +1033,13 @@ app.get("/reports", async (c) => {
 
 
           (
-            d.total_commission
+            COALESCE(
+              c.commission_spent,
+              0
+            )
+
             +
+
             COALESCE(
               a.ads_spent,
               0
@@ -986,9 +1049,16 @@ app.get("/reports", async (c) => {
 
           (
             d.gross_profit
+
             -
-            d.total_commission
+
+            COALESCE(
+              c.commission_spent,
+              0
+            )
+
             -
+
             COALESCE(
               a.ads_spent,
               0
@@ -997,6 +1067,23 @@ app.get("/reports", async (c) => {
 
 
         FROM delivery_data d
+
+
+        LEFT JOIN commission_data c
+
+          ON LOWER(
+            TRIM(
+              d.partner_name
+            )
+          )
+
+          =
+
+          LOWER(
+            TRIM(
+              c.partner_name
+            )
+          )
 
 
         LEFT JOIN ads_data a
@@ -1022,13 +1109,25 @@ app.get("/reports", async (c) => {
       `)
       .bind(
 
+        // =====================================
         // DELIVERY ORDERS
+        // =====================================
         locationId,
         from,
         toExclusive,
 
-        // FINANCE TRANSACTIONS
-        // PARTNER ADS
+
+        // =====================================
+        // COMMISSION TRANSACTIONS
+        // =====================================
+        locationId,
+        from,
+        toExclusive,
+
+
+        // =====================================
+        // ADS TRANSACTIONS
+        // =====================================
         locationId,
         from,
         toExclusive
@@ -1459,6 +1558,5 @@ app.get("/reports", async (c) => {
   }
 
 });
-
 
 export default app;
