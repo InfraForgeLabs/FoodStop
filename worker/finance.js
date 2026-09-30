@@ -1733,7 +1733,7 @@ app.post(
 
           ?,
           'delivery_expense',
-          'UPI',
+          'ONLINE',
           ?,
           ?,
           ?,
@@ -1905,7 +1905,7 @@ app.post(
 
           ?,
           'delivery_expense',
-          'UPI',
+          'ONLINE',
           ?,
           ?,
           ?,
