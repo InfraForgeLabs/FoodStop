@@ -2205,32 +2205,80 @@ async function downloadMovementsPDF() {
 // LOAD MOVEMENTS
 async function loadMovements() {
 
-  const from = document.getElementById("movFromDate").value;
-  const to = document.getElementById("movToDate").value;
-  const filter = document.getElementById("movFilter").value;
+  const from =
+    document.getElementById("movFromDate").value;
 
-  const res = await api("/api/inventory/movements?limit=500");
+  const to =
+    document.getElementById("movToDate").value;
+
+  const filter =
+    document.getElementById("movFilter").value;
+
+
+  // =====================================================
+  // BUILD API QUERY
+  // =====================================================
+
+  const params = new URLSearchParams();
+
+  if (from) {
+    params.set("from", from);
+  }
+
+  if (to) {
+    params.set("to", to);
+  }
+
+  // Safety limit for a single selected date/range
+  params.set("limit", "5000");
+
+
+  // =====================================================
+  // LOAD MOVEMENTS FROM SERVER
+  // =====================================================
+
+  const res = await api(
+    `/api/inventory/movements?${params.toString()}`
+  );
 
   if (!res?.movements) return;
 
+
   let filtered = res.movements;
 
+
   // =====================================================
-  // FILTER LOGIC
+  // REFERENCE FILTER
   // =====================================================
 
   if (filter !== "ALL") {
 
-    // 🔥 Include BOTH wastage types
+    // ---------------------------------------------------
+    // WASTAGE
+    // Include every wastage-related movement
+    // ---------------------------------------------------
+
     if (filter === "WASTAGE") {
 
       filtered = filtered.filter(m =>
+
         m.reference_type === "WASTAGE" ||
-        m.reference_type === "WASTAGE_SUB_RECIPE" ||
-        m.reference_type === "WASTAGE_AUTO_PRODUCTION"
+
+        m.reference_type ===
+          "WASTAGE_SUB_RECIPE" ||
+
+        m.reference_type ===
+          "WASTAGE_AUTO_PRODUCTION"
+
       );
 
-    } else {
+    }
+
+    // ---------------------------------------------------
+    // OTHER FILTERS
+    // ---------------------------------------------------
+
+    else {
 
       filtered = filtered.filter(
         m => m.reference_type === filter
@@ -2239,21 +2287,20 @@ async function loadMovements() {
     }
   }
 
+
   // =====================================================
-  // DATE FILTER
+  // IMPORTANT:
+  // NO FRONTEND DATE FILTER HERE
+  //
+  // The backend already filters:
+  //
+  //   from
+  //   to
+  //
+  // This means we don't accidentally lose records
+  // because of LIMIT 500.
   // =====================================================
 
-  if (from && to) {
-
-    filtered = filtered.filter(m => {
-
-      const date =
-        m.created_at.split(" ")[0];
-
-      return date >= from && date <= to;
-
-    });
-  }
 
   // =====================================================
   // TABLE
@@ -2264,7 +2311,13 @@ async function loadMovements() {
 
   table.innerHTML = "";
 
+
   let purchaseTotal = 0;
+
+
+  // =====================================================
+  // RENDER MOVEMENTS
+  // =====================================================
 
   filtered.forEach(m => {
 
@@ -2277,13 +2330,17 @@ async function loadMovements() {
     const totalCost =
       qty * costPerUnit;
 
+
     // ===================================================
     // PURCHASE TOTAL
     // ===================================================
 
     if (m.reference_type === "PURCHASE") {
+
       purchaseTotal += totalCost;
+
     }
+
 
     // ===================================================
     // DATE FORMAT
@@ -2306,14 +2363,25 @@ async function loadMovements() {
 
     });
 
+
     // ===================================================
     // MOVEMENT TYPE COLOR
     // ===================================================
 
-    const typeClass =
+    const isWastage =
 
       m.reference_type === "WASTAGE" ||
-      m.reference_type === "WASTAGE_SUB_RECIPE"
+
+      m.reference_type ===
+        "WASTAGE_SUB_RECIPE" ||
+
+      m.reference_type ===
+        "WASTAGE_AUTO_PRODUCTION";
+
+
+    const typeClass =
+
+      isWastage
 
         ? "waste-move"
 
@@ -2323,14 +2391,32 @@ async function loadMovements() {
 
         : "out-move";
 
+
     // ===================================================
     // REFERENCE LABEL
     // ===================================================
 
-    let referenceLabel = m.reference_type;
+    let referenceLabel =
+      m.reference_type;
+
+
+    // Normal wastage
 
     if (
-      m.reference_type === "WASTAGE_SUB_RECIPE"
+      m.reference_type === "WASTAGE"
+    ) {
+
+      referenceLabel =
+        '<span class="waste-label">WASTAGE</span>';
+
+    }
+
+
+    // Sub-recipe wastage
+
+    else if (
+      m.reference_type ===
+      "WASTAGE_SUB_RECIPE"
     ) {
 
       referenceLabel =
@@ -2338,11 +2424,26 @@ async function loadMovements() {
 
     }
 
+
+    // Automatic production wastage
+
+    else if (
+      m.reference_type ===
+      "WASTAGE_AUTO_PRODUCTION"
+    ) {
+
+      referenceLabel =
+        '<span class="waste-label">AUTO PRODUCTION WASTAGE</span>';
+
+    }
+
+
     // ===================================================
     // ROW
     // ===================================================
 
     table.innerHTML += `
+
       <tr>
 
         <td>
@@ -2374,8 +2475,10 @@ async function loadMovements() {
         </td>
 
       </tr>
+
     `;
   });
+
 
   // =====================================================
   // PURCHASE TOTAL ROW
@@ -2384,6 +2487,7 @@ async function loadMovements() {
   if (filter === "PURCHASE") {
 
     table.innerHTML += `
+
       <tr
         style="
           font-weight:bold;
@@ -2391,11 +2495,11 @@ async function loadMovements() {
         "
       >
 
-        <td colspan="4"
-            style="text-align:right;">
-
+        <td
+          colspan="4"
+          style="text-align:right;"
+        >
           Total Purchase Cost
-
         </td>
 
         <td>
@@ -2403,11 +2507,14 @@ async function loadMovements() {
         </td>
 
         <td></td>
+
         <td></td>
 
       </tr>
+
     `;
   }
+
 }
 
 function toggleSection(id, header) {
