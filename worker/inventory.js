@@ -1636,241 +1636,138 @@ async function autoProduceSubRecipe(
   inventoryLocationId,
   referenceId = null
 ) {
-
   try {
-
-    // ==========================================================
-    // WARNINGS
-    // ==========================================================
-
     const warnings = [];
-
+    const qtyNeeded = Number(portionsNeeded);
 
     // ==========================================================
     // VALIDATE INPUT
     // ==========================================================
 
-    const qtyNeeded =
-      Number(portionsNeeded);
-
-
     if (!recipeId) {
-
-      console.error(
-        "❌ AUTO PRODUCE: RECIPE_ID_REQUIRED"
-      );
-
       return {
         success: false,
         error: "RECIPE_ID_REQUIRED"
       };
-
     }
 
-
-    if (
-      !Number.isFinite(qtyNeeded) ||
-      qtyNeeded <= 0
-    ) {
-
-      console.error(
-        "❌ AUTO PRODUCE: INVALID_PORTION_QUANTITY",
-        {
-          portionsNeeded
-        }
-      );
-
+    if (!Number.isFinite(qtyNeeded) || qtyNeeded <= 0) {
       return {
         success: false,
         error: "INVALID_PORTION_QUANTITY"
       };
-
     }
-
 
     if (!inventoryLocationId) {
-
-      console.error(
-        "❌ AUTO PRODUCE: INVENTORY_LOCATION_NOT_CONFIGURED"
-      );
-
       return {
         success: false,
-        error:
-          "INVENTORY_LOCATION_NOT_CONFIGURED"
+        error: "INVENTORY_LOCATION_NOT_CONFIGURED"
       };
-
     }
 
-
     // ==========================================================
-    // GET PRODUCTION RECIPE
+    // GET RECIPE
     // ==========================================================
 
-    const recipe =
-      await db.prepare(`
-        SELECT
-          id,
-          name,
-          location_id,
-          output_quantity,
-          output_unit,
-          recipe_type,
-          calculated_cost_per_unit
-        FROM production_recipes
-        WHERE id = ?
-          AND location_id = ?
-        LIMIT 1
-      `)
-      .bind(
-        recipeId,
-        inventoryLocationId
-      )
+    const recipe = await db.prepare(`
+      SELECT
+        id,
+        name,
+        location_id,
+        output_quantity,
+        output_unit,
+        recipe_type,
+        calculated_cost_per_unit
+      FROM production_recipes
+      WHERE id = ?
+        AND location_id = ?
+      LIMIT 1
+    `)
+      .bind(recipeId, inventoryLocationId)
       .first();
 
-
     if (!recipe) {
-
-      console.error(
-        "❌ AUTO PRODUCE: RECIPE NOT FOUND",
-        {
-          recipeId,
-          inventoryLocationId
-        }
-      );
-
       return {
         success: false,
         error: "RECIPE_NOT_FOUND"
       };
-
     }
 
+    const portionSize = Number(recipe.output_quantity || 0);
+    const portionUnit = String(recipe.output_unit || "")
+      .trim()
+      .toLowerCase();
 
-    // ==========================================================
-    // PORTION SIZE
-    // ==========================================================
-
-    const portionSize =
-      Number(
-        recipe.output_quantity || 0
-      );
-
-
-    const portionUnit =
-      String(
-        recipe.output_unit || ""
-      )
-        .trim()
-        .toLowerCase();
-
-
-    if (
-      !Number.isFinite(portionSize) ||
-      portionSize <= 0
-    ) {
-
-      console.error(
-        "❌ AUTO PRODUCE: PORTION SIZE NOT CONFIGURED",
-        {
-          recipeId,
-          recipeName:
-            recipe.name,
-          portionSize,
-          portionUnit,
-          inventoryLocationId
-        }
-      );
-
+    if (!Number.isFinite(portionSize) || portionSize <= 0) {
       return {
         success: false,
-        error:
-          "RECIPE_PORTION_SIZE_NOT_CONFIGURED"
+        error: "RECIPE_PORTION_SIZE_NOT_CONFIGURED"
       };
-
     }
 
+    const productionMultiplier = qtyNeeded;
 
-    // ==========================================================
-    // PRODUCTION MULTIPLIER
-    //
-    // qtyNeeded = NUMBER OF PORTIONS
-    // ==========================================================
-
-    const productionMultiplier =
-      qtyNeeded;
-
-
-    console.log(
-      "🏭🏭🏭 AUTO PRODUCE SUB-RECIPE START 🏭🏭🏭",
-      {
-        recipeId,
-        recipeName:
-          recipe.name,
-        inventoryLocationId,
-        portionsNeeded:
-          qtyNeeded,
-        portionSize,
-        portionUnit,
-        productionMultiplier,
-        referenceId
-      }
-    );
-
+    console.log("🏭 AUTO PRODUCE SUB-RECIPE START", {
+      recipeId,
+      recipeName: recipe.name,
+      inventoryLocationId,
+      portionsNeeded: qtyNeeded,
+      portionSize,
+      portionUnit,
+      productionMultiplier,
+      referenceId
+    });
 
     // ==========================================================
     // GET RECIPE INGREDIENTS
     // ==========================================================
 
-    const ingredients =
-      await db.prepare(`
-        SELECT
-          id,
-          recipe_id,
-          ingredient_type,
-          ingredient_id,
-          sub_recipe_id,
-          quantity_required
-        FROM production_ingredients
-        WHERE recipe_id = ?
-          AND location_id = ?
-        ORDER BY id
-      `)
-      .bind(
-        recipeId,
-        inventoryLocationId
-      )
+    const ingredients = await db.prepare(`
+      SELECT
+        id,
+        recipe_id,
+        ingredient_type,
+        ingredient_id,
+        sub_recipe_id,
+        quantity_required
+      FROM production_ingredients
+      WHERE recipe_id = ?
+        AND location_id = ?
+      ORDER BY id
+    `)
+      .bind(recipeId, inventoryLocationId)
       .all();
 
-
-    if (
-      !ingredients ||
-      !ingredients.results ||
-      !ingredients.results.length
-    ) {
-
-      console.error(
-        "❌ AUTO PRODUCE: NO INGREDIENTS",
-        {
-          recipeId,
-          inventoryLocationId
-        }
-      );
-
+    if (!ingredients?.results?.length) {
       return {
         success: false,
         error: "NO_INGREDIENTS"
       };
-
     }
-
 
     // ==========================================================
     // FIND FINISHED INVENTORY ITEM
     // ==========================================================
 
-    let finishedItem =
-      await db.prepare(`
+    let finishedItem = await db.prepare(`
+      SELECT
+        id,
+        name,
+        recipe_id,
+        stock_quantity,
+        avg_cost_per_unit,
+        unit
+      FROM inventory_items
+      WHERE recipe_id = ?
+        AND location_id = ?
+      ORDER BY id
+      LIMIT 1
+    `)
+      .bind(recipeId, inventoryLocationId)
+      .first();
+
+    if (!finishedItem && recipe.name) {
+      finishedItem = await db.prepare(`
         SELECT
           id,
           name,
@@ -1879,759 +1776,297 @@ async function autoProduceSubRecipe(
           avg_cost_per_unit,
           unit
         FROM inventory_items
-        WHERE recipe_id = ?
-          AND location_id = ?
+        WHERE location_id = ?
+          AND name = ?
         ORDER BY id
         LIMIT 1
       `)
-      .bind(
-        recipeId,
-        inventoryLocationId
-      )
-      .first();
-
-
-    // ==========================================================
-    // FALLBACK BY NAME
-    // ==========================================================
-
-    if (
-      !finishedItem &&
-      recipe.name
-    ) {
-
-      finishedItem =
-        await db.prepare(`
-          SELECT
-            id,
-            name,
-            recipe_id,
-            stock_quantity,
-            avg_cost_per_unit,
-            unit
-          FROM inventory_items
-          WHERE location_id = ?
-            AND name = ?
-          ORDER BY id
-          LIMIT 1
-        `)
-        .bind(
-          inventoryLocationId,
-          recipe.name
-        )
+        .bind(inventoryLocationId, recipe.name)
         .first();
-
     }
-
 
     if (!finishedItem) {
-
-      console.error(
-        "❌ AUTO PRODUCE: FINISHED INVENTORY ITEM NOT FOUND",
-        {
-          recipeId,
-          recipeName:
-            recipe.name,
-          inventoryLocationId
-        }
-      );
-
       return {
         success: false,
-        error:
-          "FINISHED_RECIPE_INVENTORY_ITEM_NOT_FOUND"
+        error: "FINISHED_RECIPE_INVENTORY_ITEM_NOT_FOUND"
       };
-
     }
 
-
-    // ==========================================================
-    // CURRENT FINISHED STOCK
-    // ==========================================================
-
     const currentFinishedStock =
-      Number(
-        finishedItem.stock_quantity || 0
-      );
+      Number(finishedItem.stock_quantity || 0);
 
-
-    console.log(
-      "🔎 AUTO PRODUCE FINISHED ITEM:",
-      {
-        recipeId,
-        recipeName:
-          recipe.name,
-        inventoryItemId:
-          finishedItem.id,
-        inventoryItemName:
-          finishedItem.name,
-        inventoryUnit:
-          finishedItem.unit || null,
-        currentPortions:
-          currentFinishedStock,
-        portionsToProduce:
-          qtyNeeded,
-        portionSize,
-        portionUnit,
-        inventoryLocationId
-      }
-    );
-
-
-    // ==========================================================
-    // RAW DEDUCTIONS
-    // ==========================================================
-
-    const deductions = [];
-
+    console.log("🔎 AUTO PRODUCE FINISHED ITEM", {
+      recipeId,
+      recipeName: recipe.name,
+      inventoryItemId: finishedItem.id,
+      inventoryItemName: finishedItem.name,
+      currentPortions: currentFinishedStock,
+      portionsToProduce: qtyNeeded,
+      inventoryLocationId
+    });
 
     // ==========================================================
     // PROCESS INGREDIENTS
     // ==========================================================
 
-    for (
-      const ing of
-      ingredients.results
-    ) {
+    const deductions = [];
 
-      const ingredientId =
-        Number(
-          ing.ingredient_id
-        );
+    for (const ing of ingredients.results) {
+      const ingredientId = Number(ing.ingredient_id);
 
-
-      if (
-        !Number.isFinite(ingredientId) ||
-        ingredientId <= 0
-      ) {
-
-        console.error(
-          "❌ AUTO PRODUCE: INGREDIENT ID MISSING",
-          {
-            recipeId,
-            ingredient:
-              ing
-          }
-        );
-
+      if (!Number.isFinite(ingredientId) || ingredientId <= 0) {
         return {
           success: false,
-          error:
-            "INGREDIENT_ID_MISSING"
+          error: "INGREDIENT_ID_MISSING",
+          warnings
         };
-
       }
 
-
-      const ingredientType =
-        String(
-          ing.ingredient_type || ""
-        )
-          .trim()
-          .toLowerCase();
-
+      const ingredientType = String(ing.ingredient_type || "")
+        .trim()
+        .toLowerCase();
 
       // ========================================================
       // RAW INGREDIENT
       // ========================================================
 
-      if (
-        ingredientType === "raw"
-      ) {
-
-        // ------------------------------------------------------
-        // RAW MUST NOT HAVE SUB-RECIPE
-        // ------------------------------------------------------
-
+      if (ingredientType === "raw") {
         if (
           ing.sub_recipe_id !== null &&
           ing.sub_recipe_id !== undefined &&
           ing.sub_recipe_id !== ""
         ) {
-
-          console.error(
-            "❌ AUTO PRODUCE: RAW INGREDIENT HAS SUB-RECIPE",
-            {
-              recipeId,
-              productionIngredientId:
-                ing.id,
-              ingredientId,
-              subRecipeId:
-                ing.sub_recipe_id
-            }
-          );
-
           return {
             success: false,
-            error:
-              "RAW_INGREDIENT_HAS_SUB_RECIPE"
+            error: "RAW_INGREDIENT_HAS_SUB_RECIPE",
+            warnings
           };
-
         }
-
-
-        // ======================================================
-        // QUANTITY PER PORTION
-        // ======================================================
 
         const quantityPerPortion =
-          Number(
-            ing.quantity_required
-          );
-
+          Number(ing.quantity_required);
 
         if (
-          !Number.isFinite(
-            quantityPerPortion
-          ) ||
+          !Number.isFinite(quantityPerPortion) ||
           quantityPerPortion < 0
         ) {
-
-          console.error(
-            "❌ AUTO PRODUCE: INVALID INGREDIENT QUANTITY",
-            {
-              recipeId,
-              ingredientId,
-              ingredientType,
-              quantityRequired:
-                ing.quantity_required
-            }
-          );
-
           return {
             success: false,
-            error:
-              `INVALID_INGREDIENT_QUANTITY_${ingredientId}`
+            error: `INVALID_INGREDIENT_QUANTITY_${ingredientId}`,
+            warnings
           };
-
         }
 
+        const requiredQty = Number(
+          (quantityPerPortion * productionMultiplier).toFixed(6)
+        );
 
-        // ======================================================
-        // REQUIRED RAW QUANTITY
-        // ======================================================
-
-        const requiredQty =
-          Number(
-            (
-              quantityPerPortion *
-              productionMultiplier
-            ).toFixed(6)
-          );
-
-
-        if (
-          requiredQty <= 0
-        ) {
-
+        if (requiredQty <= 0) {
           continue;
-
         }
 
-
-        // ======================================================
-        // GET RAW INVENTORY ITEM
-        // ======================================================
-
-        const stockItem =
-          await db.prepare(`
-            SELECT
-              id,
-              name,
-              stock_quantity,
-              avg_cost_per_unit,
-              unit
-            FROM inventory_items
-            WHERE id = ?
-              AND location_id = ?
-            LIMIT 1
-          `)
-          .bind(
-            ingredientId,
-            inventoryLocationId
-          )
+        const stockItem = await db.prepare(`
+          SELECT
+            id,
+            name,
+            stock_quantity,
+            avg_cost_per_unit,
+            unit
+          FROM inventory_items
+          WHERE id = ?
+            AND location_id = ?
+          LIMIT 1
+        `)
+          .bind(ingredientId, inventoryLocationId)
           .first();
 
-
         if (!stockItem) {
-
-          console.error(
-            "❌ AUTO PRODUCE: RAW INVENTORY ITEM NOT FOUND",
-            {
-              recipeId,
-              ingredientId,
-              inventoryLocationId
-            }
-          );
-
           return {
             success: false,
-            error:
-              `MISSING_INGREDIENT_${ingredientId}`
+            error: `MISSING_INGREDIENT_${ingredientId}`,
+            warnings
           };
-
         }
-
-
-        // ======================================================
-        // CURRENT STOCK
-        // ======================================================
 
         const currentStock =
-          Number(
-            stockItem.stock_quantity || 0
-          );
+          Number(stockItem.stock_quantity || 0);
 
+        const shortage = Math.max(
+          requiredQty - currentStock,
+          0
+        );
 
-        // ======================================================
-        // CHECK STOCK
-        //
-        // IMPORTANT:
-        //
-        // INSUFFICIENT STOCK IS NOW A WARNING ONLY.
-        //
-        // PRODUCTION CONTINUES.
-        // ======================================================
-
-        const shortage =
-          Math.max(
-            requiredQty -
-            currentStock,
-            0
-          );
-
-
-        if (
-          shortage > 0
-        ) {
-
+        if (shortage > 0) {
           const warning = {
-
-            type:
-              "INSUFFICIENT_RAW_STOCK",
-
-            recipe_id:
-              recipeId,
-
-            recipe_name:
-              recipe.name,
-
-            ingredient_id:
-              ingredientId,
-
-            ingredient_name:
-              stockItem.name,
-
-            required_quantity:
-              Number(
-                requiredQty.toFixed(6)
-              ),
-
-            available_quantity:
-              Number(
-                currentStock.toFixed(6)
-              ),
-
-            shortage_quantity:
-              Number(
-                shortage.toFixed(6)
-              ),
-
-            resulting_stock:
-              Number(
-                (
-                  currentStock -
-                  requiredQty
-                ).toFixed(6)
-              ),
-
-            unit:
-              stockItem.unit || null,
-
-            inventory_location_id:
-              inventoryLocationId
-
+            type: "INSUFFICIENT_RAW_STOCK",
+            recipe_id: recipeId,
+            recipe_name: recipe.name,
+            ingredient_id: ingredientId,
+            ingredient_name: stockItem.name,
+            required_quantity: Number(requiredQty.toFixed(6)),
+            available_quantity: Number(currentStock.toFixed(6)),
+            shortage_quantity: Number(shortage.toFixed(6)),
+            resulting_stock: Number(
+              (currentStock - requiredQty).toFixed(6)
+            ),
+            unit: stockItem.unit || null,
+            inventory_location_id: inventoryLocationId
           };
 
-
-          warnings.push(
-            warning
-          );
-
+          warnings.push(warning);
 
           console.warn(
-            "⚠️ AUTO PRODUCE: INSUFFICIENT RAW STOCK — CONTINUING",
+            "⚠️ INSUFFICIENT RAW STOCK — CONTINUING",
             warning
           );
-
         }
 
-
-        // ======================================================
-        // NEW STOCK
-        //
-        // Negative stock IS allowed.
-        // ======================================================
-
-        const newStock =
-          Number(
-            (
-              currentStock -
-              requiredQty
-            ).toFixed(6)
-          );
-
-
+        // Keep negative stock allowed, as in the existing logic.
         deductions.push({
-
-          item_id:
-            ingredientId,
-
-          name:
-            stockItem.name,
-
-          ingredient_type:
-            "raw",
-
-          required_quantity:
-            Number(
-              requiredQty.toFixed(6)
-            ),
-
-          current_stock:
-            Number(
-              currentStock.toFixed(6)
-            ),
-
-          new_stock:
-            newStock,
-
-          shortage:
-            Number(
-              shortage.toFixed(6)
-            ),
-
-          insufficient_stock:
-            shortage > 0,
-
-          unit:
-            stockItem.unit || null,
-
-          unit_cost:
-            Number(
-              stockItem.avg_cost_per_unit || 0
-            )
-
+          item_id: ingredientId,
+          name: stockItem.name,
+          ingredient_type: "raw",
+          required_quantity: requiredQty,
+          current_stock: Number(currentStock.toFixed(6)),
+          new_stock: Number(
+            (currentStock - requiredQty).toFixed(6)
+          ),
+          shortage: Number(shortage.toFixed(6)),
+          insufficient_stock: shortage > 0,
+          unit: stockItem.unit || null,
+          unit_cost: Number(stockItem.avg_cost_per_unit || 0)
         });
 
-
         continue;
-
       }
-
 
       // ========================================================
       // SUB-RECIPE INGREDIENT
       // ========================================================
 
-      if (
-        ingredientType === "recipe"
-      ) {
+      if (ingredientType === "recipe") {
+        const subRecipeId = Number(ing.sub_recipe_id);
 
-        const subRecipeId =
-          Number(
-            ing.sub_recipe_id
-          );
-
-
-        if (
-          !Number.isFinite(
-            subRecipeId
-          ) ||
-          subRecipeId <= 0
-        ) {
-
-          console.error(
-            "❌ AUTO PRODUCE: SUB-RECIPE ID MISSING",
-            {
-              recipeId,
-              productionIngredientId:
-                ing.id,
-              ingredientId,
-              ingredientType,
-              subRecipeId:
-                ing.sub_recipe_id
-            }
-          );
-
+        if (!Number.isFinite(subRecipeId) || subRecipeId <= 0) {
           return {
             success: false,
-            error:
-              "SUB_RECIPE_ID_REQUIRED"
+            error: "SUB_RECIPE_ID_REQUIRED",
+            warnings
           };
-
         }
 
-
-        // ======================================================
-        // GET SUB-RECIPE
-        // ======================================================
-
-        const subRecipe =
-          await db.prepare(`
-            SELECT
-              id,
-              name,
-              output_quantity,
-              output_unit,
-              recipe_type,
-              calculated_cost_per_unit
-            FROM production_recipes
-            WHERE id = ?
-              AND location_id = ?
-            LIMIT 1
-          `)
-          .bind(
-            subRecipeId,
-            inventoryLocationId
-          )
+        const subRecipe = await db.prepare(`
+          SELECT
+            id,
+            name,
+            output_quantity,
+            output_unit,
+            recipe_type,
+            calculated_cost_per_unit
+          FROM production_recipes
+          WHERE id = ?
+            AND location_id = ?
+          LIMIT 1
+        `)
+          .bind(subRecipeId, inventoryLocationId)
           .first();
-
 
         if (!subRecipe) {
-
-          console.error(
-            "❌ AUTO PRODUCE: SUB-RECIPE NOT FOUND",
-            {
-              parentRecipeId:
-                recipeId,
-              subRecipeId,
-              ingredientId,
-              inventoryLocationId
-            }
-          );
-
           return {
             success: false,
-            error:
-              `SUB_RECIPE_NOT_FOUND_${subRecipeId}`
+            error: `SUB_RECIPE_NOT_FOUND_${subRecipeId}`,
+            warnings
           };
-
         }
 
-
-        // ======================================================
-        // GET SUB-RECIPE INVENTORY ITEM
-        // ======================================================
-
-        const subRecipeInventoryItem =
-          await db.prepare(`
-            SELECT
-              id,
-              name,
-              stock_quantity,
-              avg_cost_per_unit,
-              unit,
-              recipe_id
-            FROM inventory_items
-            WHERE id = ?
-              AND location_id = ?
-            LIMIT 1
-          `)
-          .bind(
-            ingredientId,
-            inventoryLocationId
-          )
+        const subRecipeInventoryItem = await db.prepare(`
+          SELECT
+            id,
+            name,
+            stock_quantity,
+            avg_cost_per_unit,
+            unit,
+            recipe_id
+          FROM inventory_items
+          WHERE id = ?
+            AND location_id = ?
+          LIMIT 1
+        `)
+          .bind(ingredientId, inventoryLocationId)
           .first();
 
-
         if (!subRecipeInventoryItem) {
-
-          console.error(
-            "❌ AUTO PRODUCE: SUB-RECIPE INVENTORY ITEM NOT FOUND",
-            {
-              parentRecipeId:
-                recipeId,
-              subRecipeId,
-              inventoryItemId:
-                ingredientId,
-              inventoryLocationId
-            }
-          );
-
           return {
             success: false,
-            error:
-              `SUB_RECIPE_INVENTORY_ITEM_NOT_FOUND_${ingredientId}`
+            error: `SUB_RECIPE_INVENTORY_ITEM_NOT_FOUND_${ingredientId}`,
+            warnings
           };
-
         }
-
-
-        // ======================================================
-        // REQUIRED PORTIONS
-        // ======================================================
 
         const quantityPerPortion =
-          Number(
-            ing.quantity_required
-          );
-
+          Number(ing.quantity_required);
 
         if (
-          !Number.isFinite(
-            quantityPerPortion
-          ) ||
+          !Number.isFinite(quantityPerPortion) ||
           quantityPerPortion < 0
         ) {
-
           return {
             success: false,
-            error:
-              `INVALID_SUB_RECIPE_QUANTITY_${ingredientId}`
+            error: `INVALID_SUB_RECIPE_QUANTITY_${ingredientId}`,
+            warnings
           };
-
         }
 
+        const requiredSubRecipePortions = Number(
+          (quantityPerPortion * productionMultiplier).toFixed(6)
+        );
 
-        const requiredSubRecipePortions =
-          Number(
-            (
-              quantityPerPortion *
-              productionMultiplier
-            ).toFixed(6)
-          );
-
-
-        if (
-          requiredSubRecipePortions <= 0
-        ) {
-
+        if (requiredSubRecipePortions <= 0) {
           continue;
-
         }
-
-
-        // ======================================================
-        // CURRENT SUB-RECIPE STOCK
-        // ======================================================
 
         const currentSubRecipeStock =
-          Number(
-            subRecipeInventoryItem.stock_quantity || 0
+          Number(subRecipeInventoryItem.stock_quantity || 0);
+
+        const subRecipeShortage = Number(
+          Math.max(
+            requiredSubRecipePortions - currentSubRecipeStock,
+            0
+          ).toFixed(6)
+        );
+
+        // Produce only the shortage.
+        if (subRecipeShortage > 0) {
+          console.log("🍳 NESTED SUB-RECIPE SHORTAGE", {
+            parentRecipeId: recipeId,
+            subRecipeId,
+            subRecipeName: subRecipe.name,
+            inventoryItemId: ingredientId,
+            currentStock: currentSubRecipeStock,
+            requiredStock: requiredSubRecipePortions,
+            shortage: subRecipeShortage,
+            inventoryLocationId
+          });
+
+          const nestedResult = await autoProduceSubRecipe(
+            db,
+            subRecipeId,
+            subRecipeShortage,
+            inventoryLocationId,
+            referenceId
           );
 
-
-        // ======================================================
-        // SHORTAGE
-        // ======================================================
-
-        const subRecipeShortage =
-          Number(
-            Math.max(
-              requiredSubRecipePortions -
-              currentSubRecipeStock,
-              0
-            ).toFixed(6)
-          );
-
-
-        // ======================================================
-        // AUTO PRODUCE NESTED SUB-RECIPE
-        // ======================================================
-
-        if (
-          subRecipeShortage > 0
-        ) {
-
-          console.log(
-            "🍳 AUTO PRODUCE: NESTED SUB-RECIPE SHORTAGE",
-            {
-              parentRecipeId:
-                recipeId,
-
-              subRecipeId,
-
-              subRecipeName:
-                subRecipe.name,
-
-              inventoryItemId:
-                ingredientId,
-
-              currentStock:
-                currentSubRecipeStock,
-
-              requiredStock:
-                requiredSubRecipePortions,
-
-              shortage:
-                subRecipeShortage,
-
-              inventoryLocationId
-            }
-          );
-
-
-          const nestedResult =
-            await autoProduceSubRecipe(
-              db,
-              subRecipeId,
-              subRecipeShortage,
-              inventoryLocationId,
-              referenceId
-            );
-
-
-          // ----------------------------------------------------
-          // PROPAGATE NESTED WARNINGS
-          // ----------------------------------------------------
-
-          if (
-            nestedResult &&
-            Array.isArray(
-              nestedResult.warnings
-            )
-          ) {
-
-            warnings.push(
-              ...nestedResult.warnings
-            );
-
+          if (Array.isArray(nestedResult?.warnings)) {
+            warnings.push(...nestedResult.warnings);
           }
 
-
-          // ----------------------------------------------------
-          // IMPORTANT
-          //
-          // Genuine production/configuration failure still
-          // stops this recipe.
-          //
-          // But insufficient RAW stock does NOT fail because
-          // the nested function now returns success=true with
-          // warnings.
-          // ----------------------------------------------------
-
-          if (
-            !nestedResult ||
-            !nestedResult.success
-          ) {
-
-            console.error(
-              "❌ AUTO PRODUCE: NESTED SUB-RECIPE FAILED",
-              {
-                parentRecipeId:
-                  recipeId,
-
-                subRecipeId,
-
-                subRecipeName:
-                  subRecipe.name,
-
-                nestedResult,
-
-                inventoryLocationId
-              }
-            );
+          if (!nestedResult?.success) {
+            console.error("❌ NESTED SUB-RECIPE FAILED", {
+              parentRecipeId: recipeId,
+              subRecipeId,
+              nestedResult,
+              inventoryLocationId
+            });
 
             return {
               success: false,
@@ -2640,172 +2075,110 @@ async function autoProduceSubRecipe(
                 `NESTED_SUB_RECIPE_PRODUCTION_FAILED_${subRecipeId}`,
               warnings
             };
-
           }
-
         }
 
-
-        // ======================================================
-        // RE-READ SUB-RECIPE STOCK
-        // ======================================================
-
-        const refreshedSubRecipeItem =
-          await db.prepare(`
-            SELECT
-              id,
-              name,
-              stock_quantity,
-              avg_cost_per_unit,
-              unit,
-              recipe_id
-            FROM inventory_items
-            WHERE id = ?
-              AND location_id = ?
-            LIMIT 1
-          `)
-          .bind(
-            ingredientId,
-            inventoryLocationId
-          )
+        // Re-read stock after nested production.
+        const refreshedSubRecipeItem = await db.prepare(`
+          SELECT
+            id,
+            name,
+            stock_quantity,
+            avg_cost_per_unit,
+            unit,
+            recipe_id
+          FROM inventory_items
+          WHERE id = ?
+            AND location_id = ?
+          LIMIT 1
+        `)
+          .bind(ingredientId, inventoryLocationId)
           .first();
 
-
-        if (
-          !refreshedSubRecipeItem
-        ) {
-
+        if (!refreshedSubRecipeItem) {
           return {
             success: false,
             error:
               `SUB_RECIPE_INVENTORY_ITEM_NOT_FOUND_AFTER_PRODUCTION_${ingredientId}`,
             warnings
           };
-
         }
 
-
         const refreshedSubRecipeStock =
-          Number(
-            refreshedSubRecipeItem.stock_quantity || 0
-          );
-
-
-        // ======================================================
-        // VERIFY NESTED PRODUCTION CREATED ENOUGH
-        // ======================================================
+          Number(refreshedSubRecipeItem.stock_quantity || 0);
 
         if (
           refreshedSubRecipeStock <
           requiredSubRecipePortions
         ) {
-
-          console.error(
-            "❌ AUTO PRODUCE: NESTED SUB-RECIPE STOCK STILL SHORT",
-            {
-              parentRecipeId:
-                recipeId,
-
-              subRecipeId,
-
-              inventoryItemId:
-                ingredientId,
-
-              required:
-                requiredSubRecipePortions,
-
-              available:
-                refreshedSubRecipeStock,
-
-              inventoryLocationId
-            }
-          );
+          console.error("❌ NESTED SUB-RECIPE STOCK STILL SHORT", {
+            parentRecipeId: recipeId,
+            subRecipeId,
+            inventoryItemId: ingredientId,
+            required: requiredSubRecipePortions,
+            available: refreshedSubRecipeStock,
+            inventoryLocationId
+          });
 
           return {
             success: false,
-            error:
-              `INSUFFICIENT_SUB_RECIPE_STOCK_${subRecipeId}`,
+            error: `INSUFFICIENT_SUB_RECIPE_STOCK_${subRecipeId}`,
             warnings
           };
-
         }
 
+        // Conditional update prevents consuming a stale sub-recipe
+        // stock snapshot if another operation changes it.
+        const nestedStockAfterConsumption = Number(
+          (
+            refreshedSubRecipeStock -
+            requiredSubRecipePortions
+          ).toFixed(6)
+        );
 
-        // ======================================================
-        // CONSUME NESTED SUB-RECIPE
-        // ======================================================
-
-        const nestedStockAfterConsumption =
-          Number(
-            (
-              refreshedSubRecipeStock -
-              requiredSubRecipePortions
-            ).toFixed(6)
-          );
-
-
-        const nestedDeductionResult =
-          await db.prepare(`
-            UPDATE inventory_items
-            SET
-              stock_quantity = ?
-            WHERE id = ?
-              AND location_id = ?
-              AND stock_quantity = ?
-          `)
+        const nestedDeductionResult = await db.prepare(`
+          UPDATE inventory_items
+          SET stock_quantity = ?
+          WHERE id = ?
+            AND location_id = ?
+            AND stock_quantity = ?
+        `)
           .bind(
             nestedStockAfterConsumption,
-
             ingredientId,
-
             inventoryLocationId,
-
             refreshedSubRecipeStock
           )
           .run();
-
 
         if (
           !nestedDeductionResult.meta ||
           nestedDeductionResult.meta.changes !== 1
         ) {
-
           console.error(
-            "❌ AUTO PRODUCE: NESTED SUB-RECIPE STOCK DEDUCTION FAILED",
+            "❌ NESTED SUB-RECIPE STOCK DEDUCTION FAILED",
             {
               recipeId,
               subRecipeId,
-              inventoryItemId:
-                ingredientId,
-              required:
-                requiredSubRecipePortions,
-              available:
-                refreshedSubRecipeStock,
+              inventoryItemId: ingredientId,
+              required: requiredSubRecipePortions,
+              available: refreshedSubRecipeStock,
               inventoryLocationId
             }
           );
 
           return {
             success: false,
-            error:
-              `FAILED_TO_DEDUCT_SUB_RECIPE_${subRecipeId}`,
+            error: `FAILED_TO_DEDUCT_SUB_RECIPE_${subRecipeId}`,
             warnings
           };
-
         }
 
-
-        // ======================================================
-        // SUB-RECIPE PRODUCTION MOVEMENT
-        // ======================================================
-
-        const subRecipeCostPerPortion =
-          Number(
-            subRecipe.calculated_cost_per_unit ||
-            refreshedSubRecipeItem.avg_cost_per_unit ||
-            0
-          );
-
+        const subRecipeCostPerPortion = Number(
+          subRecipe.calculated_cost_per_unit ||
+          refreshedSubRecipeItem.avg_cost_per_unit ||
+          0
+        );
 
         await db.prepare(`
           INSERT INTO inventory_movements
@@ -2823,168 +2196,115 @@ async function autoProduceSubRecipe(
           (
             ?, ?, 'OUT',
             ?, ?, 'PRODUCTION', ?,
-            datetime(
-              'now',
-              '+5 hours',
-              '+30 minutes'
-            )
+            datetime('now', '+5 hours', '+30 minutes')
           )
         `)
-        .bind(
-          inventoryLocationId,
+          .bind(
+            inventoryLocationId,
+            ingredientId,
+            requiredSubRecipePortions,
+            Number(subRecipeCostPerPortion.toFixed(6)),
+            recipeId
+          )
+          .run();
 
-          ingredientId,
-
-          requiredSubRecipePortions,
-
-          Number(
-            subRecipeCostPerPortion.toFixed(6)
-          ),
-
-          recipeId
-        )
-        .run();
-
-
-        console.log(
-          "✅ AUTO PRODUCE: NESTED SUB-RECIPE CONSUMED",
-          {
-            parentRecipeId:
-              recipeId,
-
-            subRecipeId,
-
-            subRecipeName:
-              subRecipe.name,
-
-            inventoryItemId:
-              ingredientId,
-
-            quantity:
-              requiredSubRecipePortions,
-
-            stockBefore:
-              refreshedSubRecipeStock,
-
-            stockAfter:
-              nestedStockAfterConsumption,
-
-            inventoryLocationId
-          }
-        );
-
+        console.log("✅ NESTED SUB-RECIPE CONSUMED", {
+          parentRecipeId: recipeId,
+          subRecipeId,
+          subRecipeName: subRecipe.name,
+          inventoryItemId: ingredientId,
+          quantity: requiredSubRecipePortions,
+          stockBefore: refreshedSubRecipeStock,
+          stockAfter: nestedStockAfterConsumption,
+          inventoryLocationId
+        });
 
         continue;
-
       }
 
-
-      // ========================================================
-      // UNKNOWN INGREDIENT TYPE
-      // ========================================================
-
-      console.error(
-        "❌ AUTO PRODUCE: UNKNOWN INGREDIENT TYPE",
-        {
-          recipeId,
-          ingredientId,
-          ingredientType:
-            ing.ingredient_type,
-          inventoryLocationId
-        }
-      );
-
+      console.error("❌ UNKNOWN INGREDIENT TYPE", {
+        recipeId,
+        ingredientId,
+        ingredientType: ing.ingredient_type,
+        inventoryLocationId
+      });
 
       return {
         success: false,
-        error:
-          `UNKNOWN_INGREDIENT_TYPE_${ingredientType}`,
+        error: `UNKNOWN_INGREDIENT_TYPE_${ingredientType}`,
         warnings
       };
-
     }
-
 
     // ==========================================================
     // DEDUCT RAW INGREDIENTS
     //
-    // IMPORTANT:
-    //
-    // NO:
-    //
-    //   AND stock_quantity >= ?
-    //
-    // Negative stock is intentionally allowed.
+    // FIX: Atomic subtraction avoids stale-snapshot conflicts
+    // when nested recipes have already consumed the same raw item.
+    // Negative stock remains intentionally allowed.
     // ==========================================================
 
-    for (
-      const deduction of
-      deductions
-    ) {
-
-      const updateResult =
-        await db.prepare(`
-          UPDATE inventory_items
-          SET
-            stock_quantity = ?
-          WHERE id = ?
-            AND location_id = ?
-            AND stock_quantity = ?
-        `)
-        .bind(
-          deduction.new_stock,
-
-          deduction.item_id,
-
-          inventoryLocationId,
-
-          deduction.current_stock
+    for (const deduction of deductions) {
+      const updatedStock = await db.prepare(`
+        UPDATE inventory_items
+        SET stock_quantity = ROUND(
+          COALESCE(stock_quantity, 0) - ?, 6
         )
-        .run();
-
+        WHERE id = ?
+          AND location_id = ?
+        RETURNING stock_quantity
+      `)
+        .bind(
+          Number(deduction.required_quantity),
+          deduction.item_id,
+          inventoryLocationId
+        )
+        .first();
 
       if (
-        !updateResult.meta ||
-        updateResult.meta.changes !== 1
+        !updatedStock ||
+        updatedStock.stock_quantity === undefined ||
+        updatedStock.stock_quantity === null
       ) {
-
-        console.error(
-          "❌ AUTO PRODUCE: RAW STOCK UPDATE FAILED",
-          {
-            recipeId,
-
-            ingredientId:
-              deduction.item_id,
-
-            ingredientName:
-              deduction.name,
-
-            requiredQty:
-              deduction.required_quantity,
-
-            currentStock:
-              deduction.current_stock,
-
-            expectedNewStock:
-              deduction.new_stock,
-
-            inventoryLocationId
-          }
-        );
+        console.error("❌ RAW STOCK UPDATE FAILED", {
+          recipeId,
+          ingredientId: deduction.item_id,
+          ingredientName: deduction.name,
+          requiredQty: deduction.required_quantity,
+          inventoryLocationId
+        });
 
         return {
           success: false,
-          error:
-            `FAILED_TO_DEDUCT_${deduction.item_id}`,
+          error: `FAILED_TO_DEDUCT_${deduction.item_id}`,
           warnings
         };
-
       }
 
+      // RETURNING gives the stock value after this atomic deduction.
+      const actualStockAfter =
+        Number(updatedStock.stock_quantity);
 
-      // ========================================================
-      // RAW PRODUCTION OUT MOVEMENT
-      // ========================================================
+      const actualStockBefore = Number(
+        (
+          actualStockAfter +
+          Number(deduction.required_quantity)
+        ).toFixed(6)
+      );
+
+      const actuallyInsufficientStock =
+        actualStockBefore < Number(deduction.required_quantity);
+
+      // Update logs and result data from the actual deduction.
+      deduction.current_stock = actualStockBefore;
+      deduction.new_stock = actualStockAfter;
+      deduction.insufficient_stock = actuallyInsufficientStock;
+      deduction.shortage = Number(
+        Math.max(
+          Number(deduction.required_quantity) - actualStockBefore,
+          0
+        ).toFixed(6)
+      );
 
       await db.prepare(`
         INSERT INTO inventory_movements
@@ -3002,185 +2322,91 @@ async function autoProduceSubRecipe(
         (
           ?, ?, 'OUT',
           ?, ?, 'PRODUCTION', ?,
-          datetime(
-            'now',
-            '+5 hours',
-            '+30 minutes'
-          )
+          datetime('now', '+5 hours', '+30 minutes')
         )
       `)
-      .bind(
-        inventoryLocationId,
-
-        deduction.item_id,
-
-        Number(
-          deduction.required_quantity
-        ),
-
-        Number(
-          deduction.unit_cost.toFixed(6)
-        ),
-
-        recipeId
-      )
-      .run();
-
+        .bind(
+          inventoryLocationId,
+          deduction.item_id,
+          Number(deduction.required_quantity),
+          Number(deduction.unit_cost.toFixed(6)),
+          recipeId
+        )
+        .run();
 
       console.log(
         deduction.insufficient_stock
-          ? "⚠️ AUTO PRODUCTION RAW DEDUCTED WITH NEGATIVE STOCK:"
-          : "✅ AUTO PRODUCTION RAW DEDUCTED:",
+          ? "⚠️ RAW DEDUCTED WITH NEGATIVE STOCK"
+          : "✅ RAW INGREDIENT DEDUCTED",
         {
           recipeId,
-
-          ingredientId:
-            deduction.item_id,
-
-          ingredientName:
-            deduction.name,
-
-          quantity:
-            deduction.required_quantity,
-
-          stockBefore:
-            deduction.current_stock,
-
-          stockAfter:
-            deduction.new_stock,
-
-          insufficientStock:
-            deduction.insufficient_stock,
-
-          portionsProduced:
-            qtyNeeded,
-
+          ingredientId: deduction.item_id,
+          ingredientName: deduction.name,
+          quantity: deduction.required_quantity,
+          stockBefore: deduction.current_stock,
+          stockAfter: deduction.new_stock,
+          insufficientStock: deduction.insufficient_stock,
+          portionsProduced: qtyNeeded,
           portionSize,
-
           portionUnit,
-
           inventoryLocationId
         }
       );
-
     }
-
 
     // ==========================================================
     // ADD PRODUCED PORTIONS
     // ==========================================================
 
-    const newFinishedStock =
-      Number(
-        (
-          currentFinishedStock +
-          qtyNeeded
-        ).toFixed(4)
-      );
-
-
-    console.log(
-      "🏭 ADDING FINISHED PORTIONS:",
-      {
-        recipeId,
-
-        recipeName:
-          recipe.name,
-
-        inventoryItemId:
-          finishedItem.id,
-
-        inventoryItemName:
-          finishedItem.name,
-
-        currentFinishedStock,
-
-        portionsProduced:
-          qtyNeeded,
-
-        newFinishedStock,
-
-        portionSize,
-
-        portionUnit,
-
-        inventoryLocationId
-      }
+    const newFinishedStock = Number(
+      (currentFinishedStock + qtyNeeded).toFixed(4)
     );
 
-
-    // ==========================================================
-    // UPDATE FINISHED INVENTORY
-    // ==========================================================
-
-    const productionUpdate =
-      await db.prepare(`
-        UPDATE inventory_items
-        SET
-          stock_quantity = ?
-        WHERE id = ?
-          AND location_id = ?
-          AND stock_quantity = ?
-      `)
+    // Keep the existing conditional update for finished stock.
+    const productionUpdate = await db.prepare(`
+      UPDATE inventory_items
+      SET stock_quantity = ?
+      WHERE id = ?
+        AND location_id = ?
+        AND stock_quantity = ?
+    `)
       .bind(
         newFinishedStock,
-
         finishedItem.id,
-
         inventoryLocationId,
-
         currentFinishedStock
       )
       .run();
-
 
     if (
       !productionUpdate.meta ||
       productionUpdate.meta.changes !== 1
     ) {
-
-      console.error(
-        "❌ AUTO PRODUCE: FAILED TO ADD FINISHED PORTIONS",
-        {
-          recipeId,
-
-          finishedItemId:
-            finishedItem.id,
-
-          portionsProduced:
-            qtyNeeded,
-
-          stockBefore:
-            currentFinishedStock,
-
-          expectedStock:
-            newFinishedStock,
-
-          inventoryLocationId
-        }
-      );
+      console.error("❌ FAILED TO ADD PRODUCED PORTIONS", {
+        recipeId,
+        finishedItemId: finishedItem.id,
+        portionsProduced: qtyNeeded,
+        stockBefore: currentFinishedStock,
+        expectedStock: newFinishedStock,
+        inventoryLocationId
+      });
 
       return {
         success: false,
-        error:
-          "FAILED_TO_ADD_PRODUCED_PORTIONS",
+        error: "FAILED_TO_ADD_PRODUCED_PORTIONS",
         warnings
       };
-
     }
-
 
     // ==========================================================
     // PRODUCTION IN MOVEMENT
     // ==========================================================
 
-    const finishedCostPerPortion =
-      Number(
-        recipe.calculated_cost_per_unit ||
-        finishedItem.avg_cost_per_unit ||
-        0
-      );
-
+    const finishedCostPerPortion = Number(
+      recipe.calculated_cost_per_unit ||
+      finishedItem.avg_cost_per_unit ||
+      0
+    );
 
     await db.prepare(`
       INSERT INTO inventory_movements
@@ -3198,278 +2424,123 @@ async function autoProduceSubRecipe(
       (
         ?, ?, 'IN',
         ?, ?, 'PRODUCTION', ?,
-        datetime(
-          'now',
-          '+5 hours',
-          '+30 minutes'
-        )
+        datetime('now', '+5 hours', '+30 minutes')
       )
     `)
-    .bind(
-      inventoryLocationId,
-
-      finishedItem.id,
-
-      Number(
-        qtyNeeded.toFixed(4)
-      ),
-
-      Number(
-        finishedCostPerPortion.toFixed(6)
-      ),
-
-      recipeId
-    )
-    .run();
-
+      .bind(
+        inventoryLocationId,
+        finishedItem.id,
+        Number(qtyNeeded.toFixed(4)),
+        Number(finishedCostPerPortion.toFixed(6)),
+        recipeId
+      )
+      .run();
 
     // ==========================================================
     // VERIFY FINISHED STOCK
     // ==========================================================
 
-    const verifyFinished =
-      await db.prepare(`
-        SELECT
-          id,
-          name,
-          recipe_id,
-          stock_quantity,
-          unit
-        FROM inventory_items
-        WHERE id = ?
-          AND location_id = ?
-        LIMIT 1
-      `)
-      .bind(
-        finishedItem.id,
-        inventoryLocationId
-      )
+    const verifyFinished = await db.prepare(`
+      SELECT
+        id,
+        name,
+        recipe_id,
+        stock_quantity,
+        unit
+      FROM inventory_items
+      WHERE id = ?
+        AND location_id = ?
+      LIMIT 1
+    `)
+      .bind(finishedItem.id, inventoryLocationId)
       .first();
 
-
-    if (
-      !verifyFinished
-    ) {
-
-      console.error(
-        "❌ AUTO PRODUCE: FINISHED ITEM VERIFICATION FAILED",
-        {
-          recipeId,
-
-          finishedItemId:
-            finishedItem.id,
-
-          inventoryLocationId
-        }
-      );
-
+    if (!verifyFinished) {
       return {
         success: false,
-        error:
-          "AUTO_PRODUCTION_FINISHED_ITEM_VERIFICATION_FAILED",
+        error: "AUTO_PRODUCTION_FINISHED_ITEM_VERIFICATION_FAILED",
         warnings
       };
-
     }
-
 
     const verifiedStock =
-      Number(
-        verifyFinished.stock_quantity || 0
-      );
+      Number(verifyFinished.stock_quantity || 0);
 
-
-    // ==========================================================
-    // VERIFY STOCK
-    // ==========================================================
-
-    if (
-      verifiedStock <
-      newFinishedStock
-    ) {
-
-      console.error(
-        "❌ AUTO PRODUCTION STOCK VERIFICATION FAILED",
-        {
-          recipeId,
-
-          recipeName:
-            recipe.name,
-
-          finishedInventoryItemId:
-            finishedItem.id,
-
-          stockBefore:
-            currentFinishedStock,
-
-          portionsProduced:
-            qtyNeeded,
-
-          expectedStock:
-            newFinishedStock,
-
-          actualStock:
-            verifiedStock,
-
-          inventoryLocationId
-        }
-      );
+    if (verifiedStock < newFinishedStock) {
+      console.error("❌ AUTO PRODUCTION STOCK VERIFICATION FAILED", {
+        recipeId,
+        recipeName: recipe.name,
+        finishedInventoryItemId: finishedItem.id,
+        stockBefore: currentFinishedStock,
+        portionsProduced: qtyNeeded,
+        expectedStock: newFinishedStock,
+        actualStock: verifiedStock,
+        inventoryLocationId
+      });
 
       return {
         success: false,
-        error:
-          "AUTO_PRODUCTION_STOCK_VERIFICATION_FAILED",
+        error: "AUTO_PRODUCTION_STOCK_VERIFICATION_FAILED",
         warnings
       };
-
     }
-
 
     // ==========================================================
     // SUCCESS
     // ==========================================================
 
-    console.log(
-      "🎉🎉🎉 AUTO SUB-RECIPE PRODUCTION COMPLETE 🎉🎉🎉",
-      {
-        recipeId,
-
-        recipeName:
-          recipe.name,
-
-        inventoryLocationId,
-
-        portionsProduced:
-          qtyNeeded,
-
-        portionSize,
-
-        portionUnit,
-
-        inventoryItemId:
-          finishedItem.id,
-
-        inventoryItemName:
-          finishedItem.name,
-
-        stockBefore:
-          currentFinishedStock,
-
-        stockAfter:
-          verifiedStock,
-
-        rawIngredientsConsumed:
-          deductions,
-
-        warnings,
-
-        productionMovement:
-          "IN",
-
-        productionMovementQuantity:
-          qtyNeeded,
-
-        referenceId
-      }
-    );
-
-
-    // ==========================================================
-    // RETURN SUCCESS
-    //
-    // SUCCESS = TRUE EVEN WHEN WARNINGS EXIST.
-    // ==========================================================
-
-    return {
-
-      success:
-        true,
-
-      recipe_id:
-        recipeId,
-
-      recipe_name:
-        recipe.name,
-
-      inventory_location_id:
-        inventoryLocationId,
-
-      portions_produced:
-        qtyNeeded,
-
-      portion_size:
-        portionSize,
-
-      portion_unit:
-        portionUnit,
-
-      finished_inventory_item_id:
-        finishedItem.id,
-
-      finished_stock_before:
-        currentFinishedStock,
-
-      finished_stock_after:
-        verifiedStock,
-
-      production_multiplier:
-        productionMultiplier,
-
-      ingredients_consumed:
-        deductions,
-
+    console.log("🎉 AUTO SUB-RECIPE PRODUCTION COMPLETE", {
+      recipeId,
+      recipeName: recipe.name,
+      inventoryLocationId,
+      portionsProduced: qtyNeeded,
+      portionSize,
+      portionUnit,
+      inventoryItemId: finishedItem.id,
+      inventoryItemName: finishedItem.name,
+      stockBefore: currentFinishedStock,
+      stockAfter: verifiedStock,
+      rawIngredientsConsumed: deductions,
       warnings,
-
-      has_warnings:
-        warnings.length > 0,
-
-      production_movement:
-        "IN",
-
-      production_movement_quantity:
-        qtyNeeded
-
-    };
-
-
-  }
-  catch (err) {
-
-    console.error(
-      "❌❌❌ autoProduceSubRecipe ERROR ❌❌❌",
-      {
-        recipeId,
-
-        portionsNeeded,
-
-        inventoryLocationId,
-
-        referenceId,
-
-        error:
-          err?.message ||
-          err,
-
-        stack:
-          err?.stack ||
-          null
-      }
-    );
-
+      productionMovement: "IN",
+      productionMovementQuantity: qtyNeeded,
+      referenceId
+    });
 
     return {
-
-      success:
-        false,
-
-      error:
-        err?.message ||
-        "AUTO_PRODUCTION_FAILED"
-
+      success: true,
+      recipe_id: recipeId,
+      recipe_name: recipe.name,
+      inventory_location_id: inventoryLocationId,
+      portions_produced: qtyNeeded,
+      portion_size: portionSize,
+      portion_unit: portionUnit,
+      finished_inventory_item_id: finishedItem.id,
+      finished_stock_before: currentFinishedStock,
+      finished_stock_after: verifiedStock,
+      production_multiplier: productionMultiplier,
+      ingredients_consumed: deductions,
+      warnings,
+      has_warnings: warnings.length > 0,
+      production_movement: "IN",
+      production_movement_quantity: qtyNeeded
     };
 
-  }
+  } catch (err) {
+    console.error("❌ autoProduceSubRecipe ERROR", {
+      recipeId,
+      portionsNeeded,
+      inventoryLocationId,
+      referenceId,
+      error: err?.message || err,
+      stack: err?.stack || null
+    });
 
+    return {
+      success: false,
+      error: err?.message || "AUTO_PRODUCTION_FAILED"
+    };
+  }
 }
 
 /* ============================================================
