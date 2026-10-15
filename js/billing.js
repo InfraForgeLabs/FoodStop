@@ -1470,8 +1470,15 @@ function showAddonSelector(
 
   addonItems.forEach(addon => {
 
-    const addonPrice =
-      Number(addon.price || 0);
+    
+   const orderType =
+     document.getElementById("orderType")?.value;
+
+   const isDelivery = orderType === "DELIVERY";
+
+   const addonPrice = isDelivery
+     ? Number(addon.online_price ?? addon.price ?? 0)
+     : Number(addon.price ?? 0);
 
 
     const row =
