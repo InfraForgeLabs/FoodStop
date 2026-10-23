@@ -1374,6 +1374,70 @@ app.get("/finance/transactions", async (c) => {
 
 });
 
+
+async function getDeliveryPending(DB, locationId, partnerName) {
+  const partner = await DB.prepare(`
+    SELECT id, name
+    FROM delivery_partners
+    WHERE location_id = ?
+      AND LOWER(name) = LOWER(?)
+      AND is_active = 1
+    LIMIT 1
+  `).bind(locationId, partnerName).first();
+
+  if (!partner) return null;
+
+  const sales = await DB.prepare(`
+    SELECT COALESCE(SUM(final_amount), 0) AS total
+    FROM orders
+    WHERE location_id = ?
+      AND payment_type = 'Online'
+      AND delivery_partner_id = ?
+  `).bind(locationId, partner.id).first();
+
+  const commission = await DB.prepare(`
+    SELECT COALESCE(SUM(amount), 0) AS total
+    FROM finance_transactions
+    WHERE location_id = ?
+      AND type = 'delivery_expense'
+      AND note = ?
+  `).bind(
+    locationId,
+    `Delivery Commission - ${partner.name}`
+  ).first();
+
+  const ads = await DB.prepare(`
+    SELECT COALESCE(SUM(amount), 0) AS total
+    FROM finance_transactions
+    WHERE location_id = ?
+      AND type = 'delivery_expense'
+      AND note = ?
+  `).bind(
+    locationId,
+    `Ads Payment - ${partner.name}`
+  ).first();
+
+  const settlements = await DB.prepare(`
+    SELECT COALESCE(SUM(amount), 0) AS total
+    FROM finance_transactions
+    WHERE location_id = ?
+      AND type = 'delivery_settlement'
+      AND note = ?
+  `).bind(locationId, partner.name).first();
+
+  const pending =
+    Number(sales?.total || 0) -
+    Number(commission?.total || 0) -
+    Number(ads?.total || 0) -
+    Number(settlements?.total || 0);
+
+  return {
+    partner,
+    pending: Math.max(0, Math.round(pending * 100) / 100)
+  };
+}
+
+
 // =========================================
 // DELIVERY
 // =========================================
@@ -1576,149 +1640,57 @@ app.get(
   }
 );
 
+
 app.post(
   "/finance/settle-delivery",
   async (c) => {
-
-    const body =
-      await c.req.json();
-
-    const user =
-      c.get("user");
-
-    await c.env.DB.prepare(`
-
-      INSERT INTO
-      finance_transactions (
-
-        location_id,
-        type,
-        wallet,
-        amount,
-        note,
-        created_by,
-        created_at
-
-      )
-
-      VALUES (
-
-        ?,
-        'delivery_settlement',
-        'UPI',
-        ?,
-        ?,
-        ?,
-        datetime('now')
-
-      )
-
-    `)
-    .bind(
-
-      user.location_id,
-      body.amount,
-      body.partner_name,
-      user.user_id
-
-    )
-    .run();
-
-    return c.json({
-      success:true
-    });
-
-});
-
-// =========================================
-// ADD DELIVERY COMMISSION
-// =========================================
-
-app.post(
-  "/finance/add-delivery-commission",
-  async (c) => {
-
     try {
-
       const body = await c.req.json();
       const user = c.get("user");
 
-      const amount =
-        Number(body.amount);
-
-      const partnerName =
-        body.partner_name;
-
-      const commissionDate =
-        body.commission_date;
-
-      // ==============================
-      // VALIDATION
-      // ==============================
+      const amount = Number(body.amount);
+      const partnerName = String(
+        body.partner_name || ""
+      ).trim();
 
       if (
-        !amount ||
+        !Number.isFinite(amount) ||
         amount <= 0 ||
-        !partnerName ||
-        !commissionDate
+        !partnerName
       ) {
-
         return c.json({
-          error:
-            "Invalid commission amount or date"
+          success: false,
+          error: "Enter a valid settlement amount and delivery partner."
         }, 400);
-
       }
 
-      // ==============================
-      // VALIDATE DATE FORMAT
-      // Expected: YYYY-MM-DD
-      // ==============================
+      const balance = await getDeliveryPending(
+        c.env.DB,
+        user.location_id,
+        partnerName
+      );
 
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(
-          commissionDate
-        )
-      ) {
-
+      if (!balance) {
         return c.json({
-          error:
-            "Invalid commission date format"
-        }, 400);
-
+          success: false,
+          error: "Delivery partner not found or inactive."
+        }, 404);
       }
 
-      // ==============================
-      // IST TIME
-      // ==============================
+      const roundedAmount = Math.round(
+        (amount + Number.EPSILON) * 100
+      ) / 100;
 
-      const istTime =
-        new Date().toLocaleTimeString(
-          "en-GB",
-          {
-            timeZone:
-              "Asia/Kolkata",
-            hour12: false
-          }
-        );
-
-      // ==============================
-      // FINAL CREATED AT
-      // Example:
-      // 2026-09-28 14:35:22
-      // ==============================
-
-      const createdAt =
-        `${commissionDate} ${istTime}`;
-
-      // ==============================
-      // INSERT COMMISSION
-      // ==============================
+      if (roundedAmount > balance.pending) {
+        return c.json({
+          success: false,
+          error: `Settlement exceeds pending balance of ₹${balance.pending.toFixed(2)}.`,
+          pending: balance.pending
+        }, 400);
+      }
 
       await c.env.DB.prepare(`
-
         INSERT INTO finance_transactions (
-
           location_id,
           type,
           wallet,
@@ -1726,171 +1698,124 @@ app.post(
           note,
           created_by,
           created_at
-
         )
-
         VALUES (
-
           ?,
-          'delivery_expense',
-          'ONLINE',
-          ?,
+          'delivery_settlement',
+          'UPI',
           ?,
           ?,
-          ?
-
+          ?,
+          datetime('now')
         )
-
       `)
-
-      .bind(
-
-        user.location_id,
-
-        amount,
-
-        `Delivery Commission - ${partnerName}`,
-
-        user.user_id,
-
-        createdAt
-
-      )
-
-      .run();
-
-      // ==============================
-      // RESPONSE
-      // ==============================
+        .bind(
+          user.location_id,
+          roundedAmount,
+          balance.partner.name,
+          user.user_id
+        )
+        .run();
 
       return c.json({
-
         success: true,
-
-        message:
-          "Delivery commission added successfully",
-
-        commission_date:
-          commissionDate
-
+        message: "Delivery settlement recorded successfully.",
+        settled_amount: roundedAmount,
+        remaining_pending: Math.max(
+          0,
+          Math.round(
+            (balance.pending - roundedAmount + Number.EPSILON) * 100
+          ) / 100
+        )
       });
 
     } catch (err) {
-
-      console.error(
-        "Delivery commission error:",
-        err
-      );
+      console.error("Delivery settlement error:", err);
 
       return c.json({
-
-        error:
-          "Commission addition failed"
-
+        success: false,
+        error: "Delivery settlement failed."
       }, 500);
-
     }
-
   }
 );
 
 
-// =========================================
-// ADD DELIVERY ADS PAYMENT
-// =========================================
-
 app.post(
-  "/finance/add-delivery-ads",
+  "/finance/add-delivery-commission",
   async (c) => {
-
     try {
+      const body = await c.req.json();
+      const user = c.get("user");
 
-      const body =
-        await c.req.json();
-
-      const user =
-        c.get("user");
-
-      const amount =
-        Number(body.amount);
-
-      const partnerName =
-        body.partner_name;
-
-      const adsDate =
-        body.ads_date;
-
-      // ==============================
-      // VALIDATION
-      // ==============================
+      const amount = Number(body.amount);
+      const partnerName = String(
+        body.partner_name || ""
+      ).trim();
+      const commissionDate = String(
+        body.commission_date || ""
+      ).trim();
 
       if (
-        !amount ||
+        !Number.isFinite(amount) ||
         amount <= 0 ||
         !partnerName ||
-        !adsDate
+        !commissionDate
       ) {
-
         return c.json({
-
-          error:
-            "Invalid ads payment amount or date"
-
+          success: false,
+          error: "Invalid commission amount, partner, or date."
         }, 400);
-
       }
-
-      // ==============================
-      // VALIDATE DATE FORMAT
-      // Expected: YYYY-MM-DD
-      // ==============================
 
       if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(
-          adsDate
-        )
+        !/^\d{4}-\d{2}-\d{2}$/.test(commissionDate) ||
+        new Date(`${commissionDate}T00:00:00Z`).toISOString().slice(0, 10)
+          !== commissionDate
       ) {
-
         return c.json({
-
-          error:
-            "Invalid ads payment date format"
-
+          success: false,
+          error: "Invalid commission date."
         }, 400);
-
       }
 
-      // ==============================
-      // IST TIME
-      // ==============================
+      const roundedAmount = Math.round(
+        (amount + Number.EPSILON) * 100
+      ) / 100;
 
-      const istTime =
-        new Date().toLocaleTimeString(
-          "en-GB",
-          {
-            timeZone:
-              "Asia/Kolkata",
-            hour12: false
-          }
-        );
+      const balance = await getDeliveryPending(
+        c.env.DB,
+        user.location_id,
+        partnerName
+      );
 
-      // ==============================
-      // FINAL CREATED AT
-      // Example:
-      // 2026-09-28 14:35:22
-      // ==============================
+      if (!balance) {
+        return c.json({
+          success: false,
+          error: "Delivery partner not found or inactive."
+        }, 404);
+      }
 
-      const createdAt =
-        `${adsDate} ${istTime}`;
+      if (roundedAmount > balance.pending) {
+        return c.json({
+          success: false,
+          error: `Commission exceeds pending balance of ₹${balance.pending.toFixed(2)}.`,
+          pending: balance.pending
+        }, 400);
+      }
 
-      // ==============================
-      // INSERT
-      // ==============================
+      const istTime = new Date().toLocaleTimeString(
+        "en-GB",
+        {
+          timeZone: "Asia/Kolkata",
+          hour12: false
+        }
+      );
+
+      const createdAt = `${commissionDate} ${istTime}`;
 
       await c.env.DB.prepare(`
-
         INSERT INTO finance_transactions (
-
           location_id,
           type,
           wallet,
@@ -1898,11 +1823,8 @@ app.post(
           note,
           created_by,
           created_at
-
         )
-
         VALUES (
-
           ?,
           'delivery_expense',
           'ONLINE',
@@ -1910,59 +1832,167 @@ app.post(
           ?,
           ?,
           ?
-
         )
-
       `)
-
-      .bind(
-
-        user.location_id,
-
-        amount,
-
-        `Ads Payment - ${partnerName}`,
-
-        user.user_id,
-
-        createdAt
-
-      )
-
-      .run();
-
-      // ==============================
-      // RESPONSE
-      // ==============================
+        .bind(
+          user.location_id,
+          roundedAmount,
+          `Delivery Commission - ${balance.partner.name}`,
+          user.user_id,
+          createdAt
+        )
+        .run();
 
       return c.json({
-
         success: true,
-
-        message:
-          "Ads payment added successfully",
-
-        ads_date:
-          adsDate
-
+        message: "Delivery commission added successfully.",
+        commission_date: commissionDate,
+        commission_amount: roundedAmount,
+        remaining_pending: Math.max(
+          0,
+          Math.round(
+            (balance.pending - roundedAmount + Number.EPSILON) * 100
+          ) / 100
+        )
       });
 
     } catch (err) {
-
-      console.error(
-        "Delivery ads payment error:",
-        err
-      );
+      console.error("Delivery commission error:", err);
 
       return c.json({
-
-        error:
-          "Ads payment addition failed"
-
+        success: false,
+        error: "Commission addition failed."
       }, 500);
-
     }
+  }
+);
 
+
+app.post(
+  "/finance/add-delivery-ads",
+  async (c) => {
+    try {
+      const body = await c.req.json();
+      const user = c.get("user");
+
+      const amount = Number(body.amount);
+      const partnerName = String(
+        body.partner_name || ""
+      ).trim();
+      const adsDate = String(
+        body.ads_date || ""
+      ).trim();
+
+      if (
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        !partnerName ||
+        !adsDate
+      ) {
+        return c.json({
+          success: false,
+          error: "Invalid ads payment amount, partner, or date."
+        }, 400);
+      }
+
+      const parsedDate = new Date(`${adsDate}T00:00:00Z`);
+
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(adsDate) ||
+        !Number.isFinite(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== adsDate
+      ) {
+        return c.json({
+          success: false,
+          error: "Invalid ads payment date."
+        }, 400);
+      }
+
+      const roundedAmount = Math.round(
+        (amount + Number.EPSILON) * 100
+      ) / 100;
+
+      const balance = await getDeliveryPending(
+        c.env.DB,
+        user.location_id,
+        partnerName
+      );
+
+      if (!balance) {
+        return c.json({
+          success: false,
+          error: "Delivery partner not found or inactive."
+        }, 404);
+      }
+
+      if (roundedAmount > balance.pending) {
+        return c.json({
+          success: false,
+          error: `Ads payment exceeds pending balance of ₹${balance.pending.toFixed(2)}.`,
+          pending: balance.pending
+        }, 400);
+      }
+
+      const istTime = new Date().toLocaleTimeString(
+        "en-GB",
+        {
+          timeZone: "Asia/Kolkata",
+          hour12: false
+        }
+      );
+
+      const createdAt = `${adsDate} ${istTime}`;
+
+      await c.env.DB.prepare(`
+        INSERT INTO finance_transactions (
+          location_id,
+          type,
+          wallet,
+          amount,
+          note,
+          created_by,
+          created_at
+        )
+        VALUES (
+          ?,
+          'delivery_expense',
+          'ONLINE',
+          ?,
+          ?,
+          ?,
+          ?
+        )
+      `)
+        .bind(
+          user.location_id,
+          roundedAmount,
+          `Ads Payment - ${balance.partner.name}`,
+          user.user_id,
+          createdAt
+        )
+        .run();
+
+      return c.json({
+        success: true,
+        message: "Delivery ads payment added successfully.",
+        ads_date: adsDate,
+        ads_amount: roundedAmount,
+        remaining_pending: Math.max(
+          0,
+          Math.round(
+            (balance.pending - roundedAmount + Number.EPSILON) * 100
+          ) / 100
+        )
+      });
+
+    } catch (err) {
+      console.error("Delivery ads payment error:", err);
+
+      return c.json({
+        success: false,
+        error: "Ads payment addition failed."
+      }, 500);
+    }
   }
 );
 
