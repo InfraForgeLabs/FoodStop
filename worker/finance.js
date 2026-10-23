@@ -1438,6 +1438,95 @@ async function getDeliveryPending(DB, locationId, partnerName) {
 }
 
 
+async function insertDeliveryDeductionIfPending(
+  DB,
+  {
+    locationId,
+    partnerName,
+    amount,
+    type,
+    wallet,
+    notePrefix,
+    createdBy,
+    createdAt = null
+  }
+) {
+  const amountCents = Math.round(amount * 100);
+
+  const result = await DB.prepare(`
+    INSERT INTO finance_transactions (
+      location_id,
+      type,
+      wallet,
+      amount,
+      note,
+      created_by,
+      created_at
+    )
+    SELECT
+      dp.location_id,
+      ?,
+      ?,
+      ?,
+      ? || dp.name,
+      ?,
+      COALESCE(?, datetime('now'))
+    FROM delivery_partners dp
+    WHERE dp.location_id = ?
+      AND LOWER(dp.name) = LOWER(?)
+      AND dp.is_active = 1
+      AND ? <= (
+        ROUND((
+          SELECT COALESCE(SUM(o.final_amount), 0)
+          FROM orders o
+          WHERE o.location_id = dp.location_id
+            AND o.payment_type = 'Online'
+            AND o.delivery_partner_id = dp.id
+        ) * 100)
+        -
+        ROUND((
+          SELECT COALESCE(SUM(ft.amount), 0)
+          FROM finance_transactions ft
+          WHERE ft.location_id = dp.location_id
+            AND ft.type = 'delivery_expense'
+            AND ft.note = 'Delivery Commission - ' || dp.name
+        ) * 100)
+        -
+        ROUND((
+          SELECT COALESCE(SUM(ft.amount), 0)
+          FROM finance_transactions ft
+          WHERE ft.location_id = dp.location_id
+            AND ft.type = 'delivery_expense'
+            AND ft.note = 'Ads Payment - ' || dp.name
+        ) * 100)
+        -
+        ROUND((
+          SELECT COALESCE(SUM(ft.amount), 0)
+          FROM finance_transactions ft
+          WHERE ft.location_id = dp.location_id
+            AND ft.type = 'delivery_settlement'
+            AND ft.note = dp.name
+        ) * 100)
+      )
+    LIMIT 1
+  `)
+    .bind(
+      type,
+      wallet,
+      amountCents / 100,
+      notePrefix,
+      createdBy,
+      createdAt,
+      locationId,
+      partnerName,
+      amountCents
+    )
+    .run();
+
+  return Number(result.meta?.changes || 0) > 0;
+}
+
+
 // =========================================
 // DELIVERY
 // =========================================
@@ -1664,6 +1753,16 @@ app.post(
         }, 400);
       }
 
+      const roundedAmount =
+        Math.round((amount + Number.EPSILON) * 100) / 100;
+
+      if (roundedAmount <= 0) {
+        return c.json({
+          success: false,
+          error: "Settlement amount must be greater than zero."
+        }, 400);
+      }
+
       const balance = await getDeliveryPending(
         c.env.DB,
         user.location_id,
@@ -1677,10 +1776,6 @@ app.post(
         }, 404);
       }
 
-      const roundedAmount = Math.round(
-        (amount + Number.EPSILON) * 100
-      ) / 100;
-
       if (roundedAmount > balance.pending) {
         return c.json({
           success: false,
@@ -1689,44 +1784,51 @@ app.post(
         }, 400);
       }
 
-      await c.env.DB.prepare(`
-        INSERT INTO finance_transactions (
-          location_id,
-          type,
-          wallet,
-          amount,
-          note,
-          created_by,
-          created_at
-        )
-        VALUES (
-          ?,
-          'delivery_settlement',
-          'UPI',
-          ?,
-          ?,
-          ?,
-          datetime('now')
-        )
-      `)
-        .bind(
+      const inserted = await insertDeliveryDeductionIfPending(
+        c.env.DB,
+        {
+          locationId: user.location_id,
+          partnerName,
+          amount: roundedAmount,
+          type: "delivery_settlement",
+          wallet: "UPI",
+          notePrefix: "",
+          createdBy: user.user_id
+        }
+      );
+
+      if (!inserted) {
+        const latestBalance = await getDeliveryPending(
+          c.env.DB,
           user.location_id,
-          roundedAmount,
-          balance.partner.name,
-          user.user_id
-        )
-        .run();
+          partnerName
+        );
+
+        if (!latestBalance) {
+          return c.json({
+            success: false,
+            error: "Delivery partner not found or inactive."
+          }, 404);
+        }
+
+        return c.json({
+          success: false,
+          error: `Settlement exceeds pending balance of ₹${latestBalance.pending.toFixed(2)}.`,
+          pending: latestBalance.pending
+        }, 400);
+      }
+
+      const latestBalance = await getDeliveryPending(
+        c.env.DB,
+        user.location_id,
+        partnerName
+      );
 
       return c.json({
         success: true,
         message: "Delivery settlement recorded successfully.",
         settled_amount: roundedAmount,
-        remaining_pending: Math.max(
-          0,
-          Math.round(
-            (balance.pending - roundedAmount + Number.EPSILON) * 100
-          ) / 100
-        )
+        remaining_pending: latestBalance?.pending ?? 0
       });
 
     } catch (err) {
@@ -1768,10 +1870,15 @@ app.post(
         }, 400);
       }
 
+      // Validate date safely
+      const parsedDate = new Date(
+        `${commissionDate}T00:00:00Z`
+      );
+
       if (
         !/^\d{4}-\d{2}-\d{2}$/.test(commissionDate) ||
-        new Date(`${commissionDate}T00:00:00Z`).toISOString().slice(0, 10)
-          !== commissionDate
+        !Number.isFinite(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== commissionDate
       ) {
         return c.json({
           success: false,
@@ -1779,9 +1886,15 @@ app.post(
         }, 400);
       }
 
-      const roundedAmount = Math.round(
-        (amount + Number.EPSILON) * 100
-      ) / 100;
+      const roundedAmount =
+        Math.round((amount + Number.EPSILON) * 100) / 100;
+
+      if (roundedAmount <= 0) {
+        return c.json({
+          success: false,
+          error: "Commission amount must be greater than zero."
+        }, 400);
+      }
 
       const balance = await getDeliveryPending(
         c.env.DB,
@@ -1814,46 +1927,53 @@ app.post(
 
       const createdAt = `${commissionDate} ${istTime}`;
 
-      await c.env.DB.prepare(`
-        INSERT INTO finance_transactions (
-          location_id,
-          type,
-          wallet,
-          amount,
-          note,
-          created_by,
-          created_at
-        )
-        VALUES (
-          ?,
-          'delivery_expense',
-          'ONLINE',
-          ?,
-          ?,
-          ?,
-          ?
-        )
-      `)
-        .bind(
-          user.location_id,
-          roundedAmount,
-          `Delivery Commission - ${balance.partner.name}`,
-          user.user_id,
+      const inserted = await insertDeliveryDeductionIfPending(
+        c.env.DB,
+        {
+          locationId: user.location_id,
+          partnerName,
+          amount: roundedAmount,
+          type: "delivery_expense",
+          wallet: "ONLINE",
+          notePrefix: "Delivery Commission - ",
+          createdBy: user.user_id,
           createdAt
-        )
-        .run();
+        }
+      );
+
+      if (!inserted) {
+        const latestBalance = await getDeliveryPending(
+          c.env.DB,
+          user.location_id,
+          partnerName
+        );
+
+        if (!latestBalance) {
+          return c.json({
+            success: false,
+            error: "Delivery partner not found or inactive."
+          }, 404);
+        }
+
+        return c.json({
+          success: false,
+          error: `Commission exceeds pending balance of ₹${latestBalance.pending.toFixed(2)}.`,
+          pending: latestBalance.pending
+        }, 400);
+      }
+
+      const latestBalance = await getDeliveryPending(
+        c.env.DB,
+        user.location_id,
+        partnerName
+      );
 
       return c.json({
         success: true,
         message: "Delivery commission added successfully.",
         commission_date: commissionDate,
         commission_amount: roundedAmount,
-        remaining_pending: Math.max(
-          0,
-          Math.round(
-            (balance.pending - roundedAmount + Number.EPSILON) * 100
-          ) / 100
-        )
+        remaining_pending: latestBalance?.pending ?? 0
       });
 
     } catch (err) {
@@ -1895,7 +2015,10 @@ app.post(
         }, 400);
       }
 
-      const parsedDate = new Date(`${adsDate}T00:00:00Z`);
+      // Validate date safely
+      const parsedDate = new Date(
+        `${adsDate}T00:00:00Z`
+      );
 
       if (
         !/^\d{4}-\d{2}-\d{2}$/.test(adsDate) ||
@@ -1908,9 +2031,15 @@ app.post(
         }, 400);
       }
 
-      const roundedAmount = Math.round(
-        (amount + Number.EPSILON) * 100
-      ) / 100;
+      const roundedAmount =
+        Math.round((amount + Number.EPSILON) * 100) / 100;
+
+      if (roundedAmount <= 0) {
+        return c.json({
+          success: false,
+          error: "Ads payment amount must be greater than zero."
+        }, 400);
+      }
 
       const balance = await getDeliveryPending(
         c.env.DB,
@@ -1943,46 +2072,53 @@ app.post(
 
       const createdAt = `${adsDate} ${istTime}`;
 
-      await c.env.DB.prepare(`
-        INSERT INTO finance_transactions (
-          location_id,
-          type,
-          wallet,
-          amount,
-          note,
-          created_by,
-          created_at
-        )
-        VALUES (
-          ?,
-          'delivery_expense',
-          'ONLINE',
-          ?,
-          ?,
-          ?,
-          ?
-        )
-      `)
-        .bind(
-          user.location_id,
-          roundedAmount,
-          `Ads Payment - ${balance.partner.name}`,
-          user.user_id,
+      const inserted = await insertDeliveryDeductionIfPending(
+        c.env.DB,
+        {
+          locationId: user.location_id,
+          partnerName,
+          amount: roundedAmount,
+          type: "delivery_expense",
+          wallet: "ONLINE",
+          notePrefix: "Ads Payment - ",
+          createdBy: user.user_id,
           createdAt
-        )
-        .run();
+        }
+      );
+
+      if (!inserted) {
+        const latestBalance = await getDeliveryPending(
+          c.env.DB,
+          user.location_id,
+          partnerName
+        );
+
+        if (!latestBalance) {
+          return c.json({
+            success: false,
+            error: "Delivery partner not found or inactive."
+          }, 404);
+        }
+
+        return c.json({
+          success: false,
+          error: `Ads payment exceeds pending balance of ₹${latestBalance.pending.toFixed(2)}.`,
+          pending: latestBalance.pending
+        }, 400);
+      }
+
+      const latestBalance = await getDeliveryPending(
+        c.env.DB,
+        user.location_id,
+        partnerName
+      );
 
       return c.json({
         success: true,
         message: "Delivery ads payment added successfully.",
         ads_date: adsDate,
         ads_amount: roundedAmount,
-        remaining_pending: Math.max(
-          0,
-          Math.round(
-            (balance.pending - roundedAmount + Number.EPSILON) * 100
-          ) / 100
-        )
+        remaining_pending: latestBalance?.pending ?? 0
       });
 
     } catch (err) {
@@ -1995,5 +2131,6 @@ app.post(
     }
   }
 );
+
 
 export default app;
