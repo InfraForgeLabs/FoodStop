@@ -1423,7 +1423,10 @@ async function getDeliveryPending(DB, locationId, partnerName) {
     WHERE location_id = ?
       AND type = 'delivery_settlement'
       AND note = ?
-  `).bind(locationId, partner.name).first();
+  `).bind(
+    locationId, 
+    `Delivery Settlement - ${partner.name}`
+  ).first();
 
   const pending =
     Number(sales?.total || 0) -
@@ -1527,27 +1530,22 @@ async function insertDeliveryDeductionIfPending(
 }
 
 
-// =========================================
-// DELIVERY
-// =========================================
+
+ // =========================================
+ // DELIVERY
+ // =========================================
 
 app.get(
   "/finance/delivery-settlements",
   async (c) => {
-
     const user = c.get("user");
 
-    const partners =
-      await c.env.DB.prepare(`
-
-        SELECT
-          id,
-          name
-        FROM delivery_partners
-        WHERE location_id = ?
+    const partners = await c.env.DB.prepare(`
+      SELECT id, name
+      FROM delivery_partners
+      WHERE location_id = ?
         AND is_active = 1
-
-      `)
+    `)
       .bind(user.location_id)
       .all();
 
@@ -1559,173 +1557,102 @@ app.get(
       // Total Online Sales
       // =====================
 
-      const sales =
-        await c.env.DB.prepare(`
-
-          SELECT
-            COALESCE(
-              SUM(final_amount),
-              0
-            ) AS total
-
-          FROM orders
-
-          WHERE location_id = ?
+      const sales = await c.env.DB.prepare(`
+        SELECT COALESCE(SUM(final_amount), 0) AS total
+        FROM orders
+        WHERE location_id = ?
           AND payment_type = 'Online'
           AND delivery_partner_id = ?
-
-        `)
-        .bind(
-          user.location_id,
-          p.id
-        )
+      `)
+        .bind(user.location_id, p.id)
         .first();
-
 
       // =====================
       // Delivery Commission
       // =====================
 
-      const commission =
-        await c.env.DB.prepare(`
-
-          SELECT
-            COALESCE(
-              SUM(amount),
-              0
-            ) AS total
-
-          FROM finance_transactions
-
-          WHERE location_id = ?
+      const commission = await c.env.DB.prepare(`
+        SELECT COALESCE(SUM(amount), 0) AS total
+        FROM finance_transactions
+        WHERE location_id = ?
           AND type = 'delivery_expense'
           AND note = ?
-
-        `)
+      `)
         .bind(
           user.location_id,
           `Delivery Commission - ${p.name}`
         )
         .first();
 
-
       // =====================
       // Ads Payment
       // =====================
 
-      const adsPayment =
-        await c.env.DB.prepare(`
-
-          SELECT
-            COALESCE(
-              SUM(amount),
-              0
-            ) AS total
-
-          FROM finance_transactions
-
-          WHERE location_id = ?
+      const adsPayment = await c.env.DB.prepare(`
+        SELECT COALESCE(SUM(amount), 0) AS total
+        FROM finance_transactions
+        WHERE location_id = ?
           AND type = 'delivery_expense'
           AND note = ?
-
-        `)
+      `)
         .bind(
           user.location_id,
           `Ads Payment - ${p.name}`
         )
         .first();
 
-
       // =====================
       // Already Settled
+      // FIX: Match the complete stored note
       // =====================
 
-      const settled =
-        await c.env.DB.prepare(`
-
-          SELECT
-            COALESCE(
-              SUM(amount),
-              0
-            ) AS total
-
-          FROM finance_transactions
-
-          WHERE location_id = ?
+      const settled = await c.env.DB.prepare(`
+        SELECT COALESCE(SUM(amount), 0) AS total
+        FROM finance_transactions
+        WHERE location_id = ?
           AND type = 'delivery_settlement'
           AND note = ?
-
-        `)
+      `)
         .bind(
           user.location_id,
-          p.name
+          `Delivery Settlement - ${p.name}`
         )
         .first();
-
 
       // =====================
       // Calculate Pending
       // =====================
 
-      const totalSales =
-        Number(sales?.total || 0);
-
-      const totalCommission =
-        Number(commission?.total || 0);
-
-      const totalAdsPayment =
-        Number(adsPayment?.total || 0);
-
-      const totalSettled =
-        Number(settled?.total || 0);
+      const totalSales = Number(sales?.total || 0);
+      const totalCommission = Number(commission?.total || 0);
+      const totalAdsPayment = Number(adsPayment?.total || 0);
+      const totalSettled = Number(settled?.total || 0);
 
       const pending =
-
-        totalSales
-        -
-        totalCommission
-        -
-        totalAdsPayment
-        -
+        totalSales -
+        totalCommission -
+        totalAdsPayment -
         totalSettled;
-
 
       // =====================
       // Response
       // =====================
 
       rows.push({
-
-        partner_id:
-          p.id,
-
-        partner_name:
-          p.name,
-
-        total_sales:
-          totalSales,
-
-        commission:
-          totalCommission,
-
-        ads_payment:
-          totalAdsPayment,
-
-        settled:
-          totalSettled,
-
-        pending:
-          Math.max(
-            0,
-            pending
-          )
-
+        partner_id: p.id,
+        partner_name: p.name,
+        total_sales: totalSales,
+        commission: totalCommission,
+        ads_payment: totalAdsPayment,
+        settled: totalSettled,
+        pending: Math.max(
+          0,
+          Math.round((pending + Number.EPSILON) * 100) / 100
+        )
       });
-
     }
 
     return c.json(rows);
-
   }
 );
 
