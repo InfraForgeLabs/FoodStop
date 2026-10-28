@@ -1792,7 +1792,7 @@ app.post(
           amount: roundedAmount,
           type: "delivery_settlement",
           wallet: "UPI",
-          notePrefix: "",
+          notePrefix: "Delivery Settlement - ",
           createdBy: user.user_id
         }
       );
