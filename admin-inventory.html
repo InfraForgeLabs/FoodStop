@@ -193,6 +193,8 @@
       <option value="CORRECTION">Correction</option>
     </select>
 
+    <input type="date" id="wasteDate">
+
     <button onclick="addWastage()">Log</button>
 
   </div>
@@ -1022,31 +1024,38 @@ async function addPurchase() {
   loadMovements();
 }
   
-async function addWastage() {
 
+async function addWastage() {
   const itemId = document.getElementById("wasteItem").value;
   const qty = parseFloat(document.getElementById("wasteQty").value);
   const reason = document.getElementById("wasteReason").value;
+  const wastageDate = document.getElementById("wasteDate").value;
 
-  if (!itemId || qty <= 0)
+  if (!itemId || !qty || qty <= 0 || !wastageDate) {
     return alert("Enter valid values");
+  }
 
   const res = await api("/api/inventory/wastage", "POST", {
     item_id: itemId,
     quantity: qty,
-    reason
+    reason,
+    wastage_date: wastageDate
   });
 
-  if (!res || res.error)
+  if (!res || res.error) {
     return alert(res?.error || "Failed");
+  }
 
   document.getElementById("wasteQty").value = "";
+  document.getElementById("wasteDate").value =
+    new Date().toLocaleDateString("en-CA");
 
   alert("Wastage logged ✅");
 
   loadInventory();
   loadMovements();
 }
+
 
 
 function toggleOverheadSplit() {
@@ -2878,8 +2887,13 @@ updateInventoryTitle();
 
 loadInventory();
 
+// Default Wastage Date
+document.getElementById("wasteDate").value =
+  new Date().toLocaleDateString("en-CA");
+
+// Default Overhead Date
 document.getElementById("overheadDate").value =
-  new Date().toISOString().split("T")[0];
+  new Date().toLocaleDateString("en-CA");
 
 window.downloadExpensesPDF = downloadExpensesPDF;
 window.downloadOverheadPDF = downloadOverheadPDF;
