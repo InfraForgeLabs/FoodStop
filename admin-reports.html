@@ -1083,88 +1083,55 @@ function renderReports(data, from, to) {
 
 }
   
+
 async function downloadPDF() {
 
   const { jsPDF } = window.jspdf;
 
-  const brand =
-    await window.getBrand();
-
+  const brand = await window.getBrand();
 
   // =========================================================
   // DATE RANGE
   // =========================================================
 
-  const from =
-    document.getElementById("fromDate").value;
-
-  const to =
-    document.getElementById("toDate").value;
-
+  const from = document.getElementById("fromDate").value;
+  const to = document.getElementById("toDate").value;
 
   if (!from || !to) {
-
-    return alert(
-      "Select date range"
-    );
-
+    return alert("Select date range");
   }
-
 
   // =========================================================
   // LOAD REPORT
   // =========================================================
 
-  const res =
-    await api(
-      `/api/reports?from=${from}&to=${to}`
-    );
-
+  const res = await api(
+    `/api/reports?from=${from}&to=${to}`
+  );
 
   if (!res) {
-
-    return alert(
-      "Failed to load report"
-    );
-
+    return alert("Failed to load report");
   }
 
+  if (res.error) {
+    return alert(res.error);
+  }
 
-  const summary =
-    res.summary || {};
+  const summary = res.summary || {};
+  const orders = res.orders || [];
+  const analytics = res.analytics || [];
+  const deliveries = res.deliveries || [];
 
-  const orders =
-    res.orders || [];
-
-  const analytics =
-    res.analytics || [];
-
-  const deliveries =
-    res.deliveries || [];
-
-
-  console.log(
-    "API response:",
-    res
-  );
-
-  console.log(
-    "Deliveries:",
-    deliveries
-  );
-
+  console.log("API response:", res);
+  console.log("Deliveries:", deliveries);
 
   // =========================================================
-  // PDF
+  // PDF SETUP
   // =========================================================
 
-  const doc =
-    new jsPDF(
-      "p",
-      "mm",
-      "a4"
-    );
+  const doc = new jsPDF("p", "mm", "a4");
 
+  const pageWidth = doc.internal.pageSize.getWidth();
 
   // =========================================================
   // HEADER
@@ -1178,13 +1145,11 @@ async function downloadPDF() {
     to
   );
 
-
   // =========================================================
   // MAIN SUMMARY
   // =========================================================
 
   let summaryY = 85;
-
 
   const mainSummaryRows = [
 
@@ -1195,97 +1160,78 @@ async function downloadPDF() {
 
     [
       "Total Sales",
-      "Rs." +
-        Number(
-          summary.total_sales || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.total_sales || 0
+      ).toFixed(2)
     ],
 
     [
       "Cash",
-      "Rs." +
-        Number(
-          summary.cash_total || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.cash_total || 0
+      ).toFixed(2)
     ],
 
     [
       "UPI",
-      "Rs." +
-        Number(
-          summary.upi_total || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.upi_total || 0
+      ).toFixed(2)
     ],
 
     [
       "Online Delivery",
-      "Rs." +
-        Number(
-          summary.online_total || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.online_total || 0
+      ).toFixed(2)
     ],
 
     [
       "Average Order Value (AOV)",
-      "Rs." +
-        (
-          Number(
-            summary.total_orders || 0
-          ) > 0
-
-            ? (
-                Number(
-                  summary.total_sales || 0
-                ) /
-                Number(
-                  summary.total_orders
-                )
-              ).toFixed(2)
-
-            : "0.00"
-        )
+      "Rs." + (
+        Number(summary.total_orders || 0) > 0
+          ? (
+              Number(summary.total_sales || 0) /
+              Number(summary.total_orders)
+            ).toFixed(2)
+          : "0.00"
+      )
     ]
 
   ];
 
-
   doc.autoTable({
 
-    startY:
-      summaryY,
+    startY: summaryY,
 
-    head: [
-      [
-        "Metric",
-        "Value"
-      ]
-    ],
+    margin: {
+      left: 14,
+      right: 14
+    },
 
-    body:
-      mainSummaryRows,
+    head: [[
+      "Metric",
+      "Value"
+    ]],
+
+    body: mainSummaryRows,
 
     styles: {
-      fontSize: 9
+      fontSize: 9,
+      cellPadding: 3,
+      overflow: "linebreak"
     }
 
   });
-
 
   // =========================================================
   // DISCOUNT ANALYTICS
   // =========================================================
 
-  summaryY =
-    doc.lastAutoTable.finalY + 8;
-
+  summaryY = doc.lastAutoTable.finalY + 8;
 
   doc.setFontSize(12);
-
-  doc.setFont(
-    undefined,
-    "bold"
-  );
-
+  doc.setFont(undefined, "bold");
 
   doc.text(
     "Discount Analytics",
@@ -1293,12 +1239,7 @@ async function downloadPDF() {
     summaryY
   );
 
-
-  doc.setFont(
-    undefined,
-    "normal"
-  );
-
+  doc.setFont(undefined, "normal");
 
   const discountRows = [
 
@@ -1309,10 +1250,9 @@ async function downloadPDF() {
 
     [
       "Loyalty Discount Total",
-      "Rs." +
-        Number(
-          summary.total_loyalty_discount || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.total_loyalty_discount || 0
+      ).toFixed(2)
     ],
 
     [
@@ -1322,82 +1262,60 @@ async function downloadPDF() {
 
     [
       "Promo Discount Total",
-      "Rs." +
-        Number(
-          summary.total_promo_discount || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.total_promo_discount || 0
+      ).toFixed(2)
     ]
 
   ];
 
-
   doc.autoTable({
 
-    startY:
-      summaryY + 4,
+    startY: summaryY + 4,
 
-    head: [
-      [
-        "Metric",
-        "Value"
-      ]
-    ],
+    margin: {
+      left: 14,
+      right: 14
+    },
 
-    body:
-      discountRows,
+    head: [[
+      "Metric",
+      "Value"
+    ]],
+
+    body: discountRows,
 
     styles: {
-      fontSize: 9
+      fontSize: 9,
+      cellPadding: 3,
+      overflow: "linebreak"
     }
 
   });
-
 
   // =========================================================
   // SEPARATOR
   // =========================================================
 
-  summaryY =
-    doc.lastAutoTable.finalY + 6;
+  summaryY = doc.lastAutoTable.finalY + 6;
 
-
-  doc.setDrawColor(
-    180,
-    180,
-    180
-  );
-
+  doc.setDrawColor(180, 180, 180);
 
   doc.line(
     14,
     summaryY,
-    196,
+    pageWidth - 14,
     summaryY
   );
 
-
   // =========================================================
   // COST & PROFIT
-  //
-  // SAME ORDER AS UI
-  //
-  // Food Cost
-  // Gross Profit
-  // Delivery Commission & Ads Spent
-  // Overheads
-  // Wastage
   // =========================================================
 
   summaryY += 8;
 
-
   doc.setFontSize(12);
-
-  doc.setFont(
-    undefined,
-    "bold"
-  );
-
+  doc.setFont(undefined, "bold");
 
   doc.text(
     "Cost & Profit",
@@ -1405,160 +1323,126 @@ async function downloadPDF() {
     summaryY
   );
 
+  doc.setFont(undefined, "normal");
 
-  doc.setFont(
-    undefined,
-    "normal"
+  const orderWastage = Number(
+    summary.order_wastage || 0
   );
 
-
-  const orderWastage =
-    Number(
-      summary.order_wastage || 0
-    );
-
-
-  const inventoryWastage =
-    Number(
-      summary.inventory_wastage || 0
-    );
-
+  const inventoryWastage = Number(
+    summary.inventory_wastage || 0
+  );
 
   const totalWastage =
-    orderWastage +
-    inventoryWastage;
+    orderWastage + inventoryWastage;
 
-
-  // =========================================================
-  // DELIVERY COMMISSION + ADS
-  //
-  // SAME BACKEND FIELD AS UI
-  // =========================================================
-
-  const deliveryCommissionAndAds =
-    Number(
-      summary.total_delivery_commission_and_ads || 0
-    );
-
+  const deliveryCommissionAndAds = Number(
+    summary.total_delivery_commission_and_ads || 0
+  );
 
   const financialRows = [
 
     [
       "Total Food Cost",
-      "Rs." +
-        Number(
-          summary.total_food_cost || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.total_food_cost || 0
+      ).toFixed(2)
     ],
 
     [
       "Gross Profit",
-      "Rs." +
-        Number(
-          summary.gross_profit || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.gross_profit || 0
+      ).toFixed(2)
     ],
 
     [
       "Delivery Commission & Ads Spent",
-      "Rs." +
-        deliveryCommissionAndAds.toFixed(2)
+      "Rs." + deliveryCommissionAndAds.toFixed(2)
     ],
 
     [
       "Overheads",
-      "Rs." +
-        Number(
-          summary.total_overheads || 0
-        ).toFixed(2)
+      "Rs." + Number(
+        summary.total_overheads || 0
+      ).toFixed(2)
     ],
 
     [
       "Wastage",
-      "Rs." +
-        totalWastage.toFixed(2)
+      "Rs." + totalWastage.toFixed(2)
     ],
 
     [
       "  ↳ Orders",
-      "Rs." +
-        orderWastage.toFixed(2)
+      "Rs." + orderWastage.toFixed(2)
     ],
 
     [
       "  ↳ Inventory",
-      "Rs." +
-        inventoryWastage.toFixed(2)
+      "Rs." + inventoryWastage.toFixed(2)
     ]
 
   ];
 
-
   doc.autoTable({
 
-    startY:
-      summaryY + 4,
+    startY: summaryY + 4,
 
-    head: [
-      [
-        "Metric",
-        "Value"
-      ]
-    ],
-
-    body:
-      financialRows,
-
-    styles: {
-      fontSize: 9
+    margin: {
+      left: 14,
+      right: 14
     },
 
-    didParseCell:
-      function(data) {
+    head: [[
+      "Metric",
+      "Value"
+    ]],
 
-        // Make wastage sub-items slightly smaller
-        // and grey, like the UI.
+    body: financialRows,
 
-        if (
-          data.section === "body" &&
-          (
-            data.row.index === 5 ||
-            data.row.index === 6
-          )
-        ) {
+    styles: {
+      fontSize: 9,
+      cellPadding: 3,
+      overflow: "linebreak"
+    },
 
-          data.cell.styles.fontSize =
-            8;
+    didParseCell: function(data) {
 
-          data.cell.styles.textColor =
-            [
-              120,
-              120,
-              120
-            ];
+      if (
+        data.section === "body" &&
+        (
+          data.row.index === 5 ||
+          data.row.index === 6
+        )
+      ) {
 
-        }
+        data.cell.styles.fontSize = 8;
+
+        data.cell.styles.textColor = [
+          120,
+          120,
+          120
+        ];
 
       }
 
-  });
+    }
 
+  });
 
   // =========================================================
   // SEPARATOR BEFORE PROFITABILITY
   // =========================================================
 
-  summaryY =
-    doc.lastAutoTable.finalY + 6;
-
+  summaryY = doc.lastAutoTable.finalY + 6;
 
   doc.line(
     14,
     summaryY,
-    196,
+    pageWidth - 14,
     summaryY
   );
-
 
   // =========================================================
   // PROFITABILITY
@@ -1566,14 +1450,8 @@ async function downloadPDF() {
 
   summaryY += 8;
 
-
   doc.setFontSize(12);
-
-  doc.setFont(
-    undefined,
-    "bold"
-  );
-
+  doc.setFont(undefined, "bold");
 
   doc.text(
     "Profitability",
@@ -1581,56 +1459,36 @@ async function downloadPDF() {
     summaryY
   );
 
+  doc.setFont(undefined, "normal");
 
-  doc.setFont(
-    undefined,
-    "normal"
+  const totalSales = Number(
+    summary.total_sales || 0
   );
 
-
-  const totalSales =
-    Number(
-      summary.total_sales || 0
-    );
-
-
-  const netProfit =
-    Number(
-      summary.net_profit || 0
-    );
-
+  const netProfit = Number(
+    summary.net_profit || 0
+  );
 
   const netProfitPercent =
-
     totalSales > 0
-
       ? (
-          netProfit /
-          totalSales *
-          100
+          netProfit / totalSales * 100
         ).toFixed(2)
-
       : "0.00";
 
+  const foodCostPercent = Number(
+    summary.food_cost_percent || 0
+  ).toFixed(2);
 
-  const foodCostPercent =
-    Number(
-      summary.food_cost_percent || 0
-    ).toFixed(2);
-
-
-  const grossMarginPercent =
-    Number(
-      summary.gross_margin_percent || 0
-    ).toFixed(2);
-
+  const grossMarginPercent = Number(
+    summary.gross_margin_percent || 0
+  ).toFixed(2);
 
   const netProfitRows = [
 
     [
       "Net Profit",
-      "Rs." +
-        netProfit.toFixed(2)
+      "Rs." + netProfit.toFixed(2)
     ],
 
     [
@@ -1650,80 +1508,63 @@ async function downloadPDF() {
 
   ];
 
-
   doc.autoTable({
 
-    startY:
-      summaryY + 4,
+    startY: summaryY + 4,
 
-    head: [
-      [
-        "Metric",
-        "Value"
-      ]
-    ],
+    margin: {
+      left: 14,
+      right: 14
+    },
 
-    body:
-      netProfitRows,
+    head: [[
+      "Metric",
+      "Value"
+    ]],
+
+    body: netProfitRows,
 
     styles: {
-      fontSize: 9
+      fontSize: 9,
+      cellPadding: 3,
+      overflow: "linebreak"
     }
 
   });
-
 
   // =========================================================
   // PRODUCT ANALYTICS
   // =========================================================
 
-  const analyticsRows =
-    analytics.map(a => [
+  const analyticsRows = analytics.map(a => [
 
-      a.item_name || "-",
+    a.item_name || "-",
 
-      Number(
-        a.qty_sold || 0
-      ),
+    Number(a.qty_sold || 0),
 
-      "Rs." +
-        Number(
-          a.sales || 0
-        ).toFixed(2),
+    "Rs." + Number(
+      a.sales || 0
+    ).toFixed(2),
 
-      "Rs." +
-        Number(
-          a.food_cost || 0
-        ).toFixed(2),
+    "Rs." + Number(
+      a.food_cost || 0
+    ).toFixed(2),
 
-      "Rs." +
-        Number(
-          a.gross_profit || 0
-        ).toFixed(2),
+    "Rs." + Number(
+      a.gross_profit || 0
+    ).toFixed(2),
 
-      (
-        a.food_cost_percent ||
-        "0.00"
-      ) + "%"
+    (a.food_cost_percent || "0.00") + "%"
 
-    ]);
+  ]);
 
-
-  if (
-    analyticsRows.length > 0
-  ) {
+  if (analyticsRows.length > 0) {
 
     const productStartY =
       doc.lastAutoTable.finalY + 10;
 
-
     doc.setFontSize(12);
-
-    doc.setFont(
-      undefined,
-      "bold"
-    );
-
+    doc.setFont(undefined, "bold");
 
     doc.text(
       "Product Analytics",
@@ -1731,53 +1572,47 @@ async function downloadPDF() {
       productStartY
     );
 
-
-    doc.setFont(
-      undefined,
-      "normal"
-    );
-
+    doc.setFont(undefined, "normal");
 
     doc.autoTable({
 
-      startY:
-        productStartY + 5,
+      startY: productStartY + 5,
+
+      margin: {
+        left: 10,
+        right: 10
+      },
 
       head: [[
-
         "Selling Item",
         "Qty Sold",
         "Sales",
         "Food Cost",
         "Gross Profit",
         "FC %"
-
       ]],
 
-      body:
-        analyticsRows,
+      body: analyticsRows,
+
+      tableWidth: "auto",
 
       styles: {
-        fontSize: 9
+        fontSize: 8,
+        cellPadding: 2,
+        overflow: "linebreak",
+        minCellWidth: 0
+      },
+
+      headStyles: {
+        fontSize: 8
       }
 
     });
 
   }
 
-
   // =========================================================
   // DELIVERY ORDERS
-  //
-  // MUST MATCH UI
-  //
-  // Partner
-  // Orders
-  // Sales
-  // Food Cost
-  // Gross Profit
-  // Commission & Ads Spent
-  // Profit
   // =========================================================
 
   const deliveryRows =
@@ -1788,48 +1623,31 @@ async function downloadPDF() {
 
           d.partner_name || "-",
 
-          Number(
-            d.total_orders || 0
-          ),
+          Number(d.total_orders || 0),
 
-          "Rs." +
-            Number(
-              d.total_sales || 0
-            ).toFixed(2),
+          "Rs." + Number(
+            d.total_sales || 0
+          ).toFixed(2),
 
-          "Rs." +
-            Number(
-              d.total_food_cost || 0
-            ).toFixed(2),
+          "Rs." + Number(
+            d.total_food_cost || 0
+          ).toFixed(2),
 
-          "Rs." +
-            Number(
-              d.gross_profit || 0
-            ).toFixed(2),
+          "Rs." + Number(
+            d.gross_profit || 0
+          ).toFixed(2),
 
-          // IMPORTANT:
-          // Backend already calculates
-          // commission + ads.
+          "Rs." + Number(
+            d.commission_and_ads_spent || 0
+          ).toFixed(2),
 
-          "Rs." +
-            Number(
-              d.commission_and_ads_spent || 0
-            ).toFixed(2),
-
-          // IMPORTANT:
-          // Backend already calculates profit
-          // after commission + ads.
-
-          "Rs." +
-            Number(
-              d.profit || 0
-            ).toFixed(2)
+          "Rs." + Number(
+            d.profit || 0
+          ).toFixed(2)
 
         ])
 
-
       : [[
-
           "No delivery orders",
           "-",
           "-",
@@ -1837,9 +1655,7 @@ async function downloadPDF() {
           "-",
           "-",
           "-"
-
         ]];
-
 
   const deliveryStartY =
 
@@ -1848,14 +1664,8 @@ async function downloadPDF() {
       85
     ) + 10;
 
-
   doc.setFontSize(12);
-
-  doc.setFont(
-    undefined,
-    "bold"
-  );
-
+  doc.setFont(undefined, "bold");
 
   doc.text(
     "Delivery Orders",
@@ -1863,17 +1673,24 @@ async function downloadPDF() {
     deliveryStartY
   );
 
+  doc.setFont(undefined, "normal");
 
-  doc.setFont(
-    undefined,
-    "normal"
-  );
-
+  // IMPORTANT:
+  // Total column widths = 158 mm.
+  // Available width = 190 mm.
+  // Header text wraps instead of forcing
+  // the table beyond the A4 page.
 
   doc.autoTable({
 
-    startY:
-      deliveryStartY + 5,
+    startY: deliveryStartY + 5,
+
+    margin: {
+      left: 10,
+      right: 10
+    },
+
+    tableWidth: 158,
 
     head: [[
 
@@ -1887,57 +1704,64 @@ async function downloadPDF() {
 
     ]],
 
-    body:
-      deliveryRows,
+    body: deliveryRows,
 
     styles: {
-      fontSize: 7
+      fontSize: 6.5,
+      cellPadding: 1.5,
+      overflow: "linebreak",
+      minCellWidth: 0,
+      valign: "middle"
     },
 
     columnStyles: {
 
-  0: {
-    cellWidth: 25
-  },
+      0: {
+        cellWidth: 22
+      },
 
-  1: {
-    cellWidth: 13,
-    halign: "center"
-  },
+      1: {
+        cellWidth: 12,
+        halign: "center"
+      },
 
-  2: {
-    cellWidth: 23,
-    halign: "right"
-  },
+      2: {
+        cellWidth: 22,
+        halign: "right"
+      },
 
-  3: {
-    cellWidth: 23,
-    halign: "right"
-  },
+      3: {
+        cellWidth: 22,
+        halign: "right"
+      },
 
-  4: {
-    cellWidth: 25,
-    halign: "right"
-  },
+      4: {
+        cellWidth: 22,
+        halign: "right"
+      },
 
-  5: {
-    cellWidth: 40,
-    halign: "right"
-  },
+      5: {
+        cellWidth: 36,
+        halign: "right"
+      },
 
-  6: {
-    cellWidth: 23,
-    halign: "right"
-  }
+      6: {
+        cellWidth: 22,
+        halign: "right"
+      }
 
-},
+    },
 
     headStyles: {
-      fontSize: 7
-    }
+      fontSize: 6.5,
+      cellPadding: 1.5,
+      overflow: "linebreak",
+      valign: "middle"
+    },
+
+    theme: "grid"
 
   });
-
 
   // =========================================================
   // ORDERS
@@ -1950,14 +1774,8 @@ async function downloadPDF() {
       85
     ) + 10;
 
-
   doc.setFontSize(12);
-
-  doc.setFont(
-    undefined,
-    "bold"
-  );
-
+  doc.setFont(undefined, "bold");
 
   doc.text(
     "Orders",
@@ -1965,12 +1783,7 @@ async function downloadPDF() {
     ordersStartY
   );
 
-
-  doc.setFont(
-    undefined,
-    "normal"
-  );
-
+  doc.setFont(undefined, "normal");
 
   // =========================================================
   // ORDERS + ITEMS ROWS
@@ -1978,38 +1791,27 @@ async function downloadPDF() {
 
   const rows = [];
 
-
   orders.forEach(o => {
 
     let paidTime = "";
 
-
     if (o.paid_at) {
 
-      paidTime =
-        new Date(
-          o.paid_at.replace(
-            " ",
-            "T"
-          )
-        ).toLocaleString(
-          "en-IN",
-          {
-
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-
-            hour: "2-digit",
-            minute: "2-digit",
-
-            hour12: true
-
-          }
-        );
+      paidTime = new Date(
+        o.paid_at.replace(" ", "T")
+      ).toLocaleString(
+        "en-IN",
+        {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
+        }
+      );
 
     }
-
 
     // =====================================
     // ORDER ROW
@@ -2021,29 +1823,23 @@ async function downloadPDF() {
 
       o.kot_number || "-",
 
-      "Rs." +
-        Number(
-          o.total_amount || 0
-        ).toFixed(2),
+      "Rs." + Number(
+        o.total_amount || 0
+      ).toFixed(2),
 
       o.payment_type || "-",
 
-      Number(
-        o.loyalty_discount || 0
-      ) > 0
+      Number(o.loyalty_discount || 0) > 0
         ? "Yes"
         : "No",
 
-      Number(
-        o.promo_discount || 0
-      ) > 0
+      Number(o.promo_discount || 0) > 0
         ? "Yes"
         : "No",
 
       paidTime
 
     ]);
-
 
     // =====================================
     // ITEM ROWS
@@ -2056,32 +1852,21 @@ async function downloadPDF() {
 
       let itemTotal = 0;
 
-
       o.items.forEach(i => {
 
         const amount =
           Number(i.price || 0) *
           Number(i.qty || 0);
 
-
         itemTotal += amount;
-
 
         rows.push([
 
           {
-            content:
-              "   ↳ " +
-              (i.name || "-"),
+            content: "   ↳ " + (i.name || "-"),
 
             styles: {
-
-              textColor: [
-                120,
-                120,
-                120
-              ]
-
+              textColor: [120, 120, 120]
             }
 
           },
@@ -2089,18 +1874,10 @@ async function downloadPDF() {
           "",
 
           {
-            content:
-              "Rs." +
-              amount.toFixed(2),
+            content: "Rs." + amount.toFixed(2),
 
             styles: {
-
-              textColor: [
-                120,
-                120,
-                120
-              ]
-
+              textColor: [120, 120, 120]
             }
 
           },
@@ -2112,21 +1889,10 @@ async function downloadPDF() {
           "",
 
           {
-
-            content:
-              "x" +
-              Number(
-                i.qty || 0
-              ),
+            content: "x" + Number(i.qty || 0),
 
             styles: {
-
-              textColor: [
-                120,
-                120,
-                120
-              ]
-
+              textColor: [120, 120, 120]
             }
 
           }
@@ -2135,7 +1901,6 @@ async function downloadPDF() {
 
       });
 
-
       // =====================================
       // ITEM TOTAL
       // =====================================
@@ -2143,15 +1908,10 @@ async function downloadPDF() {
       rows.push([
 
         {
-
-          content:
-            "   Total",
+          content: "   Total",
 
           styles: {
-
-            fontStyle:
-              "bold"
-
+            fontStyle: "bold"
           }
 
         },
@@ -2159,16 +1919,10 @@ async function downloadPDF() {
         "",
 
         {
-
-          content:
-            "Rs." +
-            itemTotal.toFixed(2),
+          content: "Rs." + itemTotal.toFixed(2),
 
           styles: {
-
-            fontStyle:
-              "bold"
-
+            fontStyle: "bold"
           }
 
         },
@@ -2185,13 +1939,11 @@ async function downloadPDF() {
 
     }
 
-
     // =====================================
     // SPACER
     // =====================================
 
     rows.push([
-
       "",
       "",
       "",
@@ -2199,24 +1951,24 @@ async function downloadPDF() {
       "",
       "",
       ""
-
     ]);
 
   });
-
 
   // =========================================================
   // ORDERS TABLE
   // =========================================================
 
-  if (
-    rows.length > 0
-  ) {
+  if (rows.length > 0) {
 
     doc.autoTable({
 
-      startY:
-        ordersStartY + 5,
+      startY: ordersStartY + 5,
+
+      margin: {
+        left: 10,
+        right: 10
+      },
 
       head: [[
 
@@ -2230,17 +1982,60 @@ async function downloadPDF() {
 
       ]],
 
-      body:
-        rows,
+      body: rows,
+
+      tableWidth: "auto",
 
       styles: {
-        fontSize: 9
+        fontSize: 8,
+        cellPadding: 2,
+        overflow: "linebreak",
+        minCellWidth: 0,
+        valign: "middle"
+      },
+
+      headStyles: {
+        fontSize: 8
+      },
+
+      columnStyles: {
+
+        0: {
+          cellWidth: 20
+        },
+
+        1: {
+          cellWidth: 18
+        },
+
+        2: {
+          cellWidth: 25,
+          halign: "right"
+        },
+
+        3: {
+          cellWidth: 25
+        },
+
+        4: {
+          cellWidth: 16,
+          halign: "center"
+        },
+
+        5: {
+          cellWidth: 16,
+          halign: "center"
+        },
+
+        6: {
+          cellWidth: "auto"
+        }
+
       }
 
     });
 
   }
-
 
   // =========================================================
   // FOOTER
@@ -2253,6 +2048,8 @@ async function downloadPDF() {
       85
     ) + 10;
 
+  // Avoid placing footer text outside the page.
+  // The existing addFooter function is retained.
 
   doc.text(
     `Total Orders: ${orders.length}`,
@@ -2260,16 +2057,14 @@ async function downloadPDF() {
     finalY
   );
 
-
   addFooter(
     doc,
     brand,
     finalY
   );
 
-
   // =========================================================
-  // SAVE
+  // SAVE PDF
   // =========================================================
 
   const reportDate =
@@ -2280,12 +2075,12 @@ async function downloadPDF() {
 
       : `${formatDate(from)} to ${formatDate(to)}`;
 
-
   doc.save(
     `${brand.brand_name}-Sales Report-${reportDate}.pdf`
   );
 
 }
+
   
 window.openModal = function(orderData) {
 
