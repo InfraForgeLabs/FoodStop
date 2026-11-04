@@ -1087,7 +1087,6 @@ function renderReports(data, from, to) {
 }
   
 
-
 async function downloadPDF() {
 
   const { jsPDF } = window.jspdf;
@@ -1135,15 +1134,21 @@ async function downloadPDF() {
   const doc = new jsPDF("p", "mm", "a4");
 
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
 
   // =========================================================
-  // COMMON TABLE DESIGN
-  // ALL TABLES USE THE SAME FOODSTOP BLUE THEME
+  // COMMON FOODSTOP TABLE DESIGN
   // =========================================================
 
   const commonTableStyles = {
 
     theme: "striped",
+
+    margin: {
+      left: 14,
+      right: 14,
+      bottom: 22
+    },
 
     styles: {
       font: "helvetica",
@@ -1168,14 +1173,25 @@ async function downloadPDF() {
 
     alternateRowStyles: {
       fillColor: [245, 247, 250]
-    },
-
-    margin: {
-      left: 14,
-      right: 14
     }
 
   };
+
+  // =========================================================
+  // SECTION HEADING HELPER
+  // PREVENT HEADING FROM ENTERING FOOTER AREA
+  // =========================================================
+
+  function prepareSection(y, requiredSpace = 40) {
+
+    if (y + requiredSpace > pageHeight - 22) {
+      doc.addPage();
+      return 20;
+    }
+
+    return y;
+
+  }
 
   // =========================================================
   // HEADER
@@ -1263,46 +1279,18 @@ async function downloadPDF() {
   // DISCOUNT ANALYTICS
   // =========================================================
 
-  summaryY = doc.lastAutoTable.finalY + 8;
+  summaryY = prepareSection(
+    doc.lastAutoTable.finalY + 8
+  );
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+  doc.setFont("helvetica", "bold");
 
   doc.text(
     "Discount Analytics",
     14,
     summaryY
   );
-
-  doc.setFont(undefined, "normal");
-
-  const discountRows = [
-
-    [
-      "Loyalty Used",
-      summary.loyalty_used || 0
-    ],
-
-    [
-      "Loyalty Discount Total",
-      "Rs." + Number(
-        summary.total_loyalty_discount || 0
-      ).toFixed(2)
-    ],
-
-    [
-      "Promo Used",
-      summary.promo_used || 0
-    ],
-
-    [
-      "Promo Discount Total",
-      "Rs." + Number(
-        summary.total_promo_discount || 0
-      ).toFixed(2)
-    ]
-
-  ];
 
   doc.autoTable({
 
@@ -1315,7 +1303,33 @@ async function downloadPDF() {
       "Value"
     ]],
 
-    body: discountRows
+    body: [
+
+      [
+        "Loyalty Used",
+        summary.loyalty_used || 0
+      ],
+
+      [
+        "Loyalty Discount Total",
+        "Rs." + Number(
+          summary.total_loyalty_discount || 0
+        ).toFixed(2)
+      ],
+
+      [
+        "Promo Used",
+        summary.promo_used || 0
+      ],
+
+      [
+        "Promo Discount Total",
+        "Rs." + Number(
+          summary.total_promo_discount || 0
+        ).toFixed(2)
+      ]
+
+    ]
 
   });
 
@@ -1325,7 +1339,8 @@ async function downloadPDF() {
 
   summaryY = doc.lastAutoTable.finalY + 6;
 
-  doc.setDrawColor(180, 180, 180);
+  doc.setDrawColor(180);
+  doc.setLineWidth(0.3);
 
   doc.line(
     14,
@@ -1338,18 +1353,16 @@ async function downloadPDF() {
   // COST & PROFIT
   // =========================================================
 
-  summaryY += 8;
+  summaryY = prepareSection(summaryY + 8);
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+  doc.setFont("helvetica", "bold");
 
   doc.text(
     "Cost & Profit",
     14,
     summaryY
   );
-
-  doc.setFont(undefined, "normal");
 
   const orderWastage = Number(
     summary.order_wastage || 0
@@ -1449,34 +1462,21 @@ async function downloadPDF() {
   });
 
   // =========================================================
-  // SEPARATOR BEFORE PROFITABILITY
-  // =========================================================
-
-  summaryY = doc.lastAutoTable.finalY + 6;
-
-  doc.line(
-    14,
-    summaryY,
-    pageWidth - 14,
-    summaryY
-  );
-
-  // =========================================================
   // PROFITABILITY
   // =========================================================
 
-  summaryY += 8;
+  summaryY = prepareSection(
+    doc.lastAutoTable.finalY + 10
+  );
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+  doc.setFont("helvetica", "bold");
 
   doc.text(
     "Profitability",
     14,
     summaryY
   );
-
-  doc.setFont(undefined, "normal");
 
   const totalSales = Number(
     summary.total_sales || 0
@@ -1568,19 +1568,18 @@ async function downloadPDF() {
 
   if (analyticsRows.length > 0) {
 
-    const productStartY =
-      doc.lastAutoTable.finalY + 10;
+    const productStartY = prepareSection(
+      doc.lastAutoTable.finalY + 10
+    );
 
     doc.setFontSize(12);
-    doc.setFont(undefined, "bold");
+    doc.setFont("helvetica", "bold");
 
     doc.text(
       "Product Analytics",
       14,
       productStartY
     );
-
-    doc.setFont(undefined, "normal");
 
     doc.autoTable({
 
@@ -1590,8 +1589,11 @@ async function downloadPDF() {
 
       margin: {
         left: 10,
-        right: 10
+        right: 10,
+        bottom: 22
       },
+
+      tableWidth: "auto",
 
       head: [[
         "Selling Item",
@@ -1603,8 +1605,6 @@ async function downloadPDF() {
       ]],
 
       body: analyticsRows,
-
-      tableWidth: "auto",
 
       styles: {
         ...commonTableStyles.styles,
@@ -1619,12 +1619,14 @@ async function downloadPDF() {
       },
 
       columnStyles: {
+
         0: { cellWidth: 48 },
         1: { cellWidth: 23, halign: "center" },
         2: { cellWidth: 27, halign: "right" },
         3: { cellWidth: 27, halign: "right" },
         4: { cellWidth: 37, halign: "right" },
         5: { cellWidth: 18, halign: "center" }
+
       }
 
     });
@@ -1677,15 +1679,12 @@ async function downloadPDF() {
           "-"
         ]];
 
-  const deliveryStartY =
-
-    (
-      doc.lastAutoTable?.finalY ||
-      85
-    ) + 10;
+  const deliveryStartY = prepareSection(
+    (doc.lastAutoTable?.finalY || 85) + 10
+  );
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+  doc.setFont("helvetica", "bold");
 
   doc.text(
     "Delivery Orders",
@@ -1693,12 +1692,9 @@ async function downloadPDF() {
     deliveryStartY
   );
 
-  doc.setFont(undefined, "normal");
-
   // =========================================================
   // DELIVERY TABLE
-  // SAME BLUE DESIGN AS OTHER TABLES
-  // FULL A4 AVAILABLE WIDTH
+  // SAME BLUE DESIGN AS ALL OTHER TABLES
   // =========================================================
 
   doc.autoTable({
@@ -1709,10 +1705,11 @@ async function downloadPDF() {
 
     margin: {
       left: 10,
-      right: 10
+      right: 10,
+      bottom: 22
     },
 
-    tableWidth: 190,
+    tableWidth: "auto",
 
     head: [[
 
@@ -1748,26 +1745,26 @@ async function downloadPDF() {
     columnStyles: {
 
       0: {
-        cellWidth: 27
+        cellWidth: 25
       },
 
       1: {
-        cellWidth: 16,
+        cellWidth: 14,
         halign: "center"
       },
 
       2: {
-        cellWidth: 26,
+        cellWidth: 24,
         halign: "right"
       },
 
       3: {
-        cellWidth: 26,
+        cellWidth: 24,
         halign: "right"
       },
 
       4: {
-        cellWidth: 27,
+        cellWidth: 25,
         halign: "right"
       },
 
@@ -1789,23 +1786,18 @@ async function downloadPDF() {
   // ORDERS
   // =========================================================
 
-  const ordersStartY =
-
-    (
-      doc.lastAutoTable?.finalY ||
-      85
-    ) + 10;
+  const ordersStartY = prepareSection(
+    (doc.lastAutoTable?.finalY || 85) + 10
+  );
 
   doc.setFontSize(12);
-  doc.setFont(undefined, "bold");
+  doc.setFont("helvetica", "bold");
 
   doc.text(
     "Orders",
     14,
     ordersStartY
   );
-
-  doc.setFont(undefined, "normal");
 
   // =========================================================
   // ORDERS + ITEMS ROWS
@@ -1994,10 +1986,11 @@ async function downloadPDF() {
 
       margin: {
         left: 10,
-        right: 10
+        right: 10,
+        bottom: 22
       },
 
-      tableWidth: 190,
+      tableWidth: "auto",
 
       head: [[
 
@@ -2030,34 +2023,34 @@ async function downloadPDF() {
       columnStyles: {
 
         0: {
-          cellWidth: 24
+          cellWidth: 23
         },
 
         1: {
-          cellWidth: 20
+          cellWidth: 18
         },
 
         2: {
-          cellWidth: 27,
+          cellWidth: 25,
           halign: "right"
         },
 
         3: {
-          cellWidth: 28
+          cellWidth: 26
         },
 
         4: {
-          cellWidth: 18,
+          cellWidth: 17,
           halign: "center"
         },
 
         5: {
-          cellWidth: 18,
+          cellWidth: 17,
           halign: "center"
         },
 
         6: {
-          cellWidth: 55
+          cellWidth: 54
         }
 
       },
@@ -2073,9 +2066,11 @@ async function downloadPDF() {
           data.row.raw[3] === ""
         ) {
 
-          if (data.column.index === 0 ||
-              data.column.index === 2 ||
-              data.column.index === 6) {
+          if (
+            data.column.index === 0 ||
+            data.column.index === 2 ||
+            data.column.index === 6
+          ) {
 
             data.cell.styles.textColor = [
               120,
@@ -2094,30 +2089,38 @@ async function downloadPDF() {
   }
 
   // =========================================================
-  // FOOTER
+  // TOTAL ORDERS
   // =========================================================
 
-if (finalY > pageHeight - 25) {
-  doc.addPage();
-  finalY = 25;
-}
+  let finalY =
+    (doc.lastAutoTable?.finalY || 85) + 10;
 
-doc.setFont("helvetica", "bold");
-doc.setFontSize(10);
-doc.setTextColor(40, 40, 40);
+  // Keep Total Orders above the footer.
 
-doc.text(
-  `Total Orders: ${orders.length}`,
-  14,
-  finalY
-);
+  if (finalY > pageHeight - 25) {
 
-// =========================================================
-// FOOTER ON EVERY PAGE
-// =========================================================
+    doc.addPage();
 
-addPageFooters(doc, brand);
-  
+    finalY = 25;
+
+  }
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(40, 40, 40);
+
+  doc.text(
+    `Total Orders: ${orders.length}`,
+    14,
+    finalY
+  );
+
+  // =========================================================
+  // FOOTER ON EVERY PAGE
+  // =========================================================
+
+  addPageFooters(doc, brand);
+
   // =========================================================
   // SAVE PDF
   // =========================================================
@@ -2135,8 +2138,6 @@ addPageFooters(doc, brand);
   );
 
 }
-
-
   
 window.openModal = function(orderData) {
 
