@@ -192,7 +192,10 @@
 <script src="/js/api.js"></script>
 
 <script type="module">
-import { createPDF, addFooter } from "/js/pdf-core.js";
+import {
+  createPDF,
+  addPageFooters
+} from "/js/pdf-core.js";
   
 (function() {
   const token = localStorage.getItem("token");
