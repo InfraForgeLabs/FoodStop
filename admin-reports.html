@@ -1084,10 +1084,10 @@ function renderReports(data, from, to) {
 }
   
 
+
 async function downloadPDF() {
 
   const { jsPDF } = window.jspdf;
-
   const brand = await window.getBrand();
 
   // =========================================================
@@ -1132,6 +1132,47 @@ async function downloadPDF() {
   const doc = new jsPDF("p", "mm", "a4");
 
   const pageWidth = doc.internal.pageSize.getWidth();
+
+  // =========================================================
+  // COMMON TABLE DESIGN
+  // ALL TABLES USE THE SAME FOODSTOP BLUE THEME
+  // =========================================================
+
+  const commonTableStyles = {
+
+    theme: "striped",
+
+    styles: {
+      font: "helvetica",
+      fontSize: 9,
+      cellPadding: 3,
+      overflow: "linebreak",
+      minCellWidth: 0,
+      valign: "middle",
+      textColor: [50, 50, 50],
+      lineColor: [225, 225, 225],
+      lineWidth: 0.1
+    },
+
+    headStyles: {
+      fillColor: [0, 123, 190],
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      fontSize: 9,
+      cellPadding: 3,
+      valign: "middle"
+    },
+
+    alternateRowStyles: {
+      fillColor: [245, 247, 250]
+    },
+
+    margin: {
+      left: 14,
+      right: 14
+    }
+
+  };
 
   // =========================================================
   // HEADER
@@ -1202,25 +1243,16 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY,
+    ...commonTableStyles,
 
-    margin: {
-      left: 14,
-      right: 14
-    },
+    startY: summaryY,
 
     head: [[
       "Metric",
       "Value"
     ]],
 
-    body: mainSummaryRows,
-
-    styles: {
-      fontSize: 9,
-      cellPadding: 3,
-      overflow: "linebreak"
-    }
+    body: mainSummaryRows
 
   });
 
@@ -1271,25 +1303,16 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY + 4,
+    ...commonTableStyles,
 
-    margin: {
-      left: 14,
-      right: 14
-    },
+    startY: summaryY + 4,
 
     head: [[
       "Metric",
       "Value"
     ]],
 
-    body: discountRows,
-
-    styles: {
-      fontSize: 9,
-      cellPadding: 3,
-      overflow: "linebreak"
-    }
+    body: discountRows
 
   });
 
@@ -1387,12 +1410,9 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY + 4,
+    ...commonTableStyles,
 
-    margin: {
-      left: 14,
-      right: 14
-    },
+    startY: summaryY + 4,
 
     head: [[
       "Metric",
@@ -1400,12 +1420,6 @@ async function downloadPDF() {
     ]],
 
     body: financialRows,
-
-    styles: {
-      fontSize: 9,
-      cellPadding: 3,
-      overflow: "linebreak"
-    },
 
     didParseCell: function(data) {
 
@@ -1510,25 +1524,16 @@ async function downloadPDF() {
 
   doc.autoTable({
 
-    startY: summaryY + 4,
+    ...commonTableStyles,
 
-    margin: {
-      left: 14,
-      right: 14
-    },
+    startY: summaryY + 4,
 
     head: [[
       "Metric",
       "Value"
     ]],
 
-    body: netProfitRows,
-
-    styles: {
-      fontSize: 9,
-      cellPadding: 3,
-      overflow: "linebreak"
-    }
+    body: netProfitRows
 
   });
 
@@ -1576,6 +1581,8 @@ async function downloadPDF() {
 
     doc.autoTable({
 
+      ...commonTableStyles,
+
       startY: productStartY + 5,
 
       margin: {
@@ -1597,14 +1604,24 @@ async function downloadPDF() {
       tableWidth: "auto",
 
       styles: {
+        ...commonTableStyles.styles,
         fontSize: 8,
-        cellPadding: 2,
-        overflow: "linebreak",
-        minCellWidth: 0
+        cellPadding: 2.5
       },
 
       headStyles: {
-        fontSize: 8
+        ...commonTableStyles.headStyles,
+        fontSize: 8,
+        cellPadding: 2.5
+      },
+
+      columnStyles: {
+        0: { cellWidth: 48 },
+        1: { cellWidth: 23, halign: "center" },
+        2: { cellWidth: 27, halign: "right" },
+        3: { cellWidth: 27, halign: "right" },
+        4: { cellWidth: 37, halign: "right" },
+        5: { cellWidth: 18, halign: "center" }
       }
 
     });
@@ -1675,13 +1692,15 @@ async function downloadPDF() {
 
   doc.setFont(undefined, "normal");
 
-  // IMPORTANT:
-  // Total column widths = 158 mm.
-  // Available width = 190 mm.
-  // Header text wraps instead of forcing
-  // the table beyond the A4 page.
+  // =========================================================
+  // DELIVERY TABLE
+  // SAME BLUE DESIGN AS OTHER TABLES
+  // FULL A4 AVAILABLE WIDTH
+  // =========================================================
 
   doc.autoTable({
+
+    ...commonTableStyles,
 
     startY: deliveryStartY + 5,
 
@@ -1690,7 +1709,7 @@ async function downloadPDF() {
       right: 10
     },
 
-    tableWidth: 158,
+    tableWidth: 190,
 
     head: [[
 
@@ -1707,59 +1726,59 @@ async function downloadPDF() {
     body: deliveryRows,
 
     styles: {
-      fontSize: 6.5,
-      cellPadding: 1.5,
+      ...commonTableStyles.styles,
+      fontSize: 7,
+      cellPadding: 2,
       overflow: "linebreak",
       minCellWidth: 0,
+      valign: "middle"
+    },
+
+    headStyles: {
+      ...commonTableStyles.headStyles,
+      fontSize: 7,
+      cellPadding: 2,
+      overflow: "linebreak",
       valign: "middle"
     },
 
     columnStyles: {
 
       0: {
-        cellWidth: 22
+        cellWidth: 27
       },
 
       1: {
-        cellWidth: 12,
+        cellWidth: 16,
         halign: "center"
       },
 
       2: {
-        cellWidth: 22,
+        cellWidth: 26,
         halign: "right"
       },
 
       3: {
-        cellWidth: 22,
+        cellWidth: 26,
         halign: "right"
       },
 
       4: {
-        cellWidth: 22,
+        cellWidth: 27,
         halign: "right"
       },
 
       5: {
-        cellWidth: 36,
+        cellWidth: 42,
         halign: "right"
       },
 
       6: {
-        cellWidth: 22,
+        cellWidth: 26,
         halign: "right"
       }
 
-    },
-
-    headStyles: {
-      fontSize: 6.5,
-      cellPadding: 1.5,
-      overflow: "linebreak",
-      valign: "middle"
-    },
-
-    theme: "grid"
+    }
 
   });
 
@@ -1866,7 +1885,8 @@ async function downloadPDF() {
             content: "   ↳ " + (i.name || "-"),
 
             styles: {
-              textColor: [120, 120, 120]
+              textColor: [120, 120, 120],
+              fontSize: 8
             }
 
           },
@@ -1877,7 +1897,8 @@ async function downloadPDF() {
             content: "Rs." + amount.toFixed(2),
 
             styles: {
-              textColor: [120, 120, 120]
+              textColor: [120, 120, 120],
+              fontSize: 8
             }
 
           },
@@ -1892,7 +1913,8 @@ async function downloadPDF() {
             content: "x" + Number(i.qty || 0),
 
             styles: {
-              textColor: [120, 120, 120]
+              textColor: [120, 120, 120],
+              fontSize: 8
             }
 
           }
@@ -1963,12 +1985,16 @@ async function downloadPDF() {
 
     doc.autoTable({
 
+      ...commonTableStyles,
+
       startY: ordersStartY + 5,
 
       margin: {
         left: 10,
         right: 10
       },
+
+      tableWidth: 190,
 
       head: [[
 
@@ -1984,51 +2010,78 @@ async function downloadPDF() {
 
       body: rows,
 
-      tableWidth: "auto",
-
       styles: {
+        ...commonTableStyles.styles,
         fontSize: 8,
-        cellPadding: 2,
+        cellPadding: 2.5,
         overflow: "linebreak",
-        minCellWidth: 0,
-        valign: "middle"
+        minCellWidth: 0
       },
 
       headStyles: {
-        fontSize: 8
+        ...commonTableStyles.headStyles,
+        fontSize: 8,
+        cellPadding: 2.5
       },
 
       columnStyles: {
 
         0: {
-          cellWidth: 20
+          cellWidth: 24
         },
 
         1: {
-          cellWidth: 18
+          cellWidth: 20
         },
 
         2: {
-          cellWidth: 25,
+          cellWidth: 27,
           halign: "right"
         },
 
         3: {
-          cellWidth: 25
+          cellWidth: 28
         },
 
         4: {
-          cellWidth: 16,
+          cellWidth: 18,
           halign: "center"
         },
 
         5: {
-          cellWidth: 16,
+          cellWidth: 18,
           halign: "center"
         },
 
         6: {
-          cellWidth: "auto"
+          cellWidth: 55
+        }
+
+      },
+
+      didParseCell: function(data) {
+
+        // Keep item details visually secondary.
+
+        if (
+          data.section === "body" &&
+          data.row.raw &&
+          data.row.raw[1] === "" &&
+          data.row.raw[3] === ""
+        ) {
+
+          if (data.column.index === 0 ||
+              data.column.index === 2 ||
+              data.column.index === 6) {
+
+            data.cell.styles.textColor = [
+              120,
+              120,
+              120
+            ];
+
+          }
+
         }
 
       }
@@ -2047,9 +2100,6 @@ async function downloadPDF() {
       doc.lastAutoTable?.finalY ||
       85
     ) + 10;
-
-  // Avoid placing footer text outside the page.
-  // The existing addFooter function is retained.
 
   doc.text(
     `Total Orders: ${orders.length}`,
@@ -2080,6 +2130,7 @@ async function downloadPDF() {
   );
 
 }
+
 
   
 window.openModal = function(orderData) {
