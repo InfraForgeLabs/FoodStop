@@ -2097,25 +2097,27 @@ async function downloadPDF() {
   // FOOTER
   // =========================================================
 
-  const finalY =
+if (finalY > pageHeight - 25) {
+  doc.addPage();
+  finalY = 25;
+}
 
-    (
-      doc.lastAutoTable?.finalY ||
-      85
-    ) + 10;
+doc.setFont("helvetica", "bold");
+doc.setFontSize(10);
+doc.setTextColor(40, 40, 40);
 
-  doc.text(
-    `Total Orders: ${orders.length}`,
-    14,
-    finalY
-  );
+doc.text(
+  `Total Orders: ${orders.length}`,
+  14,
+  finalY
+);
 
-  addFooter(
-    doc,
-    brand,
-    finalY
-  );
+// =========================================================
+// FOOTER ON EVERY PAGE
+// =========================================================
 
+addPageFooters(doc, brand);
+  
   // =========================================================
   // SAVE PDF
   // =========================================================
