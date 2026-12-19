@@ -64,7 +64,7 @@ export async function getBrand(force = false) {
     return {
       brand_name: "Loading...",
       location_name: "",
-      logo_url: "/logo.png"
+      logo_url: "./logo.png"
     };
   }
 
@@ -82,7 +82,7 @@ export async function getBrand(force = false) {
     BRAND = {
       brand_name: data.brand_name || "POS System",
       location_name: data.location_name || "",
-      logo_url: data.logo_url || "/logo.png"
+      logo_url: data.logo_url || "./logo.png"
     };
 
     BRAND_TS = now;
@@ -97,7 +97,7 @@ export async function getBrand(force = false) {
     BRAND = {
       brand_name: "POS System",
       location_name: "",
-      logo_url: "/logo.png"
+      logo_url: "./logo.png"
     };
 
     BRAND_TS = now;
