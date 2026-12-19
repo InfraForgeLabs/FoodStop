@@ -15,10 +15,10 @@ async function login() {
     longitude
   });
 
-  if (res.token) {
+  if (res?.token) {
     localStorage.setItem("token", res.token);
     window.location.href = "admin-billing.html";
   } else {
-    alert(res.error || "Login failed");
+    alert(res?.error || "Login failed");
   }
 }
