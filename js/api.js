@@ -23,7 +23,7 @@ async function api(endpoint, method = "GET", body = null) {
 
     if (res.status === 401) {
       localStorage.removeItem("token");
-      window.location.href = "/admin-login.html";
+      window.location.href = "/FoodStop/admin-login.html";
       return null;
     }
 
