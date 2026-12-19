@@ -24,7 +24,7 @@ async function logout() {
     const token = localStorage.getItem("token");
 
     if (!token) {
-      window.location.href = "/admin-login.html";
+      window.location.href = "./admin-login.html";
       return;
     }
 
@@ -55,7 +55,7 @@ async function logout() {
     localStorage.removeItem("token");
     localStorage.removeItem("currentUser");
 
-    window.location.href = "/admin-login.html";
+    window.location.href = "./admin-login.html";
 
   } catch (e) {
     console.error("❌ Logout error:", e);
@@ -136,8 +136,8 @@ document.addEventListener("headerReady", () => {
     if (!route) return;
 
     // ❌ HIDE CURRENT PAGE BUTTON
-    const currentPath = window.location.pathname.replace(/\/$/, "");
-    const routePath = route.path.replace(".html", "").replace(/\/$/, "");
+    const currentPath = window.location.pathname.split("/").pop().replace(/\.html$/, "");
+const routePath = route.path.split("/").pop().replace(/\.html$/, "");
 
     if (currentPath === routePath) return;
 
@@ -252,7 +252,7 @@ document.addEventListener("headerReady", () => {
           .get("loc") || "";
 
       window.location.href =
-        `${route.path.replace(".html", "")}?loc=${loc}`;
+  `.${route.path}?loc=${encodeURIComponent(loc)}`;
 
     });
   });
