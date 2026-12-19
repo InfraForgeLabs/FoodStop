@@ -1,4 +1,4 @@
-import { applyBrand } from "/js/branding.js";
+import { applyBrand } from "./branding.js";
 
 export async function renderHeader(pageName = "", forceRefresh = false) {
 
@@ -28,7 +28,7 @@ export async function renderHeader(pageName = "", forceRefresh = false) {
         align-items:center;
         gap:12px;
       ">
-        <img id="brandLogo" src="/logo.png" style="height:42px;">
+        <img id="brandLogo" src="./logo.png" style="height:42px;">
         <span id="headerTitle" style="
           color:white;
           font-size:20px;
