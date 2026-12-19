@@ -12,7 +12,7 @@ if (storedUser) {
   window.currentUser = JSON.parse(storedUser);
 } else {
   alert("Session expired. Please login.");
-  window.location.href = "/admin-login.html";
+  window.location.href = "./admin-login.html";
 }
 
 
@@ -426,7 +426,7 @@ function showLicenseBanner(message, color="#ffaa00") {
   if (renewBtn) {
     renewBtn.onclick = () => {
       window.open(
-        `https://foodstop.infraforgelabs.in/?action=buy&loc=${locationCode}`,
+        `./index.html?action=buy&loc=${locationCode}`,
         "_blank"
       );
     };
@@ -435,7 +435,7 @@ function showLicenseBanner(message, color="#ffaa00") {
   if (contactBtn) {
     contactBtn.onclick = () => {
       window.open(
-        `https://foodstop.infraforgelabs.in/?action=contact&loc=${locationCode}`,
+        `./index.html?action=contact&loc=${locationCode}`,
         "_blank"
       );
     };
@@ -5349,7 +5349,7 @@ function formatKOT(num) {
   return `${prefix}-${String(num).padStart(4, "0")}`;
 }
 
-import { getBrand } from "/js/branding.js";
+import { getBrand } from "./branding.js";
 
 // =====================
 // 🧾 PRINT BILL (FINAL)
@@ -5365,12 +5365,12 @@ async function printBill(billNumber, kotNumber, finalAmount, order = {}) {
   } catch {
     brandData = {
       brand_name: localStorage.getItem("brand_name") || "FoodStop",
-      logo_url: "/logo.png"
+      logo_url: "./logo.png"
     };
   }
 
   const brand = brandData.brand_name || "FoodStop";
-  const logoUrl = brandData.logo_url || "/logo.png";
+  const logoUrl = brandData.logo_url || "./logo.png";
 
   const gstEnabled = localStorage.getItem("gst_enabled") === "1";
   const gstRate = Number(localStorage.getItem("gst_rate") || 5);
