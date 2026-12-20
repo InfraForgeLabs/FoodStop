@@ -2,7 +2,7 @@
 <html>
 <head>
   <title>FoodStop Production Recipes</title>
-  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css">
 
   <style>
     .table {
@@ -172,18 +172,18 @@
 
 </div>
 
-<script src="/js/api.js"></script>
+<script src="./js/api.js"></script>
 
 <script>
 
 (function() {
   const token = localStorage.getItem("token");
-  if (!token) window.location.replace("/admin-login.html");
+  if (!token) window.location.replace("./admin-login.html");
 })();
 
 function logout() {
   localStorage.removeItem("token");
-  window.location.replace("/admin-login.html");
+  window.location.replace("./admin-login.html");
 }
 
 /* =========================
@@ -1891,13 +1891,13 @@ loadIngredientOptions();
 </script>
 
 <script type="module">
-import { renderHeader } from "/js/header.js";
+import { renderHeader } from "./js/header.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("Production Recipes");
 });
 </script>
-<script type="module" src="/js/navigation.js"></script>
+<script type="module" src="./js/navigation.js"></script>
   
 </body>
 </html>
