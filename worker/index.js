@@ -35,7 +35,7 @@ const app = new Hono();
 const corsHeaders = {
 
   "Access-Control-Allow-Origin":
-    "https://foodstop.infraforgelabs.in",
+    "https://infraforgelabs.github.io",
 
   "Access-Control-Allow-Methods":
     "GET, POST, PUT, PATCH, DELETE, OPTIONS",
