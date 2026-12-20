@@ -52,10 +52,17 @@ export async function renderHeader(pageName = "", forceRefresh = false) {
   // =====================
   // 🎨 APPLY BRANDING (logo + title)
   // =====================
+  try {
   await applyBrand(pageName, forceRefresh);
+} catch (error) {
+  console.error("Branding failed:", error);
 
-  // =====================
-  // 🔥 CRITICAL FIX: Notify navigation.js
-  // =====================
+  const titleEl = document.getElementById("headerTitle");
+
+  if (titleEl) {
+    titleEl.innerText = `FoodStop POS - ${pageName}`;
+  }
+} finally {
   document.dispatchEvent(new Event("headerReady"));
+}
 }
