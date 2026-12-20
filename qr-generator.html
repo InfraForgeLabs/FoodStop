@@ -3,7 +3,7 @@
 <head>
   <title>FoodStop QR Setup</title>
 
-  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css">
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
@@ -105,7 +105,7 @@
 </div>
   
 <script type="module">
-import { renderHeader } from "/js/header.js";
+import { renderHeader } from "./js/header.js";
 document.addEventListener("DOMContentLoaded", async () => {
   await renderHeader("QR Setup");
 });
@@ -135,7 +135,7 @@ function generateQuick(){
     return alert("Invalid location code");
   }
 
-  createQR("Quick", `/order?loc=${loc}&scan=1`);
+  createQR("Quick", `./order.html?loc=${encodeURIComponent(loc)}&scan=1`);
 }
 
   function generateTables(){
@@ -215,14 +215,14 @@ function generateQuick(){
   // GENERATE QRs
   // =====================
   tables.forEach(i => {
-    createQR(`Table T${i}`, `/order?loc=${loc}&table=T${i}&scan=1`);
+    createQR(`Table T${i}`, `./order.html?loc=${encodeURIComponent(loc)}&table=T${i}&scan=1`);
   });
 }
 
   
 function createQR(title, path){
 
-  const url = window.location.origin + path;
+  const url = new URL(path, window.location.href).href;
 
   const box = document.createElement("div");
   box.className = "qr-box";
@@ -257,7 +257,7 @@ function createQR(title, path){
     // 🔥 CRITICAL FIX
     logo.crossOrigin = "anonymous";
 
-    const finalLogo = rawLogoUrl || "/logo.png";
+    const finalLogo = rawLogoUrl || "./logo.png";
 
     console.log("FINAL LOGO:", finalLogo);
 
@@ -280,7 +280,7 @@ function createQR(title, path){
       console.warn("❌ LOGO FAILED → fallback");
 
       const fallback = new Image();
-      fallback.src = "/logo.png";
+      fallback.src = "./logo.png";
 
       fallback.onload = () => {
         const size = canvas.width * 0.22;
@@ -321,7 +321,8 @@ function createQR(title, path){
 }
   
 </script>
-<script type="module" src="/js/navigation.js"></script>
+<script src="./js/api.js"></script>
+<script type="module" src="./js/navigation.js"></script>
   
 </body>
 </html>
