@@ -2,7 +2,7 @@
 <html>
 <head>
   <title> FoodStop POS Inventory</title>
-  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css">
 
   <style>
     .table {
@@ -450,7 +450,7 @@
 </div>
 </div>
     
-<script src="/js/api.js"></script>
+<script src="./js/api.js"></script>
 
 <script type="module">
 
@@ -460,18 +460,18 @@ const permissions = user.permissions || [];
 const canViewInventory = permissions.includes("inventory_view");
 const canEditInventory = permissions.includes("inventory_edit");  
 
-import { createPDF, addFooter } from "/js/pdf-core.js";
+import { createPDF, addFooter } from "./js/pdf-core.js";
   
 // AUTH
 (function() {
   const token = localStorage.getItem("token");
-  if (!token) window.location.replace("/admin-login.html");
+  if (!token) window.location.replace("./admin-login.html");
 })();
 
 
 function logout() {
   localStorage.removeItem("token");
-  window.location.replace("/admin-login.html");
+  window.location.replace("./admin-login.html");
 }
 
 // LOAD INVENTORY  
@@ -2918,8 +2918,8 @@ window.logout = logout;
 </script>
 
 <script type="module">
-import { renderHeader } from "/js/header.js";
-import { getBrand } from "/js/branding.js";   // 🔥 ADD THIS
+import { renderHeader } from "./js/header.js";
+import { getBrand } from "./js/branding.js";
 
 window.getBrand = getBrand; // make accessible globally
 
@@ -2959,7 +2959,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
   
 </script>
-<script type="module" src="/js/navigation.js"></script>
+<script type="module" src="./js/navigation.js"></script>
   
 </body>
 </html>
