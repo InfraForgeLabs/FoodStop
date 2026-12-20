@@ -2,7 +2,7 @@
 <html>
 <head>
   <title>FoodStop POS Settings</title>
-  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
 
@@ -380,11 +380,11 @@
 
 </div>
 
-<script src="/js/api.js"></script>
+<script src="./js/api.js"></script>
 
 <script type="module">
 
-import { renderHeader } from "/js/header.js";
+import { renderHeader } from "./js/header.js";
 
 let selectedLangs = ["en"];
 let deliveryPartners = [];  
@@ -404,7 +404,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const token = localStorage.getItem("token");
 
   if (!token) {
-    window.location.href = "/admin-login.html";
+    window.location.href = "./admin-login.html";
     return;
   }
 
@@ -3548,7 +3548,7 @@ async function handleAddOutlet() {
      */
 
     window.open(
-      "/pricing.html?action=buy",
+      "./pricing.html?action=buy",
       "_blank"
     );
 
@@ -3571,7 +3571,7 @@ async function handleAddOutlet() {
      */
 
     window.open(
-      "/pricing.html?action=renew",
+      "./pricing.html?action=renew",
       "_blank"
     );
 
@@ -3850,7 +3850,7 @@ async function updateLocation() {
   if (res && res.success) {
     alert("Settings updated successfully. Please login again.");
     localStorage.removeItem("token");
-    window.location.href = "/admin-login.html";
+    window.location.href = "./admin-login.html";
   }
 }
   
@@ -3920,7 +3920,7 @@ async function updateAccount() {
   if (res && res.success) {
     alert("Account updated successfully. Please login again.");
     localStorage.removeItem("token");
-    window.location.href = "/admin-login.html";
+    window.location.href = "./admin-login.html";
   } else {
     alert(res?.error || "Update failed");
   }
@@ -3994,7 +3994,7 @@ async function updateLicense() {
   // FORCE RELOGIN
   // =====================
   localStorage.removeItem("token");
-  window.location.href = "/admin-login.html";
+  window.location.href = "./admin-login.html";
 }
 
 function toggleGSTUI(enabled) {
@@ -4719,7 +4719,7 @@ async function deleteAccount() {
   if (res && res.success) {
     alert("Account deleted permanently.");
     localStorage.removeItem("token");
-    window.location.href = "/admin-login.html";
+    window.location.href = "./admin-login.html";
   } else {
     alert(res?.error || "Wrong password");
   }
@@ -4871,7 +4871,7 @@ window.removeLang = function(lang){
   
 </script>
   
-<script type="module" src="/js/navigation.js"></script>
+<script type="module" src="./js/navigation.js"></script>
   
 </body>
 </html>
